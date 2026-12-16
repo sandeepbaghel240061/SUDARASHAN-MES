@@ -1778,3 +1778,881 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    IF SCHEMA_ID(N'bom') IS NULL EXEC(N'CREATE SCHEMA [bom];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    IF SCHEMA_ID(N'engineering') IS NULL EXEC(N'CREATE SCHEMA [engineering];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    IF SCHEMA_ID(N'routing') IS NULL EXEC(N'CREATE SCHEMA [routing];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE TABLE [bom].[Boms] (
+        [Id] uniqueidentifier NOT NULL,
+        [ProductId] uniqueidentifier NOT NULL,
+        [Usage] nvarchar(50) NOT NULL,
+        [PlantId] uniqueidentifier NULL,
+        [ProductVariantId] uniqueidentifier NULL,
+        [Alternative] int NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Description] nvarchar(1000) NULL,
+        [BaseQuantity] decimal(18,6) NOT NULL,
+        [BaseUomId] uniqueidentifier NOT NULL,
+        [YieldPercent] decimal(7,3) NOT NULL,
+        [IsActive] bit NOT NULL,
+        [DerivedFromBomId] uniqueidentifier NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Boms] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Boms_Boms_DerivedFromBomId] FOREIGN KEY ([DerivedFromBomId]) REFERENCES [bom].[Boms] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Boms_Plants_PlantId] FOREIGN KEY ([PlantId]) REFERENCES [organization].[Plants] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Boms_ProductVariants_ProductVariantId] FOREIGN KEY ([ProductVariantId]) REFERENCES [masterdata].[ProductVariants] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Boms_Products_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [masterdata].[Products] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Boms_UnitsOfMeasure_BaseUomId] FOREIGN KEY ([BaseUomId]) REFERENCES [masterdata].[UnitsOfMeasure] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE TABLE [engineering].[ChangeOrders] (
+        [Id] uniqueidentifier NOT NULL,
+        [Number] nvarchar(50) NOT NULL,
+        [Title] nvarchar(200) NOT NULL,
+        [Description] nvarchar(4000) NULL,
+        [Reason] nvarchar(50) NOT NULL,
+        [Priority] nvarchar(50) NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [RequestedBy] nvarchar(256) NOT NULL,
+        [PlannedEffectiveDate] datetimeoffset NULL,
+        [ImpactAssessment] nvarchar(4000) NULL,
+        [Disposition] nvarchar(50) NOT NULL,
+        [SubmittedBy] nvarchar(256) NULL,
+        [SubmittedAtUtc] datetimeoffset NULL,
+        [ClosedBy] nvarchar(256) NULL,
+        [ClosedAtUtc] datetimeoffset NULL,
+        [ClosingComment] nvarchar(1000) NULL,
+        [ImplementedBy] nvarchar(256) NULL,
+        [ImplementedAtUtc] datetimeoffset NULL,
+        [EffectiveFrom] datetimeoffset NULL,
+        [NoticeNumber] nvarchar(50) NULL,
+        [NoticeText] nvarchar(4000) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_ChangeOrders] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE TABLE [masterdata].[Equipment] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Description] nvarchar(1000) NULL,
+        [Class] nvarchar(50) NOT NULL,
+        [PlantId] uniqueidentifier NOT NULL,
+        [ParentEquipmentId] uniqueidentifier NULL,
+        [WorkCenterId] uniqueidentifier NULL,
+        [MachineId] uniqueidentifier NULL,
+        [Manufacturer] nvarchar(100) NULL,
+        [Model] nvarchar(100) NULL,
+        [SerialNumber] nvarchar(100) NULL,
+        [AssetNumber] nvarchar(50) NULL,
+        [CommissionedOn] date NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Equipment] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Equipment_Equipment_ParentEquipmentId] FOREIGN KEY ([ParentEquipmentId]) REFERENCES [masterdata].[Equipment] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Equipment_Machines_MachineId] FOREIGN KEY ([MachineId]) REFERENCES [organization].[Machines] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Equipment_Plants_PlantId] FOREIGN KEY ([PlantId]) REFERENCES [organization].[Plants] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Equipment_WorkCenters_WorkCenterId] FOREIGN KEY ([WorkCenterId]) REFERENCES [organization].[WorkCenters] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE TABLE [routing].[Routings] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [ProductId] uniqueidentifier NOT NULL,
+        [Type] nvarchar(50) NOT NULL,
+        [Alternative] int NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Description] nvarchar(1000) NULL,
+        [PlantId] uniqueidentifier NULL,
+        [ProductionLineId] uniqueidentifier NULL,
+        [WorkCenterId] uniqueidentifier NULL,
+        [ProductVariantId] uniqueidentifier NULL,
+        [MinLotSize] decimal(18,6) NULL,
+        [MaxLotSize] decimal(18,6) NULL,
+        [IsActive] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Routings] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Routings_Plants_PlantId] FOREIGN KEY ([PlantId]) REFERENCES [organization].[Plants] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Routings_ProductVariants_ProductVariantId] FOREIGN KEY ([ProductVariantId]) REFERENCES [masterdata].[ProductVariants] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Routings_ProductionLines_ProductionLineId] FOREIGN KEY ([ProductionLineId]) REFERENCES [organization].[ProductionLines] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Routings_Products_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [masterdata].[Products] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Routings_WorkCenters_WorkCenterId] FOREIGN KEY ([WorkCenterId]) REFERENCES [organization].[WorkCenters] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE TABLE [bom].[BomRevisions] (
+        [Id] uniqueidentifier NOT NULL,
+        [BomId] uniqueidentifier NOT NULL,
+        [SourceRevisionId] uniqueidentifier NULL,
+        [RevisionCode] nvarchar(50) NOT NULL,
+        [ChangeDescription] nvarchar(1000) NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [EffectiveFrom] datetimeoffset NULL,
+        [EffectiveTo] datetimeoffset NULL,
+        [SubmittedBy] nvarchar(256) NULL,
+        [SubmittedAtUtc] datetimeoffset NULL,
+        [ApprovedBy] nvarchar(256) NULL,
+        [ApprovedAtUtc] datetimeoffset NULL,
+        [ReviewComment] nvarchar(1000) NULL,
+        [ChangeOrderId] uniqueidentifier NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_BomRevisions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_BomRevisions_Boms_BomId] FOREIGN KEY ([BomId]) REFERENCES [bom].[Boms] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_BomRevisions_ChangeOrders_ChangeOrderId] FOREIGN KEY ([ChangeOrderId]) REFERENCES [engineering].[ChangeOrders] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE TABLE [engineering].[ChangeOrderApprovals] (
+        [Id] uniqueidentifier NOT NULL,
+        [ChangeOrderId] uniqueidentifier NOT NULL,
+        [Sequence] int NOT NULL,
+        [StepName] nvarchar(100) NOT NULL,
+        [Decision] nvarchar(50) NOT NULL,
+        [DecidedBy] nvarchar(256) NULL,
+        [DecidedAtUtc] datetimeoffset NULL,
+        [Comment] nvarchar(1000) NULL,
+        CONSTRAINT [PK_ChangeOrderApprovals] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ChangeOrderApprovals_ChangeOrders_ChangeOrderId] FOREIGN KEY ([ChangeOrderId]) REFERENCES [engineering].[ChangeOrders] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE TABLE [engineering].[ChangeOrderItems] (
+        [Id] uniqueidentifier NOT NULL,
+        [ChangeOrderId] uniqueidentifier NOT NULL,
+        [ObjectType] nvarchar(50) NOT NULL,
+        [ObjectId] uniqueidentifier NOT NULL,
+        [RevisionId] uniqueidentifier NOT NULL,
+        [Label] nvarchar(300) NOT NULL,
+        [Description] nvarchar(1000) NULL,
+        CONSTRAINT [PK_ChangeOrderItems] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ChangeOrderItems_ChangeOrders_ChangeOrderId] FOREIGN KEY ([ChangeOrderId]) REFERENCES [engineering].[ChangeOrders] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE TABLE [masterdata].[EquipmentProperties] (
+        [Id] uniqueidentifier NOT NULL,
+        [EquipmentId] uniqueidentifier NOT NULL,
+        [Name] nvarchar(100) NOT NULL,
+        [Value] nvarchar(500) NOT NULL,
+        [Unit] nvarchar(20) NULL,
+        CONSTRAINT [PK_EquipmentProperties] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_EquipmentProperties_Equipment_EquipmentId] FOREIGN KEY ([EquipmentId]) REFERENCES [masterdata].[Equipment] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE TABLE [masterdata].[Resources] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Description] nvarchar(1000) NULL,
+        [Type] nvarchar(50) NOT NULL,
+        [PlantId] uniqueidentifier NOT NULL,
+        [WorkCenterId] uniqueidentifier NULL,
+        [EquipmentId] uniqueidentifier NULL,
+        [Units] int NOT NULL,
+        [HoursPerDay] decimal(5,2) NOT NULL,
+        [EfficiencyPercent] decimal(7,3) NOT NULL,
+        [CostRatePerHour] decimal(18,4) NULL,
+        [CurrencyCode] nvarchar(3) NULL,
+        [IsActive] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Resources] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Resources_Equipment_EquipmentId] FOREIGN KEY ([EquipmentId]) REFERENCES [masterdata].[Equipment] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Resources_Plants_PlantId] FOREIGN KEY ([PlantId]) REFERENCES [organization].[Plants] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Resources_WorkCenters_WorkCenterId] FOREIGN KEY ([WorkCenterId]) REFERENCES [organization].[WorkCenters] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE TABLE [routing].[RoutingRevisions] (
+        [Id] uniqueidentifier NOT NULL,
+        [RoutingId] uniqueidentifier NOT NULL,
+        [SourceRevisionId] uniqueidentifier NULL,
+        [RevisionCode] nvarchar(50) NOT NULL,
+        [ChangeDescription] nvarchar(1000) NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [EffectiveFrom] datetimeoffset NULL,
+        [EffectiveTo] datetimeoffset NULL,
+        [SubmittedBy] nvarchar(256) NULL,
+        [SubmittedAtUtc] datetimeoffset NULL,
+        [ApprovedBy] nvarchar(256) NULL,
+        [ApprovedAtUtc] datetimeoffset NULL,
+        [ReviewComment] nvarchar(1000) NULL,
+        [ChangeOrderId] uniqueidentifier NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_RoutingRevisions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_RoutingRevisions_ChangeOrders_ChangeOrderId] FOREIGN KEY ([ChangeOrderId]) REFERENCES [engineering].[ChangeOrders] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_RoutingRevisions_Routings_RoutingId] FOREIGN KEY ([RoutingId]) REFERENCES [routing].[Routings] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE TABLE [bom].[BomItems] (
+        [Id] uniqueidentifier NOT NULL,
+        [BomRevisionId] uniqueidentifier NOT NULL,
+        [ItemNumber] int NOT NULL,
+        [MaterialId] uniqueidentifier NOT NULL,
+        [Quantity] decimal(18,6) NOT NULL,
+        [UomId] uniqueidentifier NOT NULL,
+        [Category] nvarchar(50) NOT NULL,
+        [ScrapPercent] decimal(7,3) NOT NULL,
+        [IsFixedQuantity] bit NOT NULL,
+        [OperationNumber] int NULL,
+        [AlternateGroup] nvarchar(50) NULL,
+        [AlternatePriority] int NOT NULL,
+        [UsageProbabilityPercent] decimal(7,3) NOT NULL,
+        [ReferenceDesignators] nvarchar(2000) NULL,
+        [VariantCondition] nvarchar(500) NULL,
+        [ValidFrom] datetimeoffset NULL,
+        [ValidTo] datetimeoffset NULL,
+        [IsCritical] bit NOT NULL,
+        [IsBackflushed] bit NOT NULL,
+        [Notes] nvarchar(1000) NULL,
+        CONSTRAINT [PK_BomItems] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_BomItems_BomRevisions_BomRevisionId] FOREIGN KEY ([BomRevisionId]) REFERENCES [bom].[BomRevisions] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_BomItems_Materials_MaterialId] FOREIGN KEY ([MaterialId]) REFERENCES [masterdata].[Materials] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_BomItems_UnitsOfMeasure_UomId] FOREIGN KEY ([UomId]) REFERENCES [masterdata].[UnitsOfMeasure] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE TABLE [routing].[OperationLinks] (
+        [Id] uniqueidentifier NOT NULL,
+        [RoutingRevisionId] uniqueidentifier NOT NULL,
+        [PredecessorNumber] int NOT NULL,
+        [SuccessorNumber] int NOT NULL,
+        CONSTRAINT [PK_OperationLinks] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_OperationLinks_RoutingRevisions_RoutingRevisionId] FOREIGN KEY ([RoutingRevisionId]) REFERENCES [routing].[RoutingRevisions] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE TABLE [routing].[Operations] (
+        [Id] uniqueidentifier NOT NULL,
+        [RoutingRevisionId] uniqueidentifier NOT NULL,
+        [OperationNumber] int NOT NULL,
+        [OperationDefinitionId] uniqueidentifier NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Description] nvarchar(2000) NULL,
+        [Type] nvarchar(50) NOT NULL,
+        [WorkCenterId] uniqueidentifier NULL,
+        [MachineId] uniqueidentifier NULL,
+        [ResourceId] uniqueidentifier NULL,
+        [SetupTimeSeconds] decimal(12,3) NOT NULL,
+        [CycleTimeSeconds] decimal(12,3) NOT NULL,
+        [TeardownTimeSeconds] decimal(12,3) NOT NULL,
+        [BaseQuantity] decimal(18,6) NOT NULL,
+        [TaktTimeSeconds] decimal(12,3) NULL,
+        [LaborCount] decimal(7,2) NOT NULL,
+        [SkillCode] nvarchar(50) NULL,
+        [IsReportingPoint] bit NOT NULL,
+        [WorkInstructions] nvarchar(4000) NULL,
+        CONSTRAINT [PK_Operations] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Operations_Machines_MachineId] FOREIGN KEY ([MachineId]) REFERENCES [organization].[Machines] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Operations_Operations_OperationDefinitionId] FOREIGN KEY ([OperationDefinitionId]) REFERENCES [masterdata].[Operations] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Operations_Resources_ResourceId] FOREIGN KEY ([ResourceId]) REFERENCES [masterdata].[Resources] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Operations_RoutingRevisions_RoutingRevisionId] FOREIGN KEY ([RoutingRevisionId]) REFERENCES [routing].[RoutingRevisions] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_Operations_WorkCenters_WorkCenterId] FOREIGN KEY ([WorkCenterId]) REFERENCES [organization].[WorkCenters] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE TABLE [bom].[BomItemSubstitutes] (
+        [Id] uniqueidentifier NOT NULL,
+        [BomItemId] uniqueidentifier NOT NULL,
+        [MaterialId] uniqueidentifier NOT NULL,
+        [QuantityFactor] decimal(18,6) NOT NULL,
+        [Priority] int NOT NULL,
+        [Reason] nvarchar(500) NULL,
+        [ValidFrom] datetimeoffset NULL,
+        [ValidTo] datetimeoffset NULL,
+        CONSTRAINT [PK_BomItemSubstitutes] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_BomItemSubstitutes_BomItems_BomItemId] FOREIGN KEY ([BomItemId]) REFERENCES [bom].[BomItems] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_BomItemSubstitutes_Materials_MaterialId] FOREIGN KEY ([MaterialId]) REFERENCES [masterdata].[Materials] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE TABLE [routing].[OperationTools] (
+        [Id] uniqueidentifier NOT NULL,
+        [RoutingOperationId] uniqueidentifier NOT NULL,
+        [ToolId] uniqueidentifier NULL,
+        [ToolType] nvarchar(100) NULL,
+        [Quantity] decimal(18,6) NOT NULL,
+        [Notes] nvarchar(500) NULL,
+        CONSTRAINT [PK_OperationTools] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_OperationTools_Operations_RoutingOperationId] FOREIGN KEY ([RoutingOperationId]) REFERENCES [routing].[Operations] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_OperationTools_Tools_ToolId] FOREIGN KEY ([ToolId]) REFERENCES [masterdata].[Tools] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE TABLE [routing].[QualityCheckpoints] (
+        [Id] uniqueidentifier NOT NULL,
+        [RoutingOperationId] uniqueidentifier NOT NULL,
+        [Sequence] int NOT NULL,
+        [Characteristic] nvarchar(200) NOT NULL,
+        [Type] nvarchar(50) NOT NULL,
+        [NominalValue] decimal(18,6) NULL,
+        [LowerLimit] decimal(18,6) NULL,
+        [UpperLimit] decimal(18,6) NULL,
+        [UomId] uniqueidentifier NULL,
+        [SamplingRule] nvarchar(200) NULL,
+        [IsMandatory] bit NOT NULL,
+        [BlocksCompletion] bit NOT NULL,
+        [Instructions] nvarchar(1000) NULL,
+        CONSTRAINT [PK_QualityCheckpoints] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_QualityCheckpoints_Operations_RoutingOperationId] FOREIGN KEY ([RoutingOperationId]) REFERENCES [routing].[Operations] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_QualityCheckpoints_UnitsOfMeasure_UomId] FOREIGN KEY ([UomId]) REFERENCES [masterdata].[UnitsOfMeasure] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_BomItems_BomRevisionId_ItemNumber] ON [bom].[BomItems] ([BomRevisionId], [ItemNumber]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_BomItems_MaterialId] ON [bom].[BomItems] ([MaterialId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_BomItems_UomId] ON [bom].[BomItems] ([UomId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_BomItemSubstitutes_BomItemId_MaterialId] ON [bom].[BomItemSubstitutes] ([BomItemId], [MaterialId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_BomItemSubstitutes_MaterialId] ON [bom].[BomItemSubstitutes] ([MaterialId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_BomRevisions_BomId_RevisionCode] ON [bom].[BomRevisions] ([BomId], [RevisionCode]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_BomRevisions_BomId_Status] ON [bom].[BomRevisions] ([BomId], [Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_BomRevisions_ChangeOrderId] ON [bom].[BomRevisions] ([ChangeOrderId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Boms_BaseUomId] ON [bom].[Boms] ([BaseUomId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Boms_DerivedFromBomId] ON [bom].[Boms] ([DerivedFromBomId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Boms_PlantId] ON [bom].[Boms] ([PlantId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Boms_ProductId] ON [bom].[Boms] ([ProductId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Boms_ProductVariantId] ON [bom].[Boms] ([ProductVariantId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Boms_TenantId_ProductId_Usage_PlantId_ProductVariantId_Alternative] ON [bom].[Boms] ([TenantId], [ProductId], [Usage], [PlantId], [ProductVariantId], [Alternative]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_ChangeOrderApprovals_ChangeOrderId_Sequence] ON [engineering].[ChangeOrderApprovals] ([ChangeOrderId], [Sequence]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_ChangeOrderItems_ChangeOrderId_RevisionId] ON [engineering].[ChangeOrderItems] ([ChangeOrderId], [RevisionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_ChangeOrderItems_RevisionId] ON [engineering].[ChangeOrderItems] ([RevisionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_ChangeOrders_TenantId_NoticeNumber] ON [engineering].[ChangeOrders] ([TenantId], [NoticeNumber]) WHERE [IsDeleted] = 0 AND [NoticeNumber] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_ChangeOrders_TenantId_Number] ON [engineering].[ChangeOrders] ([TenantId], [Number]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_ChangeOrders_TenantId_Status] ON [engineering].[ChangeOrders] ([TenantId], [Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Equipment_MachineId] ON [masterdata].[Equipment] ([MachineId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Equipment_ParentEquipmentId] ON [masterdata].[Equipment] ([ParentEquipmentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Equipment_PlantId] ON [masterdata].[Equipment] ([PlantId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Equipment_TenantId_Code] ON [masterdata].[Equipment] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Equipment_WorkCenterId] ON [masterdata].[Equipment] ([WorkCenterId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_EquipmentProperties_EquipmentId_Name] ON [masterdata].[EquipmentProperties] ([EquipmentId], [Name]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_OperationLinks_RoutingRevisionId_PredecessorNumber_SuccessorNumber] ON [routing].[OperationLinks] ([RoutingRevisionId], [PredecessorNumber], [SuccessorNumber]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Operations_MachineId] ON [routing].[Operations] ([MachineId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Operations_OperationDefinitionId] ON [routing].[Operations] ([OperationDefinitionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Operations_ResourceId] ON [routing].[Operations] ([ResourceId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Operations_RoutingRevisionId_OperationNumber] ON [routing].[Operations] ([RoutingRevisionId], [OperationNumber]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Operations_WorkCenterId] ON [routing].[Operations] ([WorkCenterId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_OperationTools_RoutingOperationId] ON [routing].[OperationTools] ([RoutingOperationId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_OperationTools_ToolId] ON [routing].[OperationTools] ([ToolId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_QualityCheckpoints_RoutingOperationId_Sequence] ON [routing].[QualityCheckpoints] ([RoutingOperationId], [Sequence]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_QualityCheckpoints_UomId] ON [routing].[QualityCheckpoints] ([UomId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Resources_EquipmentId] ON [masterdata].[Resources] ([EquipmentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Resources_PlantId] ON [masterdata].[Resources] ([PlantId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Resources_TenantId_Code] ON [masterdata].[Resources] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Resources_WorkCenterId] ON [masterdata].[Resources] ([WorkCenterId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_RoutingRevisions_ChangeOrderId] ON [routing].[RoutingRevisions] ([ChangeOrderId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_RoutingRevisions_RoutingId_RevisionCode] ON [routing].[RoutingRevisions] ([RoutingId], [RevisionCode]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Routings_PlantId] ON [routing].[Routings] ([PlantId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Routings_ProductId] ON [routing].[Routings] ([ProductId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Routings_ProductionLineId] ON [routing].[Routings] ([ProductionLineId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Routings_ProductVariantId] ON [routing].[Routings] ([ProductVariantId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Routings_TenantId_Code] ON [routing].[Routings] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Routings_TenantId_ProductId_Type] ON [routing].[Routings] ([TenantId], [ProductId], [Type]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    CREATE INDEX [IX_Routings_WorkCenterId] ON [routing].[Routings] ([WorkCenterId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261216140835_ProductEngineering'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261216140835_ProductEngineering', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

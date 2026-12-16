@@ -25,7 +25,7 @@ else
                 <MudButton Variant="Variant.Outlined" Color="Color.Warning" OnClick="@(() => Decide(Action.Return))">Return for rework</MudButton>
                 <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => Decide(Action.Reject))">Reject</MudButton>
             }
-            @if (_co.Status == ChangeOrderStatus.Approved && CanManage)
+            @if (_co.Status == ChangeOrderStatus.Approved && CanApprove)
             {
                 <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="OpenImplement">Implement and release</MudButton>
             }

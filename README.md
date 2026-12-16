@@ -3,8 +3,8 @@
 An enterprise Manufacturing Execution System (MES / MOM) platform built on C# and .NET 10:
 ASP.NET Core, Blazor (Interactive Server) with MudBlazor, Entity Framework Core, and PostgreSQL or SQL Server.
 
-> **Status: Phase 1 (Foundation) of 11.** The platform core, administration portal and REST API are working.
-> Production execution, machine integration, quality, traceability and the other shop-floor modules are
+> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering) in development, not production-ready.**
+> The platform core, administration portal and REST API are working. Production execution, machine integration, quality, traceability and the other shop-floor modules are
 > **planned and not implemented**. Their projects exist only as labelled placeholders. Do not use this
 > release to run a production line. The in-app page *Modules and roadmap* shows the live status of every module.
 
@@ -23,9 +23,27 @@ ASP.NET Core, Blazor (Interactive Server) with MudBlazor, Entity Framework Core,
 | API | Versioned REST API at `/api/v1`, OpenAPI document at `/openapi/v1.json`, Swagger UI, RFC 7807 problem responses, correlation ids, health check, optional OpenTelemetry export. |
 | Tests | 55 unit tests and 13 API integration tests against a real PostgreSQL database. |
 
+## What Phase 2 adds (in development)
+
+| Area | Delivered |
+|---|---|
+| Bills of materials | BOM headers per product, usage (engineering, manufacturing, production, assembly, batch, packaging, service, configurable), plant, variant and alternative. Controlled revisions with date effectivity, submission, approval by a second person and automatic supersession. Items with quantity, unit, stock / phantom / non-stock / supplied category, scrap %, fixed quantity, operation mapping, alternate groups with priority and usage probability, substitutes, reference designators, variant conditions, validity dates, critical and backflush flags. |
+| BOM analysis | Multi-level explosion (quantity × scrap ÷ yield, unit conversion into the child BOM, phantoms exploded through, recursion detection), material requirements, validation and feasibility check, revision comparison (also EBOM vs MBOM), multi-level where-used, derive an MBOM from a released EBOM. |
+| Routings | Standard, alternate and rework routings scoped to plant, line, work center, variant and lot size; controlled revisions; operations with work center, machine, resource, setup / cycle / teardown times, takt, labour, skill, tools, quality checkpoints (limits, sampling, blocking) and work instructions; parallel operations through precedence links; lead time with critical path and bottleneck; conditional routing selection; BOM component-to-operation mapping. |
+| Change management | Engineering change orders (ECO) that group BOM and routing revisions, configurable sequential approval steps with segregation of duties (requester / submitter cannot approve, one person per step), return for rework, rejection, cancellation, and implementation that releases every revision together on the effective date and issues a numbered change notice (ECN). |
+| Equipment and resources | Equipment register (class, hierarchy, plant / work center / machine, make, model, serial, asset number, status, technical properties) and manufacturing resources (units, hours per day, efficiency, capacity, cost rate). |
+| Portal | BOM list, BOM designer with drag-and-drop palette and reordering, graphical multi-level structure tree, requirements, validation, comparison, where-used; routing editor with operations, links and lead-time chart; change orders, change notices, equipment and resources. |
+| Tests | 76 unit tests and 16 API integration tests (3 new end-to-end engineering scenarios) against PostgreSQL. |
+
+Not in Phase 2 yet: material availability checks (Phase 6 inventory), BOM cost roll-up, PLM / CAD import (Phase 9),
+document attachments on BOMs and routings, and capacity planning against resources (Phase 4).
+
 Known gaps in Phase 1 (tracked for later phases): SSO / OpenID Connect / Active Directory, attribute-based access control,
 Redis caching, Dapper read models, reporting views and table partitioning, notification and integration settings.
-The SQL Server migrations are generated and compile, but they have not yet been run against a SQL Server instance.
+The SQL Server migrations (Phase 1 and Phase 2) are generated and compile, but they have not yet been run against a SQL Server instance.
+The engineering permissions (`engineering.read`, `engineering.manage`, `engineering.approve`) are granted to the seeded roles on a new
+database; on a database created before Phase 2 only the administrator role receives them automatically, so grant them to the other
+roles under **Security → Roles**.
 
 ## Quick start (local development)
 

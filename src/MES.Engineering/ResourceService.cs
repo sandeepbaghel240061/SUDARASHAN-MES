@@ -154,26 +154,34 @@ internal sealed class ResourceService(IApplicationDbContext db, IAccessGuard gua
     public async Task<IReadOnlyList<LookupDto>> LookupAsync(string kind, Guid? parentId = null, CancellationToken ct = default)
     {
         await guard.DemandAsync(Permissions.Engineering.Read, ct);
-        IQueryable<LookupDto> q = kind.ToLowerInvariant() switch
+        IQueryable<LookupRow> q = kind.ToLowerInvariant() switch
         {
-            "plants" => db.Plants.Where(x => x.IsActive).Select(x => new LookupDto(x.Id, x.Code, x.Name)),
+            "plants" => db.Plants.Where(x => x.IsActive).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
             "lines" => from l in db.ProductionLines
                        join a in db.ProductionAreas on l.ProductionAreaId equals a.Id
                        join f in db.Factories on a.FactoryId equals f.Id
                        where l.IsActive && (parentId == null || f.PlantId == parentId)
-                       select new LookupDto(l.Id, l.Code, l.Name),
-            "workcenters" => db.WorkCenters.Where(x => x.IsActive && (parentId == null || x.ProductionLineId == parentId)).Select(x => new LookupDto(x.Id, x.Code, x.Name)),
-            "machines" => db.Machines.Where(x => x.IsActive && (parentId == null || x.WorkCenterId == parentId)).Select(x => new LookupDto(x.Id, x.Code, x.Name)),
-            "resources" => db.Resources.Where(x => x.IsActive && (parentId == null || x.PlantId == parentId)).Select(x => new LookupDto(x.Id, x.Code, x.Name)),
-            "equipment" => db.Equipment.Where(x => x.Status != EquipmentStatus.Retired && (parentId == null || x.PlantId == parentId)).Select(x => new LookupDto(x.Id, x.Code, x.Name)),
-            "tools" => db.Tools.Where(x => x.Status != Domain.MasterData.ToolStatus.Retired).Select(x => new LookupDto(x.Id, x.Code, x.Name)),
-            "operations" => db.Operations.Where(x => x.IsActive).Select(x => new LookupDto(x.Id, x.Code, x.Name)),
-            "products" => db.Products.Where(x => x.IsActive).Select(x => new LookupDto(x.Id, x.Code, x.Name)),
-            "variants" => db.Products.Where(p => p.Id == parentId).SelectMany(p => p.Variants).Select(v => new LookupDto(v.Id, v.Code, v.Name)),
-            "units" => db.UnitsOfMeasure.Where(x => x.IsActive).Select(x => new LookupDto(x.Id, x.Code, x.Name)),
+                       select new LookupRow { Id = l.Id, Code = l.Code, Name = l.Name },
+            "workcenters" => db.WorkCenters.Where(x => x.IsActive && (parentId == null || x.ProductionLineId == parentId)).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
+            "machines" => db.Machines.Where(x => x.IsActive && (parentId == null || x.WorkCenterId == parentId)).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
+            "resources" => db.Resources.Where(x => x.IsActive && (parentId == null || x.PlantId == parentId)).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
+            "equipment" => db.Equipment.Where(x => x.Status != EquipmentStatus.Retired && (parentId == null || x.PlantId == parentId)).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
+            "tools" => db.Tools.Where(x => x.Status != Domain.MasterData.ToolStatus.Retired).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
+            "operations" => db.Operations.Where(x => x.IsActive).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
+            "products" => db.Products.Where(x => x.IsActive).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
+            "variants" => db.Products.Where(p => p.Id == parentId).SelectMany(p => p.Variants).Select(v => new LookupRow { Id = v.Id, Code = v.Code, Name = v.Name }),
+            "units" => db.UnitsOfMeasure.Where(x => x.IsActive).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
             _ => throw new ValidationFailedException(nameof(kind), $"Unknown lookup '{kind}'."),
         };
-        return await q.OrderBy(x => x.Code).Take(1000).ToListAsync(ct);
+        return await q.OrderBy(x => x.Code).Take(1000).Select(x => new LookupDto(x.Id, x.Code, x.Name)).ToListAsync(ct);
+    }
+
+    /// <summary>Projection target that EF can order by (a positional record constructor cannot be translated in ORDER BY).</summary>
+    private sealed class LookupRow
+    {
+        public Guid Id { get; init; }
+        public string Code { get; init; } = "";
+        public string Name { get; init; } = "";
     }
 
     // ---- helpers ----------------------------------------------------------------------------------
