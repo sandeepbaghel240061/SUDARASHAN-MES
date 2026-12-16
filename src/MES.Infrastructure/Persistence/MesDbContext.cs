@@ -9,6 +9,7 @@ using MES.Domain.Configuration;
 using MES.Domain.Engineering;
 using MES.Domain.MasterData;
 using MES.Domain.Organization;
+using MES.Domain.Production;
 using MES.Domain.Security;
 using MES.Infrastructure.Identity;
 using MES.Infrastructure.Security;
@@ -80,6 +81,7 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<ChangeOrder> ChangeOrders => Set<ChangeOrder>();
     public DbSet<Equipment> Equipment => Set<Equipment>();
     public DbSet<ManufacturingResource> Resources => Set<ManufacturingResource>();
+    public DbSet<ProductionOrder> ProductionOrders => Set<ProductionOrder>();
     public DbSet<LoginAttempt> LoginAttempts => Set<LoginAttempt>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
@@ -233,7 +235,8 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     ];
 
     // High-volume security records have their own history tables and are not duplicated into the audit trail.
-    private static bool IsAudited(object entity) => entity is not (AuditEntry or LoginAttempt or UserSession or IdentityUserToken<Guid>);
+    // Order events are themselves the immutable production history.
+    private static bool IsAudited(object entity) => entity is not (AuditEntry or LoginAttempt or UserSession or IdentityUserToken<Guid> or OrderEvent);
 
     private void WriteAudit(DateTimeOffset now, string actor)
     {

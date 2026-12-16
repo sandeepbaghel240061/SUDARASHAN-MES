@@ -32,6 +32,17 @@ public static class Permissions
         public const string Approve = "engineering.approve";
     }
 
+    public static class Production
+    {
+        public const string Read = "production.read";
+        /// <summary>Create, change, release, split, merge, schedule, dispatch and cancel production orders.</summary>
+        public const string Plan = "production.plan";
+        /// <summary>Start, pause and complete operations; report good, scrap and rework; record component consumption.</summary>
+        public const string Execute = "production.execute";
+        /// <summary>Hold and resume orders, reverse confirmations, complete orders short, close orders and order rework.</summary>
+        public const string Supervise = "production.supervise";
+    }
+
     public static class Configuration
     {
         public const string Read = "configuration.read";
@@ -73,6 +84,10 @@ public static class Permissions
         new(Engineering.Read, "Engineering", "View BOMs, routings, change orders, equipment and resources"),
         new(Engineering.Manage, "Engineering", "Create and change BOMs, routings, change orders, equipment and resources"),
         new(Engineering.Approve, "Engineering", "Release BOM and routing revisions and approve or implement change orders"),
+        new(Production.Read, "Production", "View production orders, dispatch lists, schedules, WIP and production history"),
+        new(Production.Plan, "Production", "Create, release, split, merge, schedule, dispatch and cancel production orders"),
+        new(Production.Execute, "Production", "Start and complete operations and report production, scrap, rework and consumption"),
+        new(Production.Supervise, "Production", "Hold orders, reverse confirmations, complete short, close orders and create rework orders"),
         new(Configuration.Read, "Configuration", "View parameters, shifts and calendars"),
         new(Configuration.Manage, "Configuration", "Change parameters, shifts and calendars"),
         new(Users.Read, "Users", "View users and login history"),

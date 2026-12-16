@@ -96,6 +96,16 @@ public sealed class DatabaseInitializer(IServiceProvider services, ILogger<Datab
                 foreach (var p in permissions.Except(have!))
                     db.RoleClaims.Add(new IdentityRoleClaim<Guid> { RoleId = role.Id, ClaimType = Permissions.ClaimType, ClaimValue = p });
             }
+            else
+            {
+                // Production permissions arrived with Phase 4. Other system roles created by an earlier release get
+                // their default production permissions once: only while the role holds none of them, so an
+                // administrator's later removal of some of them is respected.
+                var have = await db.RoleClaims.Where(c => c.RoleId == role.Id && c.ClaimType == Permissions.ClaimType).Select(c => c.ClaimValue).ToListAsync(ct);
+                if (!have.Any(c => c != null && c.StartsWith("production.", StringComparison.Ordinal)))
+                    foreach (var p in permissions.Where(p => p.StartsWith("production.", StringComparison.Ordinal)))
+                        db.RoleClaims.Add(new IdentityRoleClaim<Guid> { RoleId = role.Id, ClaimType = Permissions.ClaimType, ClaimValue = p });
+            }
         }
         await db.SaveChangesAsync(ct);
     }
