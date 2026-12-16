@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\MES.Infrastructure\MES.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\MES.Engineering\MES.Engineering.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

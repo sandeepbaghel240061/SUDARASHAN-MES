@@ -1,0 +1,17 @@
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MES.Engineering;
+
+public static class DependencyInjection
+{
+    /// <summary>Registers the product-engineering module (BOM, routing, change orders, equipment and resources).</summary>
+    public static IServiceCollection AddMesEngineering(this IServiceCollection services)
+    {
+        services.AddScoped<EngineeringData>();
+        services.AddScoped<IBomService, BomService>();
+        services.AddScoped<IRoutingService, RoutingService>();
+        services.AddScoped<IChangeOrderService, ChangeOrderService>();
+        services.AddScoped<IResourceService, ResourceService>();
+        return services;
+    }
+}

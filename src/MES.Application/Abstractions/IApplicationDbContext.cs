@@ -1,6 +1,7 @@
 using MES.Domain.Audit;
 using MES.Domain.Common;
 using MES.Domain.Configuration;
+using MES.Domain.Engineering;
 using MES.Domain.MasterData;
 using MES.Domain.Organization;
 using MES.Domain.Security;
@@ -43,6 +44,12 @@ public interface IApplicationDbContext
     DbSet<Tool> Tools { get; }
     DbSet<OperationDefinition> Operations { get; }
 
+    DbSet<Bom> Boms { get; }
+    DbSet<Routing> Routings { get; }
+    DbSet<ChangeOrder> ChangeOrders { get; }
+    DbSet<Equipment> Equipment { get; }
+    DbSet<ManufacturingResource> Resources { get; }
+
     DbSet<LoginAttempt> LoginAttempts { get; }
     DbSet<UserSession> UserSessions { get; }
     DbSet<AuditEntry> AuditEntries { get; }
@@ -51,4 +58,7 @@ public interface IApplicationDbContext
     void ExpectVersion(IVersioned entity, Guid expectedVersion);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Runs several saves in one database transaction (committed when the work completes, rolled back on error).</summary>
+    Task InTransactionAsync(Func<Task> work, CancellationToken cancellationToken = default);
 }

@@ -41,4 +41,8 @@ public static class Schemas
 
     /// <summary>Placeholder replaced with provider-specific SQL for "not soft-deleted" index filters.</summary>
     public const string NotDeletedFilterToken = "__NOT_DELETED__";
+
+    /// <summary>"Not soft-deleted and column has a value": for unique indexes on optional columns (SQL Server
+    /// otherwise allows only one NULL).</summary>
+    public static string NotDeletedNotNullFilterToken(string column) => NotDeletedFilterToken + "|" + column;
 }

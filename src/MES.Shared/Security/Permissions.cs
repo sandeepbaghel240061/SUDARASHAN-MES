@@ -23,6 +23,15 @@ public static class Permissions
         public const string Import = "masterdata.import";
     }
 
+    public static class Engineering
+    {
+        public const string Read = "engineering.read";
+        /// <summary>Create and change BOMs, routings, change orders, equipment and resources.</summary>
+        public const string Manage = "engineering.manage";
+        /// <summary>Release BOM and routing revisions, decide change-order approval steps and implement change orders.</summary>
+        public const string Approve = "engineering.approve";
+    }
+
     public static class Configuration
     {
         public const string Read = "configuration.read";
@@ -61,6 +70,9 @@ public static class Permissions
         new(MasterData.Manage, "Master data", "Create and change master data"),
         new(MasterData.Approve, "Master data", "Approve and release product revisions"),
         new(MasterData.Import, "Master data", "Bulk import master data from CSV"),
+        new(Engineering.Read, "Engineering", "View BOMs, routings, change orders, equipment and resources"),
+        new(Engineering.Manage, "Engineering", "Create and change BOMs, routings, change orders, equipment and resources"),
+        new(Engineering.Approve, "Engineering", "Release BOM and routing revisions and approve or implement change orders"),
         new(Configuration.Read, "Configuration", "View parameters, shifts and calendars"),
         new(Configuration.Manage, "Configuration", "Change parameters, shifts and calendars"),
         new(Users.Read, "Users", "View users and login history"),

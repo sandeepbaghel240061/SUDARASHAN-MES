@@ -1,3 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup><ProjectReference Include="..\MES.Shared\MES.Shared.csproj" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MES.Application\MES.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Split queries for deep aggregate loads (provider-neutral relational API). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+  </ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="MES.UnitTests" /></ItemGroup>
 </Project>

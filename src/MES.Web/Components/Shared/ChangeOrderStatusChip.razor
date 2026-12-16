@@ -1,0 +1,16 @@
+@using MES.Domain.Engineering
+<MudChip T="string" Size="Size.Small" Color="@ColorOf(Status)" Variant="Variant.Outlined">@MES.Web.Services.Formatting.Humanize(Status)</MudChip>
+
+@code {
+    [Parameter, EditorRequired] public ChangeOrderStatus Status { get; set; }
+
+    public static Color ColorOf(ChangeOrderStatus s) => s switch
+    {
+        ChangeOrderStatus.Draft => Color.Default,
+        ChangeOrderStatus.InReview => Color.Info,
+        ChangeOrderStatus.Approved => Color.Primary,
+        ChangeOrderStatus.Implemented => Color.Success,
+        ChangeOrderStatus.Rejected => Color.Error,
+        _ => Color.Dark,
+    };
+}

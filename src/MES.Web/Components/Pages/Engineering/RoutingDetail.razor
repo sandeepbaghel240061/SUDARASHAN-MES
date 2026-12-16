@@ -1,0 +1,523 @@
+@page "/engineering/routings/{Id:guid}"
+@inject Backend Backend
+@inject NavigationManager Nav
+
+<PageTitle>@(_routing?.Code ?? "Routing") · SUDARASHAN-MES</PageTitle>
+
+@if (_routing is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <PageHeader Title="@($"{_routing.Code} · {_routing.Name}")"
+                Subtitle="@($"{_routing.Type} routing for {_routing.ProductCode} {_routing.ProductName} · alternative {_routing.Alternative}{LotText()}")">
+        <Actions>
+            <MudButton Variant="Variant.Text" Href="@($"/engineering/routings?productId={_routing.ProductId}")" StartIcon="@Icons.Material.Filled.ArrowBack">Routings of product</MudButton>
+            @if (CanManage)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="EditHeader">Edit</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="ToggleActive">@(_routing.IsActive ? "Deactivate" : "Activate")</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    <MudPaper Class="pa-3 mb-3">
+        <div class="d-flex flex-wrap align-center gap-2">
+            <MudText Typo="Typo.subtitle2" Class="mr-2">Revisions</MudText>
+            @foreach (var r in _routing.Revisions)
+            {
+                <MudChip T="string" Color="RevisionChip.ColorOf(r.Status)" Variant="@(r.Id == _revId ? Variant.Filled : Variant.Outlined)" OnClick="() => SelectRevision(r.Id)">@r.RevisionCode · @Formatting.Humanize(r.Status)</MudChip>
+            }
+            <MudSpacer />
+            @if (CanManage) { <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="NewRevision">New revision</MudButton> }
+        </div>
+        @if (Rev is { } rev)
+        {
+            <div class="d-flex flex-wrap align-center gap-3 mt-2">
+                <MudText Typo="Typo.body2"><b>Rev @rev.RevisionCode</b> · @(rev.ChangeDescription ?? "No change description")
+                    · effective @(rev.EffectiveFrom is null ? "on release" : Formatting.Local(rev.EffectiveFrom)) @(rev.EffectiveTo is null ? "" : "→ " + Formatting.Local(rev.EffectiveTo))
+                    @if (rev.SubmittedBy is not null) { <span> · submitted by @rev.SubmittedBy</span> }
+                    @if (rev.ApprovedBy is not null) { <span> · reviewed by @rev.ApprovedBy</span> }</MudText>
+                @if (rev.ChangeOrderNumber is not null)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Secondary" OnClick="@(() => Nav.NavigateTo($"/engineering/change-orders/{rev.ChangeOrderId}"))">Controlled by @rev.ChangeOrderNumber</MudChip>
+                }
+                <MudSpacer />
+                @if (rev.Status == RevisionStatus.Draft && CanManage)
+                {
+                    <MudButton Size="Size.Small" OnClick="EditRevision">Edit revision</MudButton>
+                    @if (rev.ChangeOrderId is null) { <MudButton Size="Size.Small" Color="Color.Primary" OnClick="Submit">Submit for review</MudButton> }
+                }
+                @if (rev.Status == RevisionStatus.InReview && CanApprove && rev.ChangeOrderId is null)
+                {
+                    <MudButton Size="Size.Small" Color="Color.Success" OnClick="() => StartReview(true)">Approve and release</MudButton>
+                    <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => StartReview(false)">Reject</MudButton>
+                }
+                @if (rev.Status is RevisionStatus.Released or RevisionStatus.Superseded && CanApprove) { <MudButton Size="Size.Small" OnClick="Obsolete">Make obsolete</MudButton> }
+            </div>
+        }
+    </MudPaper>
+
+    @if (_detail is null) { <MudProgressLinear Indeterminate="true" /> }
+    else
+    {
+        <MudTabs Elevation="1" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4">
+            <MudTabPanel Text="Operations" Icon="@Icons.Material.Filled.FormatListNumbered">
+                @if (Editable) { <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="NewOperation" Class="mb-2">Add operation</MudButton> }
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>Op</th><th>Name</th><th>Type</th><th>After</th><th>Work center / machine / resource</th><th style="text-align:right">Setup s</th><th style="text-align:right">Cycle s</th><th style="text-align:right">Takt s</th><th>Labor</th><th>Tools</th><th>Checks</th><th>Materials</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var o in _detail.Operations)
+                        {
+                            <tr style="cursor:pointer" @onclick="() => Toggle(o.Id)">
+                                <td><b>@o.OperationNumber</b></td><td>@o.Name @if (o.OperationDefinitionCode is not null) { <MudText Typo="Typo.caption">(@o.OperationDefinitionCode)</MudText> }</td>
+                                <td>@o.Type</td><td>@string.Join(", ", o.Predecessors)</td>
+                                <td>@string.Join(" / ", new[] { o.WorkCenterCode, o.MachineCode, o.ResourceCode }.Where(x => x is not null))</td>
+                                <td style="text-align:right">@o.SetupTimeSeconds.ToString("0.###")</td>
+                                <td style="text-align:right">@o.CycleTimeSeconds.ToString("0.###")@(o.BaseQuantity != 1 ? $" / {o.BaseQuantity:0.###}" : "")</td>
+                                <td style="text-align:right">@o.TaktTimeSeconds?.ToString("0.###")</td>
+                                <td>@o.LaborCount.ToString("0.##") @o.SkillCode</td><td>@o.Tools.Count</td><td>@o.Checkpoints.Count</td><td>@o.Materials.Count</td>
+                                <td style="white-space:nowrap" @onclick:stopPropagation="true">
+                                    @if (Editable)
+                                    {
+                                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => EditOperation(o)" />
+                                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => RemoveOperation(o)" />
+                                    }
+                                </td>
+                            </tr>
+                            @if (_expanded.Contains(o.Id))
+                            {
+                                <tr><td colspan="13" style="background:#f7f9fc">
+                                    <MudGrid Spacing="2">
+                                        <MudItem xs="12" md="4">
+                                            <MudText Typo="Typo.subtitle2">Tools</MudText>
+                                            @foreach (var t in o.Tools)
+                                            {
+                                                <div>@(t.ToolCode ?? t.ToolType) × @t.Quantity.ToString("0.##") @t.Notes
+                                                    @if (Editable) { <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Close" OnClick="() => RemoveTool(o, t)" /> }</div>
+                                            }
+                                            @if (Editable)
+                                            {
+                                                <div class="d-flex gap-1 align-end">
+                                                    <MudSelect T="Guid?" @bind-Value="_toolId" Label="Tool" Clearable="true" Dense="true" Style="min-width:140px">
+                                                        @foreach (var t in _tools) { <MudSelectItem T="Guid?" Value="t.Id">@t.Code</MudSelectItem> }
+                                                    </MudSelect>
+                                                    <MudTextField @bind-Value="_toolType" Label="or tool type" Margin="Margin.Dense" />
+                                                    <MudButton Size="Size.Small" OnClick="() => AddTool(o)">Add</MudButton>
+                                                </div>
+                                            }
+                                        </MudItem>
+                                        <MudItem xs="12" md="4">
+                                            <MudText Typo="Typo.subtitle2">Quality checkpoints</MudText>
+                                            @foreach (var c in o.Checkpoints)
+                                            {
+                                                <div>@c.Sequence · <b>@c.Characteristic</b> (@c.Type) @LimitText(c) @(c.SamplingRule is null ? "" : $"· {c.SamplingRule}") @(c.BlocksCompletion ? "· blocks completion" : "")
+                                                    @if (Editable) { <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Close" OnClick="() => RemoveCheckpoint(o, c)" /> }</div>
+                                            }
+                                            @if (Editable) { <MudButton Size="Size.Small" OnClick="() => NewCheckpoint(o)">Add checkpoint</MudButton> }
+                                        </MudItem>
+                                        <MudItem xs="12" md="4">
+                                            <MudText Typo="Typo.subtitle2">Materials consumed (from BOM)</MudText>
+                                            @if (o.Materials.Count == 0) { <MudText Typo="Typo.caption">None mapped.</MudText> }
+                                            @foreach (var m in o.Materials) { <div>@m.ItemNumber · <b>@m.MaterialCode</b> @m.Quantity.ToString("0.######") @m.UomCode @(m.IsCritical ? "· critical" : "")</div> }
+                                        </MudItem>
+                                        @if (o.WorkInstructions is not null) { <MudItem xs="12"><MudText Typo="Typo.subtitle2">Work instructions</MudText><div class="mes-mono">@o.WorkInstructions</div></MudItem> }
+                                    </MudGrid>
+                                </td></tr>
+                            }
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudTabPanel>
+
+            <MudTabPanel Text="Sequence and lead time" Icon="@Icons.Material.Filled.Timeline">
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+                    Without links, operations run in number order. Add links to model parallel operations: an operation starts when all of its predecessors are finished.
+                </MudText>
+                <div class="d-flex gap-2 flex-wrap align-end mb-3">
+                    @foreach (var l in _detail.Links)
+                    {
+                        @if (Editable)
+                        {
+                            <MudChip T="string" OnClose="@(_ => RemoveLink(l))">@l.PredecessorNumber → @l.SuccessorNumber</MudChip>
+                        }
+                        else
+                        {
+                            <MudChip T="string">@l.PredecessorNumber → @l.SuccessorNumber</MudChip>
+                        }
+                    }
+                    @if (Editable)
+                    {
+                        <MudSelect T="int?" @bind-Value="_linkFrom" Label="From op" Dense="true" Style="max-width:110px">@OpOptions()</MudSelect>
+                        <MudSelect T="int?" @bind-Value="_linkTo" Label="To op" Dense="true" Style="max-width:110px">@OpOptions()</MudSelect>
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="AddLink" Disabled="_linkFrom is null || _linkTo is null">Add link</MudButton>
+                    }
+                </div>
+                <div class="d-flex gap-2 align-end">
+                    <MudNumericField T="decimal" @bind-Value="_qty" Label="Quantity" Style="max-width:140px" />
+                    <MudButton Variant="Variant.Outlined" OnClick="Schedule">Calculate lead time</MudButton>
+                </div>
+                @if (_schedule is not null)
+                {
+                    <MudText Class="my-2">
+                        Lead time <b>@Duration(_schedule.LeadTimeSeconds)</b> · total work @Duration(_schedule.TotalWorkSeconds) · labour @Duration(_schedule.LaborSeconds)
+                        @if (_schedule.BottleneckOperation is not null) { <span> · bottleneck op @_schedule.BottleneckOperation (@_schedule.BottleneckCycleSecondsPerUnit?.ToString("0.##") s/unit)</span> }
+                    </MudText>
+                    <MudSimpleTable Dense="true" Elevation="0">
+                        <thead><tr><th style="width:60px">Op</th><th style="width:120px">Start</th><th style="width:120px">Finish</th><th>Timeline (red = critical path)</th></tr></thead>
+                        <tbody>
+                            @foreach (var s in _schedule.Operations)
+                            {
+                                <tr><td>@s.OperationNumber</td><td>@Duration(s.StartSeconds)</td><td>@Duration(s.FinishSeconds)</td>
+                                    <td><div class="mes-gantt"><div class="@(s.IsCritical ? "bar critical" : "bar")" style="@BarStyle(s)"></div></div></td></tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                }
+            </MudTabPanel>
+
+            <MudTabPanel Text="Materials (BOM)" Icon="@Icons.Material.Filled.Inventory2">
+                <MudText Typo="Typo.body2" Class="mb-2">Component source: <b>@(_detail.MaterialSourceBom ?? "no effective BOM for this product and scope")</b>.</MudText>
+                <MudText Typo="Typo.subtitle2">Components not mapped to an operation of this revision</MudText>
+                @if (_detail.UnmappedMaterials.Count == 0) { <MudText Typo="Typo.body2">All components are mapped.</MudText> }
+                else
+                {
+                    <MudSimpleTable Dense="true" Elevation="0">
+                        <thead><tr><th>Item</th><th>Material</th><th style="text-align:right">Qty</th></tr></thead>
+                        <tbody>@foreach (var m in _detail.UnmappedMaterials) { <tr><td>@m.ItemNumber</td><td><b>@m.MaterialCode</b> @m.MaterialName</td><td style="text-align:right">@m.Quantity.ToString("0.######") @m.UomCode</td></tr> }</tbody>
+                    </MudSimpleTable>
+                    <MudText Typo="Typo.caption">Set the operation number on the BOM lines to map them.</MudText>
+                }
+            </MudTabPanel>
+
+            <MudTabPanel Text="@($"Validation ({_detail.Issues.Count})")" Icon="@Icons.Material.Filled.Rule">
+                @if (_detail.Issues.Count == 0) { <MudAlert Severity="Severity.Success">No issues.</MudAlert> }
+                @foreach (var i in _detail.Issues)
+                {
+                    <MudAlert Severity="@(i.Severity == IssueSeverity.Error ? Severity.Error : Severity.Warning)" Dense="true" Class="mb-1">@(i.ItemNumber is null ? "" : $"Op {i.ItemNumber}: ")@i.Message</MudAlert>
+                }
+            </MudTabPanel>
+        </MudTabs>
+    }
+}
+
+<FormDialog @bind-Visible="_headerDialog" Title="Edit routing" OnSave="SaveHeader">
+    <MudGrid Spacing="2">
+        <MudItem xs="8"><MudTextField @bind-Value="_name" Label="Name" /></MudItem>
+        <MudItem xs="4"><MudNumericField T="int" @bind-Value="_alternative" Label="Alternative" Min="1" Max="99" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_description" Label="Description" /></MudItem>
+    </MudGrid>
+    <RoutingScopeForm Model="_scope" ShowLotSizes="true" LockProduct="true" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_revDialog" Title="@(_editRevision ? "Edit revision" : "New revision")" OnSave="SaveRevision">
+    <MudGrid Spacing="2">
+        <MudItem xs="4"><MudTextField @bind-Value="_revCode" Label="Revision" Disabled="_editRevision" /></MudItem>
+        <MudItem xs="8"><MudDatePicker @bind-Date="_revEffective" Label="Effective from (optional)" DateFormat="yyyy-MM-dd" Clearable="true" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_revChange" Label="Description of change" Lines="3" /></MudItem>
+    </MudGrid>
+</FormDialog>
+
+<FormDialog @bind-Visible="_reviewDialog" Title="@(_approve ? "Approve and release revision" : "Reject revision")" SaveText="@(_approve ? "Approve" : "Reject")" OnSave="SaveReview">
+    <MudTextField @bind-Value="_reviewComment" Label="@(_approve ? "Comment (optional)" : "Reason for rejection")" Lines="3" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_opDialog" Title="@(_opId is null ? "Add operation" : "Edit operation")" OnSave="SaveOperation">
+    <MudGrid Spacing="2">
+        <MudItem xs="3"><MudNumericField T="int?" @bind-Value="_op.OperationNumber" Label="Op no." HelperText="Blank = next" /></MudItem>
+        <MudItem xs="9">
+            <MudSelect T="Guid?" @bind-Value="_op.OperationDefinitionId" Label="From operation master (optional)" Clearable="true" HelperText="Blank fields are filled from the master">
+                @foreach (var d in _operationMasters) { <MudSelectItem T="Guid?" Value="d.Id">@d.Code · @d.Name</MudSelectItem> }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="8"><MudTextField @bind-Value="_op.Name" Label="Name" /></MudItem>
+        <MudItem xs="4"><MudSelect T="OperationType?" @bind-Value="_op.Type" Label="Type" Clearable="true">
+            @foreach (var t in Enum.GetValues<OperationType>()) { <MudSelectItem T="OperationType?" Value="t">@t</MudSelectItem> }</MudSelect></MudItem>
+        <MudItem xs="4"><MudSelect T="Guid?" Value="_op.WorkCenterId" ValueChanged="OpWorkCenterChanged" Label="Work center" Clearable="true">
+            @foreach (var w in _workCenters) { <MudSelectItem T="Guid?" Value="w.Id">@w.Code · @w.Name</MudSelectItem> }</MudSelect></MudItem>
+        <MudItem xs="4"><MudSelect T="Guid?" @bind-Value="_op.MachineId" Label="Machine" Clearable="true">
+            @foreach (var m in _machines) { <MudSelectItem T="Guid?" Value="m.Id">@m.Code · @m.Name</MudSelectItem> }</MudSelect></MudItem>
+        <MudItem xs="4"><MudSelect T="Guid?" @bind-Value="_op.ResourceId" Label="Resource" Clearable="true">
+            @foreach (var r in _resources) { <MudSelectItem T="Guid?" Value="r.Id">@r.Code · @r.Name</MudSelectItem> }</MudSelect></MudItem>
+        <MudItem xs="3"><MudNumericField T="decimal?" @bind-Value="_op.SetupTimeSeconds" Label="Setup (s)" /></MudItem>
+        <MudItem xs="3"><MudNumericField T="decimal?" @bind-Value="_op.CycleTimeSeconds" Label="Cycle (s)" /></MudItem>
+        <MudItem xs="3"><MudNumericField T="decimal" @bind-Value="_op.BaseQuantity" Label="Per quantity" /></MudItem>
+        <MudItem xs="3"><MudNumericField T="decimal" @bind-Value="_op.TeardownTimeSeconds" Label="Teardown (s)" /></MudItem>
+        <MudItem xs="3"><MudNumericField T="decimal?" @bind-Value="_op.TaktTimeSeconds" Label="Takt (s)" /></MudItem>
+        <MudItem xs="3"><MudNumericField T="decimal" @bind-Value="_op.LaborCount" Label="Operators" /></MudItem>
+        <MudItem xs="3"><MudTextField @bind-Value="_op.SkillCode" Label="Skill code" /></MudItem>
+        <MudItem xs="3"><MudCheckBox T="bool" @bind-Value="_op.IsReportingPoint" Label="Reporting point" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_op.Description" Label="Description" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_op.WorkInstructions" Label="Work instructions" Lines="3" /></MudItem>
+    </MudGrid>
+</FormDialog>
+
+<FormDialog @bind-Visible="_cpDialog" Title="Add quality checkpoint" OnSave="SaveCheckpoint">
+    <MudGrid Spacing="2">
+        <MudItem xs="8"><MudTextField @bind-Value="_cp.Characteristic" Label="Characteristic" /></MudItem>
+        <MudItem xs="4"><MudSelect T="CheckpointType" @bind-Value="_cp.Type" Label="Type">
+            @foreach (var t in Enum.GetValues<CheckpointType>()) { <MudSelectItem T="CheckpointType" Value="t">@t</MudSelectItem> }</MudSelect></MudItem>
+        <MudItem xs="3"><MudNumericField T="decimal?" @bind-Value="_cp.LowerLimit" Label="Lower limit" /></MudItem>
+        <MudItem xs="3"><MudNumericField T="decimal?" @bind-Value="_cp.NominalValue" Label="Nominal" /></MudItem>
+        <MudItem xs="3"><MudNumericField T="decimal?" @bind-Value="_cp.UpperLimit" Label="Upper limit" /></MudItem>
+        <MudItem xs="3"><MudSelect T="Guid?" @bind-Value="_cp.UomId" Label="Unit" Clearable="true">
+            @foreach (var u in _units) { <MudSelectItem T="Guid?" Value="u.Id">@u.Code</MudSelectItem> }</MudSelect></MudItem>
+        <MudItem xs="6"><MudTextField @bind-Value="_cp.SamplingRule" Label="Sampling" HelperText="e.g. every unit, 1 in 10" /></MudItem>
+        <MudItem xs="3"><MudCheckBox T="bool" @bind-Value="_cp.IsMandatory" Label="Mandatory" /></MudItem>
+        <MudItem xs="3"><MudCheckBox T="bool" @bind-Value="_cp.BlocksCompletion" Label="Blocks completion" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_cp.Instructions" Label="Instructions" /></MudItem>
+    </MudGrid>
+</FormDialog>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromQuery(Name = "revision")] public Guid? Revision { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Engineering.Manage);
+    private bool CanApprove => Permissions.Has(MES.Shared.Security.Permissions.Engineering.Approve);
+
+    private RoutingDto? _routing;
+    private Guid? _revId;
+    private RoutingRevisionDetailDto? _detail;
+    private EngineeringRevisionDto? Rev => _routing?.Revisions.FirstOrDefault(r => r.Id == _revId);
+    private bool Editable => CanManage && Rev?.Status == RevisionStatus.Draft;
+    private readonly HashSet<Guid> _expanded = [];
+    private IReadOnlyList<LookupDto> _tools = [], _units = [], _operationMasters = [], _workCenters = [], _machines = [], _resources = [];
+
+    private bool _headerDialog, _revDialog, _reviewDialog, _opDialog, _cpDialog, _approve, _editRevision;
+    private string? _name, _description, _revCode, _revChange, _reviewComment, _toolType;
+    private int _alternative;
+    private RoutingScopeForm.FormModel _scope = new();
+    private DateTime? _revEffective;
+    private Guid? _opId, _toolId, _cpOperation;
+    private RoutingOperationRequestModel _op = new();
+    private CheckpointModel _cp = new();
+    private int? _linkFrom, _linkTo;
+    private decimal _qty = 1;
+    private RoutingScheduleDto? _schedule;
+
+    private sealed class RoutingOperationRequestModel
+    {
+        public int? OperationNumber { get; set; }
+        public string? Name { get; set; }
+        public OperationType? Type { get; set; }
+        public Guid? OperationDefinitionId { get; set; }
+        public string? Description { get; set; }
+        public Guid? WorkCenterId { get; set; }
+        public Guid? MachineId { get; set; }
+        public Guid? ResourceId { get; set; }
+        public decimal? SetupTimeSeconds { get; set; }
+        public decimal? CycleTimeSeconds { get; set; }
+        public decimal TeardownTimeSeconds { get; set; }
+        public decimal BaseQuantity { get; set; } = 1;
+        public decimal? TaktTimeSeconds { get; set; }
+        public decimal LaborCount { get; set; } = 1;
+        public string? SkillCode { get; set; }
+        public bool IsReportingPoint { get; set; } = true;
+        public string? WorkInstructions { get; set; }
+
+        public RoutingOperationRequest ToRequest() => new(OperationNumber, Name, Type, OperationDefinitionId, Description, WorkCenterId, MachineId, ResourceId,
+            SetupTimeSeconds, CycleTimeSeconds, TeardownTimeSeconds, BaseQuantity, TaktTimeSeconds, LaborCount, SkillCode, IsReportingPoint, WorkInstructions);
+    }
+
+    private sealed class CheckpointModel
+    {
+        public string? Characteristic { get; set; }
+        public CheckpointType Type { get; set; } = CheckpointType.Variable;
+        public decimal? LowerLimit { get; set; }
+        public decimal? NominalValue { get; set; }
+        public decimal? UpperLimit { get; set; }
+        public Guid? UomId { get; set; }
+        public string? SamplingRule { get; set; }
+        public bool IsMandatory { get; set; } = true;
+        public bool BlocksCompletion { get; set; } = true;
+        public string? Instructions { get; set; }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadRouting();
+        if (_routing is null) return;
+        _tools = await Lookup("tools");
+        _units = await Lookup("units");
+        _operationMasters = await Lookup("operations");
+        _workCenters = _routing.ProductionLineId is { } line ? await Lookup("workcenters", line) : await Lookup("workcenters");
+        _resources = await Lookup("resources", _routing.PlantId);
+        _revId = Revision is { } wanted && _routing.Revisions.Any(r => r.Id == wanted) ? wanted : (_routing.Revisions.FirstOrDefault(r => r.Status is RevisionStatus.Draft or RevisionStatus.InReview)
+                  ?? _routing.Revisions.LastOrDefault(r => r.Status == RevisionStatus.Released) ?? _routing.Revisions.LastOrDefault())?.Id;
+        await LoadRevision();
+    }
+
+    private Task<IReadOnlyList<LookupDto>> Lookup(string kind, Guid? parent = null)
+        => Backend.QueryAsync<IResourceService, IReadOnlyList<LookupDto>>(s => s.LookupAsync(kind, parent));
+
+    private async Task LoadRouting() => (_, _routing) = await Backend.TryAsync<IRoutingService, RoutingDto>(s => s.GetAsync(Id));
+
+    private async Task LoadRevision()
+    {
+        _detail = null; _schedule = null;
+        if (_revId is { } rid) (_, _detail) = await Backend.TryAsync<IRoutingService, RoutingRevisionDetailDto>(s => s.GetRevisionAsync(Id, rid));
+    }
+
+    private async Task SelectRevision(Guid id) { _revId = id; await LoadRevision(); }
+    private void Toggle(Guid id) { if (!_expanded.Remove(id)) _expanded.Add(id); }
+    private string LotText() => _routing!.MinLotSize is null && _routing.MaxLotSize is null ? "" : $" · lot {_routing.MinLotSize:0.##}–{_routing.MaxLotSize:0.##}";
+    private static string LimitText(CheckpointDto c) => c.Type != CheckpointType.Variable ? "" : $"[{c.LowerLimit:0.####} … {c.UpperLimit:0.####}] {c.UomCode}";
+
+    private RenderFragment OpOptions() => __builder =>
+    {
+        foreach (var o in _detail?.Operations ?? []) { <MudSelectItem T="int?" Value="o.OperationNumber">@o.OperationNumber</MudSelectItem> }
+    };
+
+    private static string Duration(decimal seconds)
+    {
+        var t = TimeSpan.FromSeconds((double)seconds);
+        return t.TotalHours >= 1 ? $"{(int)t.TotalHours}h {t.Minutes:00}m" : t.TotalMinutes >= 1 ? $"{t.Minutes}m {t.Seconds:00}s" : $"{seconds:0.#}s";
+    }
+
+    private string BarStyle(ScheduledOperation s)
+    {
+        var total = _schedule!.LeadTimeSeconds == 0 ? 1 : _schedule.LeadTimeSeconds;
+        var left = s.StartSeconds / total * 100;
+        var width = Math.Max(0.5m, (s.FinishSeconds - s.StartSeconds) / total * 100);
+        return FormattableString.Invariant($"left:{left:0.##}%;width:{width:0.##}%");
+    }
+
+    // ---- header and revisions -----------------------------------------------------------------------
+    private void EditHeader()
+    {
+        _name = _routing!.Name; _description = _routing.Description; _alternative = _routing.Alternative;
+        _scope = new RoutingScopeForm.FormModel { ProductId = _routing.ProductId, VariantId = _routing.ProductVariantId, PlantId = _routing.PlantId,
+            LineId = _routing.ProductionLineId, WorkCenterId = _routing.WorkCenterId, MinLotSize = _routing.MinLotSize, MaxLotSize = _routing.MaxLotSize };
+        _headerDialog = true;
+    }
+
+    private async Task SaveHeader(FormDialogResult r)
+    {
+        var req = new RoutingRequest(_routing!.Code, _routing.ProductId, _routing.Type, _alternative, _name ?? "", _description, _scope.PlantId, _scope.LineId, _scope.WorkCenterId,
+            _scope.VariantId, _scope.MinLotSize, _scope.MaxLotSize, _routing.Version);
+        var (ok, x) = await Backend.TryAsync<IRoutingService, RoutingDto>(s => s.UpdateAsync(Id, req), "Routing saved.");
+        if (ok) { _routing = x; r.Saved = true; }
+    }
+
+    private async Task ToggleActive()
+    {
+        var (ok, x) = await Backend.TryAsync<IRoutingService, RoutingDto>(s => s.SetActiveAsync(Id, !_routing!.IsActive));
+        if (ok) _routing = x;
+    }
+
+    private void NewRevision() { _editRevision = false; _revCode = RevisionRules.NextCode(_routing!.Revisions.Select(r => r.RevisionCode)); _revChange = null; _revEffective = null; _revDialog = true; }
+    private void EditRevision() { _editRevision = true; _revCode = Rev!.RevisionCode; _revChange = Rev.ChangeDescription; _revEffective = Rev.EffectiveFrom?.LocalDateTime; _revDialog = true; }
+
+    private async Task SaveRevision(FormDialogResult r)
+    {
+        var req = new EngineeringRevisionRequest(_revCode ?? "", _revChange, _revEffective is null ? null : new DateTimeOffset(_revEffective.Value));
+        var (ok, x) = _editRevision
+            ? await Backend.TryAsync<IRoutingService, RoutingDto>(s => s.EditRevisionAsync(Id, _revId!.Value, req), "Revision saved.")
+            : await Backend.TryAsync<IRoutingService, RoutingDto>(s => s.AddRevisionAsync(Id, req), "Revision created.");
+        if (!ok) return;
+        r.Saved = true; _routing = x;
+        if (!_editRevision) _revId = x!.Revisions.First(v => v.RevisionCode == (_revCode ?? "").Trim().ToUpperInvariant()).Id;
+        await LoadRevision();
+    }
+
+    private async Task Submit()
+    {
+        var (ok, x) = await Backend.TryAsync<IRoutingService, RoutingDto>(s => s.SubmitRevisionAsync(Id, _revId!.Value), "Revision submitted for review.");
+        if (ok) _routing = x;
+    }
+
+    private void StartReview(bool approve) { _approve = approve; _reviewComment = null; _reviewDialog = true; }
+
+    private async Task SaveReview(FormDialogResult r)
+    {
+        var req = new EngineeringReviewRequest(_reviewComment);
+        var (ok, x) = _approve
+            ? await Backend.TryAsync<IRoutingService, RoutingDto>(s => s.ApproveRevisionAsync(Id, _revId!.Value, req), "Revision approved and released.")
+            : await Backend.TryAsync<IRoutingService, RoutingDto>(s => s.RejectRevisionAsync(Id, _revId!.Value, req), "Revision rejected.");
+        if (ok) { _routing = x; r.Saved = true; }
+    }
+
+    private async Task Obsolete()
+    {
+        var (ok, x) = await Backend.TryAsync<IRoutingService, RoutingDto>(s => s.ObsoleteRevisionAsync(Id, _revId!.Value), "Revision is obsolete.");
+        if (ok) _routing = x;
+    }
+
+    // ---- operations ---------------------------------------------------------------------------------
+    private async Task NewOperation() { _opId = null; _op = new RoutingOperationRequestModel { WorkCenterId = _routing!.WorkCenterId }; await LoadMachines(); _opDialog = true; }
+
+    private async Task EditOperation(RoutingOperationDto o)
+    {
+        _opId = o.Id;
+        _op = new RoutingOperationRequestModel
+        {
+            OperationNumber = o.OperationNumber, Name = o.Name, Type = o.Type, OperationDefinitionId = o.OperationDefinitionId, Description = o.Description,
+            WorkCenterId = o.WorkCenterId, MachineId = o.MachineId, ResourceId = o.ResourceId, SetupTimeSeconds = o.SetupTimeSeconds, CycleTimeSeconds = o.CycleTimeSeconds,
+            TeardownTimeSeconds = o.TeardownTimeSeconds, BaseQuantity = o.BaseQuantity, TaktTimeSeconds = o.TaktTimeSeconds, LaborCount = o.LaborCount, SkillCode = o.SkillCode,
+            IsReportingPoint = o.IsReportingPoint, WorkInstructions = o.WorkInstructions,
+        };
+        await LoadMachines();
+        _opDialog = true;
+    }
+
+    private async Task OpWorkCenterChanged(Guid? id) { _op.WorkCenterId = id; _op.MachineId = null; await LoadMachines(); }
+    private async Task LoadMachines() => _machines = _op.WorkCenterId is { } wc ? await Lookup("machines", wc) : [];
+
+    private async Task SaveOperation(FormDialogResult r)
+    {
+        var req = _op.ToRequest();
+        var (ok, d) = _opId is { } opId
+            ? await Backend.TryAsync<IRoutingService, RoutingRevisionDetailDto>(s => s.UpdateOperationAsync(Id, _revId!.Value, opId, req), "Operation saved.")
+            : await Backend.TryAsync<IRoutingService, RoutingRevisionDetailDto>(s => s.AddOperationAsync(Id, _revId!.Value, req), "Operation added.");
+        if (ok) { _detail = d; r.Saved = true; await LoadRouting(); }
+    }
+
+    private async Task RemoveOperation(RoutingOperationDto o)
+    {
+        var (ok, d) = await Backend.TryAsync<IRoutingService, RoutingRevisionDetailDto>(s => s.RemoveOperationAsync(Id, _revId!.Value, o.Id), $"Operation {o.OperationNumber} removed.");
+        if (ok) { _detail = d; await LoadRouting(); }
+    }
+
+    private async Task AddTool(RoutingOperationDto o)
+    {
+        var (ok, d) = await Backend.TryAsync<IRoutingService, RoutingRevisionDetailDto>(s => s.AddToolAsync(Id, _revId!.Value, o.Id, new ToolRequirementRequest(_toolId, _toolType)), "Tool requirement added.");
+        if (ok) { _detail = d; _toolId = null; _toolType = null; }
+    }
+
+    private async Task RemoveTool(RoutingOperationDto o, OperationToolDto t)
+    {
+        var (ok, d) = await Backend.TryAsync<IRoutingService, RoutingRevisionDetailDto>(s => s.RemoveToolAsync(Id, _revId!.Value, o.Id, t.Id));
+        if (ok) _detail = d;
+    }
+
+    private void NewCheckpoint(RoutingOperationDto o) { _cpOperation = o.Id; _cp = new CheckpointModel(); _cpDialog = true; }
+
+    private async Task SaveCheckpoint(FormDialogResult r)
+    {
+        var req = new CheckpointRequest(null, _cp.Characteristic ?? "", _cp.Type, _cp.NominalValue, _cp.LowerLimit, _cp.UpperLimit, _cp.UomId, _cp.SamplingRule, _cp.IsMandatory, _cp.BlocksCompletion, _cp.Instructions);
+        var (ok, d) = await Backend.TryAsync<IRoutingService, RoutingRevisionDetailDto>(s => s.AddCheckpointAsync(Id, _revId!.Value, _cpOperation!.Value, req), "Checkpoint added.");
+        if (ok) { _detail = d; r.Saved = true; }
+    }
+
+    private async Task RemoveCheckpoint(RoutingOperationDto o, CheckpointDto c)
+    {
+        var (ok, d) = await Backend.TryAsync<IRoutingService, RoutingRevisionDetailDto>(s => s.RemoveCheckpointAsync(Id, _revId!.Value, o.Id, c.Id));
+        if (ok) _detail = d;
+    }
+
+    private async Task AddLink()
+    {
+        var (ok, d) = await Backend.TryAsync<IRoutingService, RoutingRevisionDetailDto>(s => s.AddLinkAsync(Id, _revId!.Value, new LinkRequest(_linkFrom!.Value, _linkTo!.Value)), "Link added.");
+        if (ok) { _detail = d; _linkFrom = _linkTo = null; }
+    }
+
+    private async Task RemoveLink(OperationLinkDto l)
+    {
+        var (ok, d) = await Backend.TryAsync<IRoutingService, RoutingRevisionDetailDto>(s => s.RemoveLinkAsync(Id, _revId!.Value, l.Id));
+        if (ok) _detail = d;
+    }
+
+    private async Task Schedule() => (_, _schedule) = await Backend.TryAsync<IRoutingService, RoutingScheduleDto>(s => s.ScheduleAsync(Id, _revId!.Value, _qty));
+}

@@ -1,0 +1,34 @@
+@page "/engineering/notices"
+@inject Backend Backend
+@inject NavigationManager Nav
+
+<PageTitle>Change notices · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Engineering change notices" Subtitle="ECNs issued when change orders are implemented: what changed and from when it is effective." />
+
+<MudPaper Class="pa-3">
+    <MudTextField T="string" Value="_search" ValueChanged="Search" Placeholder="Search notice, ECO or title" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="300" Immediate="true" Style="max-width:320px" />
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Notice</th><th>Change order</th><th>Title</th><th>Reason</th><th>Revisions</th></tr></thead>
+        <tbody>
+            @foreach (var c in _page?.Items ?? [])
+            {
+                <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/engineering/change-orders/{c.Id}"))">
+                    <td><b>@c.NoticeNumber</b></td><td>@c.Number</td><td>@c.Title</td><td>@Formatting.Humanize(c.Reason)</td><td>@c.ItemCount</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if ((_page?.TotalCount ?? 0) == 0) { <MudText Typo="Typo.body2" Color="Color.Secondary" Class="pa-3">No change notices issued yet.</MudText> }
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="25" PageChanged="GoTo" />
+</MudPaper>
+
+@code {
+    private PagedResult<ChangeOrderSummaryDto>? _page;
+    private string? _search;
+    private int _pageNo = 1;
+
+    protected override Task OnInitializedAsync() => Load();
+    private async Task Load() => (_, _page) = await Backend.TryAsync<IChangeOrderService, PagedResult<ChangeOrderSummaryDto>>(s => s.ListNoticesAsync(new PageRequest(_pageNo, 25, _search)));
+    private async Task Search(string? v) { _search = v; _pageNo = 1; await Load(); }
+    private async Task GoTo(int p) { _pageNo = p; await Load(); }
+}

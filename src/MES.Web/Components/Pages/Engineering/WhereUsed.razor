@@ -1,0 +1,27 @@
+@page "/engineering/where-used"
+@inject Backend Backend
+
+<PageTitle>Where used · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Where-used analysis" Subtitle="Find every BOM that uses a material, as a component or a substitute, and (multi-level) the assemblies above them." />
+
+<MudPaper Class="pa-3">
+    <div class="d-flex gap-3 flex-wrap align-end">
+        <MudAutocomplete T="MaterialOptionDto" @bind-Value="_material" Label="Material" SearchFunc="SearchMaterials" Style="min-width:360px"
+                         ToStringFunc="@(m => m is null ? "" : $"{m.Code} · {m.Name}")" DebounceInterval="300" />
+        <MudCheckBox T="bool" @bind-Value="_multi" Label="Multi-level" />
+        <MudCheckBox T="bool" @bind-Value="_history" Label="Include superseded and obsolete revisions" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Run" Disabled="_material is null">Search</MudButton>
+    </div>
+    @if (_rows is not null) { <WhereUsedTable Rows="_rows" /> }
+</MudPaper>
+
+@code {
+    private MaterialOptionDto? _material;
+    private bool _multi = true, _history;
+    private IReadOnlyList<WhereUsedDto>? _rows;
+
+    private async Task<IEnumerable<MaterialOptionDto>> SearchMaterials(string? text, CancellationToken ct)
+        => await Backend.QueryAsync<IBomService, IReadOnlyList<MaterialOptionDto>>(s => s.SearchMaterialsAsync(text, 30, ct));
+
+    private async Task Run() => (_, _rows) = await Backend.TryAsync<IBomService, IReadOnlyList<WhereUsedDto>>(s => s.WhereUsedAsync(_material!.Id, _multi, _history));
+}

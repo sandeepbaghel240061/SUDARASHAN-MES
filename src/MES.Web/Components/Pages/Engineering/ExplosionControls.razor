@@ -1,0 +1,29 @@
+@* Inputs for BOM explosion and quantity calculation. *@
+<div class="d-flex flex-wrap gap-3 align-end">
+    <MudNumericField T="decimal" @bind-Value="Model.Quantity" Label="Quantity" Min="0" Style="max-width:140px" />
+    <MudDatePicker @bind-Date="Model.At" Label="Effective date" DateFormat="yyyy-MM-dd" Clearable="true" HelperText="Blank = today" Style="max-width:180px" />
+    <MudSelect T="Guid?" @bind-Value="Model.VariantId" Label="Variant" Clearable="true" Style="min-width:180px">
+        @foreach (var v in Variants) { <MudSelectItem T="Guid?" Value="v.Id">@v.Code · @v.Name</MudSelectItem> }
+    </MudSelect>
+    <MudSelect T="AlternateMode" @bind-Value="Model.Alternates" Label="Alternates" Style="min-width:200px">
+        <MudSelectItem T="AlternateMode" Value="AlternateMode.PrimaryOnly">Preferred only</MudSelectItem>
+        <MudSelectItem T="AlternateMode" Value="AlternateMode.ByProbability">Split by usage %</MudSelectItem>
+    </MudSelect>
+    <MudCheckBox T="bool" @bind-Value="Model.UseSelectedRevision" Label="Use selected revision (preview)" />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="() => OnRun.InvokeAsync()">Explode</MudButton>
+</div>
+
+@code {
+    [Parameter] public FormModel Model { get; set; } = new();
+    [Parameter] public IReadOnlyList<LookupDto> Variants { get; set; } = [];
+    [Parameter] public EventCallback OnRun { get; set; }
+
+    public sealed class FormModel
+    {
+        public decimal Quantity { get; set; } = 1;
+        public DateTime? At { get; set; }
+        public Guid? VariantId { get; set; }
+        public AlternateMode Alternates { get; set; } = AlternateMode.PrimaryOnly;
+        public bool UseSelectedRevision { get; set; } = true;
+    }
+}
