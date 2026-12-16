@@ -1,0 +1,26 @@
+using MES.Application.Abstractions;
+using MES.Application.Audit;
+using MES.Application.Configuration;
+using MES.Application.MasterData;
+using MES.Application.Organization;
+using MES.Application.SystemInfo;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MES.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddMesApplication(this IServiceCollection services)
+    {
+        services.AddScoped<IAccessGuard, AccessGuard>();
+        services.AddScoped<IOrganizationService, OrganizationService>();
+        services.AddScoped<IConfigurationService, ConfigurationService>();
+        services.AddScoped<IUomService, UomService>();
+        services.AddScoped<IReferenceDataService, ReferenceDataService>();
+        services.AddScoped<IMaterialService, MaterialService>();
+        services.AddScoped<IProductService, ProductService>();
+        services.AddScoped<IAuditQueryService, AuditQueryService>();
+        services.AddScoped<ISystemService, SystemService>();
+        return services;
+    }
+}

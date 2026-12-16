@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup><ProjectReference Include="..\MES.Shared\MES.Shared.csproj" /></ItemGroup>
+</Project>

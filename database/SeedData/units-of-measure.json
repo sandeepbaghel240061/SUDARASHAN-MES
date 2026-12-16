@@ -1,0 +1,34 @@
+{
+  "units": [
+    { "code": "EA",  "name": "Each",         "category": "Count",       "decimals": 0 },
+    { "code": "PC",  "name": "Piece",        "category": "Count",       "decimals": 0 },
+    { "code": "BOX", "name": "Box",          "category": "Count",       "decimals": 0 },
+    { "code": "MG",  "name": "Milligram",    "category": "Mass",        "decimals": 3 },
+    { "code": "G",   "name": "Gram",         "category": "Mass",        "decimals": 3 },
+    { "code": "KG",  "name": "Kilogram",     "category": "Mass",        "decimals": 4 },
+    { "code": "T",   "name": "Metric ton",   "category": "Mass",        "decimals": 4 },
+    { "code": "MM",  "name": "Millimetre",   "category": "Length",      "decimals": 2 },
+    { "code": "CM",  "name": "Centimetre",   "category": "Length",      "decimals": 2 },
+    { "code": "M",   "name": "Metre",        "category": "Length",      "decimals": 4 },
+    { "code": "M2",  "name": "Square metre", "category": "Area",        "decimals": 4 },
+    { "code": "ML",  "name": "Millilitre",   "category": "Volume",      "decimals": 2 },
+    { "code": "L",   "name": "Litre",        "category": "Volume",      "decimals": 4 },
+    { "code": "M3",  "name": "Cubic metre",  "category": "Volume",      "decimals": 4 },
+    { "code": "S",   "name": "Second",       "category": "Time",        "decimals": 2 },
+    { "code": "MIN", "name": "Minute",       "category": "Time",        "decimals": 2 },
+    { "code": "H",   "name": "Hour",         "category": "Time",        "decimals": 4 },
+    { "code": "KWH", "name": "Kilowatt hour","category": "Energy",      "decimals": 3 }
+  ],
+  "conversions": [
+    { "from": "MG",  "to": "G",   "factor": 0.001 },
+    { "from": "G",   "to": "KG",  "factor": 0.001 },
+    { "from": "KG",  "to": "T",   "factor": 0.001 },
+    { "from": "MM",  "to": "CM",  "factor": 0.1 },
+    { "from": "CM",  "to": "M",   "factor": 0.01 },
+    { "from": "ML",  "to": "L",   "factor": 0.001 },
+    { "from": "L",   "to": "M3",  "factor": 0.001 },
+    { "from": "S",   "to": "MIN", "factor": 0.0166666667 },
+    { "from": "MIN", "to": "H",   "factor": 0.0166666667 },
+    { "from": "EA",  "to": "PC",  "factor": 1 }
+  ]
+}
