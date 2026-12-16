@@ -2516,3 +2516,457 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'production') THEN
+            CREATE SCHEMA production;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE TABLE production."ProductionOrders" (
+        "Id" uuid NOT NULL,
+        "Number" character varying(50) NOT NULL,
+        "Type" character varying(50) NOT NULL,
+        "Mode" character varying(50) NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "ProductId" uuid NOT NULL,
+        "ProductVariantId" uuid,
+        "PlantId" uuid NOT NULL,
+        "ProductionLineId" uuid,
+        "BomId" uuid,
+        "BomRevisionId" uuid,
+        "RoutingId" uuid NOT NULL,
+        "RoutingRevisionId" uuid NOT NULL,
+        "Quantity" numeric(18,6) NOT NULL,
+        "UomId" uuid NOT NULL,
+        "Priority" integer NOT NULL,
+        "PlannedStart" timestamp with time zone,
+        "DueDate" timestamp with time zone,
+        "ScheduledStart" timestamp with time zone,
+        "ScheduledEnd" timestamp with time zone,
+        "ActualStart" timestamp with time zone,
+        "ActualEnd" timestamp with time zone,
+        "BatchNumber" character varying(50),
+        "CustomerId" uuid,
+        "ExternalReference" character varying(100),
+        "OverDeliveryTolerancePercent" numeric(7,3) NOT NULL,
+        "Notes" character varying(2000),
+        "ParentOrderId" uuid,
+        "MergedIntoOrderId" uuid,
+        "ReworkOfOrderId" uuid,
+        "GoodQuantity" numeric(18,6) NOT NULL,
+        "ScrapQuantity" numeric(18,6) NOT NULL,
+        "ReworkQuantity" numeric(18,6) NOT NULL,
+        "ReworkOrderedQuantity" numeric(18,6) NOT NULL,
+        "StatusReason" character varying(500),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_ProductionOrders" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ProductionOrders_BomRevisions_BomRevisionId" FOREIGN KEY ("BomRevisionId") REFERENCES bom."BomRevisions" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_ProductionOrders_Boms_BomId" FOREIGN KEY ("BomId") REFERENCES bom."Boms" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_ProductionOrders_Customers_CustomerId" FOREIGN KEY ("CustomerId") REFERENCES masterdata."Customers" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_ProductionOrders_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_ProductionOrders_ProductVariants_ProductVariantId" FOREIGN KEY ("ProductVariantId") REFERENCES masterdata."ProductVariants" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_ProductionOrders_ProductionLines_ProductionLineId" FOREIGN KEY ("ProductionLineId") REFERENCES organization."ProductionLines" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_ProductionOrders_ProductionOrders_MergedIntoOrderId" FOREIGN KEY ("MergedIntoOrderId") REFERENCES production."ProductionOrders" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_ProductionOrders_ProductionOrders_ParentOrderId" FOREIGN KEY ("ParentOrderId") REFERENCES production."ProductionOrders" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_ProductionOrders_ProductionOrders_ReworkOfOrderId" FOREIGN KEY ("ReworkOfOrderId") REFERENCES production."ProductionOrders" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_ProductionOrders_Products_ProductId" FOREIGN KEY ("ProductId") REFERENCES masterdata."Products" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_ProductionOrders_RoutingRevisions_RoutingRevisionId" FOREIGN KEY ("RoutingRevisionId") REFERENCES routing."RoutingRevisions" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_ProductionOrders_Routings_RoutingId" FOREIGN KEY ("RoutingId") REFERENCES routing."Routings" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_ProductionOrders_UnitsOfMeasure_UomId" FOREIGN KEY ("UomId") REFERENCES masterdata."UnitsOfMeasure" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE TABLE production."OrderComponents" (
+        "Id" uuid NOT NULL,
+        "ProductionOrderId" uuid NOT NULL,
+        "BomItemId" uuid,
+        "ItemNumber" integer NOT NULL,
+        "MaterialId" uuid NOT NULL,
+        "UomId" uuid NOT NULL,
+        "Category" character varying(50) NOT NULL,
+        "RequiredQuantity" numeric(18,6) NOT NULL,
+        "QuantityPerUnit" numeric(24,10) NOT NULL,
+        "IsFixedQuantity" boolean NOT NULL,
+        "ConsumedQuantity" numeric(18,6) NOT NULL,
+        "OperationNumber" integer NOT NULL,
+        "IsBackflushed" boolean NOT NULL,
+        "IsCritical" boolean NOT NULL,
+        "LastConsumedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_OrderComponents" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_OrderComponents_Materials_MaterialId" FOREIGN KEY ("MaterialId") REFERENCES masterdata."Materials" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_OrderComponents_ProductionOrders_ProductionOrderId" FOREIGN KEY ("ProductionOrderId") REFERENCES production."ProductionOrders" ("Id") ON DELETE CASCADE,
+        CONSTRAINT "FK_OrderComponents_UnitsOfMeasure_UomId" FOREIGN KEY ("UomId") REFERENCES masterdata."UnitsOfMeasure" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE TABLE production."OrderEvents" (
+        "Id" uuid NOT NULL,
+        "ProductionOrderId" uuid NOT NULL,
+        "Kind" character varying(50) NOT NULL,
+        "OccurredAtUtc" timestamp with time zone NOT NULL,
+        "Actor" character varying(256) NOT NULL,
+        "Message" character varying(1000) NOT NULL,
+        "OperationNumber" integer,
+        CONSTRAINT "PK_OrderEvents" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_OrderEvents_ProductionOrders_ProductionOrderId" FOREIGN KEY ("ProductionOrderId") REFERENCES production."ProductionOrders" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE TABLE production."OrderOperations" (
+        "Id" uuid NOT NULL,
+        "ProductionOrderId" uuid NOT NULL,
+        "RoutingOperationId" uuid,
+        "OperationNumber" integer NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(2000),
+        "Type" character varying(50) NOT NULL,
+        "WorkCenterId" uuid,
+        "MachineId" uuid,
+        "ResourceId" uuid,
+        "SetupTimeSeconds" numeric(18,6) NOT NULL,
+        "CycleTimeSeconds" numeric(18,6) NOT NULL,
+        "TeardownTimeSeconds" numeric(18,6) NOT NULL,
+        "BaseQuantity" numeric(18,6) NOT NULL,
+        "LaborCount" numeric(9,3) NOT NULL,
+        "SkillCode" character varying(50),
+        "IsReportingPoint" boolean NOT NULL,
+        "WorkInstructions" character varying(4000),
+        "PredecessorNumbers" character varying(500) NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "GoodQuantity" numeric(18,6) NOT NULL,
+        "ScrapQuantity" numeric(18,6) NOT NULL,
+        "ReworkQuantity" numeric(18,6) NOT NULL,
+        "ScheduledStart" timestamp with time zone,
+        "ScheduledEnd" timestamp with time zone,
+        "ActualStart" timestamp with time zone,
+        "ActualEnd" timestamp with time zone,
+        "AssignedMachineId" uuid,
+        "AssignedOperatorId" uuid,
+        "DispatchSequence" integer,
+        "DispatchedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_OrderOperations" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_OrderOperations_Machines_AssignedMachineId" FOREIGN KEY ("AssignedMachineId") REFERENCES organization."Machines" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_OrderOperations_Machines_MachineId" FOREIGN KEY ("MachineId") REFERENCES organization."Machines" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_OrderOperations_Operators_AssignedOperatorId" FOREIGN KEY ("AssignedOperatorId") REFERENCES masterdata."Operators" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_OrderOperations_ProductionOrders_ProductionOrderId" FOREIGN KEY ("ProductionOrderId") REFERENCES production."ProductionOrders" ("Id") ON DELETE CASCADE,
+        CONSTRAINT "FK_OrderOperations_Resources_ResourceId" FOREIGN KEY ("ResourceId") REFERENCES masterdata."Resources" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_OrderOperations_WorkCenters_WorkCenterId" FOREIGN KEY ("WorkCenterId") REFERENCES organization."WorkCenters" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE TABLE production."Confirmations" (
+        "Id" uuid NOT NULL,
+        "ProductionOrderId" uuid NOT NULL,
+        "OperationId" uuid NOT NULL,
+        "OperationNumber" integer NOT NULL,
+        "WorkCenterId" uuid,
+        "GoodQuantity" numeric(18,6) NOT NULL,
+        "ScrapQuantity" numeric(18,6) NOT NULL,
+        "ReworkQuantity" numeric(18,6) NOT NULL,
+        "ScrapReason" character varying(200),
+        "OperatorId" uuid,
+        "MachineId" uuid,
+        "LaborMinutes" numeric(12,3),
+        "IsFinal" boolean NOT NULL,
+        "Comment" character varying(1000),
+        "ConfirmedBy" character varying(256) NOT NULL,
+        "ConfirmedAtUtc" timestamp with time zone NOT NULL,
+        "ReversalOfId" uuid,
+        "IsReversed" boolean NOT NULL,
+        CONSTRAINT "PK_Confirmations" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Confirmations_Confirmations_ReversalOfId" FOREIGN KEY ("ReversalOfId") REFERENCES production."Confirmations" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Confirmations_Machines_MachineId" FOREIGN KEY ("MachineId") REFERENCES organization."Machines" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Confirmations_Operators_OperatorId" FOREIGN KEY ("OperatorId") REFERENCES masterdata."Operators" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Confirmations_OrderOperations_OperationId" FOREIGN KEY ("OperationId") REFERENCES production."OrderOperations" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Confirmations_ProductionOrders_ProductionOrderId" FOREIGN KEY ("ProductionOrderId") REFERENCES production."ProductionOrders" ("Id") ON DELETE CASCADE,
+        CONSTRAINT "FK_Confirmations_WorkCenters_WorkCenterId" FOREIGN KEY ("WorkCenterId") REFERENCES organization."WorkCenters" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_Confirmations_ConfirmedAtUtc_WorkCenterId" ON production."Confirmations" ("ConfirmedAtUtc", "WorkCenterId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_Confirmations_MachineId" ON production."Confirmations" ("MachineId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_Confirmations_OperationId" ON production."Confirmations" ("OperationId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_Confirmations_OperatorId" ON production."Confirmations" ("OperatorId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_Confirmations_ProductionOrderId" ON production."Confirmations" ("ProductionOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_Confirmations_ReversalOfId" ON production."Confirmations" ("ReversalOfId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_Confirmations_WorkCenterId" ON production."Confirmations" ("WorkCenterId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_OrderComponents_MaterialId" ON production."OrderComponents" ("MaterialId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_OrderComponents_ProductionOrderId" ON production."OrderComponents" ("ProductionOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_OrderComponents_UomId" ON production."OrderComponents" ("UomId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_OrderEvents_OccurredAtUtc" ON production."OrderEvents" ("OccurredAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_OrderEvents_ProductionOrderId_OccurredAtUtc" ON production."OrderEvents" ("ProductionOrderId", "OccurredAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_OrderOperations_AssignedMachineId" ON production."OrderOperations" ("AssignedMachineId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_OrderOperations_AssignedOperatorId" ON production."OrderOperations" ("AssignedOperatorId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_OrderOperations_MachineId" ON production."OrderOperations" ("MachineId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE UNIQUE INDEX "IX_OrderOperations_ProductionOrderId_OperationNumber" ON production."OrderOperations" ("ProductionOrderId", "OperationNumber");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_OrderOperations_ResourceId" ON production."OrderOperations" ("ResourceId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_OrderOperations_WorkCenterId_Status" ON production."OrderOperations" ("WorkCenterId", "Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_ProductionOrders_BomId" ON production."ProductionOrders" ("BomId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_ProductionOrders_BomRevisionId" ON production."ProductionOrders" ("BomRevisionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_ProductionOrders_CustomerId" ON production."ProductionOrders" ("CustomerId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_ProductionOrders_MergedIntoOrderId" ON production."ProductionOrders" ("MergedIntoOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_ProductionOrders_ParentOrderId" ON production."ProductionOrders" ("ParentOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_ProductionOrders_PlantId" ON production."ProductionOrders" ("PlantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_ProductionOrders_ProductId" ON production."ProductionOrders" ("ProductId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_ProductionOrders_ProductionLineId" ON production."ProductionOrders" ("ProductionLineId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_ProductionOrders_ProductVariantId" ON production."ProductionOrders" ("ProductVariantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_ProductionOrders_ReworkOfOrderId" ON production."ProductionOrders" ("ReworkOfOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_ProductionOrders_RoutingId" ON production."ProductionOrders" ("RoutingId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_ProductionOrders_RoutingRevisionId" ON production."ProductionOrders" ("RoutingRevisionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_ProductionOrders_TenantId_DueDate" ON production."ProductionOrders" ("TenantId", "DueDate");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE UNIQUE INDEX "IX_ProductionOrders_TenantId_Number" ON production."ProductionOrders" ("TenantId", "Number") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_ProductionOrders_TenantId_ProductId" ON production."ProductionOrders" ("TenantId", "ProductId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_ProductionOrders_TenantId_Status_PlantId" ON production."ProductionOrders" ("TenantId", "Status", "PlantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    CREATE INDEX "IX_ProductionOrders_UomId" ON production."ProductionOrders" ("UomId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216174728_ProductionExecution') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261216174728_ProductionExecution', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

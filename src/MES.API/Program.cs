@@ -5,6 +5,7 @@ using MES.API.Endpoints;
 using MES.API.Infrastructure;
 using MES.Application.Security;
 using MES.Engineering;
+using MES.Production;
 using MES.Infrastructure;
 using MES.Infrastructure.Persistence;
 using MES.Infrastructure.Security;
@@ -22,6 +23,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMesInfrastructure(builder.Configuration);
 builder.Services.AddMesEngineering();
+builder.Services.AddMesProduction();
 builder.Services.AddScoped<IPrincipalAccessor, HttpPrincipalAccessor>();
 builder.Services.AddScoped<ICorrelationIdAccessor, HttpCorrelationIdAccessor>();
 builder.Services.AddScoped<TokenService>();
@@ -131,6 +133,7 @@ api.MapConfigurationEndpoints();
 api.MapMasterDataEndpoints();
 api.MapSecurityEndpoints();
 api.MapEngineeringEndpoints();
+api.MapProductionEndpoints();
 
 if (!app.Configuration.GetValue("Database:SkipInitialization", false))
     await app.Services.GetRequiredService<DatabaseInitializer>().InitializeAsync();
