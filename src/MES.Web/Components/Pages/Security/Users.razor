@@ -1,0 +1,118 @@
+@page "/security/users"
+@using MES.Application.Security
+@inject Backend Backend
+
+<PageTitle>Users · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Users" Subtitle="Create accounts, assign roles, reset passwords and control access. Deactivating a user ends all of their sessions immediately.">
+    <Actions>
+        @if (CanManage) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="New">New user</MudButton> }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <MudTextField T="string" Value="_search" ValueChanged="Search" Placeholder="Search user, email or name" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="300" Immediate="true" Style="max-width:320px" />
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>User</th><th>Name</th><th>Email</th><th>Roles</th><th>MFA</th><th>Last sign-in</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var u in _page?.Items ?? [])
+            {
+                <tr>
+                    <td><b>@u.UserName</b></td><td>@u.DisplayName</td><td>@u.Email</td><td>@string.Join(", ", u.Roles)</td>
+                    <td>@(u.MfaEnabled ? "On" : "")</td><td>@Formatting.Local(u.LastLoginAtUtc)</td>
+                    <td><ActiveChip Active="u.IsActive" /> @if (u.IsLockedOut) { <MudChip T="string" Size="Size.Small" Color="Color.Error">Locked</MudChip> } @if (u.MustChangePassword) { <MudChip T="string" Size="Size.Small" Color="Color.Warning">Must change password</MudChip> }</td>
+                    <td style="white-space:nowrap">
+                        @if (CanManage)
+                        {
+                            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => Edit(u)" />
+                            <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true">
+                                <MudMenuItem OnClick="() => StartRoles(u)">Roles…</MudMenuItem>
+                                <MudMenuItem OnClick="() => StartReset(u)">Reset password…</MudMenuItem>
+                                <MudMenuItem OnClick="() => SetActive(u, !u.IsActive)">@(u.IsActive ? "Deactivate" : "Activate")</MudMenuItem>
+                                @if (u.IsLockedOut) { <MudMenuItem OnClick="() => Unlock(u)">Unlock</MudMenuItem> }
+                                @if (u.MfaEnabled) { <MudMenuItem OnClick="() => ResetMfa(u)">Reset MFA</MudMenuItem> }
+                            </MudMenu>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="25" PageChanged="GoTo" />
+</MudPaper>
+
+<FormDialog @bind-Visible="_userDialog" Title="@(_userId is null ? "New user" : "Edit user")" OnSave="SaveUser">
+    <MudGrid Spacing="2">
+        <MudItem xs="6"><MudTextField @bind-Value="_userName" Label="User name" Disabled="_userId is not null" /></MudItem>
+        <MudItem xs="6"><MudTextField @bind-Value="_displayName" Label="Display name" /></MudItem>
+        <MudItem xs="6"><MudTextField @bind-Value="_email" Label="Email" /></MudItem>
+        <MudItem xs="6"><MudTextField @bind-Value="_phone" Label="Phone" /></MudItem>
+        @if (_userId is null)
+        {
+            <MudItem xs="6"><MudTextField @bind-Value="_password" Label="Initial password" InputType="InputType.Password" HelperText="User must change it at first sign-in" /></MudItem>
+            <MudItem xs="12"><RolePicker Roles="_roles" @bind-Selected="_selectedRoles" /></MudItem>
+        }
+    </MudGrid>
+</FormDialog>
+
+<FormDialog @bind-Visible="_rolesDialog" Title="@($"Roles of {_target?.UserName}")" OnSave="SaveRoles">
+    <RolePicker Roles="_roles" @bind-Selected="_selectedRoles" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_resetDialog" Title="@($"Reset password of {_target?.UserName}")" SaveText="Reset" OnSave="SaveReset">
+    <MudText Class="mb-2">All of the user's sessions are ended. They must choose a new password at next sign-in.</MudText>
+    <MudTextField @bind-Value="_password" Label="Temporary password" InputType="InputType.Password" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Users.Manage);
+
+    private PagedResult<UserDto>? _page;
+    private IReadOnlyList<RoleDto> _roles = [];
+    private string? _search;
+    private int _pageNo = 1;
+    private bool _userDialog, _rolesDialog, _resetDialog;
+    private Guid? _userId;
+    private UserDto? _target;
+    private string? _userName, _displayName, _email, _phone, _password;
+    private IReadOnlyCollection<string> _selectedRoles = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        if (Permissions.Has(MES.Shared.Security.Permissions.Roles.Read))
+            (_, _roles) = await Backend.TryAsync<IRoleService, IReadOnlyList<RoleDto>>(s => s.ListAsync());
+        _roles ??= [];
+    }
+
+    private async Task Load() => (_, _page) = await Backend.TryAsync<IUserAdministrationService, PagedResult<UserDto>>(s => s.ListAsync(new PageRequest(_pageNo, 25, _search)));
+    private async Task Search(string? v) { _search = v; _pageNo = 1; await Load(); }
+    private async Task GoTo(int p) { _pageNo = p; await Load(); }
+
+    private void New() { _userId = null; _userName = _displayName = _email = _phone = _password = null; _selectedRoles = [SystemRoles.Operator]; _userDialog = true; }
+    private void Edit(UserDto u) { _userId = u.Id; _userName = u.UserName; _displayName = u.DisplayName; _email = u.Email; _phone = u.PhoneNumber; _userDialog = true; }
+
+    private async Task SaveUser(FormDialogResult r)
+    {
+        var ok = _userId is { } id
+            ? await Backend.TryAsync<IUserAdministrationService>(s => s.UpdateAsync(id, new UpdateUserRequest(_email ?? "", _displayName ?? "", _phone)), "User saved.")
+            : await Backend.TryAsync<IUserAdministrationService>(s => s.CreateAsync(new CreateUserRequest(_userName ?? "", _email ?? "", _displayName ?? "", _phone, _password ?? "", _selectedRoles.ToList())), "User created.");
+        if (ok) { r.Saved = true; _password = null; await Load(); }
+    }
+
+    private void StartRoles(UserDto u) { _target = u; _selectedRoles = u.Roles.ToList(); _rolesDialog = true; }
+    private async Task SaveRoles(FormDialogResult r)
+    {
+        if (await Backend.TryAsync<IUserAdministrationService>(s => s.SetRolesAsync(_target!.Id, new SetRolesRequest(_selectedRoles.ToList())), "Roles updated.")) { r.Saved = true; await Load(); }
+    }
+
+    private void StartReset(UserDto u) { _target = u; _password = null; _resetDialog = true; }
+    private async Task SaveReset(FormDialogResult r)
+    {
+        if (await Backend.TryAsync<IUserAdministrationService>(s => s.ResetPasswordAsync(_target!.Id, new ResetPasswordRequest(_password ?? "", true)), "Password reset.")) { r.Saved = true; _password = null; await Load(); }
+    }
+
+    private async Task SetActive(UserDto u, bool active) { if (await Backend.TryAsync<IUserAdministrationService>(s => s.SetActiveAsync(u.Id, active), active ? "User activated." : "User deactivated and signed out.")) await Load(); }
+    private async Task Unlock(UserDto u) { if (await Backend.TryAsync<IUserAdministrationService>(s => s.UnlockAsync(u.Id), "User unlocked.")) await Load(); }
+    private async Task ResetMfa(UserDto u) { if (await Backend.TryAsync<IUserAdministrationService>(s => s.ResetMfaAsync(u.Id), "MFA reset.")) await Load(); }
+}

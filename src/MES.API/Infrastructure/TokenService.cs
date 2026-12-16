@@ -27,7 +27,7 @@ public sealed class JwtOptions
 
 public sealed record TokenResponse(string AccessToken, DateTimeOffset AccessTokenExpiresAtUtc, string RefreshToken, DateTimeOffset RefreshTokenExpiresAtUtc, bool MustChangePassword);
 
-internal sealed class TokenService(IOptions<JwtOptions> options, IAuthenticationService auth)
+internal sealed class TokenService(IOptions<JwtOptions> options, IMesAuthenticationService auth)
 {
     public async Task<TokenResponse> IssueAsync(AuthenticationOutcome outcome, CancellationToken ct)
     {

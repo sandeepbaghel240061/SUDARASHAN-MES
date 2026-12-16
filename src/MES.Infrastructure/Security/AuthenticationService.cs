@@ -20,7 +20,7 @@ internal sealed class AuthenticationService(
     ICurrentUser currentUser,
     IAuditTrail audit,
     IMemoryCache cache,
-    IClock clock) : IAuthenticationService
+    IClock clock) : IMesAuthenticationService
 {
     private static readonly TimeSpan SessionCacheTtl = TimeSpan.FromSeconds(30);
 

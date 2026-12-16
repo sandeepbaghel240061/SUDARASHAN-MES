@@ -1,0 +1,81 @@
+@page "/security/roles"
+@using MES.Application.Security
+@inject Backend Backend
+
+<PageTitle>Roles and permissions · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Roles and permissions" Subtitle="Role-based access control. Changes apply to signed-in users within a minute.">
+    <Actions>
+        @if (CanManage) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => { _name = _description = null; _dialog = true; }">New role</MudButton> }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3" Style="overflow-x:auto">
+    <MudSimpleTable Dense="true" Elevation="0" Bordered="true">
+        <thead>
+            <tr>
+                <th>Permission</th>
+                @foreach (var r in _roles)
+                {
+                    <th style="text-align:center; min-width:110px">
+                        @r.Name<br /><MudText Typo="Typo.caption">@r.UserCount user(s)</MudText>
+                        @if (CanManage && !r.IsSystemRole && r.UserCount == 0)
+                        {
+                            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="() => Delete(r)" />
+                        }
+                    </th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var group in MES.Shared.Security.Permissions.All.GroupBy(p => p.Group))
+            {
+                <tr><td colspan="@(_roles.Count + 1)" style="background:#eef1f6"><b>@group.Key</b></td></tr>
+                @foreach (var p in group)
+                {
+                    <tr>
+                        <td>@p.Description<br /><span class="mes-mono">@p.Name</span></td>
+                        @foreach (var r in _roles)
+                        {
+                            var role = r;
+                            var perm = p.Name;
+                            <td style="text-align:center">
+                                <MudCheckBox T="bool" Value="role.Permissions.Contains(perm)" Disabled="@(!CanManage || role.Name == SystemRoles.Administrator)"
+                                             ValueChanged="v => Toggle(role, perm, v)" Dense="true" />
+                            </td>
+                        }
+                    </tr>
+                }
+            }
+        </tbody>
+    </MudSimpleTable>
+</MudPaper>
+
+<FormDialog @bind-Visible="_dialog" Title="New role" OnSave="Create">
+    <MudTextField @bind-Value="_name" Label="Name" />
+    <MudTextField @bind-Value="_description" Label="Description" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Roles.Manage);
+    private IReadOnlyList<RoleDto> _roles = [];
+    private bool _dialog;
+    private string? _name, _description;
+
+    protected override Task OnInitializedAsync() => Load();
+    private async Task Load() { var (_, roles) = await Backend.TryAsync<IRoleService, IReadOnlyList<RoleDto>>(s => s.ListAsync()); _roles = roles ?? []; }
+
+    private async Task Toggle(RoleDto role, string permission, bool on)
+    {
+        var set = role.Permissions.ToHashSet();
+        if (on) set.Add(permission); else set.Remove(permission);
+        if (await Backend.TryAsync<IRoleService>(s => s.SetPermissionsAsync(role.Id, new SetPermissionsRequest(set.ToList())))) await Load();
+    }
+
+    private async Task Create(FormDialogResult r)
+    {
+        if (await Backend.TryAsync<IRoleService>(s => s.CreateAsync(new RoleRequest(_name ?? "", _description)), "Role created.")) { r.Saved = true; await Load(); }
+    }
+
+    private async Task Delete(RoleDto r) { if (await Backend.TryAsync<IRoleService>(s => s.DeleteAsync(r.Id), $"Role {r.Name} deleted.")) await Load(); }
+}

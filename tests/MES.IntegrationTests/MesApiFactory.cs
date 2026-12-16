@@ -1,0 +1,102 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Npgsql;
+using Testcontainers.PostgreSql;
+
+namespace MES.IntegrationTests;
+
+/// <summary>
+/// Hosts the API in memory against a throw-away PostgreSQL database.
+/// Set MES_TEST_CONNECTIONSTRING to use an existing server (a new database is created and dropped);
+/// otherwise a PostgreSQL container is started with Testcontainers (requires Docker).
+/// </summary>
+public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    public const string AdminPassword = "Test#Admin-12345";
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+
+    private PostgreSqlContainer? _container;
+    private string _connectionString = "";
+    private string? _serverConnection;
+    private string? _databaseName;
+
+    public async ValueTask InitializeAsync()
+    {
+        var external = Environment.GetEnvironmentVariable("MES_TEST_CONNECTIONSTRING");
+        if (!string.IsNullOrWhiteSpace(external))
+        {
+            _serverConnection = external;
+            _databaseName = "mes_it_" + Guid.NewGuid().ToString("N")[..12];
+            _connectionString = new NpgsqlConnectionStringBuilder(external) { Database = _databaseName }.ConnectionString;
+        }
+        else
+        {
+            _container = new PostgreSqlBuilder("postgres:16-alpine").Build();
+            await _container.StartAsync();
+            _connectionString = _container.GetConnectionString();
+        }
+        // Force host start-up (runs migrations and seeding).
+        _ = Server;
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        builder.UseSetting("ConnectionStrings:Mes", _connectionString);
+        builder.UseSetting("Database:Provider", "PostgreSql");
+        builder.UseSetting("Jwt:SigningKey", "integration-test-signing-key-0123456789-abcdef");
+        builder.UseSetting("Seed:AdminPassword", AdminPassword);
+        builder.UseSetting("Seed:DemoData", "true");
+        builder.UseSetting("Security:LoginRateLimitPerMinute", "1000");
+        builder.UseSetting("Security:Lockout:MaxFailedAttempts", "3");
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        if (_container is not null) await _container.DisposeAsync();
+        if (_serverConnection is not null && _databaseName is not null)
+        {
+            NpgsqlConnection.ClearAllPools();
+            await using var conn = new NpgsqlConnection(_serverConnection);
+            await conn.OpenAsync();
+            await using var cmd = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{_databaseName}\" WITH (FORCE)", conn);
+            await cmd.ExecuteNonQueryAsync();
+        }
+    }
+
+    public async Task<HttpClient> LoginAsync(string userName = "admin", string? password = null)
+    {
+        var token = await GetTokenAsync(userName, password ?? AdminPassword);
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+
+    public async Task<string> GetTokenAsync(string userName, string password)
+    {
+        var response = await CreateClient().PostAsJsonAsync("/api/v1/auth/login", new { userName, password }, Json);
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(Json);
+        return body.GetProperty("accessToken").GetString()!;
+    }
+}
+
+[CollectionDefinition(nameof(ApiCollection))]
+public sealed class ApiCollection : ICollectionFixture<MesApiFactory>;
+
+public static class HttpExtensions
+{
+    public static async Task<JsonElement> JsonAsync(this HttpResponseMessage response)
+        => await response.Content.ReadFromJsonAsync<JsonElement>(MesApiFactory.Json);
+
+    public static Task<HttpResponseMessage> PostJsonAsync<T>(this HttpClient client, string url, T body)
+        => client.PostAsJsonAsync(url, body, MesApiFactory.Json);
+
+    public static Task<HttpResponseMessage> PutJsonAsync<T>(this HttpClient client, string url, T body)
+        => client.PutAsJsonAsync(url, body, MesApiFactory.Json);
+}

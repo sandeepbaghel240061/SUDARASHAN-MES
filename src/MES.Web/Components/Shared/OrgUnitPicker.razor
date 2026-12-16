@@ -1,0 +1,38 @@
+@using MES.Application.Organization
+@using MES.Domain.Configuration
+@using MES.Domain.Organization
+@inject Backend Backend
+
+<MudSelect T="Guid?" Value="Value" ValueChanged="ValueChanged" Label="@($"{Scope}")" Clearable="true">
+    @foreach (var u in _units)
+    {
+        <MudSelectItem T="Guid?" Value="u.Id">@u.Code · @u.Name</MudSelectItem>
+    }
+</MudSelect>
+
+@code {
+    [Parameter] public ConfigurationScope Scope { get; set; }
+    [Parameter] public Guid? Value { get; set; }
+    [Parameter] public EventCallback<Guid?> ValueChanged { get; set; }
+
+    private IReadOnlyList<OrganizationUnitDto> _units = [];
+    private ConfigurationScope? _loaded;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded == Scope) return;
+        _loaded = Scope;
+        OrganizationLevel? level = Scope switch
+        {
+            ConfigurationScope.Plant => OrganizationLevel.Plant,
+            ConfigurationScope.Factory => OrganizationLevel.Factory,
+            ConfigurationScope.ProductionLine => OrganizationLevel.ProductionLine,
+            ConfigurationScope.WorkCenter => OrganizationLevel.WorkCenter,
+            ConfigurationScope.Machine => OrganizationLevel.Machine,
+            _ => null,
+        };
+        if (level is null) { _units = []; return; }
+        var (_, page) = await Backend.TryAsync<IOrganizationService, PagedResult<OrganizationUnitDto>>(s => s.ListAsync(level.Value, null, new PageRequest(1, 500, null, false)));
+        _units = page?.Items ?? [];
+    }
+}

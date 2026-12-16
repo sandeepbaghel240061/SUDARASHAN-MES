@@ -32,7 +32,7 @@ public sealed record AuthenticationOutcome(LoginResult Result, Guid? UserId, Gui
 }
 
 /// <summary>Credential verification, session lifecycle and self-service security.</summary>
-public interface IAuthenticationService
+public interface IMesAuthenticationService
 {
     Task<AuthenticationOutcome> AuthenticateAsync(LoginRequest request, ClientInfo client, TimeSpan sessionLifetime, CancellationToken ct = default);
     /// <summary>Validates a session id (cached briefly). Returns false when revoked, expired or the user is inactive.</summary>

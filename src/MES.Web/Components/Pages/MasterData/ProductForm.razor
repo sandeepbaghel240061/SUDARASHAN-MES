@@ -1,0 +1,54 @@
+@using MES.Application.MasterData
+@using MES.Domain.Organization
+@inject Backend Backend
+
+<MudGrid Spacing="2">
+    <MudItem xs="12" sm="4"><MudTextField @bind-Value="Model.Code" Label="Product code" Disabled="!IsNew" /></MudItem>
+    <MudItem xs="12" sm="8"><MudTextField @bind-Value="Model.Name" Label="Name" /></MudItem>
+    <MudItem xs="12"><MudTextField @bind-Value="Model.Description" Label="Description" Lines="2" /></MudItem>
+    <MudItem xs="12" sm="6"><MudSelect T="Guid?" @bind-Value="Model.FamilyId" Label="Product family" Clearable="true">
+        @foreach (var f in _families) { <MudSelectItem T="Guid?" Value="f.Id">@f.Code · @f.Name</MudSelectItem> }</MudSelect></MudItem>
+    <MudItem xs="12" sm="6"><MudSelect T="IndustryType" @bind-Value="Model.Industry" Label="Industry">
+        @foreach (var i in Enum.GetValues<IndustryType>()) { <MudSelectItem T="IndustryType" Value="i">@Formatting.Humanize(i)</MudSelectItem> }</MudSelect></MudItem>
+    <MudItem xs="12" sm="6"><MudSelect T="Guid" @bind-Value="Model.BaseUomId" Label="Base unit">
+        @foreach (var u in _units) { <MudSelectItem T="Guid" Value="u.Id">@u.Code · @u.Name</MudSelectItem> }</MudSelect></MudItem>
+    <MudItem xs="12" sm="6"><MudSelect T="Guid?" @bind-Value="Model.MaterialId" Label="Inventory material (optional)" Clearable="true">
+        @foreach (var m in _materials) { <MudSelectItem T="Guid?" Value="m.Id">@m.Code · @m.Name</MudSelectItem> }</MudSelect></MudItem>
+</MudGrid>
+
+@code {
+    [Parameter] public FormModel Model { get; set; } = new();
+    [Parameter] public bool IsNew { get; set; }
+
+    private IReadOnlyList<ProductFamilyDto> _families = [];
+    private IReadOnlyList<UomDto> _units = [];
+    private IReadOnlyList<MaterialDto> _materials = [];
+
+    public sealed class FormModel
+    {
+        public string? Code { get; set; }
+        public string? Name { get; set; }
+        public string? Description { get; set; }
+        public Guid? FamilyId { get; set; }
+        public Guid BaseUomId { get; set; }
+        public Guid? MaterialId { get; set; }
+        public IndustryType Industry { get; set; }
+        public Guid? Version { get; set; }
+
+        public ProductRequest ToRequest() => new(Code ?? "", Name ?? "", Description, FamilyId, BaseUomId, MaterialId, Industry, Version);
+
+        public static FormModel From(ProductDto p) => new()
+        {
+            Code = p.Code, Name = p.Name, Description = p.Description, FamilyId = p.ProductFamilyId, BaseUomId = p.BaseUomId,
+            MaterialId = p.MaterialId, Industry = p.Industry, Version = p.Version,
+        };
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _families = (await Backend.QueryAsync<IReferenceDataService, PagedResult<ProductFamilyDto>>(s => s.ListFamiliesAsync(new PageRequest(1, 500, null, false)))).Items;
+        _units = (await Backend.QueryAsync<IUomService, PagedResult<UomDto>>(s => s.ListAsync(new PageRequest(1, 500, null, false)))).Items;
+        _materials = (await Backend.QueryAsync<IMaterialService, PagedResult<MaterialDto>>(s => s.ListAsync(new PageRequest(1, 500, null, false), MES.Domain.MasterData.MaterialType.FinishedGood))).Items;
+        if (Model.BaseUomId == Guid.Empty) Model.BaseUomId = _units.FirstOrDefault(u => u.Code == "EA")?.Id ?? _units.FirstOrDefault()?.Id ?? Guid.Empty;
+    }
+}

@@ -1,9 +1,65 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@inject Backend Backend
+@inject IPrincipalAccessor Principal
 
-@Body
+<MudThemeProvider Theme="_theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
 
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
-</div>
+<MudLayout>
+    <MudAppBar Elevation="1" Dense="true" Color="Color.Primary">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="() => _drawer = !_drawer" />
+        <MudText Typo="Typo.h6" Class="ml-2">SUDARASHAN-MES</MudText>
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Class="ml-3" Style="color:#fff;background:rgba(255,255,255,0.18)">Phase 1 foundation</MudChip>
+        <MudSpacer />
+        <AuthorizeView>
+            <Authorized>
+                <MudMenu Icon="@Icons.Material.Filled.AccountCircle" Color="Color.Inherit" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                    <MudMenuItem Disabled="true">@context.User.FindFirst(MesClaimTypes.DisplayName)?.Value</MudMenuItem>
+                    <MudMenuItem Href="/account/profile" Icon="@Icons.Material.Filled.Person">Profile and security</MudMenuItem>
+                    <form method="post" action="/account/logout" class="px-4 py-2">
+                        <AntiforgeryToken />
+                        <MudButton ButtonType="ButtonType.Submit" StartIcon="@Icons.Material.Filled.Logout" Size="Size.Small">Sign out</MudButton>
+                    </form>
+                </MudMenu>
+            </Authorized>
+        </AuthorizeView>
+    </MudAppBar>
+    <MudDrawer @bind-Open="_drawer" ClipMode="DrawerClipMode.Always" Elevation="1" Variant="DrawerVariant.Responsive">
+        <NavMenu Permissions="_permissions" />
+    </MudDrawer>
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-4">
+            <CascadingValue Value="_permissions">
+                @Body
+            </CascadingValue>
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool _drawer = true;
+    private PermissionSet _permissions = PermissionSet.Empty;
+
+    private readonly MudTheme _theme = new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#1e5aa8",
+            Secondary = "#5b6b7f",
+            AppbarBackground = "#1e3a5f",
+            Background = "#f5f7fa",
+        },
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var userId = Principal.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (Guid.TryParse(userId, out var id))
+        {
+            var set = await Backend.QueryAsync<MES.Application.Abstractions.IPermissionService, IReadOnlySet<string>>(p => p.GetPermissionsAsync(id));
+            _permissions = new PermissionSet(set);
+        }
+    }
+}

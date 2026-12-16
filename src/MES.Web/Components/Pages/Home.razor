@@ -1,7 +1,59 @@
-﻿@page "/"
+@page "/"
+@using MES.Application.SystemInfo
+@inject Backend Backend
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Dashboard · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Enterprise overview" Subtitle="Live counts from the MES database for your tenant." />
 
-<h1>Hello, world!</h1>
+@if (_d is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <MudGrid>
+        @foreach (var (label, value, icon, href) in Tiles())
+        {
+            <MudItem xs="6" sm="4" md="3" lg="2">
+                <MudPaper Class="pa-4" Style="height:100%">
+                    <div class="d-flex align-center gap-2">
+                        <MudIcon Icon="@icon" Color="Color.Primary" />
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">@label</MudText>
+                    </div>
+                    <MudLink Href="@href" Underline="Underline.None"><MudText Typo="Typo.h4">@value</MudText></MudLink>
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+    <MudAlert Severity="Severity.Info" Class="mt-6">
+        This release is the Phase 1 foundation: organization, master data, configuration, security and audit.
+        Production execution, machine integration, quality and the other modules are planned for later phases; see
+        <MudLink Href="/system/modules">Modules and roadmap</MudLink>.
+    </MudAlert>
+}
 
-Welcome to your new app.
+@code {
+    private DashboardSummary? _d;
+
+    protected override async Task OnInitializedAsync() => (_, _d) = await Backend.TryAsync<ISystemService, DashboardSummary>(s => s.GetDashboardAsync());
+
+    private IEnumerable<(string, int, string, string)> Tiles()
+    {
+        var d = _d!;
+        yield return ("Companies", d.Companies, Icons.Material.Filled.Business, "/organization");
+        yield return ("Plants", d.Plants, Icons.Material.Filled.Factory, "/organization");
+        yield return ("Production lines", d.ProductionLines, Icons.Material.Filled.LinearScale, "/organization");
+        yield return ("Work centers", d.WorkCenters, Icons.Material.Filled.Hub, "/organization");
+        yield return ("Machines", d.Machines, Icons.Material.Filled.PrecisionManufacturing, "/organization");
+        yield return ("Warehouses", d.Warehouses, Icons.Material.Filled.Warehouse, "/organization");
+        yield return ("Materials", d.Materials, Icons.Material.Filled.Category, "/master-data/materials");
+        yield return ("Active materials", d.ActiveMaterials, Icons.Material.Filled.CheckCircle, "/master-data/materials");
+        yield return ("Products", d.Products, Icons.Material.Filled.Inventory, "/master-data/products");
+        yield return ("Revisions awaiting approval", d.RevisionsInReview, Icons.Material.Filled.RateReview, "/master-data/products");
+        yield return ("Active operators", d.Operators, Icons.Material.Filled.Badge, "/master-data/operators");
+        yield return ("Tools overdue calibration", d.ToolsCalibrationOverdue, Icons.Material.Filled.Build, "/master-data/tools");
+        yield return ("Active sessions", d.ActiveSessions, Icons.Material.Filled.People, "/security/sessions");
+        yield return ("Failed sign-ins (24 h)", d.FailedLoginsLast24h, Icons.Material.Filled.GppBad, "/security/login-history");
+        yield return ("Audit events (24 h)", d.AuditEventsLast24h, Icons.Material.Filled.History, "/audit");
+    }
+}

@@ -1,0 +1,184 @@
+@page "/configuration/shifts"
+@using MES.Application.Configuration
+@using MES.Application.Organization
+@using MES.Domain.Configuration
+@using MES.Domain.Organization
+@inject Backend Backend
+
+<PageTitle>Shifts and calendars · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Shifts and calendars" Subtitle="Shift patterns in plant local time (may cross midnight) and calendar exceptions such as holidays and shutdowns.">
+    <Actions>
+        <MudSelect T="Guid?" Value="_plantId" ValueChanged="SelectPlant" Label="Plant" Style="min-width:260px">
+            @foreach (var p in _plants) { <MudSelectItem T="Guid?" Value="p.Id">@p.Code · @p.Name</MudSelectItem> }
+        </MudSelect>
+    </Actions>
+</PageHeader>
+
+@if (_plantId is null)
+{
+    <MudAlert Severity="Severity.Info">Select a plant.</MudAlert>
+}
+else
+{
+    @if (_current is not null)
+    {
+        <MudAlert Severity="@(_current.Shift is null ? Severity.Normal : Severity.Success)" Class="mb-4">
+            Plant time @_current.PlantLocalTime.ToString("yyyy-MM-dd HH:mm") (@_current.PlantTimeZone):
+            @if (_current.Shift is not null) { <b>shift @_current.Shift.Code (@_current.Shift.Name)</b> <span>, production date @_current.ProductionDate?.ToString("yyyy-MM-dd")</span> }
+            else { <span>no shift running (@_current.Reason)</span> }
+        </MudAlert>
+    }
+    <MudGrid>
+        <MudItem xs="12" lg="7">
+            <MudPaper Class="pa-3">
+                <div class="d-flex align-center mb-2">
+                    <MudText Typo="Typo.h6" Class="flex-grow-1">Shifts</MudText>
+                    @if (CanManage) { <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="NewShift">New shift</MudButton> }
+                </div>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>Code</th><th>Name</th><th>Start</th><th>End</th><th>Break</th><th>Net hours</th><th>Days</th><th>Status</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var s in _shifts)
+                        {
+                            <tr><td><b>@s.Code</b></td><td>@s.Name</td><td>@s.StartTime.ToString("HH:mm")</td><td>@s.EndTime.ToString("HH:mm")</td><td>@s.BreakMinutes min</td><td>@s.NetWorkingHours</td><td>@s.WorkDays</td><td><ActiveChip Active="s.IsActive" /></td>
+                                <td style="white-space:nowrap">@if (CanManage) {
+                                    <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => EditShift(s)" />
+                                    <MudIconButton Size="Size.Small" Icon="@(s.IsActive ? Icons.Material.Filled.Block : Icons.Material.Filled.CheckCircle)" OnClick="() => ToggleShift(s)" /> }</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" lg="5">
+            <MudPaper Class="pa-3">
+                <div class="d-flex align-center mb-2">
+                    <MudText Typo="Typo.h6" Class="flex-grow-1">Calendars</MudText>
+                    @if (CanManage) { <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="() => _calDialog = true">New calendar</MudButton> }
+                </div>
+                @foreach (var c in _calendars)
+                {
+                    <MudText Typo="Typo.subtitle1"><b>@c.Code</b> · @c.Name</MudText>
+                    <MudSimpleTable Dense="true" Elevation="0">
+                        <tbody>
+                            @foreach (var e in c.Exceptions)
+                            {
+                                <tr><td>@e.Date.ToString("yyyy-MM-dd ddd")</td><td>@Formatting.Humanize(e.Type)</td><td>@e.Reason</td>
+                                    <td>@if (CanManage) { <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="() => RemoveException(c, e)" /> }</td></tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                    @if (CanManage)
+                    {
+                        <div class="d-flex gap-2 align-end mb-4">
+                            <MudDatePicker @bind-Date="_exDate" Label="Date" DateFormat="yyyy-MM-dd" />
+                            <MudSelect T="CalendarDayType" @bind-Value="_exType" Label="Type">
+                                @foreach (var t in Enum.GetValues<CalendarDayType>()) { <MudSelectItem T="CalendarDayType" Value="t">@Formatting.Humanize(t)</MudSelectItem> }
+                            </MudSelect>
+                            <MudTextField @bind-Value="_exReason" Label="Reason" />
+                            <MudButton Variant="Variant.Outlined" OnClick="() => AddException(c)">Add</MudButton>
+                        </div>
+                    }
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+<FormDialog @bind-Visible="_shiftDialog" Title="@(_shiftId is null ? "New shift" : "Edit shift")" OnSave="SaveShift">
+    <MudGrid Spacing="2">
+        <MudItem xs="4"><MudTextField @bind-Value="_sCode" Label="Code" Disabled="_shiftId is not null" /></MudItem>
+        <MudItem xs="8"><MudTextField @bind-Value="_sName" Label="Name" /></MudItem>
+        <MudItem xs="4"><MudTimePicker @bind-Time="_sStart" Label="Start" AmPm="false" /></MudItem>
+        <MudItem xs="4"><MudTimePicker @bind-Time="_sEnd" Label="End" AmPm="false" /></MudItem>
+        <MudItem xs="4"><MudNumericField T="int" @bind-Value="_sBreak" Label="Break minutes" Min="0" /></MudItem>
+        <MudItem xs="12">
+            <MudText Typo="Typo.body2">Working days</MudText>
+            <div class="d-flex flex-wrap">
+                @foreach (var d in Days)
+                {
+                    var day = d;
+                    <MudCheckBox T="bool" Value="_sDays.HasFlag(day)" ValueChanged="v => _sDays = v ? _sDays | day : _sDays & ~day" Label="@day.ToString()[..3]" />
+                }
+            </div>
+        </MudItem>
+    </MudGrid>
+</FormDialog>
+
+<FormDialog @bind-Visible="_calDialog" Title="New calendar" OnSave="SaveCalendar">
+    <MudTextField @bind-Value="_cCode" Label="Code" />
+    <MudTextField @bind-Value="_cName" Label="Name" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Configuration.Manage);
+    private static readonly WorkDays[] Days = [WorkDays.Monday, WorkDays.Tuesday, WorkDays.Wednesday, WorkDays.Thursday, WorkDays.Friday, WorkDays.Saturday, WorkDays.Sunday];
+
+    private IReadOnlyList<OrganizationUnitDto> _plants = [];
+    private Guid? _plantId;
+    private IReadOnlyList<ShiftDto> _shifts = [];
+    private IReadOnlyList<CalendarDto> _calendars = [];
+    private CurrentShiftDto? _current;
+
+    private bool _shiftDialog, _calDialog;
+    private Guid? _shiftId, _shiftVersion;
+    private string? _sCode, _sName, _cCode, _cName, _exReason;
+    private TimeSpan? _sStart = new(6, 0, 0), _sEnd = new(14, 0, 0);
+    private int _sBreak = 30;
+    private WorkDays _sDays = WorkDays.Weekdays;
+    private DateTime? _exDate;
+    private CalendarDayType _exType = CalendarDayType.Holiday;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (_, plants) = await Backend.TryAsync<IOrganizationService, PagedResult<OrganizationUnitDto>>(s => s.ListAsync(OrganizationLevel.Plant, null, new PageRequest(1, 500, null, false)));
+        _plants = plants?.Items ?? [];
+        if (_plants.Count > 0) await SelectPlant(_plants[0].Id);
+    }
+
+    private async Task SelectPlant(Guid? id)
+    {
+        _plantId = id;
+        if (id is null) return;
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var plant = _plantId!.Value;
+        (_, var shifts) = await Backend.TryAsync<IConfigurationService, IReadOnlyList<ShiftDto>>(s => s.ListShiftsAsync(plant));
+        (_, var calendars) = await Backend.TryAsync<IConfigurationService, IReadOnlyList<CalendarDto>>(s => s.ListCalendarsAsync(plant));
+        (_, _current) = await Backend.TryAsync<IConfigurationService, CurrentShiftDto>(s => s.GetCurrentShiftAsync(plant, null));
+        _shifts = shifts ?? [];
+        _calendars = calendars ?? [];
+    }
+
+    private void NewShift() { _shiftId = _shiftVersion = null; _sCode = _sName = null; _sStart = new(6, 0, 0); _sEnd = new(14, 0, 0); _sBreak = 30; _sDays = WorkDays.Weekdays; _shiftDialog = true; }
+    private void EditShift(ShiftDto s) { _shiftId = s.Id; _shiftVersion = s.Version; _sCode = s.Code; _sName = s.Name; _sStart = s.StartTime.ToTimeSpan(); _sEnd = s.EndTime.ToTimeSpan(); _sBreak = s.BreakMinutes; _sDays = s.WorkDays; _shiftDialog = true; }
+
+    private async Task SaveShift(FormDialogResult r)
+    {
+        var req = new ShiftRequest(_plantId!.Value, _sCode ?? "", _sName ?? "", TimeOnly.FromTimeSpan(_sStart ?? TimeSpan.Zero), TimeOnly.FromTimeSpan(_sEnd ?? TimeSpan.Zero), _sBreak, _sDays, _shiftVersion);
+        var ok = _shiftId is { } id
+            ? await Backend.TryAsync<IConfigurationService>(s => s.UpdateShiftAsync(id, req), "Shift saved.")
+            : await Backend.TryAsync<IConfigurationService>(s => s.CreateShiftAsync(req), "Shift created.");
+        if (ok) { r.Saved = true; await Load(); }
+    }
+
+    private async Task ToggleShift(ShiftDto s) { if (await Backend.TryAsync<IConfigurationService>(x => x.SetShiftActiveAsync(s.Id, !s.IsActive))) await Load(); }
+
+    private async Task SaveCalendar(FormDialogResult r)
+    {
+        if (await Backend.TryAsync<IConfigurationService>(s => s.CreateCalendarAsync(new CalendarRequest(_plantId!.Value, _cCode ?? "", _cName ?? "", null)), "Calendar created."))
+        { r.Saved = true; _cCode = _cName = null; await Load(); }
+    }
+
+    private async Task AddException(CalendarDto c)
+    {
+        if (_exDate is null) { Backend.Report(new MES.Domain.Common.DomainException("Pick a date.")); return; }
+        var e = new CalendarExceptionDto(DateOnly.FromDateTime(_exDate.Value), _exType, _exReason);
+        if (await Backend.TryAsync<IConfigurationService>(s => s.AddCalendarExceptionAsync(c.Id, e), "Added.")) { _exDate = null; _exReason = null; await Load(); }
+    }
+
+    private async Task RemoveException(CalendarDto c, CalendarExceptionDto e) { if (await Backend.TryAsync<IConfigurationService>(s => s.RemoveCalendarExceptionAsync(c.Id, e.Date))) await Load(); }
+}

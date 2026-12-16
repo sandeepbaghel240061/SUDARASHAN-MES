@@ -1,0 +1,48 @@
+# Architecture
+
+## Layers
+
+```
+MES.Shared          permissions, roles, paging, clock, module catalog (no dependencies)
+MES.Domain          entities, value rules, state machines (depends on Shared)
+MES.Application     use-case services, DTOs, authorization checks, IApplicationDbContext
+MES.Infrastructure  EF Core DbContext, Identity, authentication, audit writer, seeding
+MES.API             REST API host (JWT)            MES.Web   Blazor admin portal (cookies)
+database/Migrations MES.Migrations.PostgreSql and MES.Migrations.SqlServer
+```
+
+Rules:
+
+- Domain objects protect their own invariants (codes, lifecycles, segregation of duties) and throw `DomainException`.
+- Every application service method checks a permission first through `IAccessGuard`, so the API and the portal enforce the same rules.
+- Hosts are thin: API endpoints and Blazor pages call application services only.
+- All changes go through `MesDbContext.SaveChangesAsync`, which stamps audit fields, converts deletes to soft deletes, checks optimistic concurrency and writes audit entries in the same transaction.
+- Every business table carries a `TenantId`; global query filters isolate tenants.
+
+## Security model
+
+| Concern | Implementation |
+|---|---|
+| Identity | ASP.NET Core Identity, `security` schema, Guid v7 keys |
+| Sign-in | Lockout after N failures, optional TOTP MFA, rate limit per IP, every attempt recorded |
+| Sessions | Server-side `UserSession` rows; API tokens and portal cookies carry the session id and are checked on each request (cached 30 s), so sign-out, deactivation or admin revocation take effect at once |
+| Authorization | Permissions are role claims (`mes:permission`); roles are editable except the System administrator role |
+| Audit | `audit.AuditEntries`, append-only, password hashes, tokens and other secrets are never written |
+
+## Roadmap and module status
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Foundation: platform core, security, organization, master data, configuration, audit, admin portal, API | **Delivered** (see gaps in the root README) |
+| 2 | Engineering: BOM, routing, engineering change, equipment and resource masters | Planned |
+| 3 | Visual Process Builder, workflow engine, rule engine | Planned |
+| 4 | Production execution: work orders, dispatch, operator terminal | Planned |
+| 5 | Machine integration (OPC UA, Modbus, MQTT), edge gateway, notifications and Andon | Planned |
+| 6 | Material, warehouse and traceability / genealogy | Planned |
+| 7 | Quality, maintenance, workforce | Planned |
+| 8 | Industry packages: automotive, pharmaceutical, electronics | Planned |
+| 9 | ERP / PLM / external integration | Planned |
+| 10 | Reporting, analytics, AI and digital twin | Planned |
+| 11 | Hardening: performance, scale-out, high availability | Planned |
+
+Placeholder projects for later phases contain a `README.md` and a `ModuleInfo` class with `IsImplemented = false`.

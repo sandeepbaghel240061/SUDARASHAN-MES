@@ -1,0 +1,62 @@
+@page "/master-data/product-families"
+@using MES.Application.MasterData
+@using MES.Domain.Organization
+@inject Backend Backend
+
+<PageTitle>Product families · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Product families" Subtitle="Group products and materials by family and industry.">
+    <Actions>
+        @if (CanManage) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New family</MudButton> }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <MudTextField T="string" Value="_search" ValueChanged="Search" Placeholder="Search" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="300" Immediate="true" Style="max-width:320px" />
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Code</th><th>Name</th><th>Industry</th><th>Description</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var f in _page?.Items ?? [])
+            {
+                <tr><td><b>@f.Code</b></td><td>@f.Name</td><td>@Formatting.Humanize(f.Industry)</td><td>@f.Description</td><td><ActiveChip Active="f.IsActive" /></td>
+                    <td class="text-right">@if (CanManage) {
+                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => Edit(f)" />
+                        <MudIconButton Size="Size.Small" Icon="@(f.IsActive ? Icons.Material.Filled.Block : Icons.Material.Filled.CheckCircle)" OnClick="() => Toggle(f)" /> }</td></tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="25" PageChanged="GoTo" />
+</MudPaper>
+
+<FormDialog @bind-Visible="_dialog" Title="@(_id is null ? "New product family" : "Edit product family")" OnSave="Save">
+    <MudGrid Spacing="2">
+        <MudItem xs="4"><MudTextField @bind-Value="_code" Label="Code" Disabled="_id is not null" /></MudItem>
+        <MudItem xs="8"><MudTextField @bind-Value="_name" Label="Name" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_description" Label="Description" /></MudItem>
+        <MudItem xs="6"><MudSelect T="IndustryType" @bind-Value="_industry" Label="Industry">
+            @foreach (var i in Enum.GetValues<IndustryType>()) { <MudSelectItem T="IndustryType" Value="i">@Formatting.Humanize(i)</MudSelectItem> }</MudSelect></MudItem>
+    </MudGrid>
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.MasterData.Manage);
+    private PagedResult<ProductFamilyDto>? _page;
+    private string? _search, _code, _name, _description;
+    private int _pageNo = 1;
+    private bool _dialog;
+    private Guid? _id, _version;
+    private IndustryType _industry;
+
+    protected override Task OnInitializedAsync() => Load();
+    private async Task Load() => (_, _page) = await Backend.TryAsync<IReferenceDataService, PagedResult<ProductFamilyDto>>(s => s.ListFamiliesAsync(new PageRequest(_pageNo, 25, _search)));
+    private async Task Search(string? v) { _search = v; _pageNo = 1; await Load(); }
+    private async Task GoTo(int p) { _pageNo = p; await Load(); }
+    private void New() { _id = _version = null; _code = _name = _description = null; _industry = IndustryType.General; _dialog = true; }
+    private void Edit(ProductFamilyDto f) { _id = f.Id; _version = f.Version; _code = f.Code; _name = f.Name; _description = f.Description; _industry = f.Industry; _dialog = true; }
+    private async Task Save(FormDialogResult r)
+    {
+        if (await Backend.TryAsync<IReferenceDataService>(s => s.SaveFamilyAsync(_id, new ProductFamilyRequest(_code ?? "", _name ?? "", _description, _industry, _version)), "Saved."))
+        { r.Saved = true; await Load(); }
+    }
+    private async Task Toggle(ProductFamilyDto f) { if (await Backend.TryAsync<IReferenceDataService>(s => s.SetFamilyActiveAsync(f.Id, !f.IsActive))) await Load(); }
+}

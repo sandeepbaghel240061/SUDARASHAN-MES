@@ -1,0 +1,61 @@
+@page "/audit"
+@using MES.Application.Audit
+@using MES.Domain.Audit
+@inject Backend Backend
+
+<PageTitle>Audit trail · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Audit trail" Subtitle="Immutable record of every change: who, what, when, old and new values. Written in the same transaction as the change." />
+
+<MudPaper Class="pa-3">
+    <div class="d-flex gap-3 flex-wrap mb-2">
+        <MudSelect T="string" Value="_entityType" ValueChanged="SetEntityType" Label="Entity type" Clearable="true" Style="max-width:240px">
+            @foreach (var t in _types) { <MudSelectItem T="string" Value="t">@t</MudSelectItem> }
+        </MudSelect>
+        <MudSelect T="AuditAction?" Value="_action" ValueChanged="SetAction" Label="Action" Clearable="true" Style="max-width:200px">
+            @foreach (var a in Enum.GetValues<AuditAction>()) { <MudSelectItem T="AuditAction?" Value="a">@Formatting.Humanize(a)</MudSelectItem> }
+        </MudSelect>
+        <MudTextField T="string" Value="_user" ValueChanged="SetUser" Label="User name" DebounceInterval="400" Immediate="true" Style="max-width:200px" />
+        <MudTextField T="string" Value="_entityId" ValueChanged="SetEntityId" Label="Entity id" DebounceInterval="400" Immediate="true" Style="max-width:320px" />
+    </div>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Entity</th><th>Description / changes</th></tr></thead>
+        <tbody>
+            @foreach (var a in _page?.Items ?? [])
+            {
+                <tr>
+                    <td style="white-space:nowrap">@Formatting.Local(a.OccurredAtUtc)</td>
+                    <td>@a.UserName</td>
+                    <td>@Formatting.Humanize(a.Action)</td>
+                    <td>@a.EntityType<br /><MudLink Typo="Typo.caption" OnClick="() => SetEntityId(a.EntityId)">@a.EntityId</MudLink></td>
+                    <td>
+                        @if (a.Reason is not null) { <div>@a.Reason</div> }
+                        @if (a.Changes is not null) { <div class="mes-mono">@a.Changes</div> }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="50" PageChanged="GoTo" />
+</MudPaper>
+
+@code {
+    private PagedResult<AuditEntryDto>? _page;
+    private IReadOnlyList<string> _types = [];
+    private string? _entityType, _entityId, _user;
+    private AuditAction? _action;
+    private int _pageNo = 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        (_, var types) = await Backend.TryAsync<IAuditQueryService, IReadOnlyList<string>>(s => s.GetEntityTypesAsync());
+        _types = types ?? [];
+        await Load();
+    }
+
+    private async Task Load() => (_, _page) = await Backend.TryAsync<IAuditQueryService, PagedResult<AuditEntryDto>>(s => s.SearchAsync(new AuditQuery(_entityType, _entityId, _user, _action), new PageRequest(_pageNo, 50)));
+    private async Task SetEntityType(string? v) { _entityType = v; _pageNo = 1; await Load(); }
+    private async Task SetAction(AuditAction? v) { _action = v; _pageNo = 1; await Load(); }
+    private async Task SetUser(string? v) { _user = string.IsNullOrWhiteSpace(v) ? null : v; _pageNo = 1; await Load(); }
+    private async Task SetEntityId(string? v) { _entityId = string.IsNullOrWhiteSpace(v) ? null : v; _pageNo = 1; await Load(); }
+    private async Task GoTo(int p) { _pageNo = p; await Load(); }
+}

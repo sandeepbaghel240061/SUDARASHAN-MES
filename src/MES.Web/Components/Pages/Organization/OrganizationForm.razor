@@ -1,0 +1,137 @@
+@using MES.Application.Organization
+@using MES.Domain.Organization
+
+<MudGrid Spacing="2">
+    <MudItem xs="12" sm="4"><MudTextField @bind-Value="Model.Code" Label="Code" Disabled="!IsNew" Required="true" HelperText="Fixed after creation" /></MudItem>
+    <MudItem xs="12" sm="8"><MudTextField @bind-Value="Model.Name" Label="Name" Required="true" /></MudItem>
+    <MudItem xs="12"><MudTextField @bind-Value="Model.Description" Label="Description" Lines="2" /></MudItem>
+
+    @switch (Model.Level)
+    {
+        case OrganizationLevel.Company:
+            <MudItem xs="12" sm="8"><MudTextField @bind-Value="Model.LegalName" Label="Legal name" /></MudItem>
+            <MudItem xs="6" sm="2"><MudTextField @bind-Value="Model.CountryCode" Label="Country" MaxLength="2" HelperText="ISO, e.g. IN" /></MudItem>
+            <MudItem xs="6" sm="2"><MudTextField @bind-Value="Model.CurrencyCode" Label="Currency" MaxLength="3" HelperText="ISO, e.g. INR" /></MudItem>
+            <MudItem xs="12" sm="8"><TimeZoneSelect @bind-Value="Model.TimeZoneId" /></MudItem>
+            <MudItem xs="12" sm="4"><MudTextField @bind-Value="Model.DefaultCulture" Label="Default culture" HelperText="e.g. en-IN, de-DE" /></MudItem>
+            break;
+        case OrganizationLevel.Plant:
+            <MudItem xs="12" sm="6"><TimeZoneSelect @bind-Value="Model.TimeZoneId" HelperText="Blank on create = company time zone" /></MudItem>
+            <MudItem xs="12" sm="6">
+                <MudSelect T="IndustryType?" @bind-Value="Model.Industry" Label="Industry">
+                    @foreach (var i in Enum.GetValues<IndustryType>()) { <MudSelectItem T="IndustryType?" Value="i">@Formatting.Humanize(i)</MudSelectItem> }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudSelect T="Guid?" @bind-Value="Model.BusinessUnitId" Label="Business unit (optional)" Clearable="true">
+                    @foreach (var bu in Plants) { <MudSelectItem T="Guid?" Value="bu.Id">@bu.Code · @bu.Name</MudSelectItem> }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="6" sm="3"><MudTextField @bind-Value="Model.CountryCode" Label="Country" MaxLength="2" /></MudItem>
+            <MudItem xs="6" sm="3"><MudTextField @bind-Value="Model.CurrencyCode" Label="Currency override" MaxLength="3" /></MudItem>
+            <MudItem xs="12" sm="8"><MudTextField @bind-Value="Model.Address" Label="Address" /></MudItem>
+            <MudItem xs="12" sm="4"><MudTextField @bind-Value="Model.City" Label="City" /></MudItem>
+            break;
+        case OrganizationLevel.Department:
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="Model.CostCenter" Label="Cost center" /></MudItem>
+            break;
+        case OrganizationLevel.ProductionLine:
+            <MudItem xs="12" sm="6">
+                <MudSelect T="ManufacturingMode?" @bind-Value="Model.Mode" Label="Manufacturing mode">
+                    @foreach (var m in Enum.GetValues<ManufacturingMode>()) { <MudSelectItem T="ManufacturingMode?" Value="m">@m</MudSelectItem> }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="6"><MudNumericField T="decimal?" @bind-Value="Model.TaktTimeSeconds" Label="Takt time (seconds)" Min="0" /></MudItem>
+            break;
+        case OrganizationLevel.WorkCenter:
+            <MudItem xs="12" sm="6"><MudNumericField T="decimal?" @bind-Value="Model.CapacityPerHour" Label="Capacity (units per hour)" Min="0" /></MudItem>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="Model.CostCenter" Label="Cost center" /></MudItem>
+            break;
+        case OrganizationLevel.Machine:
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="Model.MachineType" Label="Machine type" HelperText="e.g. CNC, torque controller, AOI" /></MudItem>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="Model.SerialNumber" Label="Serial number" /></MudItem>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="Model.Manufacturer" Label="Manufacturer" /></MudItem>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="Model.Model" Label="Model" /></MudItem>
+            <MudItem xs="12" sm="6"><MudDatePicker @bind-Date="Model.CommissionedOn" Label="Commissioned on" DateFormat="yyyy-MM-dd" /></MudItem>
+            break;
+        case OrganizationLevel.Warehouse:
+            <MudItem xs="12" sm="6">
+                <MudSelect T="WarehouseType?" @bind-Value="Model.WarehouseType" Label="Warehouse type">
+                    @foreach (var w in Enum.GetValues<WarehouseType>()) { <MudSelectItem T="WarehouseType?" Value="w">@Formatting.Humanize(w)</MudSelectItem> }
+                </MudSelect>
+            </MudItem>
+            break;
+        case OrganizationLevel.StorageLocation:
+            <MudItem xs="12" sm="6">
+                <MudSelect T="StorageLocationType?" @bind-Value="Model.StorageLocationType" Label="Location type">
+                    @foreach (var s in Enum.GetValues<StorageLocationType>()) { <MudSelectItem T="StorageLocationType?" Value="s">@Formatting.Humanize(s)</MudSelectItem> }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="6"><MudSwitch T="bool" @bind-Value="Model.IsBlocked" Label="Blocked for stock" Color="Color.Error" /></MudItem>
+            break;
+    }
+</MudGrid>
+
+@code {
+    [Parameter] public FormModel Model { get; set; } = new();
+    [Parameter] public bool IsNew { get; set; }
+    /// <summary>Business units available to a plant (same company).</summary>
+    [Parameter] public IReadOnlyList<OrganizationUnitDto> Plants { get; set; } = [];
+
+    public sealed class FormModel
+    {
+        public OrganizationLevel Level { get; set; }
+        public Guid? ParentId { get; set; }
+        public Guid? Version { get; set; }
+        public string? Code { get; set; }
+        public string? Name { get; set; }
+        public string? Description { get; set; }
+        public string? LegalName { get; set; }
+        public string? DefaultCulture { get; set; }
+        public string? CountryCode { get; set; }
+        public string? CurrencyCode { get; set; }
+        public string? TimeZoneId { get; set; }
+        public Guid? BusinessUnitId { get; set; }
+        public string? Address { get; set; }
+        public string? City { get; set; }
+        public IndustryType? Industry { get; set; }
+        public string? CostCenter { get; set; }
+        public ManufacturingMode? Mode { get; set; }
+        public decimal? TaktTimeSeconds { get; set; }
+        public decimal? CapacityPerHour { get; set; }
+        public Guid? WorkstationId { get; set; }
+        public string? MachineType { get; set; }
+        public string? Manufacturer { get; set; }
+        public string? Model { get; set; }
+        public string? SerialNumber { get; set; }
+        public DateTime? CommissionedOn { get; set; }
+        public WarehouseType? WarehouseType { get; set; }
+        public Guid? ParentLocationId { get; set; }
+        public StorageLocationType? StorageLocationType { get; set; }
+        public bool IsBlocked { get; set; }
+
+        public static FormModel From(OrganizationUnitDto d) => new()
+        {
+            Level = d.Level, ParentId = d.ParentId, Version = d.Version, Code = d.Code, Name = d.Name, Description = d.Description,
+            LegalName = d.LegalName, DefaultCulture = d.DefaultCulture, CountryCode = d.CountryCode, CurrencyCode = d.CurrencyCode,
+            TimeZoneId = d.TimeZoneId, BusinessUnitId = d.BusinessUnitId, Address = d.Address, City = d.City, Industry = d.Industry,
+            CostCenter = d.CostCenter, Mode = d.Mode, TaktTimeSeconds = d.TaktTimeSeconds, CapacityPerHour = d.CapacityPerHour,
+            WorkstationId = d.WorkstationId, MachineType = d.MachineType, Manufacturer = d.Manufacturer, Model = d.Model, SerialNumber = d.SerialNumber,
+            CommissionedOn = d.CommissionedOn?.ToDateTime(TimeOnly.MinValue), WarehouseType = d.WarehouseType, ParentLocationId = d.ParentLocationId,
+            StorageLocationType = d.StorageLocationType, IsBlocked = d.IsBlocked ?? false,
+        };
+
+        public OrganizationUnitRequest ToRequest() => new()
+        {
+            Level = Level, ParentId = ParentId, Version = Version, Code = Code ?? "", Name = Name ?? "", Description = Description,
+            LegalName = LegalName, DefaultCulture = DefaultCulture, CountryCode = Blank(CountryCode), CurrencyCode = Blank(CurrencyCode),
+            TimeZoneId = Blank(TimeZoneId), BusinessUnitId = BusinessUnitId, Address = Address, City = City, Industry = Industry, CostCenter = CostCenter,
+            Mode = Mode, TaktTimeSeconds = TaktTimeSeconds, CapacityPerHour = CapacityPerHour, WorkstationId = WorkstationId, MachineType = MachineType,
+            Manufacturer = Manufacturer, Model = Model, SerialNumber = SerialNumber,
+            CommissionedOn = CommissionedOn is null ? null : DateOnly.FromDateTime(CommissionedOn.Value),
+            WarehouseType = WarehouseType, ParentLocationId = ParentLocationId, StorageLocationType = StorageLocationType, IsBlocked = IsBlocked,
+        };
+
+        private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+    }
+}

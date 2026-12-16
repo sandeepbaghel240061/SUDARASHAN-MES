@@ -1,0 +1,34 @@
+@page "/security/sessions"
+@using MES.Application.Security
+@inject Backend Backend
+
+<PageTitle>Sessions · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Sessions" Subtitle="Signed-in web and API sessions. Revoking a session signs it out within a minute.">
+    <Actions><MudSwitch T="bool" Value="_activeOnly" ValueChanged="Toggle" Label="Active only" Color="Color.Primary" /></Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>User</th><th>Client</th><th>Started</th><th>Last seen</th><th>Expires</th><th>IP address</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var s in _page?.Items ?? [])
+            {
+                <tr><td><b>@s.UserName</b></td><td>@s.Client</td><td>@Formatting.Local(s.CreatedAtUtc)</td><td>@Formatting.Local(s.LastSeenAtUtc)</td><td>@Formatting.Local(s.ExpiresAtUtc)</td><td>@s.IpAddress</td>
+                    <td>@if (s.IsActive) { <ActiveChip Active="true" /> } else if (s.RevokedAtUtc is not null) { <span>Revoked by @s.RevokedBy</span> } else { <span>Expired</span> }</td>
+                    <td>@if (s.IsActive) { <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => Revoke(s)">Revoke</MudButton> }</td></tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="50" PageChanged="GoTo" />
+</MudPaper>
+
+@code {
+    private PagedResult<SessionDto>? _page;
+    private bool _activeOnly = true;
+    private int _pageNo = 1;
+    protected override Task OnInitializedAsync() => Load();
+    private async Task Load() => (_, _page) = await Backend.TryAsync<IUserAdministrationService, PagedResult<SessionDto>>(s => s.GetSessionsAsync(null, _activeOnly, new PageRequest(_pageNo, 50)));
+    private async Task Toggle(bool v) { _activeOnly = v; _pageNo = 1; await Load(); }
+    private async Task GoTo(int p) { _pageNo = p; await Load(); }
+    private async Task Revoke(SessionDto s) { if (await Backend.TryAsync<IUserAdministrationService>(x => x.RevokeSessionAsync(s.Id, "Revoked by administrator"), "Session revoked.")) await Load(); }
+}

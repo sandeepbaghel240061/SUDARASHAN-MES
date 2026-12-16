@@ -1,0 +1,62 @@
+# SUDARASHAN-MES development stack: PostgreSQL + REST API + Blazor admin portal.
+# FOR DEVELOPMENT AND TESTING ONLY. Demo data (simulated machine TRQ-0001) is switched on here.
+#
+#   cp .env.example .env      # then set real values
+#   docker compose up --build
+#
+# Web portal:  http://localhost:8080    API + Swagger: http://localhost:8081/swagger
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: sudarashan_mes
+      POSTGRES_USER: mes
+      POSTGRES_PASSWORD: ${MES_DB_PASSWORD:?Set MES_DB_PASSWORD in .env}
+    ports:
+      - "5432:5432"
+    volumes:
+      - mes-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mes -d sudarashan_mes"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: deployment/Docker/api.Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Docker
+      ConnectionStrings__Mes: Host=postgres;Port=5432;Database=sudarashan_mes;Username=mes;Password=${MES_DB_PASSWORD}
+      Database__Provider: PostgreSql
+      Jwt__SigningKey: ${MES_JWT_SIGNING_KEY:?Set MES_JWT_SIGNING_KEY in .env (32+ characters)}
+      Seed__AdminPassword: ${MES_ADMIN_PASSWORD:?Set MES_ADMIN_PASSWORD in .env}
+      Seed__DemoData: "true"
+      Swagger__Enabled: "true"
+    ports:
+      - "8081:8080"
+    restart: on-failure
+
+  web:
+    build:
+      context: .
+      dockerfile: deployment/Docker/web.Dockerfile
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Docker
+      ConnectionStrings__Mes: Host=postgres;Port=5432;Database=sudarashan_mes;Username=mes;Password=${MES_DB_PASSWORD}
+      Database__Provider: PostgreSql
+      # The API container applies migrations and seed data; the portal waits for it.
+      Database__SkipInitialization: "true"
+    ports:
+      - "8080:8080"
+    restart: on-failure
+
+volumes:
+  mes-pgdata:

@@ -47,7 +47,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             OnTokenValidated = async ctx =>
             {
                 var sid = ctx.Principal?.FindFirstValue(MesClaimTypes.SessionId);
-                var auth = ctx.HttpContext.RequestServices.GetRequiredService<IAuthenticationService>();
+                var auth = ctx.HttpContext.RequestServices.GetRequiredService<IMesAuthenticationService>();
                 if (!Guid.TryParse(sid, out var sessionId) || !await auth.IsSessionActiveAsync(sessionId, ctx.HttpContext.RequestAborted))
                     ctx.Fail("Session is no longer active.");
             },

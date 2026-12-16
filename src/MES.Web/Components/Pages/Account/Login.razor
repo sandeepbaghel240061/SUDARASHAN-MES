@@ -1,0 +1,48 @@
+@page "/account/login"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@layout EmptyLayout
+
+<PageTitle>Sign in · SUDARASHAN-MES</PageTitle>
+
+<div class="mes-login">
+    <form class="mes-login-card" method="post" action="/account/login">
+        <AntiforgeryToken />
+        <h1>SUDARASHAN-MES</h1>
+        <p class="sub">Manufacturing Operations Management</p>
+
+        @if (Message is not null)
+        {
+            <div class="error" role="alert">@Message</div>
+        }
+
+        <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+        <label for="userName">User name or email</label>
+        <input id="userName" name="userName" autocomplete="username" required value="@User" autofocus="@(!NeedsMfa)" />
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required />
+        @if (NeedsMfa)
+        {
+            <label for="mfaCode">Authenticator code</label>
+            <input id="mfaCode" name="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" autofocus />
+        }
+        <button type="submit">Sign in</button>
+    </form>
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery(Name = "user")] public string? User { get; set; }
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+
+    private bool NeedsMfa => Error is "mfa" or "mfa-invalid";
+
+    private string? Message => Error switch
+    {
+        "mfa" => "Enter your password again together with the code from your authenticator app.",
+        "mfa-invalid" => "The authenticator code was not accepted. Try again.",
+        "locked" => "This account is temporarily locked after repeated failures. Try again later or contact an administrator.",
+        "invalid" => "The user name or password is incorrect, or the account is disabled.",
+        _ => null,
+    };
+}

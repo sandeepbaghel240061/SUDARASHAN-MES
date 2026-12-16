@@ -18,7 +18,7 @@ internal static class AuthEndpoints
         var g = api.MapGroup("/auth").WithTags("Authentication");
 
         g.MapPost("/login", async Task<Results<Ok<TokenResponse>, ProblemHttpResult>> (LoginRequest request, HttpContext http,
-                IAuthenticationService auth, TokenService tokens, IOptions<JwtOptions> jwt, CancellationToken ct) =>
+                IMesAuthenticationService auth, TokenService tokens, IOptions<JwtOptions> jwt, CancellationToken ct) =>
             {
                 var client = new ClientInfo(ClientType.Api, http.Connection.RemoteIpAddress?.ToString(), http.Request.Headers.UserAgent.ToString());
                 var lifetime = TimeSpan.FromDays(jwt.Value.RefreshTokenDays);
@@ -42,7 +42,7 @@ internal static class AuthEndpoints
             .RequireRateLimiting("login")
             .WithSummary("Sign in with user name and password (plus TOTP code when MFA is enabled).");
 
-        g.MapPost("/refresh", async Task<Results<Ok<TokenResponse>, UnauthorizedHttpResult>> (RefreshRequest request, IAuthenticationService auth, TokenService tokens, CancellationToken ct) =>
+        g.MapPost("/refresh", async Task<Results<Ok<TokenResponse>, UnauthorizedHttpResult>> (RefreshRequest request, IMesAuthenticationService auth, TokenService tokens, CancellationToken ct) =>
             {
                 var outcome = await auth.FindByRefreshTokenAsync(request.RefreshToken ?? "", ct);
                 return outcome is null ? TypedResults.Unauthorized() : TypedResults.Ok(await tokens.IssueAsync(outcome, ct));
@@ -51,7 +51,7 @@ internal static class AuthEndpoints
             .RequireRateLimiting("login")
             .WithSummary("Exchange a refresh token for a new token pair. The old refresh token stops working.");
 
-        g.MapPost("/logout", async (IPrincipalAccessor principal, IAuthenticationService auth, MES.Application.Abstractions.ICurrentUser user, CancellationToken ct) =>
+        g.MapPost("/logout", async (IPrincipalAccessor principal, IMesAuthenticationService auth, MES.Application.Abstractions.ICurrentUser user, CancellationToken ct) =>
             {
                 if (user.SessionId is { } sid) await auth.SignOutAsync(sid, ct);
                 return TypedResults.NoContent();
@@ -59,22 +59,22 @@ internal static class AuthEndpoints
             .RequireAuthorization()
             .WithSummary("End the current session; its access and refresh tokens are rejected from now on.");
 
-        g.MapGet("/me", (IAuthenticationService auth, CancellationToken ct) => auth.GetProfileAsync(ct)).RequireAuthorization();
+        g.MapGet("/me", (IMesAuthenticationService auth, CancellationToken ct) => auth.GetProfileAsync(ct)).RequireAuthorization();
 
-        g.MapPost("/change-password", async (ChangePasswordRequest r, IAuthenticationService auth, CancellationToken ct) =>
+        g.MapPost("/change-password", async (ChangePasswordRequest r, IMesAuthenticationService auth, CancellationToken ct) =>
         {
             await auth.ChangeOwnPasswordAsync(r, ct);
             return TypedResults.NoContent();
         }).RequireAuthorization();
 
-        g.MapPost("/mfa/setup", (IAuthenticationService auth, CancellationToken ct) => auth.BeginMfaSetupAsync(ct)).RequireAuthorization()
+        g.MapPost("/mfa/setup", (IMesAuthenticationService auth, CancellationToken ct) => auth.BeginMfaSetupAsync(ct)).RequireAuthorization()
             .WithSummary("Get the authenticator key and otpauth:// URI to register in an authenticator app.");
-        g.MapPost("/mfa/enable", async (MfaCodeRequest r, IAuthenticationService auth, CancellationToken ct) =>
+        g.MapPost("/mfa/enable", async (MfaCodeRequest r, IMesAuthenticationService auth, CancellationToken ct) =>
         {
             await auth.EnableMfaAsync(r, ct);
             return TypedResults.NoContent();
         }).RequireAuthorization();
-        g.MapPost("/mfa/disable", async (MfaCodeRequest r, IAuthenticationService auth, CancellationToken ct) =>
+        g.MapPost("/mfa/disable", async (MfaCodeRequest r, IMesAuthenticationService auth, CancellationToken ct) =>
         {
             await auth.DisableMfaAsync(r, ct);
             return TypedResults.NoContent();

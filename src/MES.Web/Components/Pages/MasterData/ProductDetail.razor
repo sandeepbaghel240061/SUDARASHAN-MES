@@ -1,0 +1,203 @@
+@page "/master-data/products/{Id:guid}"
+@using MES.Application.MasterData
+@using MES.Domain.MasterData
+@inject Backend Backend
+
+<PageTitle>@(_p?.Code ?? "Product") · SUDARASHAN-MES</PageTitle>
+
+@if (_p is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <PageHeader Title="@($"{_p.Code} · {_p.Name}")" Subtitle="@_p.Description">
+        <Actions>
+            <MudButton Variant="Variant.Text" Href="/master-data/products" StartIcon="@Icons.Material.Filled.ArrowBack">All products</MudButton>
+            @if (CanManage)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="EditProduct">Edit</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="ToggleActive">@(_p.IsActive ? "Deactivate" : "Activate")</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    <MudTabs Elevation="1" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4">
+        <MudTabPanel Text="Revisions">
+            <div class="d-flex mb-2">
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="flex-grow-1">
+                    Released revision: <b>@(_p.Revisions.FirstOrDefault(r => r.Status == RevisionStatus.Released)?.RevisionCode ?? "none")</b>.
+                    Approval needs the masterdata.approve permission and must be done by someone other than the submitter.
+                </MudText>
+                @if (CanManage)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="NewRevision">New revision</MudButton>
+                }
+            </div>
+            <MudSimpleTable Dense="true" Elevation="0">
+                <thead><tr><th>Rev</th><th>Status</th><th>Change</th><th>Effective</th><th>Submitted</th><th>Reviewed</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var r in _p.Revisions)
+                    {
+                        <tr>
+                            <td><b>@r.RevisionCode</b></td>
+                            <td><MudChip T="string" Size="Size.Small" Color="RevColor(r.Status)">@Formatting.Humanize(r.Status)</MudChip></td>
+                            <td>@r.ChangeDescription @if (r.ReviewComment is not null) { <br /><MudText Typo="Typo.caption">Review: @r.ReviewComment</MudText> }</td>
+                            <td>@Formatting.Local(r.EffectiveFrom) @(r.EffectiveTo is null ? "" : " → " + Formatting.Local(r.EffectiveTo))</td>
+                            <td>@r.SubmittedBy<br /><MudText Typo="Typo.caption">@Formatting.Local(r.SubmittedAtUtc)</MudText></td>
+                            <td>@r.ApprovedBy<br /><MudText Typo="Typo.caption">@Formatting.Local(r.ApprovedAtUtc)</MudText></td>
+                            <td style="white-space:nowrap">
+                                @if (r.Status == RevisionStatus.Draft && CanManage)
+                                {
+                                    <MudButton Size="Size.Small" OnClick="() => EditRevision(r)">Edit</MudButton>
+                                    <MudButton Size="Size.Small" Color="Color.Primary" OnClick="() => Submit(r)">Submit for review</MudButton>
+                                }
+                                @if (r.Status == RevisionStatus.InReview && CanApprove)
+                                {
+                                    <MudButton Size="Size.Small" Color="Color.Success" OnClick="() => StartReview(r, true)">Approve</MudButton>
+                                    <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => StartReview(r, false)">Reject</MudButton>
+                                }
+                                @if (r.Status is RevisionStatus.Released or RevisionStatus.Superseded && CanApprove)
+                                {
+                                    <MudButton Size="Size.Small" OnClick="() => Obsolete(r)">Make obsolete</MudButton>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudTabPanel>
+        <MudTabPanel Text="Variants">
+            @if (CanManage)
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="NewVariant" Class="mb-2">New variant</MudButton>
+            }
+            <MudSimpleTable Dense="true" Elevation="0">
+                <thead><tr><th>Code</th><th>Name</th><th>Attributes</th><th>Description</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var v in _p.Variants)
+                    {
+                        <tr><td><b>@v.Code</b></td><td>@v.Name</td><td>@v.Attributes</td><td>@v.Description</td>
+                            <td>@if (CanManage) {
+                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => EditVariant(v)" />
+                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => RemoveVariant(v)" /> }</td></tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudTabPanel>
+        <MudTabPanel Text="Details">
+            <MudSimpleTable Dense="true" Elevation="0">
+                <tbody>
+                    <tr><td style="width:200px">Industry</td><td>@Formatting.Humanize(_p.Industry)</td></tr>
+                    <tr><td>Status</td><td><ActiveChip Active="_p.IsActive" /></td></tr>
+                    <tr><td>Id</td><td class="mes-mono">@_p.Id</td></tr>
+                </tbody>
+            </MudSimpleTable>
+            <MudAlert Severity="Severity.Info" Class="mt-3">BOM and routing for this product will be managed here once Phase 2 (product engineering) is delivered.</MudAlert>
+        </MudTabPanel>
+    </MudTabs>
+}
+
+<FormDialog @bind-Visible="_productDialog" Title="Edit product" OnSave="SaveProduct">
+    <ProductForm Model="_productModel" IsNew="false" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_revDialog" Title="@(_revId is null ? "New revision" : "Edit revision")" OnSave="SaveRevision">
+    <MudGrid Spacing="2">
+        <MudItem xs="4"><MudTextField @bind-Value="_revCode" Label="Revision" Disabled="_revId is not null" HelperText="e.g. A, B, 01" /></MudItem>
+        <MudItem xs="8"><MudDatePicker @bind-Date="_revEffective" Label="Effective from (optional)" DateFormat="yyyy-MM-dd" HelperText="Blank = effective when released" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_revChange" Label="Description of change" Lines="3" /></MudItem>
+    </MudGrid>
+</FormDialog>
+
+<FormDialog @bind-Visible="_reviewDialog" Title="@(_approve ? "Approve and release revision" : "Reject revision")" SaveText="@(_approve ? "Approve" : "Reject")" OnSave="SaveReview">
+    <MudText Class="mb-2">Your decision is recorded with your name and the time in the audit trail.</MudText>
+    <MudTextField @bind-Value="_reviewComment" Label="@(_approve ? "Comment (optional)" : "Reason for rejection")" Lines="3" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_variantDialog" Title="@(_variantId is null ? "New variant" : "Edit variant")" OnSave="SaveVariant">
+    <MudGrid Spacing="2">
+        <MudItem xs="4"><MudTextField @bind-Value="_vCode" Label="Code" Disabled="_variantId is not null" /></MudItem>
+        <MudItem xs="8"><MudTextField @bind-Value="_vName" Label="Name" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_vAttributes" Label="Attributes" HelperText="e.g. Color=Red; Trim=Sport" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_vDescription" Label="Description" /></MudItem>
+    </MudGrid>
+</FormDialog>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.MasterData.Manage);
+    private bool CanApprove => Permissions.Has(MES.Shared.Security.Permissions.MasterData.Approve);
+
+    private ProductDto? _p;
+    private bool _productDialog, _revDialog, _reviewDialog, _variantDialog, _approve;
+    private ProductForm.FormModel _productModel = new();
+    private Guid? _revId, _variantId;
+    private string? _revCode, _revChange, _reviewComment, _vCode, _vName, _vAttributes, _vDescription;
+    private DateTime? _revEffective;
+
+    protected override Task OnParametersSetAsync() => Load();
+    private async Task Load() => (_, _p) = await Backend.TryAsync<IProductService, ProductDto>(s => s.GetAsync(Id));
+
+    private async Task Mutate(Func<IProductService, Task<ProductDto>> call, string message, FormDialogResult? result = null)
+    {
+        var (ok, p) = await Backend.TryAsync(call, message);
+        if (!ok) return;
+        _p = p;
+        if (result is not null) result.Saved = true;
+    }
+
+    private static Color RevColor(RevisionStatus s) => s switch
+    {
+        RevisionStatus.Released => Color.Success,
+        RevisionStatus.InReview => Color.Warning,
+        RevisionStatus.Rejected => Color.Error,
+        RevisionStatus.Draft => Color.Info,
+        _ => Color.Default,
+    };
+
+    private void EditProduct() { _productModel = ProductForm.FormModel.From(_p!); _productDialog = true; }
+    private Task SaveProduct(FormDialogResult r) => Mutate(s => s.UpdateAsync(Id, _productModel.ToRequest()), "Product saved.", r);
+    private Task ToggleActive() => Mutate(s => s.SetActiveAsync(Id, !_p!.IsActive), _p!.IsActive ? "Product deactivated." : "Product activated.");
+
+    private void NewRevision() { _revId = null; _revCode = NextRevisionCode(); _revChange = null; _revEffective = null; _revDialog = true; }
+    private void EditRevision(ProductRevisionDto r) { _revId = r.Id; _revCode = r.RevisionCode; _revChange = r.ChangeDescription; _revEffective = r.EffectiveFrom?.LocalDateTime; _revDialog = true; }
+
+    private string NextRevisionCode()
+    {
+        var last = _p!.Revisions.Select(r => r.RevisionCode).Where(c => c.Length == 1 && char.IsAsciiLetterUpper(c[0])).Max();
+        return last is null ? "A" : last[0] == 'Z' ? "" : ((char)(last[0] + 1)).ToString();
+    }
+
+    private Task SaveRevision(FormDialogResult r)
+    {
+        DateTimeOffset? effective = _revEffective is null ? null : new DateTimeOffset(_revEffective.Value);
+        var req = new RevisionRequest(_revCode ?? "", _revChange, effective);
+        return _revId is { } id
+            ? Mutate(s => s.EditRevisionAsync(Id, id, req), "Revision saved.", r)
+            : Mutate(s => s.AddRevisionAsync(Id, req), "Revision created.", r);
+    }
+
+    private Task Submit(ProductRevisionDto r) => Mutate(s => s.SubmitRevisionAsync(Id, r.Id), $"Revision {r.RevisionCode} submitted for review.");
+    private void StartReview(ProductRevisionDto r, bool approve) { _revId = r.Id; _approve = approve; _reviewComment = null; _reviewDialog = true; }
+
+    private Task SaveReview(FormDialogResult r) => _approve
+        ? Mutate(s => s.ApproveRevisionAsync(Id, _revId!.Value, new ReviewRequest(_reviewComment)), "Revision approved and released.", r)
+        : Mutate(s => s.RejectRevisionAsync(Id, _revId!.Value, new ReviewRequest(_reviewComment)), "Revision rejected.", r);
+
+    private Task Obsolete(ProductRevisionDto r) => Mutate(s => s.ObsoleteRevisionAsync(Id, r.Id), $"Revision {r.RevisionCode} is obsolete.");
+
+    private void NewVariant() { _variantId = null; _vCode = _vName = _vAttributes = _vDescription = null; _variantDialog = true; }
+    private void EditVariant(ProductVariantDto v) { _variantId = v.Id; _vCode = v.Code; _vName = v.Name; _vAttributes = v.Attributes; _vDescription = v.Description; _variantDialog = true; }
+
+    private Task SaveVariant(FormDialogResult r)
+    {
+        var req = new VariantRequest(_vCode ?? "", _vName ?? "", _vDescription, _vAttributes);
+        return _variantId is { } id
+            ? Mutate(s => s.UpdateVariantAsync(Id, id, req), "Variant saved.", r)
+            : Mutate(s => s.AddVariantAsync(Id, req), "Variant added.", r);
+    }
+
+    private Task RemoveVariant(ProductVariantDto v) => Mutate(s => s.RemoveVariantAsync(Id, v.Id), $"Variant {v.Code} removed.");
+}

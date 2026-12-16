@@ -40,7 +40,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantContext, TenantContext>();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<IAuditTrail, AuditTrail>();
-        services.AddScoped<IAuthenticationService, AuthenticationService>();
+        services.AddScoped<IMesAuthenticationService, AuthenticationService>();
         services.AddScoped<IUserAdministrationService, UserAdministrationService>();
         services.AddScoped<IRoleService, RoleService>();
         services.AddSingleton<DatabaseInitializer>();
