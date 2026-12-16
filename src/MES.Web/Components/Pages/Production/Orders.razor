@@ -1,0 +1,180 @@
+@page "/production/orders"
+@inject Backend Backend
+@inject NavigationManager Nav
+
+<PageTitle>Production orders · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Production orders" Subtitle="Manufacturing, batch and rework orders created from released routings and BOMs.">
+    <Actions>
+        @if (CanPlan) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New order</MudButton> }
+    </Actions>
+</PageHeader>
+
+@if (_overview is { } ov)
+{
+    <MudGrid Class="mb-3">
+        @foreach (var (label, value, status) in new (string, string, OrderStatus?)[] {
+            ("Created", ov.Created.ToString(), OrderStatus.Created), ("Released", ov.Released.ToString(), OrderStatus.Released),
+            ("In progress", ov.InProgress.ToString(), OrderStatus.InProgress), ("On hold", ov.OnHold.ToString(), OrderStatus.OnHold),
+            ("Late", ov.LateOrders.ToString(), null), ("Good today (UTC)", ov.GoodToday.ToString("0.##"), null), ("Scrap today", ov.ScrapToday.ToString("0.##"), null) })
+        {
+            <MudItem xs="6" sm="3" md="2">
+                <MudPaper Class="pa-3" Style="cursor:pointer" @onclick="() => FilterStatus(status)">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@label</MudText>
+                    <MudText Typo="Typo.h5">@value</MudText>
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+<MudPaper Class="pa-3">
+    <div class="d-flex gap-3 flex-wrap align-center">
+        <MudTextField T="string" Value="_search" ValueChanged="Search" Placeholder="Order, product, batch or ERP reference" Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="300" Immediate="true" Style="max-width:320px" />
+        <MudSelect T="OrderStatus?" Value="_status" ValueChanged="FilterStatus" Label="Status" Clearable="true" Style="max-width:200px">
+            @foreach (var s in Enum.GetValues<OrderStatus>()) { <MudSelectItem T="OrderStatus?" Value="s">@Formatting.Humanize(s)</MudSelectItem> }
+        </MudSelect>
+        <MudCheckBox T="bool" Value="_openOnly" ValueChanged="OpenOnly" Label="Open orders only" />
+    </div>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Order</th><th>Product</th><th>Status</th><th>Prio</th><th class="text-right">Qty</th><th class="text-right">Good</th><th>Progress</th><th>Current operation</th><th>Due</th><th>Scheduled end</th></tr></thead>
+        <tbody>
+            @foreach (var o in _page?.Items ?? [])
+            {
+                <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/production/orders/{o.Id}"))">
+                    <td><b>@o.Number</b><br /><MudText Typo="Typo.caption">@o.Mode@(o.Type == OrderType.Rework ? " · rework" : "")@(o.BatchNumber is null ? "" : $" · batch {o.BatchNumber}")</MudText></td>
+                    <td>@o.ProductCode<br /><MudText Typo="Typo.caption">@o.PlantCode@(o.LineCode is null ? "" : $" / {o.LineCode}")</MudText></td>
+                    <td><OrderStatusChip Status="o.Status" /></td>
+                    <td>@o.Priority</td>
+                    <td class="text-right">@o.Quantity.ToString("0.###") @o.UomCode</td>
+                    <td class="text-right">@o.GoodQuantity.ToString("0.###")@(o.ScrapQuantity > 0 ? $" (+{o.ScrapQuantity:0.###} scrap)" : "")</td>
+                    <td style="min-width:110px"><MudProgressLinear Value="(double)o.ProgressPercent" Color="Color.Success" Size="Size.Medium" /><MudText Typo="Typo.caption">@o.ProgressPercent %</MudText></td>
+                    <td>@o.CurrentOperation</td>
+                    <td>@if (o.IsLate) { <MudText Color="Color.Error" Typo="Typo.body2">@Formatting.Local(o.DueDate)</MudText> } else { @Formatting.Local(o.DueDate) }</td>
+                    <td>@Formatting.Local(o.ScheduledEnd)</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="25" PageChanged="GoTo" />
+</MudPaper>
+
+<FormDialog @bind-Visible="_dialog" Title="New production order" SaveText="Create" OnSave="Save">
+    <MudGrid Spacing="2">
+        <MudItem xs="12" sm="6">
+            <MudSelect T="Guid" Value="_product" ValueChanged="ProductChanged" Label="Product">
+                @foreach (var p in _products) { <MudSelectItem T="Guid" Value="p.Id">@p.Code · @p.Name</MudSelectItem> }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <MudSelect T="Guid?" @bind-Value="_variant" Label="Variant" Clearable="true">
+                @foreach (var v in _variants) { <MudSelectItem T="Guid?" Value="v.Id">@v.Code · @v.Name</MudSelectItem> }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <MudSelect T="Guid" Value="_plant" ValueChanged="PlantChanged" Label="Plant">
+                @foreach (var p in _plants) { <MudSelectItem T="Guid" Value="p.Id">@p.Code · @p.Name</MudSelectItem> }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <MudSelect T="Guid?" Value="_line" ValueChanged="LineChanged" Label="Production line" Clearable="true" HelperText="Optional; narrows routing selection">
+                @foreach (var l in _lines) { <MudSelectItem T="Guid?" Value="l.Id">@l.Code · @l.Name</MudSelectItem> }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" sm="3"><MudNumericField T="decimal" Value="_quantity" ValueChanged="QuantityChanged" Label="@($"Quantity {_source?.ProductBaseUomCode}")" Min="0" /></MudItem>
+        <MudItem xs="6" sm="3">
+            <MudSelect T="ManufacturingMode" @bind-Value="_mode" Label="Mode">
+                @foreach (var m in Enum.GetValues<ManufacturingMode>()) { <MudSelectItem T="ManufacturingMode" Value="m">@m</MudSelectItem> }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" sm="3"><MudNumericField T="int" @bind-Value="_priority" Label="Priority (1 = urgent)" Min="1" Max="9" /></MudItem>
+        <MudItem xs="6" sm="3"><MudNumericField T="decimal" @bind-Value="_tolerance" Label="Over-delivery %" Min="0" Max="100" /></MudItem>
+        <MudItem xs="6"><MudDatePicker @bind-Date="_start" Label="Planned start" DateFormat="yyyy-MM-dd" Clearable="true" /></MudItem>
+        <MudItem xs="6"><MudDatePicker @bind-Date="_due" Label="Due date" DateFormat="yyyy-MM-dd" Clearable="true" /></MudItem>
+        <MudItem xs="6"><MudTextField @bind-Value="_batch" Label="Batch number" HelperText="Batch / process: defaults to the order number" /></MudItem>
+        <MudItem xs="6"><MudTextField @bind-Value="_external" Label="ERP / external reference" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_notes" Label="Notes" Lines="2" /></MudItem>
+        <MudItem xs="12">
+            @if (_source is not null)
+            {
+                <MudAlert Severity="@(_source.RoutingId is null ? Severity.Warning : Severity.Info)" Dense="true">@_source.Explanation</MudAlert>
+                <div class="d-flex gap-2 mt-2">
+                    <MudSelect T="Guid?" @bind-Value="_routing" Label="Routing" Clearable="true" HelperText="Blank = automatic selection">
+                        @foreach (var r in _source.Routings) { <MudSelectItem T="Guid?" Value="r.Id">@r.Code · @r.Name</MudSelectItem> }
+                    </MudSelect>
+                    <MudSelect T="Guid?" @bind-Value="_bom" Label="BOM" Clearable="true" HelperText="Blank = automatic selection">
+                        @foreach (var b in _source.Boms) { <MudSelectItem T="Guid?" Value="b.Id">@b.Code · @b.Name</MudSelectItem> }
+                    </MudSelect>
+                </div>
+            }
+        </MudItem>
+        <MudItem xs="12"><MudCheckBox T="bool" @bind-Value="_release" Label="Release to the shop floor now" /></MudItem>
+    </MudGrid>
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanPlan => Permissions.Has(MES.Shared.Security.Permissions.Production.Plan);
+    private PagedResult<OrderSummaryDto>? _page;
+    private ProductionOverviewDto? _overview;
+    private string? _search, _batch, _external, _notes;
+    private int _pageNo = 1, _priority = 5;
+    private OrderStatus? _status;
+    private bool _openOnly = true, _dialog, _release;
+    private IReadOnlyList<LookupDto> _products = [], _plants = [], _lines = [], _variants = [];
+    private Guid _product, _plant;
+    private Guid? _line, _variant, _routing, _bom;
+    private decimal _quantity = 1, _tolerance;
+    private ManufacturingMode _mode = ManufacturingMode.Discrete;
+    private DateTime? _start, _due;
+    private OrderSourceDto? _source;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        (_, _overview) = await Backend.TryAsync<IProductionMonitoringService, ProductionOverviewDto>(s => s.OverviewAsync(null));
+    }
+
+    private async Task Load() => (_, _page) = await Backend.TryAsync<IProductionOrderService, PagedResult<OrderSummaryDto>>(
+        s => s.ListAsync(new PageRequest(_pageNo, 25, _search), new OrderListFilter(_status, null, null, _openOnly && _status is null)));
+    private async Task Search(string? v) { _search = v; _pageNo = 1; await Load(); }
+    private async Task FilterStatus(OrderStatus? s) { _status = s; _pageNo = 1; await Load(); }
+    private async Task OpenOnly(bool v) { _openOnly = v; _pageNo = 1; await Load(); }
+    private async Task GoTo(int p) { _pageNo = p; await Load(); }
+
+    private Task<IReadOnlyList<LookupDto>> Lookup(string kind, Guid? parent = null)
+        => Backend.QueryAsync<IResourceService, IReadOnlyList<LookupDto>>(s => s.LookupAsync(kind, parent));
+
+    private async Task New()
+    {
+        _products = await Lookup("products");
+        _plants = await Lookup("plants");
+        _product = Guid.Empty; _plant = _plants.Count == 1 ? _plants[0].Id : Guid.Empty;
+        _line = _variant = _routing = _bom = null; _quantity = 1; _priority = 5; _tolerance = 0; _mode = ManufacturingMode.Discrete;
+        _start = _due = null; _batch = _external = _notes = null; _release = false; _source = null; _variants = [];
+        _lines = _plant == Guid.Empty ? [] : await Lookup("lines", _plant);
+        _dialog = true;
+    }
+
+    private async Task ProductChanged(Guid id) { _product = id; _variant = null; _variants = await Lookup("variants", id); await Preview(); }
+    private async Task PlantChanged(Guid id) { _plant = id; _line = null; _lines = await Lookup("lines", id); await Preview(); }
+    private async Task LineChanged(Guid? id) { _line = id; await Preview(); }
+    private async Task QuantityChanged(decimal q) { _quantity = q; await Preview(); }
+
+    private async Task Preview()
+    {
+        if (_product == Guid.Empty || _plant == Guid.Empty || _quantity <= 0) { _source = null; return; }
+        (_, _source) = await Backend.TryAsync<IProductionOrderService, OrderSourceDto>(s => s.PreviewSourceAsync(_product, _plant, _variant, _line, _quantity, ToUtc(_start)));
+    }
+
+    private static DateTimeOffset? ToUtc(DateTime? d) => d is null ? null : new DateTimeOffset(DateTime.SpecifyKind(d.Value, DateTimeKind.Local));
+
+    private async Task Save(FormDialogResult r)
+    {
+        var req = new CreateOrderRequest(_product, _plant, _quantity, _mode, _variant, _line, _routing, _bom, null, _priority, ToUtc(_start), ToUtc(_due),
+            _batch, null, _external, _tolerance, _notes, _release);
+        if (_due is { } d) req = req with { DueDate = ToUtc(d.Date.AddDays(1).AddSeconds(-1)) };
+        var (ok, o) = await Backend.TryAsync<IProductionOrderService, OrderDto>(s => s.CreateAsync(req), "Order created.");
+        if (ok) { r.Saved = true; Nav.NavigateTo($"/production/orders/{o!.Id}"); }
+    }
+}

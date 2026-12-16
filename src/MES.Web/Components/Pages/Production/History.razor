@@ -1,0 +1,58 @@
+@page "/production/history"
+@inject Backend Backend
+
+<PageTitle>Production history · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Production history" Subtitle="Every production report (good, scrap, rework) and its reversals, newest first." />
+
+<MudPaper Class="pa-3">
+    <div class="d-flex gap-3 flex-wrap align-center">
+        <MudDatePicker Date="_from" DateChanged="From" Label="From" DateFormat="yyyy-MM-dd" Clearable="true" Style="max-width:180px" />
+        <MudDatePicker Date="_to" DateChanged="To" Label="To" DateFormat="yyyy-MM-dd" Clearable="true" Style="max-width:180px" />
+        <MudSelect T="Guid?" Value="_wc" ValueChanged="WorkCenter" Label="Work center" Clearable="true" Style="max-width:280px">
+            @foreach (var w in _workCenters) { <MudSelectItem T="Guid?" Value="w.Id">@w.Code · @w.Name</MudSelectItem> }
+        </MudSelect>
+    </div>
+    <MudSimpleTable Dense="true" Elevation="0">
+        <thead><tr><th>When</th><th>Order</th><th>Product</th><th>Op</th><th>Work center</th><th class="text-right">Good</th><th class="text-right">Scrap</th><th class="text-right">Rework</th><th>Scrap reason</th><th>Operator</th><th>Machine</th><th>By</th><th>Comment</th></tr></thead>
+        <tbody>
+            @foreach (var c in _page?.Items ?? [])
+            {
+                <tr style="@(c.ReversalOfId is not null || c.IsReversed ? "opacity:0.6" : "")">
+                    <td>@Formatting.Local(c.ConfirmedAtUtc)</td><td><MudLink Href="@($"/production/orders/{c.OrderId}")">@c.OrderNumber</MudLink></td><td>@c.ProductCode</td>
+                    <td>@c.OperationNumber @c.OperationName @(c.IsFinal ? "(final)" : "")</td><td>@c.WorkCenterCode</td>
+                    <td class="text-right">@c.GoodQuantity.ToString("0.###")</td><td class="text-right">@c.ScrapQuantity.ToString("0.###")</td><td class="text-right">@c.ReworkQuantity.ToString("0.###")</td>
+                    <td>@c.ScrapReason</td><td>@c.OperatorName</td><td>@c.MachineCode</td><td>@c.ConfirmedBy</td><td>@(c.ReversalOfId is not null ? "Reversal: " : "")@c.Comment</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="50" PageChanged="GoTo" />
+</MudPaper>
+
+@code {
+    private PagedResult<ConfirmationDto>? _page;
+    private IReadOnlyList<WorkCenterOptionDto> _workCenters = [];
+    private DateTime? _from, _to;
+    private Guid? _wc;
+    private int _pageNo = 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        (_, _workCenters) = await Backend.TryAsync<IShopFloorService, IReadOnlyList<WorkCenterOptionDto>>(s => s.WorkCentersAsync(null));
+        _workCenters ??= [];
+        await Load();
+    }
+
+    private static DateTimeOffset? Local(DateTime? d) => d is null ? null : new DateTimeOffset(DateTime.SpecifyKind(d.Value.Date, DateTimeKind.Local));
+
+    private async Task Load()
+    {
+        var filter = new HistoryFilter(Local(_from), Local(_to)?.AddDays(1), _wc);
+        (_, _page) = await Backend.TryAsync<IProductionMonitoringService, PagedResult<ConfirmationDto>>(s => s.HistoryAsync(new PageRequest(_pageNo, 50), filter));
+    }
+
+    private async Task From(DateTime? d) { _from = d; _pageNo = 1; await Load(); }
+    private async Task To(DateTime? d) { _to = d; _pageNo = 1; await Load(); }
+    private async Task WorkCenter(Guid? id) { _wc = id; _pageNo = 1; await Load(); }
+    private async Task GoTo(int p) { _pageNo = p; await Load(); }
+}

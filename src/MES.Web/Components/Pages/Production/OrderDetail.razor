@@ -1,0 +1,274 @@
+@page "/production/orders/{Id:guid}"
+@inject Backend Backend
+@inject NavigationManager Nav
+
+<PageTitle>@(_o?.Number ?? "Order") · SUDARASHAN-MES</PageTitle>
+
+@if (_o is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <PageHeader Title="@($"{_o.Number} · {_o.ProductCode} {_o.ProductName}")"
+                Subtitle="@($"{_o.Mode} {(_o.Type == OrderType.Rework ? "rework order" : "order")} · plant {_o.PlantCode}{(_o.LineCode is null ? "" : " / line " + _o.LineCode)} · routing {_o.RoutingLabel}{(_o.BomLabel is null ? " · no BOM" : " · BOM " + _o.BomLabel)}")">
+        <Actions>
+            <MudButton Variant="Variant.Text" Href="/production/orders" StartIcon="@Icons.Material.Filled.ArrowBack">Orders</MudButton>
+            @if (CanPlan && _o.Status == OrderStatus.Created) { <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Release">Release</MudButton> }
+            @if (CanPlan && _o.Status is OrderStatus.Created or OrderStatus.Released or OrderStatus.InProgress or OrderStatus.OnHold)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="EditPlanning">Planning</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="() => Ask(AskKind.Split)">Split</MudButton>
+            }
+            @if (CanPlan && _o.Status is OrderStatus.Created or OrderStatus.Released) { <MudButton Variant="Variant.Outlined" OnClick="() => Ask(AskKind.Merge)">Merge</MudButton> }
+            @if (CanSupervise && _o.Status is OrderStatus.Released or OrderStatus.InProgress) { <MudButton Variant="Variant.Outlined" Color="Color.Warning" OnClick="() => Ask(AskKind.Hold)">Hold</MudButton> }
+            @if (CanSupervise && _o.Status == OrderStatus.OnHold) { <MudButton Variant="Variant.Filled" Color="Color.Warning" OnClick="Resume">Resume</MudButton> }
+            @if (CanSupervise && _o.Status is OrderStatus.Released or OrderStatus.InProgress) { <MudButton Variant="Variant.Outlined" OnClick="() => Ask(AskKind.CompleteShort)">Complete short</MudButton> }
+            @if (CanSupervise && _o.Status == OrderStatus.Completed) { <MudButton Variant="Variant.Outlined" OnClick="Close">Close</MudButton> }
+            @if (CanSupervise && _o.ReworkOpenQuantity > 0) { <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="() => Ask(AskKind.Rework)">Rework order</MudButton> }
+            @if (CanPlan && _o.Status is OrderStatus.Created or OrderStatus.Released or OrderStatus.OnHold) { <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => Ask(AskKind.Cancel)">Cancel order</MudButton> }
+        </Actions>
+    </PageHeader>
+
+    <MudGrid Class="mb-2">
+        <MudItem xs="12" md="8">
+            <MudPaper Class="pa-3" Style="height:100%">
+                <div class="d-flex align-center gap-3 flex-wrap">
+                    <OrderStatusChip Status="_o.Status" />
+                    @if (_o.StatusReason is not null) { <MudText Typo="Typo.body2" Color="Color.Warning">@_o.StatusReason</MudText> }
+                    <MudText Typo="Typo.body2">Priority <b>@_o.Priority</b></MudText>
+                    @if (_o.BatchNumber is not null) { <MudText Typo="Typo.body2">Batch <b>@_o.BatchNumber</b></MudText> }
+                    @if (_o.ExternalReference is not null) { <MudText Typo="Typo.body2">ERP <b>@_o.ExternalReference</b></MudText> }
+                    @if (_o.CustomerCode is not null) { <MudText Typo="Typo.body2">Customer <b>@_o.CustomerCode</b></MudText> }
+                </div>
+                <MudProgressLinear Value="(double)_o.ProgressPercent" Color="Color.Success" Size="Size.Large" Class="my-3" />
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        <tr><td>Quantity</td><td><b>@_o.Quantity.ToString("0.###") @_o.UomCode</b></td><td>Good</td><td><b>@_o.GoodQuantity.ToString("0.###")</b> (@_o.ProgressPercent %)</td>
+                            <td>Scrap</td><td>@_o.ScrapQuantity.ToString("0.###")</td><td>Rework</td><td>@_o.ReworkQuantity.ToString("0.###") @(_o.ReworkOpenQuantity > 0 ? $"({_o.ReworkOpenQuantity:0.###} not on a rework order)" : "")</td></tr>
+                        <tr><td>Planned</td><td>@Formatting.Local(_o.PlannedStart)</td><td>Due</td><td>@Formatting.Local(_o.DueDate)</td>
+                            <td>Scheduled</td><td>@Formatting.Local(_o.ScheduledStart) → @Formatting.Local(_o.ScheduledEnd)</td><td>Actual</td><td>@Formatting.Local(_o.ActualStart) → @Formatting.Local(_o.ActualEnd)</td></tr>
+                    </tbody>
+                </MudSimpleTable>
+                @if (_o.Notes is not null) { <MudText Typo="Typo.body2" Class="mt-2">@_o.Notes</MudText> }
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="4">
+            <MudPaper Class="pa-3" Style="height:100%">
+                <MudText Typo="Typo.subtitle2">Related orders</MudText>
+                @if (_o.RelatedOrders.Count == 0) { <MudText Typo="Typo.body2" Color="Color.Secondary">None</MudText> }
+                @foreach (var r in _o.RelatedOrders)
+                {
+                    <div class="d-flex align-center gap-2"><MudText Typo="Typo.body2">@r.Relation</MudText><MudLink Href="@($"/production/orders/{r.Id}")">@r.Number</MudLink>
+                        <MudText Typo="Typo.caption">@r.Quantity.ToString("0.###")</MudText><OrderStatusChip Status="r.Status" /></div>
+                }
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2 d-block">Created @Formatting.Local(_o.CreatedAtUtc) by @_o.CreatedBy</MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <MudTabs Elevation="1" Rounded="true" PanelClass="pa-3">
+        <MudTabPanel Text="@($"Operations ({_o.Operations.Count})")">
+            <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                <thead><tr><th>Op</th><th>Name</th><th>After</th><th>Work center</th><th>Status</th><th class="text-right">Input</th><th class="text-right">Good</th><th class="text-right">Scrap</th><th class="text-right">Rework</th><th class="text-right">WIP</th><th>Machine / operator</th><th>Scheduled</th><th>Actual</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var op in _o.Operations)
+                    {
+                        <tr>
+                            <td><b>@op.OperationNumber</b></td><td>@op.Name<br /><MudText Typo="Typo.caption">@op.Type · @((op.PlannedDurationSeconds / 60m).ToString("0.#")) min planned</MudText></td>
+                            <td>@string.Join(", ", op.Predecessors)</td><td>@op.WorkCenterCode</td><td><OperationStatusChip Status="op.Status" /></td>
+                            <td class="text-right">@op.InputQuantity.ToString("0.###")</td><td class="text-right">@op.GoodQuantity.ToString("0.###")</td>
+                            <td class="text-right">@op.ScrapQuantity.ToString("0.###")</td><td class="text-right">@op.ReworkQuantity.ToString("0.###")</td><td class="text-right">@op.WipQuantity.ToString("0.###")</td>
+                            <td>@(op.AssignedMachineCode ?? op.MachineCode)<br /><MudText Typo="Typo.caption">@op.AssignedOperatorName</MudText></td>
+                            <td><MudText Typo="Typo.caption">@Formatting.Local(op.ScheduledStart)<br />@Formatting.Local(op.ScheduledEnd)</MudText></td>
+                            <td><MudText Typo="Typo.caption">@Formatting.Local(op.ActualStart)<br />@Formatting.Local(op.ActualEnd)</MudText></td>
+                            <td>
+                                @if (op.Status is OperationStatus.Pending or OperationStatus.Ready or OperationStatus.Running or OperationStatus.Paused && op.WorkCenterId is { } wc)
+                                {
+                                    <MudButton Size="Size.Small" Href="@($"/production/terminal?workCenterId={wc}&operationId={op.Id}")">Terminal</MudButton>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudTabPanel>
+        <MudTabPanel Text="@($"Components ({_o.Components.Count})")">
+            @if (_o.Components.Count == 0) { <MudText Typo="Typo.body2" Color="Color.Secondary">The order has no components (no BOM, or a rework order).</MudText> }
+            else
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">Consumption is recorded on the order only. Stock posting and material availability arrive with the material module (Phase 6).</MudAlert>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>Item</th><th>Material</th><th>Op</th><th class="text-right">Required</th><th class="text-right">Consumed</th><th class="text-right">Open</th><th>Backflush</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var c in _o.Components)
+                        {
+                            <tr>
+                                <td>@c.ItemNumber</td><td>@c.MaterialCode · @c.MaterialName @(c.IsCritical ? "⚠" : "")<br /><MudText Typo="Typo.caption">@c.Category</MudText></td><td>@c.OperationNumber</td>
+                                <td class="text-right">@c.RequiredQuantity.ToString("0.###") @c.UomCode</td><td class="text-right">@c.ConsumedQuantity.ToString("0.###")</td>
+                                <td class="text-right">@c.OpenQuantity.ToString("0.###")</td><td>@(c.IsBackflushed ? "Yes" : "No")</td>
+                                <td>@if (CanExecute && _o.Status is OrderStatus.Released or OrderStatus.InProgress) { <MudButton Size="Size.Small" OnClick="() => Consume(c)">Record</MudButton> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+        </MudTabPanel>
+        <MudTabPanel Text="@($"Confirmations ({_o.Confirmations.Count})")">
+            <MudSimpleTable Dense="true" Elevation="0">
+                <thead><tr><th>When</th><th>Op</th><th class="text-right">Good</th><th class="text-right">Scrap</th><th class="text-right">Rework</th><th>Scrap reason</th><th>Operator / machine</th><th>By</th><th>Comment</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var c in _o.Confirmations)
+                    {
+                        <tr style="@(c.IsReversed || c.ReversalOfId is not null ? "opacity:0.6" : "")">
+                            <td>@Formatting.Local(c.ConfirmedAtUtc)</td><td>@c.OperationNumber @(c.IsFinal ? "(final)" : "")</td>
+                            <td class="text-right">@c.GoodQuantity.ToString("0.###")</td><td class="text-right">@c.ScrapQuantity.ToString("0.###")</td><td class="text-right">@c.ReworkQuantity.ToString("0.###")</td>
+                            <td>@c.ScrapReason</td><td>@c.OperatorName @c.MachineCode</td><td>@c.ConfirmedBy</td>
+                            <td>@(c.ReversalOfId is not null ? "Reversal: " : "")@c.Comment @(c.IsReversed ? "(reversed)" : "")</td>
+                            <td>@if (CanSupervise && !c.IsReversed && c.ReversalOfId is null && _o.Status is not (OrderStatus.Closed or OrderStatus.Cancelled))
+                                { <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => AskReverse(c)">Reverse</MudButton> }</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudTabPanel>
+        <MudTabPanel Text="History">
+            <MudTimeline TimelinePosition="TimelinePosition.Start" Dense="true">
+                @foreach (var e in _o.History)
+                {
+                    <MudTimelineItem Size="Size.Small">
+                        <MudText Typo="Typo.body2"><b>@Formatting.Humanize(e.Kind)</b> · @e.Message</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">@Formatting.Local(e.OccurredAtUtc) · @e.Actor</MudText>
+                    </MudTimelineItem>
+                }
+            </MudTimeline>
+        </MudTabPanel>
+    </MudTabs>
+}
+
+<FormDialog @bind-Visible="_askVisible" Title="@AskTitle" SaveText="@AskTitle" OnSave="SubmitAsk">
+    @if (_ask is AskKind.Split or AskKind.Rework)
+    {
+        <MudNumericField T="decimal" @bind-Value="_askQty" Label="Quantity" Min="0" />
+    }
+    @if (_ask == AskKind.Merge)
+    {
+        <MudText Typo="Typo.body2" Class="mb-2">Orders of the same product, plant, unit, mode, routing revision and BOM revision that have not started:</MudText>
+        @if (_mergeCandidates.Count == 0) { <MudText Color="Color.Secondary">No compatible orders.</MudText> }
+        @foreach (var c in _mergeCandidates)
+        {
+            <MudCheckBox T="bool" Value="_mergeSelected.Contains(c.Id)" ValueChanged="v => ToggleMerge(c.Id, v)" Label="@($"{c.Number} · {c.Quantity:0.###} · due {Formatting.Local(c.DueDate)}")" />
+        }
+    }
+    @if (_ask is AskKind.Hold or AskKind.Cancel or AskKind.CompleteShort or AskKind.Reverse)
+    {
+        <MudTextField @bind-Value="_askText" Label="Reason" Required="true" Lines="2" />
+    }
+    @if (_ask == AskKind.Consume)
+    {
+        <MudNumericField T="decimal" @bind-Value="_askQty" Label="@($"Consumed quantity ({_consumeComponent?.UomCode})")" HelperText="Negative to correct an earlier entry" />
+    }
+</FormDialog>
+
+<FormDialog @bind-Visible="_planningVisible" Title="Planning" OnSave="SavePlanning">
+    <MudGrid Spacing="2">
+        <MudItem xs="6"><MudNumericField T="int" @bind-Value="_prio" Label="Priority (1 = urgent)" Min="1" Max="9" /></MudItem>
+        <MudItem xs="6"><MudNumericField T="decimal" @bind-Value="_tol" Label="Over-delivery %" Min="0" Max="100" /></MudItem>
+        <MudItem xs="6"><MudDatePicker @bind-Date="_pStart" Label="Planned start" DateFormat="yyyy-MM-dd" Clearable="true" /></MudItem>
+        <MudItem xs="6"><MudDatePicker @bind-Date="_pDue" Label="Due date" DateFormat="yyyy-MM-dd" Clearable="true" /></MudItem>
+        <MudItem xs="6"><MudTextField @bind-Value="_pBatch" Label="Batch number" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_pNotes" Label="Notes" Lines="2" /></MudItem>
+    </MudGrid>
+</FormDialog>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanPlan => Permissions.Has(MES.Shared.Security.Permissions.Production.Plan);
+    private bool CanExecute => Permissions.Has(MES.Shared.Security.Permissions.Production.Execute);
+    private bool CanSupervise => Permissions.Has(MES.Shared.Security.Permissions.Production.Supervise);
+
+    private enum AskKind { Split, Merge, Hold, Cancel, CompleteShort, Rework, Reverse, Consume }
+    private OrderDto? _o;
+    private AskKind _ask;
+    private bool _askVisible, _planningVisible;
+    private decimal _askQty, _tol;
+    private string? _askText, _pBatch, _pNotes;
+    private int _prio;
+    private DateTime? _pStart, _pDue;
+    private ConfirmationDto? _reverseTarget;
+    private OrderComponentDto? _consumeComponent;
+    private List<OrderSummaryDto> _mergeCandidates = [];
+    private readonly HashSet<Guid> _mergeSelected = [];
+
+    private string AskTitle => _ask switch
+    {
+        AskKind.Split => "Split order", AskKind.Merge => "Merge orders", AskKind.Hold => "Put on hold", AskKind.Cancel => "Cancel order",
+        AskKind.CompleteShort => "Complete short", AskKind.Rework => "Create rework order", AskKind.Reverse => "Reverse confirmation", _ => "Record consumption",
+    };
+
+    protected override Task OnParametersSetAsync() => Load();
+    private async Task Load() => (_, _o) = await Backend.TryAsync<IProductionOrderService, OrderDto>(s => s.GetAsync(Id));
+
+    private async Task Run(Func<IProductionOrderService, Task<OrderDto>> call, string message)
+    {
+        var (ok, o) = await Backend.TryAsync(call, message);
+        if (ok) _o = o;
+    }
+
+    private Task Release() => Run(s => s.ReleaseAsync(Id), "Order released.");
+    private Task Resume() => Run(s => s.ResumeAsync(Id), "Order resumed.");
+    private Task Close() => Run(s => s.CloseAsync(Id), "Order closed.");
+
+    private async Task Ask(AskKind kind)
+    {
+        _ask = kind; _askText = null;
+        _askQty = kind == AskKind.Rework ? _o!.ReworkOpenQuantity : 0;
+        if (kind == AskKind.Merge)
+        {
+            _mergeSelected.Clear();
+            var (_, page) = await Backend.TryAsync<IProductionOrderService, PagedResult<OrderSummaryDto>>(s => s.ListAsync(new PageRequest(1, 100), new OrderListFilter(null, _o!.PlantId, _o.ProductId, true)));
+            _mergeCandidates = (page?.Items ?? []).Where(x => x.Id != Id && x.Status is OrderStatus.Created or OrderStatus.Released && x.GoodQuantity == 0 && x.Mode == _o!.Mode).ToList();
+        }
+        _askVisible = true;
+    }
+
+    private void AskReverse(ConfirmationDto c) { _reverseTarget = c; _ask = AskKind.Reverse; _askText = null; _askVisible = true; }
+    private void Consume(OrderComponentDto c) { _consumeComponent = c; _ask = AskKind.Consume; _askQty = c.OpenQuantity; _askVisible = true; }
+    private void ToggleMerge(Guid id, bool on) { if (on) _mergeSelected.Add(id); else _mergeSelected.Remove(id); }
+
+    private async Task SubmitAsk(FormDialogResult r)
+    {
+        (bool Ok, OrderDto? Order) result = _ask switch
+        {
+            AskKind.Split => await Backend.TryAsync<IProductionOrderService, OrderDto>(s => s.SplitAsync(Id, _askQty), "Order split."),
+            AskKind.Merge => await Backend.TryAsync<IProductionOrderService, OrderDto>(s => s.MergeAsync(Id, new MergeRequest(_mergeSelected.ToList())), "Orders merged."),
+            AskKind.Hold => await Backend.TryAsync<IProductionOrderService, OrderDto>(s => s.HoldAsync(Id, _askText), "Order on hold."),
+            AskKind.Cancel => await Backend.TryAsync<IProductionOrderService, OrderDto>(s => s.CancelAsync(Id, _askText), "Order cancelled."),
+            AskKind.CompleteShort => await Backend.TryAsync<IProductionOrderService, OrderDto>(s => s.CompleteAsync(Id, _askText), "Order completed."),
+            AskKind.Reverse => await Backend.TryAsync<IShopFloorService, OrderDto>(s => s.ReverseConfirmationAsync(Id, _reverseTarget!.Id, _askText), "Confirmation reversed."),
+            AskKind.Consume => await Backend.TryAsync<IShopFloorService, OrderDto>(s => s.RecordConsumptionAsync(Id, _consumeComponent!.Id, _askQty), "Consumption recorded."),
+            _ => await Backend.TryAsync<IProductionOrderService, OrderDto>(s => s.CreateReworkOrderAsync(Id, new ReworkOrderRequest(_askQty)), "Rework order created."),
+        };
+        if (!result.Ok) return;
+        r.Saved = true;
+        if (_ask == AskKind.Rework) Nav.NavigateTo($"/production/orders/{result.Order!.Id}");
+        else await Load();
+    }
+
+    private void EditPlanning()
+    {
+        _prio = _o!.Priority; _tol = _o.OverDeliveryTolerancePercent; _pBatch = _o.BatchNumber; _pNotes = _o.Notes;
+        _pStart = _o.PlannedStart?.LocalDateTime; _pDue = _o.DueDate?.LocalDateTime;
+        _planningVisible = true;
+    }
+
+    private async Task SavePlanning(FormDialogResult r)
+    {
+        DateTimeOffset? start = _pStart is { } s ? new DateTimeOffset(DateTime.SpecifyKind(s, DateTimeKind.Local)) : null;
+        DateTimeOffset? due = _pDue is { } d ? new DateTimeOffset(DateTime.SpecifyKind(d.Date == d ? d.AddDays(1).AddSeconds(-1) : d, DateTimeKind.Local)) : null;
+        var req = new PlanningRequest(_prio, start, due, _o!.ProductionLineId, _pBatch, _tol, _pNotes, _o.Version);
+        var (ok, o) = await Backend.TryAsync<IProductionOrderService, OrderDto>(x => x.UpdatePlanningAsync(Id, req), "Planning saved.");
+        if (ok) { _o = o; r.Saved = true; }
+    }
+}

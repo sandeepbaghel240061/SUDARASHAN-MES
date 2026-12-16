@@ -32,7 +32,7 @@ public static class ModuleCatalog
         new("MES.ProcessBuilder", "Visual Process Builder", 3, ModuleStatus.Planned, "Placeholder project."),
         new("MES.ProcessEngine", "Workflow engine", 3, ModuleStatus.Planned, "Placeholder project."),
         new("MES.RuleEngine", "Business rule engine", 3, ModuleStatus.Planned, "Placeholder project."),
-        new("MES.Production", "Production execution", 4, ModuleStatus.Planned, "Placeholder project."),
+        new("MES.Production", "Production execution", 4, ModuleStatus.Partial, "In development, not production-ready: production, batch and rework orders from released routings and BOMs; release, hold, split, merge, cancel, complete short, close; dispatch lists with machine/operator allocation and sequencing; operator terminal (start, pause, partial/final good, scrap, rework, reversal); backflush and manual consumption recording; WIP and production history; finite/infinite scheduling over shift calendars with changeover optimisation. Not yet: material/tool availability and stock posting (Phase 6/7), operator qualification checks (Phase 7), ERP order sync (Phase 9), schedule optimisation."),
         new("MES.MachineIntegration", "Machine integration engine", 5, ModuleStatus.Planned, "Placeholder project."),
         new("MES.EdgeGateway", "Edge gateway worker", 5, ModuleStatus.Planned, "Worker host only; it performs no machine communication yet."),
         new("MES.Notification", "Notifications and Andon escalation", 5, ModuleStatus.Planned, "Placeholder project."),
