@@ -40,6 +40,25 @@ or **Rejects** it with a reason. The submitter can never approve their own revis
   permission implements it: all revisions are released together on the planned date and a change notice (ECN) is issued.
 - **Equipment** and **Resources**: register physical assets and the capacities that operations use.
 
-## What is not in Phase 1
-Work orders, operator terminals, machine connections, quality inspections, traceability, maintenance and reports are planned
+## Production (Phase 4, in development)
+- **Production orders**: *New order* picks the product, plant (and optionally line and variant), quantity and mode. The dialog
+  shows which released routing and BOM will be used; you can choose others. Batch and process orders get a batch number (the
+  order number when left blank); discrete and repetitive orders use whole units. Tick *Release* to send the order to the shop
+  floor at once, or release it later from the order page.
+- **Order page**: progress, quantities and dates; operations with input, good, scrap, rework and WIP; components with required
+  and consumed quantities; confirmations; history. Planners change planning data, split an order (the open quantity moves to a
+  new order) or merge compatible orders that have not started, and cancel orders without production. Supervisors put orders on
+  hold (operators cannot start or report until resumed), reverse a wrong report, complete an order short, create a rework order
+  for units reported as rework (needs a released *Rework* routing for the product) and close completed orders.
+- **Dispatching**: choose a work center to see its work orders. Move queued work up or down, and allocate a machine of the work
+  center and an operator.
+- **Operator terminal**: choose the work center (and your operator record, preselected when it is linked to your user). Pick a job,
+  read the work instructions, *Start*, then report good, scrap (with a reason) and rework as often as needed. Tick *Final report*
+  on the last report, or use *Complete operation*. An operation can only process what the previous operations produced as good.
+- **Scheduling**: choose the plant, finite or infinite capacity, the sequencing rule and the horizon, then *Preview*. *Apply
+  schedule* stores the scheduled times on every order and operation. Work centers follow the plant's shifts and calendar.
+- **Work in process** and **Production history** show the current queue at every work center and every production report.
+
+## What is not available yet
+Machine connections, quality inspections, traceability, maintenance and reports are planned
 for later phases and are not available yet.

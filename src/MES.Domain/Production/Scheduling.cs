@@ -227,7 +227,7 @@ public static class ProductionScheduler
         for (var i = 0; i < lanes.Length; i++)
         {
             var start = task.IsRunning ? runningStart : calendar.NextWorking(lanes[i].Free > ready ? lanes[i].Free : ready);
-            var saved = options.OptimizeChangeovers && lanes[i].Product == productId;
+            var saved = options.OptimizeChangeovers && task.SetupSeconds > 0 && !task.IsRunning && lanes[i].Product == productId;
             // Compare by finish (start + work) so a unit that saves a setup can win over one that is free slightly earlier.
             var finish = (decimal)(start - options.Now).TotalSeconds + task.RunSeconds + (saved ? 0 : task.SetupSeconds);
             if (finish < best.Finish) best = (i, start, finish, saved);

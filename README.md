@@ -3,8 +3,8 @@
 An enterprise Manufacturing Execution System (MES / MOM) platform built on C# and .NET 10:
 ASP.NET Core, Blazor (Interactive Server) with MudBlazor, Entity Framework Core, and PostgreSQL or SQL Server.
 
-> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering) in development, not production-ready.**
-> The platform core, administration portal and REST API are working. Production execution, machine integration, quality, traceability and the other shop-floor modules are
+> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering) and Phase 4 (Production execution) in development, not production-ready.**
+> The platform core, administration portal and REST API are working. Machine integration, quality, traceability and the other shop-floor modules are
 > **planned and not implemented**. Their projects exist only as labelled placeholders. Do not use this
 > release to run a production line. The in-app page *Modules and roadmap* shows the live status of every module.
 
@@ -37,6 +37,27 @@ ASP.NET Core, Blazor (Interactive Server) with MudBlazor, Entity Framework Core,
 
 Not in Phase 2 yet: material availability checks (Phase 6 inventory), BOM cost roll-up, PLM / CAD import (Phase 9),
 document attachments on BOMs and routings, and capacity planning against resources (Phase 4).
+
+## What Phase 4 adds (in development)
+
+| Area | Delivered |
+|---|---|
+| Orders | Production (manufacturing) orders, batch orders and rework orders for discrete, repetitive, batch, process and hybrid manufacturing. Created from the released routing and BOM revision that apply (selected automatically by plant, line, variant, quantity and date, or chosen), which are copied into the order so later engineering changes do not alter it. Numbering `PO-`, `BO-`, `RW-`. Priority, planned start, due date, batch number, customer and ERP reference, over-delivery tolerance. |
+| Order control | Release, hold and resume (with reason), cancel (only before production), split (moves open quantity to a new order), merge (same product, plant, unit, mode, routing and BOM revision), complete (automatic when the last operation finishes, or short with a reason), close. Every step is in the order history and the audit trail. |
+| Work orders and dispatching | Each order operation is a work order on its work center. Dispatch lists per work center (running, paused, then the queue), queue sequencing, machine allocation (machine must belong to the work center) and operator allocation (active, same plant). |
+| Execution | Operator terminal: pick a job, start, pause, resume; report good, scrap (reason required) and rework, partial or final; complete the operation. Overlapping production through the operation network: an operation can process only what its predecessors produced as good. Backflushed components are consumed with each report; other components are recorded manually. Reversal of wrong reports by a supervisor (blocked when a later operation already used the units). |
+| WIP and history | Work in process per work center, order progress, production history of every report and reversal, overview counters. |
+| Scheduling | Forward scheduling of a plant's open orders, infinite or finite capacity (capacity units from resources or machines at the work center), over the plant's shifts and production calendar, with sequencing rules (priority, earliest due date, shortest processing time, FIFO), changeover optimisation (same product saves setup), lateness warnings, work-center load. Preview (simulation) or apply. |
+| Security | New permissions `production.read`, `production.plan`, `production.execute`, `production.supervise`; new roles *ProductionPlanner* and *ProductionSupervisor*; *Operator* can execute. |
+| Tests | 97 unit tests and 18 API integration tests (2 new end-to-end production scenarios) against PostgreSQL. |
+
+Not in Phase 4 yet: material and tool availability checks and stock posting (Phases 6 and 7; consumption is recorded
+on the order only), operator qualification checks (Phase 7), automatic confirmation of non-reporting operations,
+explosion of phantom components into orders, rate-based repetitive schedules, schedule optimisation beyond the forward
+heuristic (break times are taken off the end of each shift), ERP order synchronisation (Phase 9), and server push to
+terminals (screens refresh every 30 seconds). The SQL Server migration for Phase 4 is generated and compiles but has not
+been run against a SQL Server instance. On a database created before Phase 4, the seeded roles receive their default
+production permissions once at start-up.
 
 Known gaps in Phase 1 (tracked for later phases): SSO / OpenID Connect / Active Directory, attribute-based access control,
 Redis caching, Dapper read models, reporting views and table partitioning, notification and integration settings.
