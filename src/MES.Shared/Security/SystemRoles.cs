@@ -15,13 +15,23 @@ public static class SystemRoles
     public static IReadOnlyDictionary<string, (string Description, string[] Permissions)> Defaults { get; } =
         new Dictionary<string, (string, string[])>
         {
-            [Administrator] = ("Full administrative access", Permissions.All.Select(permissionDescriptor => permissionDescriptor.Name).ToArray()),
+            [Administrator] = ("Full administrative access", Permissions.All
+                .Select(permissionDescriptor => permissionDescriptor.Name)
+                .ToArray()),
             [PlantManager] = ("Manages plant organization and configuration",
             [
-                Permissions.Organization.Read, Permissions.Organization.Manage,
-                Permissions.Configuration.Read, Permissions.Configuration.Manage,
-                Permissions.MasterData.Read, Permissions.Engineering.Read, Permissions.Users.Read, Permissions.System.Read,
-                Permissions.Production.Read, Permissions.Production.Plan, Permissions.Production.Execute, Permissions.Production.Supervise,
+                Permissions.Organization.Read,
+                Permissions.Organization.Manage,
+                Permissions.Configuration.Read,
+                Permissions.Configuration.Manage,
+                Permissions.MasterData.Read,
+                Permissions.Engineering.Read,
+                Permissions.Users.Read,
+                Permissions.System.Read,
+                Permissions.Production.Read,
+                Permissions.Production.Plan,
+                Permissions.Production.Execute,
+                Permissions.Production.Supervise,
             ]),
             [Engineer] = ("Maintains master data, BOMs, routings and engineering changes",
             [
@@ -31,13 +41,25 @@ public static class SystemRoles
             ]),
             [QualityManager] = ("Approves product, BOM and routing revisions and engineering changes",
             [
-                Permissions.Organization.Read, Permissions.MasterData.Read, Permissions.MasterData.Approve,
-                Permissions.Engineering.Read, Permissions.Engineering.Approve, Permissions.Audit.Read, Permissions.Production.Read,
+                Permissions.Organization.Read,
+                Permissions.MasterData.Read,
+                Permissions.MasterData.Approve,
+                Permissions.Engineering.Read,
+                Permissions.Engineering.Approve,
+                Permissions.Audit.Read,
+                Permissions.Production.Read,
             ]),
             [Auditor] = ("Read-only access including the audit trail",
             [
-                Permissions.Organization.Read, Permissions.MasterData.Read, Permissions.Engineering.Read, Permissions.Configuration.Read,
-                Permissions.Users.Read, Permissions.Roles.Read, Permissions.Audit.Read, Permissions.System.Read, Permissions.Production.Read,
+                Permissions.Organization.Read,
+                Permissions.MasterData.Read,
+                Permissions.Engineering.Read,
+                Permissions.Configuration.Read,
+                Permissions.Users.Read,
+                Permissions.Roles.Read,
+                Permissions.Audit.Read,
+                Permissions.System.Read,
+                Permissions.Production.Read,
             ]),
             [Operator] = ("Shop-floor operator",
             [
@@ -46,13 +68,23 @@ public static class SystemRoles
             ]),
             [ProductionPlanner] = ("Plans, schedules and dispatches production orders",
             [
-                Permissions.Organization.Read, Permissions.MasterData.Read, Permissions.Engineering.Read, Permissions.Configuration.Read,
-                Permissions.Production.Read, Permissions.Production.Plan,
+                Permissions.Organization.Read,
+                Permissions.MasterData.Read,
+                Permissions.Engineering.Read,
+                Permissions.Configuration.Read,
+                Permissions.Production.Read,
+                Permissions.Production.Plan,
             ]),
             [ProductionSupervisor] = ("Runs the shift: dispatching, execution, holds, reversals, rework and order completion",
             [
-                Permissions.Organization.Read, Permissions.MasterData.Read, Permissions.Engineering.Read, Permissions.Configuration.Read,
-                Permissions.Production.Read, Permissions.Production.Plan, Permissions.Production.Execute, Permissions.Production.Supervise,
+                Permissions.Organization.Read,
+                Permissions.MasterData.Read,
+                Permissions.Engineering.Read,
+                Permissions.Configuration.Read,
+                Permissions.Production.Read,
+                Permissions.Production.Plan,
+                Permissions.Production.Execute,
+                Permissions.Production.Supervise,
             ]),
         };
 }

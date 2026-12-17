@@ -241,7 +241,9 @@ else
             .Select(revision => revision.RevisionCode)
             .Where(revision => revision.Length == 1 && char.IsAsciiLetterUpper(revision[0]))
             .Max();
-        return last is null ? "A" : last[0] == 'Z' ? "" : ((char)(last[0] + 1)).ToString();
+        return last is null ? "A"
+            : last[0] == 'Z' ? ""
+            : ((char)(last[0] + 1)).ToString();
     }
 
     private Task SaveRevision(FormDialogResult dialogResult)

@@ -24,7 +24,14 @@ public class Routing : TenantEntity
 
     private Routing() { }
 
-    public Routing(string code, Guid productId, RoutingType type, int alternative, string name, string? description, RoutingScope scope)
+    public Routing(
+        string code,
+        Guid productId,
+        RoutingType type,
+        int alternative,
+        string name,
+        string? description,
+        RoutingScope scope)
     {
         Code = Guard.Code(code, "Routing code");
         ProductId = productId;
@@ -55,11 +62,25 @@ public class Routing : TenantEntity
     {
         Name = Guard.Required(name, "Name");
         Description = Guard.Optional(description, "Description");
-        Alternative = alternative is >= 1 and <= 99 ? alternative : throw new DomainException("Alternative must be between 1 and 99.");
-        if (scope.ProductionLineId is not null && scope.PlantId is null) throw new DomainException("Select the plant of the production line.");
-        if (scope.WorkCenterId is not null && scope.ProductionLineId is null) throw new DomainException("Select the production line of the work center.");
-        if (scope.MinLotSize is < 0 || scope.MaxLotSize is <= 0) throw new DomainException("Lot sizes must be positive.");
-        if (scope.MinLotSize is { } min && scope.MaxLotSize is { } max && max < min) throw new DomainException("Maximum lot size must not be below the minimum.");
+        Alternative = alternative is >= 1 and <= 99
+            ? alternative
+            : throw new DomainException("Alternative must be between 1 and 99.");
+        if (scope.ProductionLineId is not null && scope.PlantId is null)
+        {
+            throw new DomainException("Select the plant of the production line.");
+        }
+        if (scope.WorkCenterId is not null && scope.ProductionLineId is null)
+        {
+            throw new DomainException("Select the production line of the work center.");
+        }
+        if (scope.MinLotSize is < 0 || scope.MaxLotSize is <= 0)
+        {
+            throw new DomainException("Lot sizes must be positive.");
+        }
+        if (scope.MinLotSize is { } min && scope.MaxLotSize is { } max && max < min)
+        {
+            throw new DomainException("Maximum lot size must not be below the minimum.");
+        }
         PlantId = scope.PlantId;
         ProductionLineId = scope.ProductionLineId;
         WorkCenterId = scope.WorkCenterId;
@@ -74,28 +95,55 @@ public class Routing : TenantEntity
     public RoutingRevision? EffectiveRevision(DateTimeOffset at) => RevisionRules.EffectiveAt(_revisions, at);
 
     public RoutingRevision GetRevision(Guid revisionId)
-        => _revisions.FirstOrDefault(routingRevision => routingRevision.Id == revisionId) ?? throw new DomainException("Revision not found on this routing.");
+    {
+        return _revisions.FirstOrDefault(routingRevision => routingRevision.Id == revisionId)
+            ?? throw new DomainException("Revision not found on this routing.");
+    }
 
-    public RoutingRevision AddRevision(string revisionCode, string? changeDescription, DateTimeOffset? effectiveFrom, Guid? copyFromRevisionId)
+    public RoutingRevision AddRevision(
+        string revisionCode,
+        string? changeDescription,
+        DateTimeOffset? effectiveFrom,
+        Guid? copyFromRevisionId)
     {
         RevisionRules.EnsureCanAdd(_revisions, revisionCode, $"Routing {Code}");
         var revision = new RoutingRevision(Id, revisionCode, changeDescription, effectiveFrom);
-        if (copyFromRevisionId is { } sourceId) revision.CopyFrom(GetRevision(sourceId));
+        if (copyFromRevisionId is { } sourceId)
+        {
+            revision.CopyFrom(GetRevision(sourceId));
+        }
         _revisions.Add(revision);
         return revision;
     }
 
-    public void ReleaseRevision(Guid revisionId, string approver, DateTimeOffset now, string? comment, bool viaChangeOrder = false, DateTimeOffset? effectiveFrom = null)
+    public void ReleaseRevision(
+        Guid revisionId,
+        string approver,
+        DateTimeOffset now,
+        string? comment,
+        bool viaChangeOrder = false,
+        DateTimeOffset? effectiveFrom = null)
     {
         var revision = GetRevision(revisionId);
-        var errors = RoutingNetwork.Validate(revision).Where(validationIssue => validationIssue.Severity == IssueSeverity.Error).ToList();
-        if (errors.Count > 0) throw new DomainException($"Revision {revision.RevisionCode} cannot be released: {errors[0].Message}");
+        var errors = RoutingNetwork
+            .Validate(revision)
+            .Where(validationIssue => validationIssue.Severity == IssueSeverity.Error)
+            .ToList();
+        if (errors.Count > 0)
+        {
+            throw new DomainException($"Revision {revision.RevisionCode} cannot be released: {errors[0].Message}");
+        }
         RevisionRules.Release(_revisions, revision, approver, now, comment, viaChangeOrder, effectiveFrom);
     }
 }
 
-public sealed record RoutingScope(Guid? PlantId = null, Guid? ProductionLineId = null, Guid? WorkCenterId = null, Guid? ProductVariantId = null,
-    decimal? MinLotSize = null, decimal? MaxLotSize = null);
+public sealed record RoutingScope(
+    Guid? PlantId = null,
+    Guid? ProductionLineId = null,
+    Guid? WorkCenterId = null,
+    Guid? ProductVariantId = null,
+    decimal? MinLotSize = null,
+    decimal? MaxLotSize = null);
 
 public class RoutingRevision : ControlledRevision
 {
@@ -104,7 +152,11 @@ public class RoutingRevision : ControlledRevision
 
     private RoutingRevision() { }
 
-    internal RoutingRevision(Guid routingId, string revisionCode, string? changeDescription, DateTimeOffset? effectiveFrom)
+    internal RoutingRevision(
+        Guid routingId,
+        string revisionCode,
+        string? changeDescription,
+        DateTimeOffset? effectiveFrom)
     {
         RoutingId = routingId;
         InitRevision(revisionCode, changeDescription, effectiveFrom);
@@ -117,13 +169,22 @@ public class RoutingRevision : ControlledRevision
     public IReadOnlyCollection<OperationLink> Links => _links;
 
     public RoutingOperation GetOperation(Guid operationId)
-        => _operations.FirstOrDefault(routingOperation => routingOperation.Id == operationId) ?? throw new DomainException("Operation not found on this revision.");
+    {
+        return _operations.FirstOrDefault(routingOperation => routingOperation.Id == operationId)
+            ?? throw new DomainException("Operation not found on this revision.");
+    }
 
     public RoutingOperation AddOperation(RoutingOperationData data)
     {
         EnsureEditable();
-        var number = data.OperationNumber ?? (_operations.Count == 0 ? 10 : _operations.Max(routingOperation => routingOperation.OperationNumber) + 10);
-        if (_operations.Any(routingOperation => routingOperation.OperationNumber == number)) throw new DomainException($"Operation {number} already exists on revision {RevisionCode}.");
+        var number = data.OperationNumber
+            ?? (_operations.Count == 0
+                ? 10
+                : _operations.Max(routingOperation => routingOperation.OperationNumber) + 10);
+        if (_operations.Any(routingOperation => routingOperation.OperationNumber == number))
+        {
+            throw new DomainException($"Operation {number} already exists on revision {RevisionCode}.");
+        }
         var operation = new RoutingOperation(Id, number, data);
         _operations.Add(operation);
         return operation;
@@ -135,9 +196,17 @@ public class RoutingRevision : ControlledRevision
         var operation = GetOperation(operationId);
         if (data.OperationNumber is { } operationNumber && operationNumber != operation.OperationNumber)
         {
-            if (_operations.Any(routingOperation => routingOperation.OperationNumber == operationNumber)) throw new DomainException($"Operation {operationNumber} already exists on revision {RevisionCode}.");
-            foreach (var operationLink in _links.Where(operationLink => operationLink.PredecessorNumber == operation.OperationNumber || operationLink.SuccessorNumber == operation.OperationNumber).ToList())
+            if (_operations.Any(routingOperation => routingOperation.OperationNumber == operationNumber))
+            {
+                throw new DomainException($"Operation {operationNumber} already exists on revision {RevisionCode}.");
+            }
+            foreach (var operationLink in _links
+                .Where(operationLink => operationLink.PredecessorNumber == operation.OperationNumber
+                    || operationLink.SuccessorNumber == operation.OperationNumber)
+                .ToList())
+            {
                 operationLink.Renumber(operation.OperationNumber, operationNumber);
+            }
         }
         operation.Apply(data);
     }
@@ -146,24 +215,35 @@ public class RoutingRevision : ControlledRevision
     {
         EnsureEditable();
         var operation = GetOperation(operationId);
-        _links.RemoveAll(operationLink => operationLink.PredecessorNumber == operation.OperationNumber || operationLink.SuccessorNumber == operation.OperationNumber);
+        _links.RemoveAll(operationLink => operationLink.PredecessorNumber == operation.OperationNumber
+            || operationLink.SuccessorNumber == operation.OperationNumber);
         _operations.Remove(operation);
     }
 
     public OperationLink AddLink(int predecessorNumber, int successorNumber)
     {
         EnsureEditable();
-        if (predecessorNumber == successorNumber) throw new DomainException("An operation cannot precede itself.");
-        if (_operations.All(routingOperation => routingOperation.OperationNumber != predecessorNumber) || _operations.All(routingOperation => routingOperation.OperationNumber != successorNumber))
+        if (predecessorNumber == successorNumber)
+        {
+            throw new DomainException("An operation cannot precede itself.");
+        }
+        if (_operations.All(routingOperation => routingOperation.OperationNumber != predecessorNumber)
+            || _operations.All(routingOperation => routingOperation.OperationNumber != successorNumber))
+        {
             throw new DomainException("Both operations must exist on the revision.");
-        if (_links.Any(operationLink => operationLink.PredecessorNumber == predecessorNumber && operationLink.SuccessorNumber == successorNumber))
+        }
+        if (_links.Any(operationLink => operationLink.PredecessorNumber == predecessorNumber
+            && operationLink.SuccessorNumber == successorNumber))
+        {
             throw new DomainException($"Operation {predecessorNumber} already precedes {successorNumber}.");
+        }
         var link = new OperationLink(Id, predecessorNumber, successorNumber);
         _links.Add(link);
         if (RoutingNetwork.HasCycle(this))
         {
             _links.Remove(link);
-            throw new DomainException($"Linking {predecessorNumber} → {successorNumber} would create a loop in the operation sequence.");
+            throw new DomainException(
+                $"Linking {predecessorNumber} → {successorNumber} would create a loop in the operation sequence.");
         }
         return link;
     }
@@ -171,7 +251,8 @@ public class RoutingRevision : ControlledRevision
     public void RemoveLink(Guid linkId)
     {
         EnsureEditable();
-        _links.Remove(_links.FirstOrDefault(operationLink => operationLink.Id == linkId) ?? throw new DomainException("Link not found."));
+        _links.Remove(_links.FirstOrDefault(operationLink => operationLink.Id == linkId)
+            ?? throw new DomainException("Link not found."));
     }
 
     internal void CopyFrom(RoutingRevision source)
@@ -180,11 +261,25 @@ public class RoutingRevision : ControlledRevision
         foreach (var operation in source.Operations.OrderBy(routingOperation => routingOperation.OperationNumber))
         {
             var copy = new RoutingOperation(Id, operation.OperationNumber, operation.ToData());
-            foreach (var operationToolRequirement in operation.Tools) copy.AddTool(operationToolRequirement.ToolId, operationToolRequirement.ToolType, operationToolRequirement.Quantity, operationToolRequirement.Notes);
-            foreach (var qualityCheckpoint in operation.Checkpoints.OrderBy(qualityCheckpoint => qualityCheckpoint.Sequence)) copy.AddCheckpoint(qualityCheckpoint.ToData());
+            foreach (var operationToolRequirement in operation.Tools)
+            {
+                copy.AddTool(
+                    operationToolRequirement.ToolId,
+                    operationToolRequirement.ToolType,
+                    operationToolRequirement.Quantity,
+                    operationToolRequirement.Notes);
+            }
+            foreach (var qualityCheckpoint in operation.Checkpoints.OrderBy(
+                qualityCheckpoint => qualityCheckpoint.Sequence))
+            {
+                copy.AddCheckpoint(qualityCheckpoint.ToData());
+            }
             _operations.Add(copy);
         }
-        foreach (var operationLink in source.Links) _links.Add(new OperationLink(Id, operationLink.PredecessorNumber, operationLink.SuccessorNumber));
+        foreach (var operationLink in source.Links)
+        {
+            _links.Add(new OperationLink(Id, operationLink.PredecessorNumber, operationLink.SuccessorNumber));
+        }
     }
 }
 
@@ -252,13 +347,19 @@ public class RoutingOperation : Entity
     public decimal CycleTimePerUnitSeconds => CycleTimeSeconds / BaseQuantity;
 
     /// <summary>Time to process a quantity: setup + teardown + quantity × cycle per unit.</summary>
-    public decimal DurationSeconds(decimal quantity) => SetupTimeSeconds + TeardownTimeSeconds + quantity * CycleTimePerUnitSeconds;
+    public decimal DurationSeconds(decimal quantity)
+    {
+        return SetupTimeSeconds + TeardownTimeSeconds + quantity * CycleTimePerUnitSeconds;
+    }
 
     internal void Apply(RoutingOperationData routingOperationData)
     {
         if (routingOperationData.OperationNumber is { } operationNumber)
         {
-            if (operationNumber is <= 0 or > 99999) throw new DomainException("Operation number must be between 1 and 99999.");
+            if (operationNumber is <= 0 or > 99999)
+            {
+                throw new DomainException("Operation number must be between 1 and 99999.");
+            }
             OperationNumber = operationNumber;
         }
         Name = Guard.Required(routingOperationData.Name, "Operation name");
@@ -272,39 +373,78 @@ public class RoutingOperation : Entity
         CycleTimeSeconds = Guard.Positive(routingOperationData.CycleTimeSeconds, "Cycle time");
         TeardownTimeSeconds = Guard.NonNegative(routingOperationData.TeardownTimeSeconds, "Teardown time");
         BaseQuantity = Guard.Positive(routingOperationData.BaseQuantity, "Base quantity");
-        TaktTimeSeconds = routingOperationData.TaktTimeSeconds is null ? null : Guard.Positive(routingOperationData.TaktTimeSeconds.Value, "Takt time");
+        TaktTimeSeconds = routingOperationData.TaktTimeSeconds is null
+            ? null
+            : Guard.Positive(routingOperationData.TaktTimeSeconds.Value, "Takt time");
         LaborCount = Guard.NonNegative(routingOperationData.LaborCount, "Labor count");
-        SkillCode = string.IsNullOrWhiteSpace(routingOperationData.SkillCode) ? null : Guard.Code(routingOperationData.SkillCode, "Skill code");
+        SkillCode = string.IsNullOrWhiteSpace(routingOperationData.SkillCode)
+            ? null
+            : Guard.Code(routingOperationData.SkillCode, "Skill code");
         IsReportingPoint = routingOperationData.IsReportingPoint;
         WorkInstructions = Guard.Optional(routingOperationData.WorkInstructions, "Work instructions", 4000);
     }
 
-    public RoutingOperationData ToData() => new(OperationNumber, Name, Type, OperationDefinitionId, Description, WorkCenterId, MachineId, ResourceId,
-        SetupTimeSeconds, CycleTimeSeconds, TeardownTimeSeconds, BaseQuantity, TaktTimeSeconds, LaborCount, SkillCode, IsReportingPoint, WorkInstructions);
+    public RoutingOperationData ToData()
+    {
+        return new(
+            OperationNumber,
+            Name,
+            Type,
+            OperationDefinitionId,
+            Description,
+            WorkCenterId,
+            MachineId,
+            ResourceId,
+            SetupTimeSeconds,
+            CycleTimeSeconds,
+            TeardownTimeSeconds,
+            BaseQuantity,
+            TaktTimeSeconds,
+            LaborCount,
+            SkillCode,
+            IsReportingPoint,
+            WorkInstructions);
+    }
 
     public OperationToolRequirement AddTool(Guid? toolId, string? toolType, decimal quantity, string? notes)
     {
-        if (toolId is null && string.IsNullOrWhiteSpace(toolType)) throw new DomainException("Select a tool or enter a tool type.");
-        if (toolId is not null && _tools.Any(operationToolRequirement => operationToolRequirement.ToolId == toolId)) throw new DomainException("This tool is already required by the operation.");
-        var otherOperationToolRequirement = new OperationToolRequirement(Id, toolId, toolType, quantity, notes);
-        _tools.Add(otherOperationToolRequirement);
-        return otherOperationToolRequirement;
+        if (toolId is null && string.IsNullOrWhiteSpace(toolType))
+        {
+            throw new DomainException("Select a tool or enter a tool type.");
+        }
+        if (toolId is not null && _tools.Any(operationToolRequirement => operationToolRequirement.ToolId == toolId))
+        {
+            throw new DomainException("This tool is already required by the operation.");
+        }
+        var newToolRequirement = new OperationToolRequirement(Id, toolId, toolType, quantity, notes);
+        _tools.Add(newToolRequirement);
+        return newToolRequirement;
     }
 
     public void RemoveTool(Guid requirementId)
-        => _tools.Remove(_tools.FirstOrDefault(operationToolRequirement => operationToolRequirement.Id == requirementId) ?? throw new DomainException("Tool requirement not found."));
+    {
+        _tools.Remove(_tools.FirstOrDefault(operationToolRequirement => operationToolRequirement.Id == requirementId)
+            ?? throw new DomainException("Tool requirement not found."));
+    }
 
     public QualityCheckpoint AddCheckpoint(QualityCheckpointData data)
     {
-        var sequence = data.Sequence ?? (_checkpoints.Count == 0 ? 10 : _checkpoints.Max(qualityCheckpoint => qualityCheckpoint.Sequence) + 10);
-        if (_checkpoints.Any(qualityCheckpoint => qualityCheckpoint.Sequence == sequence)) throw new DomainException($"Checkpoint {sequence} already exists on the operation.");
-        var otherQualityCheckpoint = new QualityCheckpoint(Id, sequence, data);
-        _checkpoints.Add(otherQualityCheckpoint);
-        return otherQualityCheckpoint;
+        var sequence = data.Sequence
+            ?? (_checkpoints.Count == 0 ? 10 : _checkpoints.Max(qualityCheckpoint => qualityCheckpoint.Sequence) + 10);
+        if (_checkpoints.Any(qualityCheckpoint => qualityCheckpoint.Sequence == sequence))
+        {
+            throw new DomainException($"Checkpoint {sequence} already exists on the operation.");
+        }
+        var newCheckpoint = new QualityCheckpoint(Id, sequence, data);
+        _checkpoints.Add(newCheckpoint);
+        return newCheckpoint;
     }
 
     public void RemoveCheckpoint(Guid checkpointId)
-        => _checkpoints.Remove(_checkpoints.FirstOrDefault(qualityCheckpoint => qualityCheckpoint.Id == checkpointId) ?? throw new DomainException("Checkpoint not found."));
+    {
+        _checkpoints.Remove(_checkpoints.FirstOrDefault(qualityCheckpoint => qualityCheckpoint.Id == checkpointId)
+            ?? throw new DomainException("Checkpoint not found."));
+    }
 }
 
 /// <summary>Precedence between two operations of the same revision (by operation number).</summary>
@@ -325,8 +465,14 @@ public class OperationLink : Entity
 
     internal void Renumber(int from, int to)
     {
-        if (PredecessorNumber == from) PredecessorNumber = to;
-        if (SuccessorNumber == from) SuccessorNumber = to;
+        if (PredecessorNumber == from)
+        {
+            PredecessorNumber = to;
+        }
+        if (SuccessorNumber == from)
+        {
+            SuccessorNumber = to;
+        }
     }
 }
 
@@ -334,7 +480,12 @@ public class OperationToolRequirement : Entity
 {
     private OperationToolRequirement() { }
 
-    internal OperationToolRequirement(Guid routingOperationId, Guid? toolId, string? toolType, decimal quantity, string? notes)
+    internal OperationToolRequirement(
+        Guid routingOperationId,
+        Guid? toolId,
+        string? toolType,
+        decimal quantity,
+        string? notes)
     {
         RoutingOperationId = routingOperationId;
         ToolId = toolId;
@@ -359,8 +510,18 @@ public enum CheckpointType
     Visual = 3,
 }
 
-public sealed record QualityCheckpointData(int? Sequence, string Characteristic, CheckpointType Type, decimal? NominalValue = null, decimal? LowerLimit = null,
-    decimal? UpperLimit = null, Guid? UomId = null, string? SamplingRule = null, bool IsMandatory = true, bool BlocksCompletion = true, string? Instructions = null);
+public sealed record QualityCheckpointData(
+    int? Sequence,
+    string Characteristic,
+    CheckpointType Type,
+    decimal? NominalValue = null,
+    decimal? LowerLimit = null,
+    decimal? UpperLimit = null,
+    Guid? UomId = null,
+    string? SamplingRule = null,
+    bool IsMandatory = true,
+    bool BlocksCompletion = true,
+    string? Instructions = null);
 
 /// <summary>
 /// An inspection the operator or a gauge must record at the operation. Definitions are maintained here; recording
@@ -378,10 +539,22 @@ public class QualityCheckpoint : Entity
         Type = qualityCheckpointData.Type;
         if (qualityCheckpointData.Type == CheckpointType.Variable)
         {
-            if (qualityCheckpointData.LowerLimit is null && qualityCheckpointData.UpperLimit is null) throw new DomainException("A measured checkpoint needs a lower or an upper limit.");
-            if (qualityCheckpointData.LowerLimit is { } lowerLimit && qualityCheckpointData.UpperLimit is { } upperLimit && upperLimit < lowerLimit) throw new DomainException("Upper limit must not be below the lower limit.");
-            if (qualityCheckpointData.NominalValue is { } nominal && ((qualityCheckpointData.LowerLimit is { } otherLowerLimit && nominal < otherLowerLimit) || (qualityCheckpointData.UpperLimit is { } otherUpperLimit && nominal > otherUpperLimit)))
+            if (qualityCheckpointData.LowerLimit is null && qualityCheckpointData.UpperLimit is null)
+            {
+                throw new DomainException("A measured checkpoint needs a lower or an upper limit.");
+            }
+            if (qualityCheckpointData.LowerLimit is { } lowerLimit
+                && qualityCheckpointData.UpperLimit is { } upperLimit
+                && upperLimit < lowerLimit)
+            {
+                throw new DomainException("Upper limit must not be below the lower limit.");
+            }
+            if (qualityCheckpointData.NominalValue is { } nominal
+                && ((qualityCheckpointData.LowerLimit is { } lowerLimitValue && nominal < lowerLimitValue)
+                    || (qualityCheckpointData.UpperLimit is { } upperLimitValue && nominal > upperLimitValue)))
+            {
                 throw new DomainException("The nominal value must lie within the limits.");
+            }
         }
         NominalValue = qualityCheckpointData.NominalValue;
         LowerLimit = qualityCheckpointData.LowerLimit;
@@ -408,7 +581,24 @@ public class QualityCheckpoint : Entity
     public bool BlocksCompletion { get; private set; }
     public string? Instructions { get; private set; }
 
-    public bool IsWithinLimits(decimal value) => (LowerLimit is null || value >= LowerLimit) && (UpperLimit is null || value <= UpperLimit);
+    public bool IsWithinLimits(decimal value)
+    {
+        return (LowerLimit is null || value >= LowerLimit) && (UpperLimit is null || value <= UpperLimit);
+    }
 
-    public QualityCheckpointData ToData() => new(Sequence, Characteristic, Type, NominalValue, LowerLimit, UpperLimit, UomId, SamplingRule, IsMandatory, BlocksCompletion, Instructions);
+    public QualityCheckpointData ToData()
+    {
+        return new(
+            Sequence,
+            Characteristic,
+            Type,
+            NominalValue,
+            LowerLimit,
+            UpperLimit,
+            UomId,
+            SamplingRule,
+            IsMandatory,
+            BlocksCompletion,
+            Instructions);
+    }
 }

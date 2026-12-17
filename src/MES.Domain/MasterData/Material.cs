@@ -57,12 +57,30 @@ public class Material : TenantEntity
 {
     private Material() { }
 
-    public Material(string code, string name, string? description, MaterialType type, Guid baseUomId, Guid? productFamilyId,
-        bool isLotControlled, bool isSerialControlled, int? shelfLifeDays, string? erpReference)
+    public Material(
+        string code,
+        string name,
+        string? description,
+        MaterialType type,
+        Guid baseUomId,
+        Guid? productFamilyId,
+        bool isLotControlled,
+        bool isSerialControlled,
+        int? shelfLifeDays,
+        string? erpReference)
     {
         Code = Guard.Code(code, "Material number");
         Status = MaterialStatus.Draft;
-        Update(name, description, type, baseUomId, productFamilyId, isLotControlled, isSerialControlled, shelfLifeDays, erpReference);
+        Update(
+            name,
+            description,
+            type,
+            baseUomId,
+            productFamilyId,
+            isLotControlled,
+            isSerialControlled,
+            shelfLifeDays,
+            erpReference);
     }
 
     public string Code { get; private set; } = default!;
@@ -80,17 +98,25 @@ public class Material : TenantEntity
     public void Update(string name, string? description, MaterialType type, Guid baseUomId, Guid? productFamilyId,
         bool isLotControlled, bool isSerialControlled, int? shelfLifeDays, string? erpReference)
     {
-        if (Status == MaterialStatus.Obsolete) throw new DomainException($"Material {Code} is obsolete and cannot be changed.");
+        if (Status == MaterialStatus.Obsolete)
+        {
+            throw new DomainException($"Material {Code} is obsolete and cannot be changed.");
+        }
         Name = Guard.Required(name, "Name");
         Description = Guard.Optional(description, "Description");
         if (Status != MaterialStatus.Draft && BaseUomId != Guid.Empty && BaseUomId != baseUomId)
+        {
             throw new DomainException("The base unit can only be changed while the material is in Draft.");
+        }
         Type = type;
         BaseUomId = baseUomId;
         ProductFamilyId = productFamilyId;
         IsLotControlled = isLotControlled;
         IsSerialControlled = isSerialControlled;
-        if (shelfLifeDays is <= 0) throw new DomainException("Shelf life must be a positive number of days.");
+        if (shelfLifeDays is <= 0)
+        {
+            throw new DomainException("Shelf life must be a positive number of days.");
+        }
         ShelfLifeDays = shelfLifeDays;
         ErpReference = Guard.Optional(erpReference, "ERP reference", 50);
     }
@@ -107,7 +133,10 @@ public class Material : TenantEntity
             (MaterialStatus.Blocked, MaterialStatus.Obsolete) => true,
             _ => false,
         };
-        if (!allowed) throw new DomainException($"Material {Code} cannot move from {Status} to {target}.");
+        if (!allowed)
+        {
+            throw new DomainException($"Material {Code} cannot move from {Status} to {target}.");
+        }
         Status = target;
     }
 }

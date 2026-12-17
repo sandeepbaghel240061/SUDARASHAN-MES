@@ -20,12 +20,19 @@ public sealed class JwtOptions
     public SymmetricSecurityKey Key()
     {
         if (System.Text.Encoding.UTF8.GetByteCount(SigningKey) < 32)
+        {
             throw new InvalidOperationException("Jwt:SigningKey must be at least 32 bytes.");
+        }
         return new SymmetricSecurityKey(System.Text.Encoding.UTF8.GetBytes(SigningKey));
     }
 }
 
-public sealed record TokenResponse(string AccessToken, DateTimeOffset AccessTokenExpiresAtUtc, string RefreshToken, DateTimeOffset RefreshTokenExpiresAtUtc, bool MustChangePassword);
+public sealed record TokenResponse(
+    string AccessToken,
+    DateTimeOffset AccessTokenExpiresAtUtc,
+    string RefreshToken,
+    DateTimeOffset RefreshTokenExpiresAtUtc,
+    bool MustChangePassword);
 
 internal sealed class TokenService(IOptions<JwtOptions> options, IMesAuthenticationService authenticationService)
 {
@@ -34,7 +41,13 @@ internal sealed class TokenService(IOptions<JwtOptions> options, IMesAuthenticat
         var jwtOptions = options.Value;
         var now = DateTimeOffset.UtcNow;
         var accessExpires = now.AddMinutes(jwtOptions.AccessTokenMinutes);
-        var principal = MesPrincipalFactory.Create(outcome.UserId!.Value, outcome.UserName!, outcome.DisplayName ?? outcome.UserName!, outcome.TenantId!.Value, outcome.SessionId!.Value, "jwt");
+        var principal = MesPrincipalFactory.Create(
+            outcome.UserId!.Value,
+            outcome.UserName!,
+            outcome.DisplayName ?? outcome.UserName!,
+            outcome.TenantId!.Value,
+            outcome.SessionId!.Value,
+            "jwt");
         var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = jwtOptions.Issuer,
@@ -47,7 +60,11 @@ internal sealed class TokenService(IOptions<JwtOptions> options, IMesAuthenticat
         });
         var refresh = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
         var refreshExpires = now.AddDays(jwtOptions.RefreshTokenDays);
-        await authenticationService.SetRefreshTokenAsync(outcome.SessionId.Value, refresh, refreshExpires, cancellationToken);
+        await authenticationService.SetRefreshTokenAsync(
+            outcome.SessionId.Value,
+            refresh,
+            refreshExpires,
+            cancellationToken);
         return new TokenResponse(token, accessExpires, refresh, refreshExpires, outcome.MustChangePassword);
     }
 }

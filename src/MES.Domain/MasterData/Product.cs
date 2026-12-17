@@ -24,7 +24,14 @@ public class Product : TenantEntity
 
     private Product() { }
 
-    public Product(string code, string name, string? description, Guid? productFamilyId, Guid baseUomId, Guid? materialId, IndustryType industry)
+    public Product(
+        string code,
+        string name,
+        string? description,
+        Guid? productFamilyId,
+        Guid baseUomId,
+        Guid? materialId,
+        IndustryType industry)
     {
         Code = Guard.Code(code, "Product code");
         Update(name, description, productFamilyId, baseUomId, materialId, industry);
@@ -43,9 +50,16 @@ public class Product : TenantEntity
     public IReadOnlyCollection<ProductRevision> Revisions => _revisions;
     public IReadOnlyCollection<ProductVariant> Variants => _variants;
 
-    public ProductRevision? ReleasedRevision => _revisions.SingleOrDefault(productRevision => productRevision.Status == RevisionStatus.Released);
+    public ProductRevision? ReleasedRevision => _revisions.SingleOrDefault(
+        productRevision => productRevision.Status == RevisionStatus.Released);
 
-    public void Update(string name, string? description, Guid? productFamilyId, Guid baseUomId, Guid? materialId, IndustryType industry)
+    public void Update(
+        string name,
+        string? description,
+        Guid? productFamilyId,
+        Guid baseUomId,
+        Guid? materialId,
+        IndustryType industry)
     {
         Name = Guard.Required(name, "Name");
         Description = Guard.Optional(description, "Description");
@@ -62,16 +76,24 @@ public class Product : TenantEntity
     {
         var code = Guard.Code(revisionCode, "Revision");
         if (_revisions.Any(productRevision => productRevision.RevisionCode == code))
+        {
             throw new DomainException($"Product {Code} already has revision {code}.");
-        if (_revisions.Any(productRevision => productRevision.Status is RevisionStatus.Draft or RevisionStatus.InReview))
+        }
+        if (_revisions.Any(
+            productRevision => productRevision.Status is RevisionStatus.Draft or RevisionStatus.InReview))
+        {
             throw new DomainException($"Product {Code} already has a revision in Draft or In review. Finish it first.");
+        }
         var revision = new ProductRevision(Id, code, changeDescription, effectiveFrom);
         _revisions.Add(revision);
         return revision;
     }
 
     public ProductRevision GetRevision(Guid revisionId)
-        => _revisions.FirstOrDefault(productRevision => productRevision.Id == revisionId) ?? throw new DomainException("Revision not found on this product.");
+    {
+        return _revisions.FirstOrDefault(productRevision => productRevision.Id == revisionId)
+            ?? throw new DomainException("Revision not found on this product.");
+    }
 
     /// <summary>Approve and release a revision. Enforces segregation of duties.</summary>
     public void ReleaseRevision(Guid revisionId, string approver, DateTimeOffset now, string? comment)
@@ -80,13 +102,18 @@ public class Product : TenantEntity
         var previous = ReleasedRevision;
         revision.Approve(approver, now, comment);
         if (previous is not null && previous.Id != revision.Id)
+        {
             previous.Supersede(revision.EffectiveFrom ?? now);
+        }
     }
 
     public ProductVariant AddVariant(string code, string name, string? description, string? attributes)
     {
         var variantCode = Guard.Code(code, "Variant code");
-        if (_variants.Any(productVariant => productVariant.Code == variantCode)) throw new DomainException($"Product {Code} already has variant {variantCode}.");
+        if (_variants.Any(productVariant => productVariant.Code == variantCode))
+        {
+            throw new DomainException($"Product {Code} already has variant {variantCode}.");
+        }
         var variant = new ProductVariant(Id, variantCode, name, description, attributes);
         _variants.Add(variant);
         return variant;
@@ -94,7 +121,8 @@ public class Product : TenantEntity
 
     public void RemoveVariant(Guid variantId)
     {
-        var productVariant = _variants.FirstOrDefault(existingProductVariant => existingProductVariant.Id == variantId) ?? throw new DomainException("Variant not found on this product.");
+        var productVariant = _variants.FirstOrDefault(existingProductVariant => existingProductVariant.Id == variantId)
+            ?? throw new DomainException("Variant not found on this product.");
         _variants.Remove(productVariant);
     }
 }
@@ -107,7 +135,11 @@ public class ProductRevision : Entity, IAuditable, IVersioned
 {
     private ProductRevision() { }
 
-    internal ProductRevision(Guid productId, string revisionCode, string? changeDescription, DateTimeOffset? effectiveFrom)
+    internal ProductRevision(
+        Guid productId,
+        string revisionCode,
+        string? changeDescription,
+        DateTimeOffset? effectiveFrom)
     {
         ProductId = productId;
         RevisionCode = revisionCode;
@@ -136,15 +168,24 @@ public class ProductRevision : Entity, IAuditable, IVersioned
 
     public void Edit(string? changeDescription, DateTimeOffset? effectiveFrom)
     {
-        if (Status != RevisionStatus.Draft) throw new DomainException($"Revision {RevisionCode} is {Status} and can no longer be edited.");
+        if (Status != RevisionStatus.Draft)
+        {
+            throw new DomainException($"Revision {RevisionCode} is {Status} and can no longer be edited.");
+        }
         ChangeDescription = Guard.Optional(changeDescription, "Change description", 1000);
         EffectiveFrom = effectiveFrom;
     }
 
     public void Submit(string submitter, DateTimeOffset now)
     {
-        if (Status != RevisionStatus.Draft) throw new DomainException($"Only Draft revisions can be submitted; {RevisionCode} is {Status}.");
-        if (string.IsNullOrWhiteSpace(ChangeDescription)) throw new DomainException("Describe the change before submitting the revision for review.");
+        if (Status != RevisionStatus.Draft)
+        {
+            throw new DomainException($"Only Draft revisions can be submitted; {RevisionCode} is {Status}.");
+        }
+        if (string.IsNullOrWhiteSpace(ChangeDescription))
+        {
+            throw new DomainException("Describe the change before submitting the revision for review.");
+        }
         SubmittedBy = Guard.Required(submitter, "Submitter");
         SubmittedAtUtc = now;
         Status = RevisionStatus.InReview;
@@ -152,9 +193,14 @@ public class ProductRevision : Entity, IAuditable, IVersioned
 
     internal void Approve(string approver, DateTimeOffset now, string? comment)
     {
-        if (Status != RevisionStatus.InReview) throw new DomainException($"Only revisions In review can be released; {RevisionCode} is {Status}.");
+        if (Status != RevisionStatus.InReview)
+        {
+            throw new DomainException($"Only revisions In review can be released; {RevisionCode} is {Status}.");
+        }
         if (string.Equals(approver, SubmittedBy, StringComparison.OrdinalIgnoreCase))
+        {
             throw new DomainException("Segregation of duties: the person who submitted a revision cannot approve it.");
+        }
         ApprovedBy = approver;
         ApprovedAtUtc = now;
         ReviewComment = Guard.Optional(comment, "Comment", 1000);
@@ -164,9 +210,14 @@ public class ProductRevision : Entity, IAuditable, IVersioned
 
     public void Reject(string reviewer, DateTimeOffset now, string comment)
     {
-        if (Status != RevisionStatus.InReview) throw new DomainException($"Only revisions In review can be rejected; {RevisionCode} is {Status}.");
+        if (Status != RevisionStatus.InReview)
+        {
+            throw new DomainException($"Only revisions In review can be rejected; {RevisionCode} is {Status}.");
+        }
         if (string.Equals(reviewer, SubmittedBy, StringComparison.OrdinalIgnoreCase))
+        {
             throw new DomainException("Segregation of duties: the person who submitted a revision cannot review it.");
+        }
         ReviewComment = Guard.Required(comment, "Rejection reason", 1000);
         ApprovedBy = reviewer;
         ApprovedAtUtc = now;
@@ -182,7 +233,10 @@ public class ProductRevision : Entity, IAuditable, IVersioned
     public void MakeObsolete(DateTimeOffset now)
     {
         if (Status is not (RevisionStatus.Released or RevisionStatus.Superseded))
-            throw new DomainException($"Only Released or Superseded revisions can be made obsolete; {RevisionCode} is {Status}.");
+        {
+            throw new DomainException(
+                $"Only Released or Superseded revisions can be made obsolete; {RevisionCode} is {Status}.");
+        }
         Status = RevisionStatus.Obsolete;
         EffectiveTo ??= now;
     }

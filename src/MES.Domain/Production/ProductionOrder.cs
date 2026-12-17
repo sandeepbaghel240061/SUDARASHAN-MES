@@ -24,8 +24,14 @@ public sealed record ProductionOrderHeader(
     string? Notes = null);
 
 /// <summary>Changeable planning values of an order that is not yet in production.</summary>
-public sealed record ProductionOrderPlanning(int Priority, DateTimeOffset? PlannedStart, DateTimeOffset? DueDate, Guid? ProductionLineId,
-    string? BatchNumber, decimal OverDeliveryTolerancePercent, string? Notes);
+public sealed record ProductionOrderPlanning(
+    int Priority,
+    DateTimeOffset? PlannedStart,
+    DateTimeOffset? DueDate,
+    Guid? ProductionLineId,
+    string? BatchNumber,
+    decimal OverDeliveryTolerancePercent,
+    string? Notes);
 
 /// <summary>A quantity reported at an operation.</summary>
 public sealed record ConfirmationData(
@@ -74,7 +80,14 @@ public class ProductionOrder : TenantEntity
         CustomerId = productionOrderHeader.CustomerId;
         ExternalReference = Guard.Optional(productionOrderHeader.ExternalReference, "External reference", 100);
         Quantity = CheckQuantity(productionOrderHeader.Quantity, "Order quantity");
-        ApplyPlanning(new ProductionOrderPlanning(productionOrderHeader.Priority, productionOrderHeader.PlannedStart, productionOrderHeader.DueDate, productionOrderHeader.ProductionLineId, productionOrderHeader.BatchNumber, productionOrderHeader.OverDeliveryTolerancePercent, productionOrderHeader.Notes));
+        ApplyPlanning(new ProductionOrderPlanning(
+            productionOrderHeader.Priority,
+            productionOrderHeader.PlannedStart,
+            productionOrderHeader.DueDate,
+            productionOrderHeader.ProductionLineId,
+            productionOrderHeader.BatchNumber,
+            productionOrderHeader.OverDeliveryTolerancePercent,
+            productionOrderHeader.Notes));
         Status = OrderStatus.Created;
     }
 
@@ -137,22 +150,53 @@ public class ProductionOrder : TenantEntity
     /// Creates an order from a released routing revision and, optionally, a BOM revision. Operations and components
     /// are copied, so later engineering changes do not alter an order that already exists.
     /// </summary>
-    public static ProductionOrder Create(string number, ProductionOrderHeader header, Routing routing, RoutingRevision routingRevision,
-        Bom? bom, BomRevision? bomRevision, DateTimeOffset now, string actor)
+    public static ProductionOrder Create(
+        string number,
+        ProductionOrderHeader header,
+        Routing routing,
+        RoutingRevision routingRevision,
+        Bom? bom,
+        BomRevision? bomRevision,
+        DateTimeOffset now,
+        string actor)
     {
-        if (routingRevision.RoutingId != routing.Id) throw new DomainException("The routing revision does not belong to the routing.");
-        if (routing.ProductId != header.ProductId) throw new DomainException($"Routing {routing.Code} is not a routing of the order's product.");
+        if (routingRevision.RoutingId != routing.Id)
+        {
+            throw new DomainException("The routing revision does not belong to the routing.");
+        }
+        if (routing.ProductId != header.ProductId)
+        {
+            throw new DomainException($"Routing {routing.Code} is not a routing of the order's product.");
+        }
         if (routingRevision.Status is not (RevisionStatus.Released or RevisionStatus.Superseded))
-            throw new DomainException($"Routing {routing.Code} revision {routingRevision.RevisionCode} is {routingRevision.Status}; only released revisions can be used for production.");
-        if (routingRevision.Operations.Count == 0) throw new DomainException($"Routing {routing.Code} revision {routingRevision.RevisionCode} has no operations.");
+        {
+            throw new DomainException(
+                $"Routing {routing.Code} revision {routingRevision.RevisionCode} is {routingRevision.Status}; only released revisions can be used for production.");
+        }
+        if (routingRevision.Operations.Count == 0)
+        {
+            throw new DomainException(
+                $"Routing {routing.Code} revision {routingRevision.RevisionCode} has no operations.");
+        }
         if (header.Type == OrderType.Standard && routing.Type == RoutingType.Rework)
+        {
             throw new DomainException("A rework routing can only be used for a rework order.");
+        }
         if (bom is not null)
         {
-            if (bomRevision is null || bomRevision.BomId != bom.Id) throw new DomainException("The BOM revision does not belong to the BOM.");
-            if (bom.ProductId != header.ProductId) throw new DomainException("The BOM is not a BOM of the order's product.");
+            if (bomRevision is null || bomRevision.BomId != bom.Id)
+            {
+                throw new DomainException("The BOM revision does not belong to the BOM.");
+            }
+            if (bom.ProductId != header.ProductId)
+            {
+                throw new DomainException("The BOM is not a BOM of the order's product.");
+            }
             if (bomRevision.Status is not (RevisionStatus.Released or RevisionStatus.Superseded))
-                throw new DomainException($"BOM revision {bomRevision.RevisionCode} is {bomRevision.Status}; only released revisions can be used for production.");
+            {
+                throw new DomainException(
+                    $"BOM revision {bomRevision.RevisionCode} is {bomRevision.Status}; only released revisions can be used for production.");
+            }
         }
 
         var order = new ProductionOrder(number, header)
@@ -163,8 +207,16 @@ public class ProductionOrder : TenantEntity
             BomRevisionId = bomRevision?.Id,
         };
         var predecessors = RoutingNetwork.Predecessors(routingRevision);
-        foreach (var operation in routingRevision.Operations.OrderBy(routingOperation => routingOperation.OperationNumber))
-            order._operations.Add(new OrderOperation(order.Id, operation, predecessors.TryGetValue(operation.OperationNumber, out var predecessorNumbers) ? predecessorNumbers : []));
+        foreach (var operation in routingRevision.Operations.OrderBy(
+            routingOperation => routingOperation.OperationNumber))
+        {
+            order._operations.Add(new OrderOperation(
+                order.Id,
+                operation,
+                predecessors.TryGetValue(operation.OperationNumber, out var predecessorNumbers)
+                    ? predecessorNumbers
+                    : []));
+        }
 
         if (bom is not null && bomRevision is not null)
         {
@@ -172,30 +224,79 @@ public class ProductionOrder : TenantEntity
             var firstOperation = order._operations.Min(orderOperation => orderOperation.OperationNumber);
             foreach (var (item, share) in BomExplosion.ApplicableItems(bomRevision.Items, new ExplosionOptions(at)))
             {
-                var required = Math.Round(BomExplosion.LineQuantity(item, order.Quantity, bom.BaseQuantity, bom.YieldPercent) * share, 6);
-                var operationNumber = item.OperationNumber is { } otherOperationNumber && order._operations.Any(orderOperation => orderOperation.OperationNumber == otherOperationNumber) ? otherOperationNumber : firstOperation;
+                var required = Math.Round(
+                    BomExplosion.LineQuantity(item, order.Quantity, bom.BaseQuantity, bom.YieldPercent) * share,
+                    6);
+                var operationNumber = item.OperationNumber is { } requestedOperationNumber
+                    && order._operations.Any(
+                        orderOperation => orderOperation.OperationNumber == requestedOperationNumber)
+                    ? requestedOperationNumber
+                    : firstOperation;
                 order._components.Add(new OrderComponent(order.Id, item, required, order.Quantity, operationNumber));
             }
         }
-        if (header.Mode is ManufacturingMode.Batch or ManufacturingMode.Process && order.BatchNumber is null) order.BatchNumber = order.Number;
-        order.AddEvent(OrderEventKind.Created, now, actor, $"Order {order.Number} created for {order.Quantity:0.###} units (routing {routing.Code} rev {routingRevision.RevisionCode}" +
+        if (header.Mode is ManufacturingMode.Batch or ManufacturingMode.Process && order.BatchNumber is null)
+        {
+            order.BatchNumber = order.Number;
+        }
+        order.AddEvent(
+            OrderEventKind.Created,
+            now,
+            actor,
+            $"Order {order.Number} created for {order.Quantity:0.###} units (routing {routing.Code} rev {routingRevision.RevisionCode}" +
             (bomRevision is null ? ", no BOM)" : $", BOM rev {bomRevision.RevisionCode})"));
         return order;
     }
 
     /// <summary>Creates a rework order for rework quantity reported on this order.</summary>
-    public ProductionOrder CreateReworkOrder(string number, decimal quantity, Routing reworkRouting, RoutingRevision revision, DateTimeOffset now, string actor, int? priority = null)
+    public ProductionOrder CreateReworkOrder(
+        string number,
+        decimal quantity,
+        Routing reworkRouting,
+        RoutingRevision revision,
+        DateTimeOffset now,
+        string actor,
+        int? priority = null)
     {
-        if (Status is OrderStatus.Cancelled or OrderStatus.Created) throw new DomainException($"Order {Number} is {Status}; rework can only be ordered for produced quantity.");
-        if (reworkRouting.Type != RoutingType.Rework) throw new DomainException($"Routing {reworkRouting.Code} is not a rework routing.");
+        if (Status is OrderStatus.Cancelled or OrderStatus.Created)
+        {
+            throw new DomainException($"Order {Number} is {Status}; rework can only be ordered for produced quantity.");
+        }
+        if (reworkRouting.Type != RoutingType.Rework)
+        {
+            throw new DomainException($"Routing {reworkRouting.Code} is not a rework routing.");
+        }
         CheckQuantity(quantity, "Rework quantity");
-        if (quantity > ReworkOpenQuantity) throw new DomainException($"Only {ReworkOpenQuantity:0.###} units of order {Number} are waiting for rework.");
-        var header = new ProductionOrderHeader(OrderType.Rework, Mode, ProductId, ProductVariantId, PlantId, ProductionLineId, quantity, UomId,
-            priority ?? Math.Max(1, Priority - 1), now, DueDate, BatchNumber, CustomerId, ExternalReference, 0, $"Rework of order {Number}");
+        if (quantity > ReworkOpenQuantity)
+        {
+            throw new DomainException(
+                $"Only {ReworkOpenQuantity:0.###} units of order {Number} are waiting for rework.");
+        }
+        var header = new ProductionOrderHeader(
+            OrderType.Rework,
+            Mode,
+            ProductId,
+            ProductVariantId,
+            PlantId,
+            ProductionLineId,
+            quantity,
+            UomId,
+            priority ?? Math.Max(1, Priority - 1),
+            now,
+            DueDate,
+            BatchNumber,
+            CustomerId,
+            ExternalReference,
+            0,
+            $"Rework of order {Number}");
         var rework = Create(number, header, reworkRouting, revision, null, null, now, actor);
         rework.ReworkOfOrderId = Id;
         ReworkOrderedQuantity += quantity;
-        AddEvent(OrderEventKind.ReworkOrdered, now, actor, $"Rework order {rework.Number} created for {quantity:0.###} units");
+        AddEvent(
+            OrderEventKind.ReworkOrdered,
+            now,
+            actor,
+            $"Rework order {rework.Number} created for {quantity:0.###} units");
         return rework;
     }
 
@@ -204,32 +305,62 @@ public class ProductionOrder : TenantEntity
     public void UpdatePlanning(ProductionOrderPlanning planning, DateTimeOffset now, string actor)
     {
         if (Status is not (OrderStatus.Created or OrderStatus.Released or OrderStatus.OnHold or OrderStatus.InProgress))
+        {
             throw new DomainException($"Order {Number} is {Status} and can no longer be changed.");
+        }
         if (Status != OrderStatus.Created && planning.ProductionLineId != ProductionLineId)
+        {
             throw new DomainException("The production line can only be changed before the order is released.");
+        }
         ApplyPlanning(planning);
-        AddEvent(OrderEventKind.Changed, now, actor, $"Planning changed: priority {Priority}, due {DueDate:yyyy-MM-dd HH:mm}");
+        AddEvent(
+            OrderEventKind.Changed,
+            now,
+            actor,
+            $"Planning changed: priority {Priority}, due {DueDate:yyyy-MM-dd HH:mm}");
     }
 
     private void ApplyPlanning(ProductionOrderPlanning productionOrderPlanning)
     {
-        Priority = productionOrderPlanning.Priority is >= 1 and <= 9 ? productionOrderPlanning.Priority : throw new DomainException("Priority must be between 1 (most urgent) and 9.");
-        if (productionOrderPlanning.PlannedStart is { } plannedStart && productionOrderPlanning.DueDate is { } dueDate && dueDate < plannedStart) throw new DomainException("The due date must not be before the planned start.");
+        Priority = productionOrderPlanning.Priority is >= 1 and <= 9
+            ? productionOrderPlanning.Priority
+            : throw new DomainException("Priority must be between 1 (most urgent) and 9.");
+        if (productionOrderPlanning.PlannedStart is { } plannedStart
+            && productionOrderPlanning.DueDate is { } dueDate
+            && dueDate < plannedStart)
+        {
+            throw new DomainException("The due date must not be before the planned start.");
+        }
         PlannedStart = productionOrderPlanning.PlannedStart;
         DueDate = productionOrderPlanning.DueDate;
         ProductionLineId = productionOrderPlanning.ProductionLineId;
-        BatchNumber = productionOrderPlanning.BatchNumber is null ? null : Guard.Code(productionOrderPlanning.BatchNumber, "Batch number");
-        if (Mode is ManufacturingMode.Batch or ManufacturingMode.Process && BatchNumber is null && Number is not null) BatchNumber = Number;
+        BatchNumber = productionOrderPlanning.BatchNumber is null
+            ? null
+            : Guard.Code(productionOrderPlanning.BatchNumber, "Batch number");
+        if (Mode is ManufacturingMode.Batch or ManufacturingMode.Process && BatchNumber is null && Number is not null)
+        {
+            BatchNumber = Number;
+        }
         OverDeliveryTolerancePercent = productionOrderPlanning.OverDeliveryTolerancePercent is >= 0 and <= 100
-            ? productionOrderPlanning.OverDeliveryTolerancePercent : throw new DomainException("Over-delivery tolerance must be between 0 and 100 percent.");
+            ? productionOrderPlanning.OverDeliveryTolerancePercent
+            : throw new DomainException("Over-delivery tolerance must be between 0 and 100 percent.");
         Notes = Guard.Optional(productionOrderPlanning.Notes, "Notes", 2000);
     }
 
-    public void ApplySchedule(IReadOnlyDictionary<Guid, (DateTimeOffset Start, DateTimeOffset End)> operations, DateTimeOffset now, string actor, string description)
+    public void ApplySchedule(
+        IReadOnlyDictionary<Guid, (DateTimeOffset Start, DateTimeOffset End)> operations,
+        DateTimeOffset now,
+        string actor,
+        string description)
     {
         EnsureOpen();
         foreach (var operation in _operations)
-            if (operations.TryGetValue(operation.Id, out var slot)) operation.SetSchedule(slot.Start, slot.End);
+        {
+            if (operations.TryGetValue(operation.Id, out var slot))
+            {
+                operation.SetSchedule(slot.Start, slot.End);
+            }
+        }
         var scheduled = _operations.Where(orderOperation => orderOperation.ScheduledStart is not null).ToList();
         ScheduledStart = scheduled.Count == 0 ? null : scheduled.Min(orderOperation => orderOperation.ScheduledStart);
         ScheduledEnd = scheduled.Count == 0 ? null : scheduled.Max(orderOperation => orderOperation.ScheduledEnd);
@@ -240,7 +371,10 @@ public class ProductionOrder : TenantEntity
 
     public void Release(DateTimeOffset now, string actor)
     {
-        if (Status != OrderStatus.Created) throw new DomainException($"Only Created orders can be released; order {Number} is {Status}.");
+        if (Status != OrderStatus.Created)
+        {
+            throw new DomainException($"Only Created orders can be released; order {Number} is {Status}.");
+        }
         Status = OrderStatus.Released;
         StatusReason = null;
         RefreshOperationReadiness();
@@ -249,8 +383,15 @@ public class ProductionOrder : TenantEntity
 
     public void Hold(string reason, DateTimeOffset now, string actor)
     {
-        if (Status is not (OrderStatus.Released or OrderStatus.InProgress)) throw new DomainException($"Only released or running orders can be put on hold; order {Number} is {Status}.");
-        if (_operations.Any(orderOperation => orderOperation.Status == OperationStatus.Running)) throw new DomainException("Pause the running operations before putting the order on hold.");
+        if (Status is not (OrderStatus.Released or OrderStatus.InProgress))
+        {
+            throw new DomainException(
+                $"Only released or running orders can be put on hold; order {Number} is {Status}.");
+        }
+        if (_operations.Any(orderOperation => orderOperation.Status == OperationStatus.Running))
+        {
+            throw new DomainException("Pause the running operations before putting the order on hold.");
+        }
         StatusReason = Guard.Required(reason, "Hold reason", 500);
         Status = OrderStatus.OnHold;
         AddEvent(OrderEventKind.Held, now, actor, $"Put on hold: {StatusReason}");
@@ -258,8 +399,13 @@ public class ProductionOrder : TenantEntity
 
     public void Resume(DateTimeOffset now, string actor)
     {
-        if (Status != OrderStatus.OnHold) throw new DomainException($"Order {Number} is not on hold.");
-        Status = _operations.Any(orderOperation => orderOperation.ActualStart is not null) ? OrderStatus.InProgress : OrderStatus.Released;
+        if (Status != OrderStatus.OnHold)
+        {
+            throw new DomainException($"Order {Number} is not on hold.");
+        }
+        Status = _operations.Any(orderOperation => orderOperation.ActualStart is not null)
+            ? OrderStatus.InProgress
+            : OrderStatus.Released;
         StatusReason = null;
         AddEvent(OrderEventKind.Resumed, now, actor, "Hold released");
     }
@@ -267,9 +413,14 @@ public class ProductionOrder : TenantEntity
     public void Cancel(string reason, DateTimeOffset now, string actor)
     {
         if (Status is not (OrderStatus.Created or OrderStatus.Released or OrderStatus.OnHold))
+        {
             throw new DomainException($"Order {Number} is {Status} and cannot be cancelled.");
+        }
         if (_confirmations.Count > 0 || _operations.Any(orderOperation => orderOperation.ActualStart is not null))
-            throw new DomainException($"Production has already been reported on order {Number}. Complete it short instead of cancelling it.");
+        {
+            throw new DomainException(
+                $"Production has already been reported on order {Number}. Complete it short instead of cancelling it.");
+        }
         StatusReason = Guard.Required(reason, "Cancellation reason", 500);
         Status = OrderStatus.Cancelled;
         AddEvent(OrderEventKind.Cancelled, now, actor, $"Cancelled: {StatusReason}");
@@ -281,17 +432,35 @@ public class ProductionOrder : TenantEntity
     /// </summary>
     public void Complete(DateTimeOffset now, string actor, string? shortCloseReason = null)
     {
-        if (Status is not (OrderStatus.Released or OrderStatus.InProgress)) throw new DomainException($"Order {Number} is {Status} and cannot be completed.");
-        var open = _operations.Where(orderOperation => orderOperation.Status is not (OperationStatus.Completed or OperationStatus.Skipped)).ToList();
+        if (Status is not (OrderStatus.Released or OrderStatus.InProgress))
+        {
+            throw new DomainException($"Order {Number} is {Status} and cannot be completed.");
+        }
+        var open = _operations
+            .Where(
+                orderOperation => orderOperation.Status is not (OperationStatus.Completed or OperationStatus.Skipped))
+            .ToList();
         if (open.Count > 0)
         {
             if (string.IsNullOrWhiteSpace(shortCloseReason))
-                throw new DomainException($"Operations {string.Join(", ", open.Select(orderOperation => orderOperation.OperationNumber))} are not completed. Give a reason to complete the order short.");
-            if (open.Any(orderOperation => orderOperation.Status is OperationStatus.Running)) throw new DomainException("Pause the running operations before completing the order short.");
+            {
+                throw new DomainException(
+                    $"Operations {string.Join(", ", open.Select(orderOperation => orderOperation.OperationNumber))} are not completed. Give a reason to complete the order short.");
+            }
+            if (open.Any(orderOperation => orderOperation.Status is OperationStatus.Running))
+            {
+                throw new DomainException("Pause the running operations before completing the order short.");
+            }
             foreach (var operation in open)
             {
-                if (operation.ActualStart is not null) operation.Finish(now);
-                else operation.Skip();
+                if (operation.ActualStart is not null)
+                {
+                    operation.Finish(now);
+                }
+                else
+                {
+                    operation.Skip();
+                }
             }
             StatusReason = Guard.Required(shortCloseReason, "Reason", 500);
         }
@@ -305,7 +474,10 @@ public class ProductionOrder : TenantEntity
 
     public void Close(DateTimeOffset now, string actor)
     {
-        if (Status != OrderStatus.Completed) throw new DomainException($"Only completed orders can be closed; order {Number} is {Status}.");
+        if (Status != OrderStatus.Completed)
+        {
+            throw new DomainException($"Only completed orders can be closed; order {Number} is {Status}.");
+        }
         Status = OrderStatus.Closed;
         AddEvent(OrderEventKind.Closed, now, actor, "Order closed");
     }
@@ -319,27 +491,69 @@ public class ProductionOrder : TenantEntity
     public ProductionOrder Split(string newNumber, decimal quantity, DateTimeOffset now, string actor)
     {
         if (Status is not (OrderStatus.Created or OrderStatus.Released or OrderStatus.InProgress or OrderStatus.OnHold))
+        {
             throw new DomainException($"Order {Number} is {Status} and cannot be split.");
+        }
         CheckQuantity(quantity, "Split quantity");
         var remaining = Quantity - quantity;
-        var processed = _operations.Count == 0 ? 0 : _operations.Max(orderOperation => orderOperation.ProcessedQuantity);
-        if (remaining <= 0) throw new DomainException("The split quantity must be less than the order quantity.");
+        var processed = _operations.Count == 0
+            ? 0
+            : _operations.Max(orderOperation => orderOperation.ProcessedQuantity);
+        if (remaining <= 0)
+        {
+            throw new DomainException("The split quantity must be less than the order quantity.");
+        }
         if (remaining < processed)
-            throw new DomainException($"{processed:0.###} units have already been processed; at most {Quantity - processed:0.###} can be split off.");
+        {
+            throw new DomainException(
+                $"{processed:0.###} units have already been processed; at most {Quantity - processed:0.###} can be split off.");
+        }
 
-        var header = new ProductionOrderHeader(Type, Mode, ProductId, ProductVariantId, PlantId, ProductionLineId, quantity, UomId, Priority, PlannedStart, DueDate,
-            Mode is ManufacturingMode.Batch or ManufacturingMode.Process ? null : BatchNumber, CustomerId, ExternalReference, OverDeliveryTolerancePercent, Notes);
+        var header = new ProductionOrderHeader(
+            Type,
+            Mode,
+            ProductId,
+            ProductVariantId,
+            PlantId,
+            ProductionLineId,
+            quantity,
+            UomId,
+            Priority,
+            PlannedStart,
+            DueDate,
+            Mode is ManufacturingMode.Batch or ManufacturingMode.Process ? null : BatchNumber,
+            CustomerId,
+            ExternalReference,
+            OverDeliveryTolerancePercent,
+            Notes);
         var child = new ProductionOrder(newNumber, header)
         {
             RoutingId = RoutingId, RoutingRevisionId = RoutingRevisionId, BomId = BomId, BomRevisionId = BomRevisionId,
             ParentOrderId = Id, ReworkOfOrderId = ReworkOfOrderId,
         };
-        foreach (var operation in _operations) child._operations.Add(operation.CopyFor(child.Id));
-        foreach (var orderComponent in _components) child._components.Add(orderComponent.CopyFor(child.Id, quantity));
-        foreach (var orderComponent in _components) orderComponent.Rescale(remaining);
+        foreach (var operation in _operations)
+        {
+            child._operations.Add(operation.CopyFor(child.Id));
+        }
+        foreach (var orderComponent in _components)
+        {
+            child._components.Add(orderComponent.CopyFor(child.Id, quantity));
+        }
+        foreach (var orderComponent in _components)
+        {
+            orderComponent.Rescale(remaining);
+        }
         Quantity = remaining;
-        child.AddEvent(OrderEventKind.Created, now, actor, $"Created by splitting {quantity:0.###} units from order {Number}");
-        AddEvent(OrderEventKind.Split, now, actor, $"{quantity:0.###} units split to order {child.Number}; {remaining:0.###} remain");
+        child.AddEvent(
+            OrderEventKind.Created,
+            now,
+            actor,
+            $"Created by splitting {quantity:0.###} units from order {Number}");
+        AddEvent(
+            OrderEventKind.Split,
+            now,
+            actor,
+            $"{quantity:0.###} units split to order {child.Number}; {remaining:0.###} remain");
         RecalculateQuantities();
         RefreshOperationReadiness();
         return child;
@@ -348,41 +562,89 @@ public class ProductionOrder : TenantEntity
     /// <summary>Takes over the quantity of <paramref name="source"/>, which is cancelled. Neither order may have production reported.</summary>
     public void Merge(ProductionOrder source, DateTimeOffset now, string actor)
     {
-        if (source.Id == Id) throw new DomainException("An order cannot be merged into itself.");
+        if (source.Id == Id)
+        {
+            throw new DomainException("An order cannot be merged into itself.");
+        }
         foreach (var productionOrder in new[] { this, source })
         {
             if (productionOrder.Status is not (OrderStatus.Created or OrderStatus.Released))
-                throw new DomainException($"Order {productionOrder.Number} is {productionOrder.Status}; only Created or Released orders can be merged.");
-            if (productionOrder._confirmations.Count > 0 || productionOrder._operations.Any(orderOperation => orderOperation.ActualStart is not null))
+            {
+                throw new DomainException(
+                    $"Order {productionOrder.Number} is {productionOrder.Status}; only Created or Released orders can be merged.");
+            }
+            if (productionOrder._confirmations.Count > 0
+                || productionOrder._operations.Any(orderOperation => orderOperation.ActualStart is not null))
+            {
                 throw new DomainException($"Production has already been reported on order {productionOrder.Number}.");
+            }
         }
-        if (source.ProductId != ProductId || source.ProductVariantId != ProductVariantId || source.PlantId != PlantId || source.UomId != UomId
-            || source.RoutingRevisionId != RoutingRevisionId || source.BomRevisionId != BomRevisionId || source.Mode != Mode || source.Type != Type)
-            throw new DomainException($"Order {source.Number} cannot be merged into {Number}: product, variant, plant, unit, mode, routing revision and BOM revision must be the same.");
+        if (source.ProductId != ProductId
+            || source.ProductVariantId != ProductVariantId
+            || source.PlantId != PlantId
+            || source.UomId != UomId
+            || source.RoutingRevisionId != RoutingRevisionId
+            || source.BomRevisionId != BomRevisionId
+            || source.Mode != Mode
+            || source.Type != Type)
+        {
+            throw new DomainException(
+                $"Order {source.Number} cannot be merged into {Number}: product, variant, plant, unit, mode, routing revision and BOM revision must be the same.");
+        }
         Quantity += source.Quantity;
-        foreach (var orderComponent in _components) orderComponent.Rescale(Quantity);
-        if (source.Priority < Priority) Priority = source.Priority;
-        if (source.DueDate is { } dueDate && (DueDate is null || dueDate < DueDate)) DueDate = dueDate;
+        foreach (var orderComponent in _components)
+        {
+            orderComponent.Rescale(Quantity);
+        }
+        if (source.Priority < Priority)
+        {
+            Priority = source.Priority;
+        }
+        if (source.DueDate is { } dueDate && (DueDate is null || dueDate < DueDate))
+        {
+            DueDate = dueDate;
+        }
         source.MergedIntoOrderId = Id;
         source.Status = OrderStatus.Cancelled;
         source.StatusReason = $"Merged into order {Number}";
         source.AddEvent(OrderEventKind.Merged, now, actor, $"Merged into order {Number}");
-        AddEvent(OrderEventKind.Merged, now, actor, $"Order {source.Number} ({source.Quantity:0.###} units) merged in; quantity now {Quantity:0.###}");
+        AddEvent(
+            OrderEventKind.Merged,
+            now,
+            actor,
+            $"Order {source.Number} ({source.Quantity:0.###} units) merged in; quantity now {Quantity:0.###}");
     }
 
     // ---- dispatching and execution ---------------------------------------------------------------
 
     public OrderOperation GetOperation(Guid operationId)
-        => _operations.FirstOrDefault(orderOperation => orderOperation.Id == operationId) ?? throw new DomainException("Operation not found on this order.");
+    {
+        return _operations.FirstOrDefault(orderOperation => orderOperation.Id == operationId)
+            ?? throw new DomainException("Operation not found on this order.");
+    }
 
     /// <summary>Allocates an operation to a machine and/or operator and gives it a place in the work center's queue.</summary>
-    public void Dispatch(Guid operationId, Guid? machineId, Guid? operatorId, int? sequence, DateTimeOffset now, string actor)
+    public void Dispatch(
+        Guid operationId,
+        Guid? machineId,
+        Guid? operatorId,
+        int? sequence,
+        DateTimeOffset now,
+        string actor)
     {
         EnsureExecutable(allowCreated: false);
         var operation = GetOperation(operationId);
-        if (operation.Status is OperationStatus.Completed or OperationStatus.Skipped) throw new DomainException($"Operation {operation.OperationNumber} is already {operation.Status}.");
+        if (operation.Status is OperationStatus.Completed or OperationStatus.Skipped)
+        {
+            throw new DomainException($"Operation {operation.OperationNumber} is already {operation.Status}.");
+        }
         operation.Dispatch(machineId, operatorId, sequence, now);
-        AddEvent(OrderEventKind.Dispatched, now, actor, $"Operation {operation.OperationNumber} dispatched" + (sequence is null ? "" : $" at position {sequence}"), operation.OperationNumber);
+        AddEvent(
+            OrderEventKind.Dispatched,
+            now,
+            actor,
+            $"Operation {operation.OperationNumber} dispatched" + (sequence is null ? "" : $" at position {sequence}"),
+            operation.OperationNumber);
     }
 
     public void StartOperation(Guid operationId, Guid? machineId, Guid? operatorId, DateTimeOffset now, string actor)
@@ -391,16 +653,34 @@ public class ProductionOrder : TenantEntity
         var operation = GetOperation(operationId);
         operation.Start(machineId, operatorId, now);
         ActualStart ??= now;
-        if (Status == OrderStatus.Released) Status = OrderStatus.InProgress;
-        AddEvent(OrderEventKind.OperationStarted, now, actor, $"Operation {operation.OperationNumber} {operation.Name} started", operation.OperationNumber);
+        if (Status == OrderStatus.Released)
+        {
+            Status = OrderStatus.InProgress;
+        }
+        AddEvent(
+            OrderEventKind.OperationStarted,
+            now,
+            actor,
+            $"Operation {operation.OperationNumber} {operation.Name} started",
+            operation.OperationNumber);
     }
 
     public void PauseOperation(Guid operationId, string? reason, DateTimeOffset now, string actor)
     {
-        if (IsTerminal || Status == OrderStatus.Completed) throw new DomainException($"Order {Number} is {Status}.");
+        if (IsTerminal || Status == OrderStatus.Completed)
+        {
+            throw new DomainException($"Order {Number} is {Status}.");
+        }
         var operation = GetOperation(operationId);
         operation.Pause();
-        AddEvent(OrderEventKind.OperationPaused, now, actor, $"Operation {operation.OperationNumber} paused" + (string.IsNullOrWhiteSpace(reason) ? "" : $": {reason.Trim()}"), operation.OperationNumber);
+        AddEvent(
+            OrderEventKind.OperationPaused,
+            now,
+            actor,
+            $"Operation {operation.OperationNumber} paused" + (string.IsNullOrWhiteSpace(reason)
+                ? ""
+                : $": {reason.Trim()}"),
+            operation.OperationNumber);
     }
 
     public void ResumeOperation(Guid operationId, DateTimeOffset now, string actor)
@@ -408,22 +688,38 @@ public class ProductionOrder : TenantEntity
         EnsureExecutable(allowCreated: false);
         var operation = GetOperation(operationId);
         operation.Resume();
-        AddEvent(OrderEventKind.OperationResumed, now, actor, $"Operation {operation.OperationNumber} resumed", operation.OperationNumber);
+        AddEvent(
+            OrderEventKind.OperationResumed,
+            now,
+            actor,
+            $"Operation {operation.OperationNumber} resumed",
+            operation.OperationNumber);
     }
 
     /// <summary>Quantity an operation may still process: what its predecessors produced as good (or the order quantity plus tolerance).</summary>
     public decimal InputQuantity(OrderOperation operation)
     {
-        if (operation.Predecessors.Count == 0) return Quantity * (1 + OverDeliveryTolerancePercent / 100m);
-        var predecessors = _operations.Where(orderOperation => operation.Predecessors.Contains(orderOperation.OperationNumber)).ToList();
+        if (operation.Predecessors.Count == 0)
+        {
+            return Quantity * (1 + OverDeliveryTolerancePercent / 100m);
+        }
+        var predecessors = _operations
+            .Where(orderOperation => operation.Predecessors.Contains(orderOperation.OperationNumber))
+            .ToList();
         return predecessors.Count == 0 ? Quantity : predecessors.Min(orderOperation => orderOperation.GoodQuantity);
     }
 
     /// <summary>Units waiting in front of an operation (received from predecessors, not yet processed).</summary>
     public decimal WipQuantity(OrderOperation operation)
     {
-        if (operation.Status is OperationStatus.Completed or OperationStatus.Skipped) return 0;
-        if (operation.Predecessors.Count == 0 && operation.ActualStart is null) return 0; // material not yet started
+        if (operation.Status is OperationStatus.Completed or OperationStatus.Skipped)
+        {
+            return 0;
+        }
+        if (operation.Predecessors.Count == 0 && operation.ActualStart is null)
+        {
+            return 0;
+        } // material not yet started
         var input = operation.Predecessors.Count == 0 ? Quantity : InputQuantity(operation);
         return Math.Max(0, input - operation.ProcessedQuantity);
     }
@@ -437,36 +733,75 @@ public class ProductionOrder : TenantEntity
     {
         EnsureExecutable(allowCreated: false);
         var operation = GetOperation(operationId);
-        if (operation.Status != OperationStatus.Running) throw new DomainException($"Operation {operation.OperationNumber} is {operation.Status}. Start it before reporting production.");
+        if (operation.Status != OperationStatus.Running)
+        {
+            throw new DomainException(
+                $"Operation {operation.OperationNumber} is {operation.Status}. Start it before reporting production.");
+        }
         Guard.NonNegative(data.GoodQuantity, "Good quantity");
         Guard.NonNegative(data.ScrapQuantity, "Scrap quantity");
         Guard.NonNegative(data.ReworkQuantity, "Rework quantity");
         var total = data.GoodQuantity + data.ScrapQuantity + data.ReworkQuantity;
-        if (total == 0 && !data.IsFinal) throw new DomainException("Enter a good, scrap or rework quantity.");
-        if (IsWholeUnits && (decimal.Truncate(data.GoodQuantity) != data.GoodQuantity || decimal.Truncate(data.ScrapQuantity) != data.ScrapQuantity
-                             || decimal.Truncate(data.ReworkQuantity) != data.ReworkQuantity))
+        if (total == 0 && !data.IsFinal)
+        {
+            throw new DomainException("Enter a good, scrap or rework quantity.");
+        }
+        if (IsWholeUnits
+            && (decimal.Truncate(data.GoodQuantity) != data.GoodQuantity
+                || decimal.Truncate(data.ScrapQuantity) != data.ScrapQuantity
+                || decimal.Truncate(data.ReworkQuantity) != data.ReworkQuantity))
+        {
             throw new DomainException($"{Mode} orders are reported in whole units.");
-        if (data.ScrapQuantity > 0 && string.IsNullOrWhiteSpace(data.ScrapReason)) throw new DomainException("Give a scrap reason.");
+        }
+        if (data.ScrapQuantity > 0 && string.IsNullOrWhiteSpace(data.ScrapReason))
+        {
+            throw new DomainException("Give a scrap reason.");
+        }
         var input = InputQuantity(operation);
         if (operation.ProcessedQuantity + total > input)
-            throw new DomainException($"Operation {operation.OperationNumber} can process at most {input:0.###} units; {operation.ProcessedQuantity:0.###} are already reported, so at most {Math.Max(0, input - operation.ProcessedQuantity):0.###} more.");
+        {
+            throw new DomainException(
+                $"Operation {operation.OperationNumber} can process at most {input:0.###} units; {operation.ProcessedQuantity:0.###} are already reported, so at most {Math.Max(0, input - operation.ProcessedQuantity):0.###} more.");
+        }
         if (data.IsFinal)
         {
-            var unfinished = _operations.Where(orderOperation => operation.Predecessors.Contains(orderOperation.OperationNumber) && orderOperation.Status is not (OperationStatus.Completed or OperationStatus.Skipped)).ToList();
-            if (unfinished.Count > 0) throw new DomainException($"Predecessor operations {string.Join(", ", unfinished.Select(orderOperation => orderOperation.OperationNumber))} are not completed, so more units may still arrive. Report a partial quantity instead.");
+            var unfinished = _operations
+                .Where(orderOperation => operation.Predecessors.Contains(orderOperation.OperationNumber)
+                    && orderOperation.Status is not (OperationStatus.Completed or OperationStatus.Skipped))
+                .ToList();
+            if (unfinished.Count > 0)
+            {
+                throw new DomainException(
+                    $"Predecessor operations {string.Join(", ", unfinished.Select(orderOperation => orderOperation.OperationNumber))} are not completed, so more units may still arrive. Report a partial quantity instead.");
+            }
         }
-        if (data.LaborMinutes is < 0) throw new DomainException("Labor minutes cannot be negative.");
+        if (data.LaborMinutes is < 0)
+        {
+            throw new DomainException("Labor minutes cannot be negative.");
+        }
 
         var confirmation = new ProductionConfirmation(Id, operation, data, now, actor);
         _confirmations.Add(confirmation);
         operation.AddQuantities(data.GoodQuantity, data.ScrapQuantity, data.ReworkQuantity);
         Backflush(operation.OperationNumber, data.GoodQuantity + data.ScrapQuantity, now);
-        AddEvent(OrderEventKind.Confirmed, now, actor, $"Operation {operation.OperationNumber}: {data.GoodQuantity:0.###} good, {data.ScrapQuantity:0.###} scrap, {data.ReworkQuantity:0.###} rework"
-            + (data.IsFinal ? " (final)" : ""), operation.OperationNumber);
-        if (data.IsFinal) FinishOperation(operation, now, actor);
+        AddEvent(
+            OrderEventKind.Confirmed,
+            now,
+            actor,
+            $"Operation {operation.OperationNumber}: {data.GoodQuantity:0.###} good, {data.ScrapQuantity:0.###} scrap, {data.ReworkQuantity:0.###} rework"
+            + (data.IsFinal ? " (final)" : ""),
+            operation.OperationNumber);
+        if (data.IsFinal)
+        {
+            FinishOperation(operation, now, actor);
+        }
         RecalculateQuantities();
         RefreshOperationReadiness();
-        if (_operations.All(orderOperation => orderOperation.Status is OperationStatus.Completed or OperationStatus.Skipped)) Complete(now, actor);
+        if (_operations.All(
+            orderOperation => orderOperation.Status is OperationStatus.Completed or OperationStatus.Skipped))
+        {
+            Complete(now, actor);
+        }
         return confirmation;
     }
 
@@ -475,18 +810,38 @@ public class ProductionOrder : TenantEntity
     {
         EnsureExecutable(allowCreated: false);
         var operation = GetOperation(operationId);
-        if (operation.Status is not (OperationStatus.Running or OperationStatus.Paused)) throw new DomainException($"Operation {operation.OperationNumber} is {operation.Status} and cannot be completed.");
-        var unfinished = _operations.Where(orderOperation => operation.Predecessors.Contains(orderOperation.OperationNumber) && orderOperation.Status is not (OperationStatus.Completed or OperationStatus.Skipped)).ToList();
-        if (unfinished.Count > 0) throw new DomainException($"Complete predecessor operations {string.Join(", ", unfinished.Select(orderOperation => orderOperation.OperationNumber))} first.");
+        if (operation.Status is not (OperationStatus.Running or OperationStatus.Paused))
+        {
+            throw new DomainException(
+                $"Operation {operation.OperationNumber} is {operation.Status} and cannot be completed.");
+        }
+        var unfinished = _operations
+            .Where(orderOperation => operation.Predecessors.Contains(orderOperation.OperationNumber)
+                && orderOperation.Status is not (OperationStatus.Completed or OperationStatus.Skipped))
+            .ToList();
+        if (unfinished.Count > 0)
+        {
+            throw new DomainException(
+                $"Complete predecessor operations {string.Join(", ", unfinished.Select(orderOperation => orderOperation.OperationNumber))} first.");
+        }
         FinishOperation(operation, now, actor);
         RefreshOperationReadiness();
-        if (_operations.All(orderOperation => orderOperation.Status is OperationStatus.Completed or OperationStatus.Skipped)) Complete(now, actor);
+        if (_operations.All(
+            orderOperation => orderOperation.Status is OperationStatus.Completed or OperationStatus.Skipped))
+        {
+            Complete(now, actor);
+        }
     }
 
     private void FinishOperation(OrderOperation operation, DateTimeOffset now, string actor)
     {
         operation.Finish(now);
-        AddEvent(OrderEventKind.OperationCompleted, now, actor, $"Operation {operation.OperationNumber} completed: {operation.GoodQuantity:0.###} good, {operation.ScrapQuantity:0.###} scrap", operation.OperationNumber);
+        AddEvent(
+            OrderEventKind.OperationCompleted,
+            now,
+            actor,
+            $"Operation {operation.OperationNumber} completed: {operation.GoodQuantity:0.###} good, {operation.ScrapQuantity:0.###} scrap",
+            operation.OperationNumber);
     }
 
     /// <summary>
@@ -495,33 +850,64 @@ public class ProductionOrder : TenantEntity
     /// </summary>
     public ProductionConfirmation Reverse(Guid confirmationId, string reason, DateTimeOffset now, string actor)
     {
-        if (Status is OrderStatus.Closed or OrderStatus.Cancelled) throw new DomainException($"Order {Number} is {Status}.");
-        var original = _confirmations.FirstOrDefault(productionConfirmation => productionConfirmation.Id == confirmationId) ?? throw new DomainException("Confirmation not found on this order.");
-        if (original.IsReversal) throw new DomainException("A reversal cannot be reversed.");
-        if (original.IsReversed) throw new DomainException("This confirmation has already been reversed.");
+        if (Status is OrderStatus.Closed or OrderStatus.Cancelled)
+        {
+            throw new DomainException($"Order {Number} is {Status}.");
+        }
+        var original = _confirmations.FirstOrDefault(
+            productionConfirmation => productionConfirmation.Id == confirmationId)
+            ?? throw new DomainException("Confirmation not found on this order.");
+        if (original.IsReversal)
+        {
+            throw new DomainException("A reversal cannot be reversed.");
+        }
+        if (original.IsReversed)
+        {
+            throw new DomainException("This confirmation has already been reversed.");
+        }
         var operation = GetOperation(original.OperationId);
-        var successors = _operations.Where(orderOperation => orderOperation.Predecessors.Contains(operation.OperationNumber)).ToList();
+        var successors = _operations
+            .Where(orderOperation => orderOperation.Predecessors.Contains(operation.OperationNumber))
+            .ToList();
         foreach (var orderOperation in successors)
         {
-            var inputAfter = _operations.Where(existingOrderOperation => orderOperation.Predecessors.Contains(existingOrderOperation.OperationNumber))
-                .Min(existingOrderOperation => existingOrderOperation.Id == operation.Id ? existingOrderOperation.GoodQuantity - original.GoodQuantity : existingOrderOperation.GoodQuantity);
+            var inputAfter = _operations
+                .Where(
+                    existingOrderOperation =>
+                        orderOperation.Predecessors.Contains(existingOrderOperation.OperationNumber))
+                .Min(existingOrderOperation => existingOrderOperation.Id == operation.Id
+                    ? existingOrderOperation.GoodQuantity - original.GoodQuantity
+                    : existingOrderOperation.GoodQuantity);
             if (orderOperation.ProcessedQuantity > inputAfter)
-                throw new DomainException($"Operation {orderOperation.OperationNumber} has already processed these units. Reverse its confirmations first.");
+            {
+                throw new DomainException(
+                    $"Operation {orderOperation.OperationNumber} has already processed these units. Reverse its confirmations first.");
+            }
         }
         if (original.ReworkQuantity > 0 && ReworkOpenQuantity < original.ReworkQuantity)
+        {
             throw new DomainException("The rework quantity of this confirmation is already on a rework order.");
+        }
 
         var reversal = original.CreateReversal(Guard.Required(reason, "Reversal reason", 500), now, actor);
         _confirmations.Add(reversal);
         operation.AddQuantities(-original.GoodQuantity, -original.ScrapQuantity, -original.ReworkQuantity);
         Backflush(operation.OperationNumber, -(original.GoodQuantity + original.ScrapQuantity), now);
-        if (operation.Status == OperationStatus.Completed) operation.Reopen();
+        if (operation.Status == OperationStatus.Completed)
+        {
+            operation.Reopen();
+        }
         if (Status == OrderStatus.Completed)
         {
             Status = OrderStatus.InProgress;
             ActualEnd = null;
         }
-        AddEvent(OrderEventKind.ConfirmationReversed, now, actor, $"Confirmation at operation {operation.OperationNumber} reversed: {reason.Trim()}", operation.OperationNumber);
+        AddEvent(
+            OrderEventKind.ConfirmationReversed,
+            now,
+            actor,
+            $"Confirmation at operation {operation.OperationNumber} reversed: {reason.Trim()}",
+            operation.OperationNumber);
         RecalculateQuantities();
         RefreshOperationReadiness();
         return reversal;
@@ -531,22 +917,43 @@ public class ProductionOrder : TenantEntity
     public void RecordConsumption(Guid componentId, decimal quantity, DateTimeOffset now, string actor)
     {
         EnsureExecutable(allowCreated: false);
-        var orderComponent = _components.FirstOrDefault(existingOrderComponent => existingOrderComponent.Id == componentId) ?? throw new DomainException("Component not found on this order.");
-        if (quantity == 0) throw new DomainException("Enter a quantity.");
+        var orderComponent = _components.FirstOrDefault(
+            existingOrderComponent => existingOrderComponent.Id == componentId)
+            ?? throw new DomainException("Component not found on this order.");
+        if (quantity == 0)
+        {
+            throw new DomainException("Enter a quantity.");
+        }
         orderComponent.Issue(quantity, now);
-        AddEvent(OrderEventKind.MaterialConsumed, now, actor, $"Component {orderComponent.ItemNumber}: {quantity:0.###} recorded as consumed", orderComponent.OperationNumber);
+        AddEvent(
+            OrderEventKind.MaterialConsumed,
+            now,
+            actor,
+            $"Component {orderComponent.ItemNumber}: {quantity:0.###} recorded as consumed",
+            orderComponent.OperationNumber);
     }
 
     private void Backflush(int operationNumber, decimal unitQuantity, DateTimeOffset now)
     {
-        if (unitQuantity == 0) return;
-        foreach (var orderComponent in _components.Where(orderComponent => orderComponent.IsBackflushed && orderComponent.OperationNumber == operationNumber))
+        if (unitQuantity == 0)
+        {
+            return;
+        }
+        foreach (var orderComponent in _components.Where(orderComponent => orderComponent.IsBackflushed
+            && orderComponent.OperationNumber == operationNumber))
+        {
             orderComponent.Issue(Math.Round(orderComponent.QuantityPerUnit * unitQuantity, 6), now);
+        }
     }
 
     private void RecalculateQuantities()
     {
-        var finals = _operations.Where(orderOperation => _operations.All(existingOrderOperation => !existingOrderOperation.Predecessors.Contains(orderOperation.OperationNumber))).ToList();
+        var finals = _operations
+            .Where(
+                orderOperation => _operations.All(
+                    existingOrderOperation =>
+                        !existingOrderOperation.Predecessors.Contains(orderOperation.OperationNumber)))
+            .ToList();
         GoodQuantity = finals.Count == 0 ? 0 : finals.Min(orderOperation => orderOperation.GoodQuantity);
         ScrapQuantity = _operations.Sum(orderOperation => orderOperation.ScrapQuantity);
         ReworkQuantity = _operations.Sum(orderOperation => orderOperation.ReworkQuantity);
@@ -557,33 +964,64 @@ public class ProductionOrder : TenantEntity
         var executable = Status is OrderStatus.Released or OrderStatus.InProgress or OrderStatus.OnHold;
         foreach (var operation in _operations)
         {
-            if (operation.Status is not (OperationStatus.Pending or OperationStatus.Ready)) continue;
-            var predecessors = _operations.Where(orderOperation => operation.Predecessors.Contains(orderOperation.OperationNumber)).ToList();
-            var ready = executable && predecessors.All(orderOperation => orderOperation.GoodQuantity > 0 || orderOperation.Status is OperationStatus.Completed or OperationStatus.Skipped);
+            if (operation.Status is not (OperationStatus.Pending or OperationStatus.Ready))
+            {
+                continue;
+            }
+            var predecessors = _operations
+                .Where(orderOperation => operation.Predecessors.Contains(orderOperation.OperationNumber))
+                .ToList();
+            var ready = executable
+                && predecessors.All(orderOperation => orderOperation.GoodQuantity > 0
+                    || orderOperation.Status is OperationStatus.Completed or OperationStatus.Skipped);
             operation.SetReady(ready);
         }
     }
 
     private void EnsureExecutable(bool allowCreated)
     {
-        if (Status == OrderStatus.OnHold) throw new DomainException($"Order {Number} is on hold: {StatusReason}");
-        if (Status is OrderStatus.Released or OrderStatus.InProgress) return;
-        if (allowCreated && Status == OrderStatus.Created) return;
-        throw new DomainException(Status == OrderStatus.Created ? $"Order {Number} is not released yet." : $"Order {Number} is {Status}.");
+        if (Status == OrderStatus.OnHold)
+        {
+            throw new DomainException($"Order {Number} is on hold: {StatusReason}");
+        }
+        if (Status is OrderStatus.Released or OrderStatus.InProgress)
+        {
+            return;
+        }
+        if (allowCreated && Status == OrderStatus.Created)
+        {
+            return;
+        }
+        throw new DomainException(Status == OrderStatus.Created
+            ? $"Order {Number} is not released yet."
+            : $"Order {Number} is {Status}.");
     }
 
     private void EnsureOpen()
     {
-        if (Status is OrderStatus.Completed or OrderStatus.Closed or OrderStatus.Cancelled) throw new DomainException($"Order {Number} is {Status}.");
+        if (Status is OrderStatus.Completed or OrderStatus.Closed or OrderStatus.Cancelled)
+        {
+            throw new DomainException($"Order {Number} is {Status}.");
+        }
     }
 
     private decimal CheckQuantity(decimal quantity, string field)
     {
         Guard.Positive(quantity, field);
-        if (IsWholeUnits && decimal.Truncate(quantity) != quantity) throw new DomainException($"{field} must be a whole number for {Mode} production.");
+        if (IsWholeUnits && decimal.Truncate(quantity) != quantity)
+        {
+            throw new DomainException($"{field} must be a whole number for {Mode} production.");
+        }
         return quantity;
     }
 
-    private void AddEvent(OrderEventKind kind, DateTimeOffset at, string actor, string message, int? operationNumber = null)
-        => _events.Add(new OrderEvent(Id, kind, at, actor, message, operationNumber));
+    private void AddEvent(
+        OrderEventKind kind,
+        DateTimeOffset at,
+        string actor,
+        string message,
+        int? operationNumber = null)
+    {
+        _events.Add(new OrderEvent(Id, kind, at, actor, message, operationNumber));
+    }
 }

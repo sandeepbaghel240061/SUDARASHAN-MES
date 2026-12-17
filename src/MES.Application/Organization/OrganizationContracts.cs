@@ -87,79 +87,128 @@ public sealed record OrganizationUnitRequest
     public StorageLocationType? StorageLocationType { get; init; }
     public bool? IsBlocked { get; init; }
 
-    public static OrganizationUnitRequest FromDto(OrganizationUnitDto organizationUnitDto) => new()
+    public static OrganizationUnitRequest FromDto(OrganizationUnitDto organizationUnitDto)
     {
-        Level = organizationUnitDto.Level, ParentId = organizationUnitDto.ParentId, Code = organizationUnitDto.Code, Name = organizationUnitDto.Name, Description = organizationUnitDto.Description, Version = organizationUnitDto.Version,
-        LegalName = organizationUnitDto.LegalName, DefaultCulture = organizationUnitDto.DefaultCulture, CountryCode = organizationUnitDto.CountryCode, CurrencyCode = organizationUnitDto.CurrencyCode,
-        TimeZoneId = organizationUnitDto.TimeZoneId, BusinessUnitId = organizationUnitDto.BusinessUnitId, Address = organizationUnitDto.Address, City = organizationUnitDto.City, Industry = organizationUnitDto.Industry,
-        CostCenter = organizationUnitDto.CostCenter, Mode = organizationUnitDto.Mode, TaktTimeSeconds = organizationUnitDto.TaktTimeSeconds, CapacityPerHour = organizationUnitDto.CapacityPerHour,
-        WorkstationId = organizationUnitDto.WorkstationId, MachineType = organizationUnitDto.MachineType, Manufacturer = organizationUnitDto.Manufacturer, Model = organizationUnitDto.Model,
-        SerialNumber = organizationUnitDto.SerialNumber, CommissionedOn = organizationUnitDto.CommissionedOn, WarehouseType = organizationUnitDto.WarehouseType,
-        ParentLocationId = organizationUnitDto.ParentLocationId, StorageLocationType = organizationUnitDto.StorageLocationType, IsBlocked = organizationUnitDto.IsBlocked,
-    };
+        return new()
+        {
+            Level = organizationUnitDto.Level,
+            ParentId = organizationUnitDto.ParentId,
+            Code = organizationUnitDto.Code,
+            Name = organizationUnitDto.Name,
+            Description = organizationUnitDto.Description,
+            Version = organizationUnitDto.Version,
+            LegalName = organizationUnitDto.LegalName,
+            DefaultCulture = organizationUnitDto.DefaultCulture,
+            CountryCode = organizationUnitDto.CountryCode,
+            CurrencyCode = organizationUnitDto.CurrencyCode,
+            TimeZoneId = organizationUnitDto.TimeZoneId,
+            BusinessUnitId = organizationUnitDto.BusinessUnitId,
+            Address = organizationUnitDto.Address,
+            City = organizationUnitDto.City,
+            Industry = organizationUnitDto.Industry,
+            CostCenter = organizationUnitDto.CostCenter,
+            Mode = organizationUnitDto.Mode,
+            TaktTimeSeconds = organizationUnitDto.TaktTimeSeconds,
+            CapacityPerHour = organizationUnitDto.CapacityPerHour,
+            WorkstationId = organizationUnitDto.WorkstationId,
+            MachineType = organizationUnitDto.MachineType,
+            Manufacturer = organizationUnitDto.Manufacturer,
+            Model = organizationUnitDto.Model,
+            SerialNumber = organizationUnitDto.SerialNumber,
+            CommissionedOn = organizationUnitDto.CommissionedOn,
+            WarehouseType = organizationUnitDto.WarehouseType,
+            ParentLocationId = organizationUnitDto.ParentLocationId,
+            StorageLocationType = organizationUnitDto.StorageLocationType,
+            IsBlocked = organizationUnitDto.IsBlocked,
+        };
+    }
 }
 
-public sealed record OrganizationNode(Guid Id, OrganizationLevel Level, string Code, string Name, bool IsActive, IReadOnlyList<OrganizationNode> Children);
+public sealed record OrganizationNode(
+    Guid Id,
+    OrganizationLevel Level,
+    string Code,
+    string Name,
+    bool IsActive,
+    IReadOnlyList<OrganizationNode> Children);
 
 public static class OrganizationLevels
 {
     /// <summary>Which level is the structural parent of each level (null = root).</summary>
-    public static OrganizationLevel? ParentOf(OrganizationLevel level) => level switch
+    public static OrganizationLevel? ParentOf(OrganizationLevel level)
     {
-        OrganizationLevel.Company => null,
-        OrganizationLevel.BusinessUnit => OrganizationLevel.Company,
-        OrganizationLevel.Plant => OrganizationLevel.Company,
-        OrganizationLevel.Factory => OrganizationLevel.Plant,
-        OrganizationLevel.Department => OrganizationLevel.Plant,
-        OrganizationLevel.Warehouse => OrganizationLevel.Plant,
-        OrganizationLevel.ProductionArea => OrganizationLevel.Factory,
-        OrganizationLevel.ProductionLine => OrganizationLevel.ProductionArea,
-        OrganizationLevel.WorkCenter => OrganizationLevel.ProductionLine,
-        OrganizationLevel.Workstation => OrganizationLevel.WorkCenter,
-        OrganizationLevel.Machine => OrganizationLevel.WorkCenter,
-        OrganizationLevel.StorageLocation => OrganizationLevel.Warehouse,
-        _ => throw new ArgumentOutOfRangeException(nameof(level)),
-    };
+        return level switch
+        {
+            OrganizationLevel.Company => null,
+            OrganizationLevel.BusinessUnit => OrganizationLevel.Company,
+            OrganizationLevel.Plant => OrganizationLevel.Company,
+            OrganizationLevel.Factory => OrganizationLevel.Plant,
+            OrganizationLevel.Department => OrganizationLevel.Plant,
+            OrganizationLevel.Warehouse => OrganizationLevel.Plant,
+            OrganizationLevel.ProductionArea => OrganizationLevel.Factory,
+            OrganizationLevel.ProductionLine => OrganizationLevel.ProductionArea,
+            OrganizationLevel.WorkCenter => OrganizationLevel.ProductionLine,
+            OrganizationLevel.Workstation => OrganizationLevel.WorkCenter,
+            OrganizationLevel.Machine => OrganizationLevel.WorkCenter,
+            OrganizationLevel.StorageLocation => OrganizationLevel.Warehouse,
+            _ => throw new ArgumentOutOfRangeException(nameof(level)),
+        };
+    }
 
     /// <summary>Levels that can be created directly under a given level.</summary>
     public static IReadOnlyList<OrganizationLevel> ChildrenOf(OrganizationLevel level)
-        => Enum.GetValues<OrganizationLevel>().Where(organizationLevel => ParentOf(organizationLevel) == level).ToList();
+    {
+        return Enum
+            .GetValues<OrganizationLevel>()
+            .Where(organizationLevel => ParentOf(organizationLevel) == level)
+            .ToList();
+    }
 
     /// <summary>URL segment used by the REST API, e.g. "production-lines".</summary>
-    public static string RouteSegment(OrganizationLevel level) => level switch
+    public static string RouteSegment(OrganizationLevel level)
     {
-        OrganizationLevel.Company => "companies",
-        OrganizationLevel.BusinessUnit => "business-units",
-        OrganizationLevel.Plant => "plants",
-        OrganizationLevel.Factory => "factories",
-        OrganizationLevel.Department => "departments",
-        OrganizationLevel.ProductionArea => "production-areas",
-        OrganizationLevel.ProductionLine => "production-lines",
-        OrganizationLevel.WorkCenter => "work-centers",
-        OrganizationLevel.Workstation => "workstations",
-        OrganizationLevel.Machine => "machines",
-        OrganizationLevel.Warehouse => "warehouses",
-        OrganizationLevel.StorageLocation => "storage-locations",
-        _ => throw new ArgumentOutOfRangeException(nameof(level)),
-    };
+        return level switch
+        {
+            OrganizationLevel.Company => "companies",
+            OrganizationLevel.BusinessUnit => "business-units",
+            OrganizationLevel.Plant => "plants",
+            OrganizationLevel.Factory => "factories",
+            OrganizationLevel.Department => "departments",
+            OrganizationLevel.ProductionArea => "production-areas",
+            OrganizationLevel.ProductionLine => "production-lines",
+            OrganizationLevel.WorkCenter => "work-centers",
+            OrganizationLevel.Workstation => "workstations",
+            OrganizationLevel.Machine => "machines",
+            OrganizationLevel.Warehouse => "warehouses",
+            OrganizationLevel.StorageLocation => "storage-locations",
+            _ => throw new ArgumentOutOfRangeException(nameof(level)),
+        };
+    }
 
     public static bool TryParseRoute(string segment, out OrganizationLevel level)
     {
         foreach (var organizationLevel in Enum.GetValues<OrganizationLevel>())
         {
-            if (string.Equals(RouteSegment(organizationLevel), segment, StringComparison.OrdinalIgnoreCase)) { level = organizationLevel; return true; }
+            if (string.Equals(RouteSegment(organizationLevel), segment, StringComparison.OrdinalIgnoreCase))
+            {
+                level = organizationLevel;
+                return true;
+            }
         }
         level = default;
         return false;
     }
 
-    public static string DisplayName(OrganizationLevel level) => level switch
+    public static string DisplayName(OrganizationLevel level)
     {
-        OrganizationLevel.BusinessUnit => "Business unit",
-        OrganizationLevel.ProductionArea => "Production area",
-        OrganizationLevel.ProductionLine => "Production line",
-        OrganizationLevel.WorkCenter => "Work center",
-        OrganizationLevel.StorageLocation => "Storage location",
-        _ => level.ToString(),
-    };
+        return level switch
+        {
+            OrganizationLevel.BusinessUnit => "Business unit",
+            OrganizationLevel.ProductionArea => "Production area",
+            OrganizationLevel.ProductionLine => "Production line",
+            OrganizationLevel.WorkCenter => "Work center",
+            OrganizationLevel.StorageLocation => "Storage location",
+            _ => level.ToString(),
+        };
+    }
 }

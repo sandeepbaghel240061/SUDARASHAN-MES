@@ -42,9 +42,14 @@ internal sealed class CorrelationIdMiddleware(RequestDelegate next)
 }
 
 /// <summary>Maps expected application errors to RFC 7807 problem details; hides internals of unexpected ones.</summary>
-internal sealed class ProblemExceptionHandler(IProblemDetailsService problems, ILogger<ProblemExceptionHandler> logger) : IExceptionHandler
+internal sealed class ProblemExceptionHandler(
+    IProblemDetailsService problems,
+    ILogger<ProblemExceptionHandler> logger) : IExceptionHandler
 {
-    public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
+    public async ValueTask<bool> TryHandleAsync(
+        HttpContext context,
+        Exception exception,
+        CancellationToken cancellationToken)
     {
         var (status, title) = exception switch
         {
@@ -57,19 +62,32 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problems, I
             BadHttpRequestException => (StatusCodes.Status400BadRequest, "Bad request"),
             _ => (StatusCodes.Status500InternalServerError, "Unexpected error"),
         };
-        if (status == StatusCodes.Status500InternalServerError) logger.LogError(exception, "Unhandled exception");
+        if (status == StatusCodes.Status500InternalServerError)
+        {
+            logger.LogError(exception, "Unhandled exception");
+        }
 
         var problem = new ProblemDetails
         {
             Status = status,
             Title = title,
-            Detail = status == StatusCodes.Status500InternalServerError ? "An unexpected error occurred. Quote the correlation id when reporting it." : exception.Message,
+            Detail = status == StatusCodes.Status500InternalServerError
+                ? "An unexpected error occurred. Quote the correlation id when reporting it."
+                : exception.Message,
             Instance = context.Request.Path,
         };
         problem.Extensions["correlationId"] = context.TraceIdentifier;
-        if (exception is ValidationFailedException otherException) problem.Extensions["errors"] = otherException.Errors;
+        if (exception is ValidationFailedException otherException)
+        {
+            problem.Extensions["errors"] = otherException.Errors;
+        }
 
         context.Response.StatusCode = status;
-        return await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = context, ProblemDetails = problem, Exception = exception });
+        return await problems.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = context,
+            ProblemDetails = problem,
+            Exception = exception
+        });
     }
 }

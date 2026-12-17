@@ -32,11 +32,23 @@ public class ConfigurationParameter : TenantEntity
 {
     private ConfigurationParameter() { }
 
-    public ConfigurationParameter(string key, ConfigurationScope scope, Guid? scopeId, ParameterDataType dataType, string value, string? description)
+    public ConfigurationParameter(
+        string key,
+        ConfigurationScope scope,
+        Guid? scopeId,
+        ParameterDataType dataType,
+        string value,
+        string? description)
     {
         Key = NormalizeKey(key);
-        if (scope == ConfigurationScope.Global && scopeId is not null) throw new DomainException("A global parameter cannot have a scope id.");
-        if (scope != ConfigurationScope.Global && scopeId is null) throw new DomainException($"A {scope} parameter needs the id of the {scope}.");
+        if (scope == ConfigurationScope.Global && scopeId is not null)
+        {
+            throw new DomainException("A global parameter cannot have a scope id.");
+        }
+        if (scope != ConfigurationScope.Global && scopeId is null)
+        {
+            throw new DomainException($"A {scope} parameter needs the id of the {scope}.");
+        }
         Scope = scope;
         ScopeId = scopeId;
         DataType = dataType;
@@ -60,8 +72,14 @@ public class ConfigurationParameter : TenantEntity
     private void SetValue(string? value)
     {
         var trimmedValue = value?.Trim() ?? string.Empty;
-        if (trimmedValue.Length > 4000) throw new DomainException("Value must be at most 4000 characters.");
-        if (!IsValid(DataType, trimmedValue)) throw new DomainException($"Value '{trimmedValue}' is not a valid {DataType}.");
+        if (trimmedValue.Length > 4000)
+        {
+            throw new DomainException("Value must be at most 4000 characters.");
+        }
+        if (!IsValid(DataType, trimmedValue))
+        {
+            throw new DomainException($"Value '{trimmedValue}' is not a valid {DataType}.");
+        }
         Value = DataType == ParameterDataType.Boolean ? trimmedValue.ToLowerInvariant() : trimmedValue;
     }
 
@@ -69,23 +87,43 @@ public class ConfigurationParameter : TenantEntity
     {
         var normalizedKey = Guard.Required(key, "Key", 150);
         if (!normalizedKey.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-'))
+        {
             throw new DomainException("Key may only contain letters, digits, '.', '_' and '-'.");
+        }
         return normalizedKey.ToLowerInvariant();
     }
 
-    public static bool IsValid(ParameterDataType type, string value) => type switch
+    public static bool IsValid(ParameterDataType type, string value)
     {
-        ParameterDataType.String => true,
-        ParameterDataType.Integer => long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _),
-        ParameterDataType.Decimal => decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out _),
-        ParameterDataType.Boolean => bool.TryParse(value, out _),
-        ParameterDataType.Json => IsJson(value),
-        _ => false,
-    };
+        return type switch
+        {
+            ParameterDataType.String => true,
+            ParameterDataType.Integer => long.TryParse(
+                value,
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out _),
+            ParameterDataType.Decimal => decimal.TryParse(
+                value,
+                NumberStyles.Number,
+                CultureInfo.InvariantCulture,
+                out _),
+            ParameterDataType.Boolean => bool.TryParse(value, out _),
+            ParameterDataType.Json => IsJson(value),
+            _ => false,
+        };
+    }
 
     private static bool IsJson(string value)
     {
-        try { using var _ = JsonDocument.Parse(value); return true; }
-        catch (JsonException) { return false; }
+        try
+        {
+            using var _ = JsonDocument.Parse(value);
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 }

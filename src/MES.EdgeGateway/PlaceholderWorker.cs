@@ -9,7 +9,8 @@ public sealed class PlaceholderWorker(ILogger<PlaceholderWorker> logger) : Backg
 {
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        logger.LogWarning("MES.EdgeGateway is a placeholder (planned for Phase 5). No machine protocols are implemented; nothing is collected.");
+        logger.LogWarning(
+            "MES.EdgeGateway is a placeholder (planned for Phase 5). No machine protocols are implemented; nothing is collected.");
         return Task.CompletedTask;
     }
 }

@@ -24,7 +24,9 @@ public sealed class WebPrincipalAccessor(IHttpContextAccessor httpContext) : Pri
 }
 
 /// <summary>Copies the circuit's authentication state into the principal accessor and keeps it current.</summary>
-public sealed class PrincipalCircuitHandler(AuthenticationStateProvider authenticationService, IPrincipalAccessor accessor) : CircuitHandler, IDisposable
+public sealed class PrincipalCircuitHandler(
+    AuthenticationStateProvider authenticationService,
+    IPrincipalAccessor accessor) : CircuitHandler, IDisposable
 {
     public override async Task OnCircuitOpenedAsync(Circuit circuit, CancellationToken cancellationToken)
     {
@@ -34,8 +36,14 @@ public sealed class PrincipalCircuitHandler(AuthenticationStateProvider authenti
 
     private async void OnChanged(Task<AuthenticationState> task)
     {
-        try { accessor.Principal = (await task).User; }
-        catch { accessor.Principal = null; }
+        try
+        {
+            accessor.Principal = (await task).User;
+        }
+        catch
+        {
+            accessor.Principal = null;
+        }
     }
 
     public void Dispose() => authenticationService.AuthenticationStateChanged -= OnChanged;
@@ -50,10 +58,17 @@ public sealed class SessionRevalidatingStateProvider(ILoggerFactory loggerFactor
 {
     protected override TimeSpan RevalidationInterval => TimeSpan.FromMinutes(1);
 
-    protected override async Task<bool> ValidateAuthenticationStateAsync(AuthenticationState state, CancellationToken cancellationToken)
+    protected override async Task<bool> ValidateAuthenticationStateAsync(
+        AuthenticationState state,
+        CancellationToken cancellationToken)
     {
-        if (!Guid.TryParse(state.User.FindFirstValue(MesClaimTypes.SessionId), out var sessionId)) return false;
+        if (!Guid.TryParse(state.User.FindFirstValue(MesClaimTypes.SessionId), out var sessionId))
+        {
+            return false;
+        }
         await using var scope = scopes.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<IMesAuthenticationService>().IsSessionActiveAsync(sessionId, cancellationToken);
+        return await scope.ServiceProvider
+            .GetRequiredService<IMesAuthenticationService>()
+            .IsSessionActiveAsync(sessionId, cancellationToken);
     }
 }

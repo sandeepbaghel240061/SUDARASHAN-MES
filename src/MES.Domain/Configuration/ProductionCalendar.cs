@@ -41,7 +41,9 @@ public class ProductionCalendar : TenantEntity
     public CalendarException AddException(DateOnly date, CalendarDayType type, string? reason)
     {
         if (_exceptions.Any(calendarException => calendarException.Date == date))
+        {
             throw new DomainException($"{date:yyyy-MM-dd} already has a calendar exception.");
+        }
         var exception = new CalendarException(Id, date, type, reason);
         _exceptions.Add(exception);
         return exception;

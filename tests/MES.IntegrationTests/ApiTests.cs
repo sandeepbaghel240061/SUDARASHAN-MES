@@ -17,13 +17,18 @@ public class AuthenticationTests(MesApiFactory factory)
     [Fact]
     public async Task Wrong_password_is_rejected_and_recorded()
     {
-        var response = await factory.CreateClient().PostJsonAsync("/api/v1/auth/login", new { userName = "admin", password = "wrong-password" });
+        var response = await factory
+            .CreateClient()
+            .PostJsonAsync("/api/v1/auth/login", new { userName = "admin", password = "wrong-password" });
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
 
         var admin = await factory.LoginAsync();
         var history = await (await admin.GetAsync("/api/v1/users/login-history?pageSize=50")).JsonAsync();
-        history.GetProperty("items").EnumerateArray()
-            .Any(jsonElement => jsonElement.GetProperty("result").GetString() == "InvalidCredentials").ShouldBeTrue();
+        history
+            .GetProperty("items")
+            .EnumerateArray()
+            .Any(jsonElement => jsonElement.GetProperty("result").GetString() == "InvalidCredentials")
+            .ShouldBeTrue();
     }
 
     [Fact]
@@ -33,9 +38,13 @@ public class AuthenticationTests(MesApiFactory factory)
         await TestUsers.CreateAsync(admin, "lock.me", "Operator");
         var anonymousUser = factory.CreateClient();
         for (var index = 0; index < 3; index++)
+        {
             await anonymousUser.PostJsonAsync("/api/v1/auth/login", new { userName = "lock.me", password = "nope" });
+        }
 
-        var correct = await anonymousUser.PostJsonAsync("/api/v1/auth/login", new { userName = "lock.me", password = TestUsers.Password });
+        var correct = await anonymousUser.PostJsonAsync(
+            "/api/v1/auth/login",
+            new { userName = "lock.me", password = TestUsers.Password });
         correct.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         (await correct.Content.ReadAsStringAsync()).ShouldContain("locked", Case.Insensitive);
     }
@@ -74,7 +83,9 @@ public class AuthorizationTests(MesApiFactory factory)
 
         (await auditor.GetAsync("/api/v1/audit?pageSize=5")).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await auditor.GetAsync("/api/v1/organization/tree")).StatusCode.ShouldBe(HttpStatusCode.OK);
-        var create = await auditor.PostJsonAsync("/api/v1/organization/companies", new { level = "Company", code = "NOPE", name = "Nope" });
+        var create = await auditor.PostJsonAsync(
+            "/api/v1/organization/companies",
+            new { level = "Company", code = "NOPE", name = "Nope" });
         create.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
@@ -100,19 +111,27 @@ public class OrganizationTests(MesApiFactory factory)
         var plant = await Org.FindAsync(admin, "PUN1");
 
         // Duplicate code under the same parent.
-        var duplicate = await admin.PostJsonAsync("/api/v1/organization/factories", new { level = "Factory", parentId = plant, code = "F1", name = "Again" });
+        var duplicate = await admin.PostJsonAsync(
+            "/api/v1/organization/factories",
+            new { level = "Factory", parentId = plant, code = "F1", name = "Again" });
         duplicate.StatusCode.ShouldBe(HttpStatusCode.Conflict);
 
         // Invalid code format.
-        var bad = await admin.PostJsonAsync("/api/v1/organization/factories", new { level = "Factory", parentId = plant, code = "bad code!", name = "Bad" });
+        var bad = await admin.PostJsonAsync(
+            "/api/v1/organization/factories",
+            new { level = "Factory", parentId = plant, code = "bad code!", name = "Bad" });
         bad.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
 
         // A unit with children cannot be deleted or deactivated.
         (await admin.DeleteAsync($"/api/v1/organization/plants/{plant}")).IsSuccessStatusCode.ShouldBeFalse();
-        (await admin.PostAsync($"/api/v1/organization/plants/{plant}/deactivate", null)).IsSuccessStatusCode.ShouldBeFalse();
+        (await admin.PostAsync(
+            $"/api/v1/organization/plants/{plant}/deactivate",
+            null)).IsSuccessStatusCode.ShouldBeFalse();
 
         // A new factory can be created, then deleted while empty.
-        var created = await admin.PostJsonAsync("/api/v1/organization/factories", new { level = "Factory", parentId = plant, code = "F9", name = "Temporary" });
+        var created = await admin.PostJsonAsync(
+            "/api/v1/organization/factories",
+            new { level = "Factory", parentId = plant, code = "F9", name = "Temporary" });
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         var id = (await created.JsonAsync()).GetProperty("id").GetGuid();
         (await admin.DeleteAsync($"/api/v1/organization/factories/{id}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -123,7 +142,9 @@ public class OrganizationTests(MesApiFactory factory)
     {
         var admin = await factory.LoginAsync();
         var plant = await Org.FindAsync(admin, "PUN1");
-        var created = await admin.PostJsonAsync("/api/v1/organization/departments", new { level = "Department", parentId = plant, code = "QA", name = "Quality" });
+        var created = await admin.PostJsonAsync(
+            "/api/v1/organization/departments",
+            new { level = "Department", parentId = plant, code = "QA", name = "Quality" });
         created.EnsureSuccessStatusCode();
         var id = (await created.JsonAsync()).GetProperty("id").GetString();
 
@@ -142,7 +163,8 @@ public class MasterDataAndConfigurationTests(MesApiFactory factory)
     public async Task Units_convert_through_chained_conversions()
     {
         var admin = await factory.LoginAsync();
-        var result = await (await admin.GetAsync("/api/v1/master-data/units/convert?quantity=2500&from=MG&to=KG")).JsonAsync();
+        var result = await (await admin.GetAsync(
+            "/api/v1/master-data/units/convert?quantity=2500&from=MG&to=KG")).JsonAsync();
         result.GetRawText().ShouldContain("0.0025");
     }
 
@@ -154,7 +176,12 @@ public class MasterDataAndConfigurationTests(MesApiFactory factory)
         var quality = await factory.LoginAsync("quality.one", TestUsers.Password);
 
         var units = await (await admin.GetAsync("/api/v1/master-data/units?search=EA")).JsonAsync();
-        var eachUnitId = units.GetProperty("items").EnumerateArray().First(jsonElement => jsonElement.GetProperty("code").GetString() == "EA").GetProperty("id").GetGuid();
+        var eachUnitId = units
+            .GetProperty("items")
+            .EnumerateArray()
+            .First(jsonElement => jsonElement.GetProperty("code").GetString() == "EA")
+            .GetProperty("id")
+            .GetGuid();
 
         var product = await (await admin.PostJsonAsync("/api/v1/master-data/products",
             new { code = "PUMP-01", name = "Pump", baseUomId = eachUnitId, industry = "General" })).JsonAsync();
@@ -163,12 +190,18 @@ public class MasterDataAndConfigurationTests(MesApiFactory factory)
             new { revisionCode = "A", changeDescription = "Initial design" })).JsonAsync();
         var revisionId = withRev.GetProperty("revisions")[0].GetProperty("id").GetGuid();
 
-        (await admin.PostAsync($"/api/v1/master-data/products/{productId}/revisions/{revisionId}/submit", null)).EnsureSuccessStatusCode();
+        (await admin.PostAsync(
+            $"/api/v1/master-data/products/{productId}/revisions/{revisionId}/submit",
+            null)).EnsureSuccessStatusCode();
 
-        var self = await admin.PostJsonAsync($"/api/v1/master-data/products/{productId}/revisions/{revisionId}/approve", new { comment = "self" });
+        var self = await admin.PostJsonAsync(
+            $"/api/v1/master-data/products/{productId}/revisions/{revisionId}/approve",
+            new { comment = "self" });
         self.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
 
-        var approved = await quality.PostJsonAsync($"/api/v1/master-data/products/{productId}/revisions/{revisionId}/approve", new { comment = "ok" });
+        var approved = await quality.PostJsonAsync(
+            $"/api/v1/master-data/products/{productId}/revisions/{revisionId}/approve",
+            new { comment = "ok" });
         approved.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await approved.JsonAsync()).GetProperty("revisions")[0].GetProperty("status").GetString().ShouldBe("Released");
     }
@@ -179,8 +212,13 @@ public class MasterDataAndConfigurationTests(MesApiFactory factory)
         var admin = await factory.LoginAsync();
         var plant = await Org.FindAsync(admin, "PUN1");
         // 20:00 UTC = 01:30 next day in Asia/Kolkata -> night shift that started the previous day.
-        var current = await (await admin.GetAsync($"/api/v1/configuration/shifts/current?plantId={plant}&at=2026-12-16T20:00:00Z")).JsonAsync();
-        current.GetProperty("shift").GetProperty("code").GetString().ShouldBe("C");
+        var current = await (await admin.GetAsync(
+            $"/api/v1/configuration/shifts/current?plantId={plant}&at=2026-12-16T20:00:00Z")).JsonAsync();
+        current
+            .GetProperty("shift")
+            .GetProperty("code")
+            .GetString()
+            .ShouldBe("C");
         current.GetProperty("productionDate").GetString().ShouldBe("2026-12-16");
     }
 
@@ -205,7 +243,10 @@ internal static class TestUsers
             userName, email = $"{userName}@example.test", displayName = userName, password = Password,
             roles = new[] { role }, mustChangePassword = false,
         });
-        if (!response.IsSuccessStatusCode) throw new InvalidOperationException(await response.Content.ReadAsStringAsync());
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException(await response.Content.ReadAsStringAsync());
+        }
         return (await response.JsonAsync()).GetProperty("id").GetGuid();
     }
 }
@@ -222,8 +263,14 @@ internal static class Org
     {
         foreach (var jsonElement in nodes)
         {
-            if (jsonElement.GetProperty("code").GetString() == code) return jsonElement.GetProperty("id").GetGuid();
-            if (Find(jsonElement.GetProperty("children").EnumerateArray(), code) is { } id) return id;
+            if (jsonElement.GetProperty("code").GetString() == code)
+            {
+                return jsonElement.GetProperty("id").GetGuid();
+            }
+            if (Find(jsonElement.GetProperty("children").EnumerateArray(), code) is { } id)
+            {
+                return id;
+            }
         }
         return null;
     }

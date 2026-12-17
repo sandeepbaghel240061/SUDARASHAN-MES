@@ -82,12 +82,30 @@ public static class Permissions
         new(MasterData.Approve, "Master data", "Approve and release product revisions"),
         new(MasterData.Import, "Master data", "Bulk import master data from CSV"),
         new(Engineering.Read, "Engineering", "View BOMs, routings, change orders, equipment and resources"),
-        new(Engineering.Manage, "Engineering", "Create and change BOMs, routings, change orders, equipment and resources"),
-        new(Engineering.Approve, "Engineering", "Release BOM and routing revisions and approve or implement change orders"),
-        new(Production.Read, "Production", "View production orders, dispatch lists, schedules, WIP and production history"),
-        new(Production.Plan, "Production", "Create, release, split, merge, schedule, dispatch and cancel production orders"),
-        new(Production.Execute, "Production", "Start and complete operations and report production, scrap, rework and consumption"),
-        new(Production.Supervise, "Production", "Hold orders, reverse confirmations, complete short, close orders and create rework orders"),
+        new(
+            Engineering.Manage,
+            "Engineering",
+            "Create and change BOMs, routings, change orders, equipment and resources"),
+        new(
+            Engineering.Approve,
+            "Engineering",
+            "Release BOM and routing revisions and approve or implement change orders"),
+        new(
+            Production.Read,
+            "Production",
+            "View production orders, dispatch lists, schedules, WIP and production history"),
+        new(
+            Production.Plan,
+            "Production",
+            "Create, release, split, merge, schedule, dispatch and cancel production orders"),
+        new(
+            Production.Execute,
+            "Production",
+            "Start and complete operations and report production, scrap, rework and consumption"),
+        new(
+            Production.Supervise,
+            "Production",
+            "Hold orders, reverse confirmations, complete short, close orders and create rework orders"),
         new(Configuration.Read, "Configuration", "View parameters, shifts and calendars"),
         new(Configuration.Manage, "Configuration", "Change parameters, shifts and calendars"),
         new(Users.Read, "Users", "View users and login history"),
@@ -99,7 +117,10 @@ public static class Permissions
         new(System.Read, "System", "View module status and system information"),
     ];
 
-    public static bool IsKnown(string permission) => All.Any(permissionDescriptor => permissionDescriptor.Name == permission);
+    public static bool IsKnown(string permission)
+    {
+        return All.Any(permissionDescriptor => permissionDescriptor.Name == permission);
+    }
 }
 
 public sealed record PermissionDescriptor(string Name, string Group, string Description);

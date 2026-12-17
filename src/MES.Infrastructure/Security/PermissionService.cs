@@ -19,11 +19,20 @@ internal sealed class PermissionService(MesDbContext dbContext, IMemoryCache cac
     private static readonly TimeSpan Ttl = TimeSpan.FromSeconds(60);
     private static CancellationTokenSource _resetAll = new();
 
-    public async Task<IReadOnlySet<string>> GetPermissionsAsync(Guid userId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlySet<string>> GetPermissionsAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
     {
-        if (cache.TryGetValue(Key(userId), out IReadOnlySet<string>? cached) && cached is not null) return cached;
+        if (cache.TryGetValue(Key(userId), out IReadOnlySet<string>? cached) && cached is not null)
+        {
+            return cached;
+        }
 
-        var active = await dbContext.Users.AsNoTracking().Where(mesUser => mesUser.Id == userId).Select(mesUser => mesUser.IsActive).FirstOrDefaultAsync(cancellationToken);
+        var active = await dbContext.Users
+            .AsNoTracking()
+            .Where(mesUser => mesUser.Id == userId)
+            .Select(mesUser => mesUser.IsActive)
+            .FirstOrDefaultAsync(cancellationToken);
         IReadOnlySet<string> result = !active
             ? new HashSet<string>()
             : (await (from userRole in dbContext.UserRoles.AsNoTracking()
@@ -48,11 +57,30 @@ internal sealed class PermissionService(MesDbContext dbContext, IMemoryCache cac
     private static string Key(Guid userId) => $"mes:perm:{userId}";
 }
 
-internal sealed class AuditTrail(MesDbContext dbContext, ICurrentUser user, ITenantContext tenant, IClock clock, ICorrelationIdAccessor? correlation = null) : IAuditTrail
+internal sealed class AuditTrail(
+    MesDbContext dbContext,
+    ICurrentUser user,
+    ITenantContext tenant,
+    IClock clock,
+    ICorrelationIdAccessor? correlation = null) : IAuditTrail
 {
-    public void Record(AuditAction action, string entityType, string entityId, string description, object? details = null)
+    public void Record(
+        AuditAction action,
+        string entityType,
+        string entityId,
+        string description,
+        object? details = null)
     {
-        dbContext.AuditEntries.Add(new AuditEntry(tenant.TenantId, user.UserId?.ToString(), user.UserName ?? "system", action, entityType, entityId,
-            details is null ? null : JsonSerializer.Serialize(details), description, correlation?.CorrelationId, clock.UtcNow));
+        dbContext.AuditEntries.Add(new AuditEntry(
+            tenant.TenantId,
+            user.UserId?.ToString(),
+            user.UserName ?? "system",
+            action,
+            entityType,
+            entityId,
+            details is null ? null : JsonSerializer.Serialize(details),
+            description,
+            correlation?.CorrelationId,
+            clock.UtcNow));
     }
 }

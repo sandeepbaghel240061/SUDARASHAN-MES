@@ -72,12 +72,18 @@ public class OrderOperation : Entity
     public int? DispatchSequence { get; private set; }
     public DateTimeOffset? DispatchedAtUtc { get; private set; }
 
-    public IReadOnlyList<int> Predecessors => string.IsNullOrEmpty(PredecessorNumbers) ? [] : PredecessorNumbers.Split(',').Select(int.Parse).ToList();
+    public IReadOnlyList<int> Predecessors => string.IsNullOrEmpty(PredecessorNumbers)
+        ? []
+        : PredecessorNumbers.Split(',').Select(int.Parse).ToList();
+
     public decimal ProcessedQuantity => GoodQuantity + ScrapQuantity + ReworkQuantity;
     public decimal CycleTimePerUnitSeconds => CycleTimeSeconds / BaseQuantity;
 
     /// <summary>Planned duration for a quantity: setup + teardown + quantity × cycle time per unit.</summary>
-    public decimal DurationSeconds(decimal quantity) => SetupTimeSeconds + TeardownTimeSeconds + quantity * CycleTimePerUnitSeconds;
+    public decimal DurationSeconds(decimal quantity)
+    {
+        return SetupTimeSeconds + TeardownTimeSeconds + quantity * CycleTimePerUnitSeconds;
+    }
 
     internal OrderOperation CopyFor(Guid orderId)
     {
@@ -102,7 +108,10 @@ public class OrderOperation : Entity
 
     internal void Dispatch(Guid? machineId, Guid? operatorId, int? sequence, DateTimeOffset now)
     {
-        if (sequence is <= 0) throw new DomainException("The dispatch position must be greater than zero.");
+        if (sequence is <= 0)
+        {
+            throw new DomainException("The dispatch position must be greater than zero.");
+        }
         AssignedMachineId = machineId;
         AssignedOperatorId = operatorId;
         DispatchSequence = sequence;
@@ -111,26 +120,45 @@ public class OrderOperation : Entity
 
     internal void Start(Guid? machineId, Guid? operatorId, DateTimeOffset now)
     {
-        if (Status == OperationStatus.Paused) throw new DomainException($"Operation {OperationNumber} is paused. Resume it instead.");
+        if (Status == OperationStatus.Paused)
+        {
+            throw new DomainException($"Operation {OperationNumber} is paused. Resume it instead.");
+        }
         if (Status != OperationStatus.Ready)
+        {
             throw new DomainException(Status == OperationStatus.Pending
                 ? $"Operation {OperationNumber} is waiting for operations {PredecessorNumbers}."
                 : $"Operation {OperationNumber} is {Status} and cannot be started.");
-        if (machineId is not null) AssignedMachineId = machineId;
-        if (operatorId is not null) AssignedOperatorId = operatorId;
+        }
+        if (machineId is not null)
+        {
+            AssignedMachineId = machineId;
+        }
+        if (operatorId is not null)
+        {
+            AssignedOperatorId = operatorId;
+        }
         ActualStart ??= now;
         Status = OperationStatus.Running;
     }
 
     internal void Pause()
     {
-        if (Status != OperationStatus.Running) throw new DomainException($"Operation {OperationNumber} is {Status}; only running operations can be paused.");
+        if (Status != OperationStatus.Running)
+        {
+            throw new DomainException(
+                $"Operation {OperationNumber} is {Status}; only running operations can be paused.");
+        }
         Status = OperationStatus.Paused;
     }
 
     internal void Resume()
     {
-        if (Status != OperationStatus.Paused) throw new DomainException($"Operation {OperationNumber} is {Status}; only paused operations can be resumed.");
+        if (Status != OperationStatus.Paused)
+        {
+            throw new DomainException(
+                $"Operation {OperationNumber} is {Status}; only paused operations can be resumed.");
+        }
         Status = OperationStatus.Running;
     }
 
@@ -161,7 +189,12 @@ public class OrderComponent : Entity
 {
     private OrderComponent() { }
 
-    internal OrderComponent(Guid orderId, BomItem item, decimal requiredQuantity, decimal orderQuantity, int operationNumber)
+    internal OrderComponent(
+        Guid orderId,
+        BomItem item,
+        decimal requiredQuantity,
+        decimal orderQuantity,
+        int operationNumber)
     {
         ProductionOrderId = orderId;
         BomItemId = item.Id;
@@ -210,12 +243,18 @@ public class OrderComponent : Entity
 
     internal void Rescale(decimal orderQuantity)
     {
-        if (!IsFixedQuantity) RequiredQuantity = Math.Round(QuantityPerUnit * orderQuantity, 6);
+        if (!IsFixedQuantity)
+        {
+            RequiredQuantity = Math.Round(QuantityPerUnit * orderQuantity, 6);
+        }
     }
 
     internal void Issue(decimal quantity, DateTimeOffset now)
     {
-        if (ConsumedQuantity + quantity < 0) throw new DomainException($"Component {ItemNumber}: consumption cannot become negative.");
+        if (ConsumedQuantity + quantity < 0)
+        {
+            throw new DomainException($"Component {ItemNumber}: consumption cannot become negative.");
+        }
         ConsumedQuantity += quantity;
         LastConsumedAtUtc = now;
     }
@@ -229,7 +268,12 @@ public class ProductionConfirmation : Entity
 {
     private ProductionConfirmation() { }
 
-    internal ProductionConfirmation(Guid orderId, OrderOperation operation, ConfirmationData confirmationData, DateTimeOffset now, string actor)
+    internal ProductionConfirmation(
+        Guid orderId,
+        OrderOperation operation,
+        ConfirmationData confirmationData,
+        DateTimeOffset now,
+        string actor)
     {
         ProductionOrderId = orderId;
         OperationId = operation.Id;
@@ -293,7 +337,13 @@ public class OrderEvent : Entity
 {
     private OrderEvent() { }
 
-    internal OrderEvent(Guid orderId, OrderEventKind kind, DateTimeOffset at, string actor, string message, int? operationNumber)
+    internal OrderEvent(
+        Guid orderId,
+        OrderEventKind kind,
+        DateTimeOffset at,
+        string actor,
+        string message,
+        int? operationNumber)
     {
         ProductionOrderId = orderId;
         Kind = kind;

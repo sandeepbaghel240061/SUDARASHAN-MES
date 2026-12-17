@@ -22,7 +22,14 @@ public class ShiftDefinition : TenantEntity
 {
     private ShiftDefinition() { }
 
-    public ShiftDefinition(Guid plantId, string code, string name, TimeOnly startTime, TimeOnly endTime, int breakMinutes, WorkDays workDays)
+    public ShiftDefinition(
+        Guid plantId,
+        string code,
+        string name,
+        TimeOnly startTime,
+        TimeOnly endTime,
+        int breakMinutes,
+        WorkDays workDays)
     {
         PlantId = plantId;
         Code = Guard.Code(code);
@@ -49,13 +56,25 @@ public class ShiftDefinition : TenantEntity
     public void Update(string name, TimeOnly startTime, TimeOnly endTime, int breakMinutes, WorkDays workDays)
     {
         Name = Guard.Required(name, "Name", 100);
-        if (startTime == endTime) throw new DomainException("Shift start and end cannot be the same time.");
-        if (workDays == WorkDays.None) throw new DomainException("Select at least one working day.");
+        if (startTime == endTime)
+        {
+            throw new DomainException("Shift start and end cannot be the same time.");
+        }
+        if (workDays == WorkDays.None)
+        {
+            throw new DomainException("Select at least one working day.");
+        }
         StartTime = startTime;
         EndTime = endTime;
         WorkDays = workDays;
-        if (breakMinutes < 0) throw new DomainException("Break minutes cannot be negative.");
-        if (TimeSpan.FromMinutes(breakMinutes) >= Duration) throw new DomainException("Breaks must be shorter than the shift.");
+        if (breakMinutes < 0)
+        {
+            throw new DomainException("Break minutes cannot be negative.");
+        }
+        if (TimeSpan.FromMinutes(breakMinutes) >= Duration)
+        {
+            throw new DomainException("Breaks must be shorter than the shift.");
+        }
         BreakMinutes = breakMinutes;
     }
 
@@ -71,9 +90,18 @@ public class ShiftDefinition : TenantEntity
     {
         var time = TimeOnly.FromDateTime(localTime);
         var date = DateOnly.FromDateTime(localTime);
-        if (!CrossesMidnight) return time >= StartTime && time < EndTime ? date : null;
-        if (time >= StartTime) return date;
-        if (time < EndTime) return date.AddDays(-1);
+        if (!CrossesMidnight)
+        {
+            return time >= StartTime && time < EndTime ? date : null;
+        }
+        if (time >= StartTime)
+        {
+            return date;
+        }
+        if (time < EndTime)
+        {
+            return date.AddDays(-1);
+        }
         return null;
     }
 
@@ -86,14 +114,17 @@ public class ShiftDefinition : TenantEntity
 
     public bool RunsOn(DayOfWeek day) => WorkDays.HasFlag(ToFlag(day));
 
-    public static WorkDays ToFlag(DayOfWeek day) => day switch
+    public static WorkDays ToFlag(DayOfWeek day)
     {
-        DayOfWeek.Monday => WorkDays.Monday,
-        DayOfWeek.Tuesday => WorkDays.Tuesday,
-        DayOfWeek.Wednesday => WorkDays.Wednesday,
-        DayOfWeek.Thursday => WorkDays.Thursday,
-        DayOfWeek.Friday => WorkDays.Friday,
-        DayOfWeek.Saturday => WorkDays.Saturday,
-        _ => WorkDays.Sunday,
-    };
+        return day switch
+        {
+            DayOfWeek.Monday => WorkDays.Monday,
+            DayOfWeek.Tuesday => WorkDays.Tuesday,
+            DayOfWeek.Wednesday => WorkDays.Wednesday,
+            DayOfWeek.Thursday => WorkDays.Thursday,
+            DayOfWeek.Friday => WorkDays.Friday,
+            DayOfWeek.Saturday => WorkDays.Saturday,
+            _ => WorkDays.Sunday,
+        };
+    }
 }

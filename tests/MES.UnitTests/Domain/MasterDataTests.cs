@@ -8,11 +8,14 @@ public class UomConverterTests
 {
     private static readonly Guid Mg = Guid.NewGuid(), G = Guid.NewGuid(), Kg = Guid.NewGuid(), T = Guid.NewGuid(), Pc = Guid.NewGuid();
 
-    private static UomConverter Converter() => new([
-        new UomConversion(Mg, G, 0.001m),
-        new UomConversion(G, Kg, 0.001m),
-        new UomConversion(T, Kg, 1000m),
-    ]);
+    private static UomConverter Converter()
+    {
+        return new([
+            new UomConversion(Mg, G, 0.001m),
+            new UomConversion(G, Kg, 0.001m),
+            new UomConversion(T, Kg, 1000m),
+        ]);
+    }
 
     [Fact]
     public void Direct_inverse_and_chained_conversions()
@@ -36,18 +39,25 @@ public class UomConverterTests
 
     [Fact]
     public void Conversion_factor_must_be_positive()
-        => Should.Throw<DomainException>(() => new UomConversion(G, Kg, 0m));
+    {
+        Should.Throw<DomainException>(() => new UomConversion(G, Kg, 0m));
+    }
 }
 
 public class ProductRevisionTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 16, 10, 0, 0, TimeSpan.Zero);
 
-    private static Product NewProduct() => new("eng-100", "Engine", null, null, Guid.NewGuid(), null, IndustryType.Automotive);
+    private static Product NewProduct()
+    {
+        return new("eng-100", "Engine", null, null, Guid.NewGuid(), null, IndustryType.Automotive);
+    }
 
     [Fact]
     public void Codes_are_normalized()
-        => NewProduct().Code.ShouldBe("ENG-100");
+    {
+        NewProduct().Code.ShouldBe("ENG-100");
+    }
 
     [Fact]
     public void Full_lifecycle_with_supersede()
@@ -79,8 +89,12 @@ public class ProductRevisionTests
         var product = NewProduct();
         var productRevision = product.AddRevision("A", "Initial", null);
         productRevision.Submit("Engineer", Now);
-        Should.Throw<DomainException>(() => product.ReleaseRevision(productRevision.Id, "engineer", Now, null)).Message.ShouldContain("Segregation of duties");
-        Should.Throw<DomainException>(() => productRevision.Reject("ENGINEER", Now, "no")).Message.ShouldContain("Segregation of duties");
+        Should
+            .Throw<DomainException>(() => product.ReleaseRevision(productRevision.Id, "engineer", Now, null)).Message
+            .ShouldContain("Segregation of duties");
+        Should
+            .Throw<DomainException>(() => productRevision.Reject("ENGINEER", Now, "no")).Message
+            .ShouldContain("Segregation of duties");
     }
 
     [Fact]
@@ -120,7 +134,10 @@ public class ProductRevisionTests
 
 public class MaterialTests
 {
-    private static Material NewMaterial() => new("rm-01", "Steel bar", null, MaterialType.RawMaterial, Guid.NewGuid(), null, true, false, null, null);
+    private static Material NewMaterial()
+    {
+        return new("rm-01", "Steel bar", null, MaterialType.RawMaterial, Guid.NewGuid(), null, true, false, null, null);
+    }
 
     [Theory]
     [InlineData(MaterialStatus.Active, true)]
@@ -129,8 +146,15 @@ public class MaterialTests
     public void Transitions_from_draft(MaterialStatus target, bool allowed)
     {
         var material = NewMaterial();
-        if (allowed) { material.ChangeStatus(target); material.Status.ShouldBe(target); }
-        else Should.Throw<DomainException>(() => material.ChangeStatus(target));
+        if (allowed)
+        {
+            material.ChangeStatus(target);
+            material.Status.ShouldBe(target);
+        }
+        else
+        {
+            Should.Throw<DomainException>(() => material.ChangeStatus(target));
+        }
     }
 
     [Fact]
@@ -138,16 +162,48 @@ public class MaterialTests
     {
         var material = NewMaterial();
         material.ChangeStatus(MaterialStatus.Active);
-        Should.Throw<DomainException>(() => material.Update("Steel", null, MaterialType.RawMaterial, Guid.NewGuid(), null, true, false, null, null))
-            .Message.ShouldContain("base unit");
+        Should
+            .Throw<DomainException>(() => material.Update(
+                "Steel",
+                null,
+                MaterialType.RawMaterial,
+                Guid.NewGuid(),
+                null,
+                true,
+                false,
+                null,
+                null))
+            .Message
+            .ShouldContain("base unit");
         material.ChangeStatus(MaterialStatus.Blocked);
         material.ChangeStatus(MaterialStatus.Active);
         material.ChangeStatus(MaterialStatus.Obsolete);
         Should.Throw<DomainException>(() => material.ChangeStatus(MaterialStatus.Active));
-        Should.Throw<DomainException>(() => material.Update("x", null, MaterialType.RawMaterial, material.BaseUomId, null, false, false, null, null));
+        Should.Throw<DomainException>(() => material.Update(
+            "x",
+            null,
+            MaterialType.RawMaterial,
+            material.BaseUomId,
+            null,
+            false,
+            false,
+            null,
+            null));
     }
 
     [Fact]
     public void Shelf_life_must_be_positive()
-        => Should.Throw<DomainException>(() => new Material("RM-2", "x", null, MaterialType.RawMaterial, Guid.NewGuid(), null, false, false, 0, null));
+    {
+        Should.Throw<DomainException>(() => new Material(
+            "RM-2",
+            "x",
+            null,
+            MaterialType.RawMaterial,
+            Guid.NewGuid(),
+            null,
+            false,
+            false,
+            0,
+            null));
+    }
 }

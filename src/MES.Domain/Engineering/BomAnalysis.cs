@@ -4,8 +4,15 @@ using MES.Domain.MasterData;
 namespace MES.Domain.Engineering;
 
 /// <summary>A BOM revision prepared for explosion: header values plus its lines.</summary>
-public sealed record BomStructure(Guid BomId, Guid RevisionId, string RevisionCode, Guid ProductId, decimal BaseQuantity, Guid BaseUomId,
-    decimal YieldPercent, IReadOnlyList<BomItem> Items);
+public sealed record BomStructure(
+    Guid BomId,
+    Guid RevisionId,
+    string RevisionCode,
+    Guid ProductId,
+    decimal BaseQuantity,
+    Guid BaseUomId,
+    decimal YieldPercent,
+    IReadOnlyList<BomItem> Items);
 
 public enum AlternateMode
 {
@@ -15,18 +22,38 @@ public enum AlternateMode
     ByProbability = 2,
 }
 
-public sealed record ExplosionOptions(DateTimeOffset At, string? VariantAttributes = null, AlternateMode Alternates = AlternateMode.PrimaryOnly, int MaxDepth = 30);
+public sealed record ExplosionOptions(
+    DateTimeOffset At,
+    string? VariantAttributes = null,
+    AlternateMode Alternates = AlternateMode.PrimaryOnly,
+    int MaxDepth = 30);
 
 /// <summary>One line of a multi-level explosion. <see cref="Path"/> is the chain of item numbers from the top, e.g. "10/20".</summary>
-public sealed record ExplodedLine(int Level, string Path, string? ParentPath, BomItem Item, decimal RequiredQuantity, Guid? ChildBomId,
-    string? ChildRevisionCode, string? Warning)
+public sealed record ExplodedLine(
+    int Level,
+    string Path,
+    string? ParentPath,
+    BomItem Item,
+    decimal RequiredQuantity,
+    Guid? ChildBomId,
+    string? ChildRevisionCode,
+    string? Warning)
 {
     public bool HasChildren => ChildBomId is not null;
 }
 
-public sealed record MaterialRequirement(Guid MaterialId, Guid UomId, decimal Quantity, bool IsMadeInHouse, int LowestLevel, bool IsCritical);
+public sealed record MaterialRequirement(
+    Guid MaterialId,
+    Guid UomId,
+    decimal Quantity,
+    bool IsMadeInHouse,
+    int LowestLevel,
+    bool IsCritical);
 
-public sealed record ExplosionResult(IReadOnlyList<ExplodedLine> Lines, IReadOnlyList<MaterialRequirement> Requirements, IReadOnlyList<string> Warnings);
+public sealed record ExplosionResult(
+    IReadOnlyList<ExplodedLine> Lines,
+    IReadOnlyList<MaterialRequirement> Requirements,
+    IReadOnlyList<string> Warnings);
 
 /// <summary>
 /// Multi-level BOM explosion with quantity calculation. For a parent quantity Q, a line needs
@@ -52,9 +79,15 @@ public static class BomExplosion
         var requirements = lines
             .Where(explodedLine => !(explodedLine.Item.Category == BomItemCategory.Phantom && explodedLine.HasChildren))
             .GroupBy(explodedLine => (explodedLine.Item.MaterialId, explodedLine.Item.UomId))
-            .Select(explodedLineGroup => new MaterialRequirement(explodedLineGroup.Key.MaterialId, explodedLineGroup.Key.UomId, Math.Round(explodedLineGroup.Sum(explodedLine => explodedLine.RequiredQuantity), 6),
-                explodedLineGroup.Any(explodedLine => explodedLine.HasChildren), explodedLineGroup.Max(explodedLine => explodedLine.Level), explodedLineGroup.Any(explodedLine => explodedLine.Item.IsCritical)))
-            .OrderBy(materialRequirement => materialRequirement.LowestLevel).ThenBy(materialRequirement => materialRequirement.MaterialId)
+            .Select(explodedLineGroup => new MaterialRequirement(
+                explodedLineGroup.Key.MaterialId,
+                explodedLineGroup.Key.UomId,
+                Math.Round(explodedLineGroup.Sum(explodedLine => explodedLine.RequiredQuantity), 6),
+                explodedLineGroup.Any(explodedLine => explodedLine.HasChildren),
+                explodedLineGroup.Max(explodedLine => explodedLine.Level),
+                explodedLineGroup.Any(explodedLine => explodedLine.Item.IsCritical)))
+            .OrderBy(materialRequirement => materialRequirement.LowestLevel)
+            .ThenBy(materialRequirement => materialRequirement.MaterialId)
             .ToList();
         return new ExplosionResult(lines, requirements, warnings);
     }
@@ -63,34 +96,68 @@ public static class BomExplosion
     public static decimal LineQuantity(BomItem item, decimal parentQuantity, decimal baseQuantity, decimal yieldPercent)
     {
         var scrap = 1m + item.ScrapPercent / 100m;
-        if (item.IsFixedQuantity) return item.Quantity * scrap;
+        if (item.IsFixedQuantity)
+        {
+            return item.Quantity * scrap;
+        }
         return item.Quantity * (parentQuantity / baseQuantity) * scrap / (yieldPercent / 100m);
     }
 
     /// <summary>The lines that apply at a date for a variant, honouring alternates.</summary>
-    public static IEnumerable<(BomItem Item, decimal Share)> ApplicableItems(IEnumerable<BomItem> items, ExplosionOptions options)
+    public static IEnumerable<(BomItem Item, decimal Share)> ApplicableItems(
+        IEnumerable<BomItem> items,
+        ExplosionOptions options)
     {
-        var valid = items.Where(bomItem => bomItem.IsValidAt(options.At) && VariantConditions.Matches(bomItem.VariantCondition, options.VariantAttributes))
-            .OrderBy(bomItem => bomItem.ItemNumber).ToList();
+        var valid = items
+            .Where(bomItem => bomItem.IsValidAt(options.At)
+                && VariantConditions.Matches(bomItem.VariantCondition, options.VariantAttributes))
+            .OrderBy(bomItem => bomItem.ItemNumber)
+            .ToList();
         foreach (var item in valid)
         {
-            if (item.AlternateGroup is null) { yield return (item, 1m); continue; }
+            if (item.AlternateGroup is null)
+            {
+                yield return (item, 1m);
+                continue;
+            }
             if (options.Alternates == AlternateMode.ByProbability)
             {
-                if (item.UsageProbabilityPercent > 0) yield return (item, item.UsageProbabilityPercent / 100m);
+                if (item.UsageProbabilityPercent > 0)
+                {
+                    yield return (item, item.UsageProbabilityPercent / 100m);
+                }
                 continue;
             }
             // Primary only: the lowest priority number in the group that is valid takes the whole quantity.
-            var best = valid.Where(bomItem => bomItem.AlternateGroup == item.AlternateGroup).OrderBy(bomItem => bomItem.AlternatePriority).ThenBy(bomItem => bomItem.ItemNumber).First();
-            if (best.Id == item.Id) yield return (item, 1m);
+            var best = valid
+                .Where(bomItem => bomItem.AlternateGroup == item.AlternateGroup)
+                .OrderBy(bomItem => bomItem.AlternatePriority)
+                .ThenBy(bomItem => bomItem.ItemNumber)
+                .First();
+            if (best.Id == item.Id)
+            {
+                yield return (item, 1m);
+            }
         }
     }
 
-    private static void Walk(BomStructure bom, decimal quantity, int level, string? parentPath, ExplosionOptions options,
-        Func<Guid, BomStructure?> childOf, Func<Guid, Guid, decimal?> uomFactor, List<ExplodedLine> lines, List<string> warnings, List<Guid> stack)
+    private static void Walk(
+        BomStructure bom,
+        decimal quantity,
+        int level,
+        string? parentPath,
+        ExplosionOptions options,
+        Func<Guid, BomStructure?> childOf,
+        Func<Guid, Guid, decimal?> uomFactor,
+        List<ExplodedLine> lines,
+        List<string> warnings,
+        List<Guid> stack)
     {
         if (level > options.MaxDepth)
-            throw new DomainException($"The structure is deeper than {options.MaxDepth} levels at {parentPath}. Check for a recursive BOM.");
+        {
+            throw new DomainException(
+                $"The structure is deeper than {options.MaxDepth} levels at {parentPath}. Check for a recursive BOM.");
+        }
 
         foreach (var (item, share) in ApplicableItems(bom.Items, options))
         {
@@ -100,7 +167,10 @@ public static class BomExplosion
             string? warning = null;
 
             if (child is not null && stack.Contains(child.BomId))
-                throw new DomainException($"Recursive BOM: line {path} uses a component whose BOM already appears above it in the structure.");
+            {
+                throw new DomainException(
+                    $"Recursive BOM: line {path} uses a component whose BOM already appears above it in the structure.");
+            }
 
             if (child is not null)
             {
@@ -112,9 +182,27 @@ public static class BomExplosion
                     lines.Add(new ExplodedLine(level, path, parentPath, item, required, null, null, warning));
                     continue;
                 }
-                lines.Add(new ExplodedLine(level, path, parentPath, item, required, child.BomId, child.RevisionCode, null));
+                lines.Add(new ExplodedLine(
+                    level,
+                    path,
+                    parentPath,
+                    item,
+                    required,
+                    child.BomId,
+                    child.RevisionCode,
+                    null));
                 stack.Add(child.BomId);
-                Walk(child, required * factor.Value, level + 1, path, options, childOf, uomFactor, lines, warnings, stack);
+                Walk(
+                    child,
+                    required * factor.Value,
+                    level + 1,
+                    path,
+                    options,
+                    childOf,
+                    uomFactor,
+                    lines,
+                    warnings,
+                    stack);
                 stack.RemoveAt(stack.Count - 1);
                 continue;
             }
@@ -155,7 +243,10 @@ public static class BomValidator
     public static IReadOnlyList<ValidationIssue> Validate(BomRevision revision, BomValidationContext context)
     {
         var issues = new List<ValidationIssue>();
-        if (revision.Items.Count == 0) issues.Add(new(IssueSeverity.Error, null, "The revision has no items."));
+        if (revision.Items.Count == 0)
+        {
+            issues.Add(new(IssueSeverity.Error, null, "The revision has no items."));
+        }
 
         foreach (var item in revision.Items.OrderBy(bomItem => bomItem.ItemNumber))
         {
@@ -165,44 +256,114 @@ public static class BomValidator
                 continue;
             }
             if (item.MaterialId == context.ParentMaterialId)
-                issues.Add(new(IssueSeverity.Error, item.ItemNumber, $"{materialFacts.Code} is the product's own material; a BOM cannot contain itself."));
+            {
+                issues.Add(new(
+                    IssueSeverity.Error,
+                    item.ItemNumber,
+                    $"{materialFacts.Code} is the product's own material; a BOM cannot contain itself."));
+            }
             switch (materialFacts.Status)
             {
-                case MaterialStatus.Obsolete: issues.Add(new(IssueSeverity.Error, item.ItemNumber, $"{materialFacts.Code} is obsolete.")); break;
-                case MaterialStatus.Blocked: issues.Add(new(IssueSeverity.Error, item.ItemNumber, $"{materialFacts.Code} is blocked.")); break;
-                case MaterialStatus.Draft: issues.Add(new(IssueSeverity.Warning, item.ItemNumber, $"{materialFacts.Code} is still Draft and cannot be issued until it is activated.")); break;
+                case MaterialStatus.Obsolete: issues.Add(new(
+                    IssueSeverity.Error,
+                    item.ItemNumber,
+                    $"{materialFacts.Code} is obsolete."));
+                break;
+                case MaterialStatus.Blocked: issues.Add(new(
+                    IssueSeverity.Error,
+                    item.ItemNumber,
+                    $"{materialFacts.Code} is blocked."));
+                break;
+                case MaterialStatus.Draft: issues.Add(new(
+                    IssueSeverity.Warning,
+                    item.ItemNumber,
+                    $"{materialFacts.Code} is still Draft and cannot be issued until it is activated."));
+                break;
             }
             if (item.UomId != materialFacts.BaseUomId && context.UomFactor(item.UomId, materialFacts.BaseUomId) is null)
-                issues.Add(new(IssueSeverity.Error, item.ItemNumber, $"The line unit cannot be converted to the base unit of {materialFacts.Code}."));
-            if (item.OperationNumber is { } operation && context.RoutingOperationNumbers is { } operations && !operations.Contains(operation))
-                issues.Add(new(IssueSeverity.Warning, item.ItemNumber, $"Operation {operation} does not exist on the product's current routing."));
-            if (item.OperationNumber is null && context.RoutingOperationNumbers is { Count: > 0 } && item.Category != BomItemCategory.Phantom)
-                issues.Add(new(IssueSeverity.Warning, item.ItemNumber, $"{materialFacts.Code} is not mapped to a routing operation; it will be issued at the first operation."));
+            {
+                issues.Add(new(
+                    IssueSeverity.Error,
+                    item.ItemNumber,
+                    $"The line unit cannot be converted to the base unit of {materialFacts.Code}."));
+            }
+            if (item.OperationNumber is { } operation
+                && context.RoutingOperationNumbers is { } operations
+                && !operations.Contains(operation))
+            {
+                issues.Add(new(
+                    IssueSeverity.Warning,
+                    item.ItemNumber,
+                    $"Operation {operation} does not exist on the product's current routing."));
+            }
+            if (item.OperationNumber is null
+                && context.RoutingOperationNumbers is { Count: > 0 }
+                && item.Category != BomItemCategory.Phantom)
+            {
+                issues.Add(new(
+                    IssueSeverity.Warning,
+                    item.ItemNumber,
+                    $"{materialFacts.Code} is not mapped to a routing operation; it will be issued at the first operation."));
+            }
             foreach (var bomItemSubstitute in item.Substitutes)
             {
-                if (!context.Materials.TryGetValue(bomItemSubstitute.MaterialId, out var otherMaterialFacts))
+                if (!context.Materials.TryGetValue(bomItemSubstitute.MaterialId, out var substituteMaterialFacts))
+                {
                     issues.Add(new(IssueSeverity.Error, item.ItemNumber, "A substitute material does not exist."));
-                else if (otherMaterialFacts.Status is MaterialStatus.Obsolete or MaterialStatus.Blocked)
-                    issues.Add(new(IssueSeverity.Warning, item.ItemNumber, $"Substitute {otherMaterialFacts.Code} is {otherMaterialFacts.Status}."));
+                }
+                else if (substituteMaterialFacts.Status is MaterialStatus.Obsolete or MaterialStatus.Blocked)
+                {
+                    issues.Add(new(
+                        IssueSeverity.Warning,
+                        item.ItemNumber,
+                        $"Substitute {substituteMaterialFacts.Code} is {substituteMaterialFacts.Status}."));
+                }
             }
         }
 
-        foreach (var group in revision.Items.Where(bomItem => bomItem.AlternateGroup is not null).GroupBy(bomItem => bomItem.AlternateGroup!))
+        foreach (var group in revision.Items
+            .Where(bomItem => bomItem.AlternateGroup is not null)
+            .GroupBy(bomItem => bomItem.AlternateGroup!))
         {
             if (group.Count() < 2)
-                issues.Add(new(IssueSeverity.Warning, group.First().ItemNumber, $"Alternate group {group.Key} has only one line."));
+            {
+                issues.Add(new(
+                    IssueSeverity.Warning,
+                    group.First().ItemNumber,
+                    $"Alternate group {group.Key} has only one line."));
+            }
             if (group.Count(bomItem => bomItem.AlternatePriority == 1) != 1)
-                issues.Add(new(IssueSeverity.Error, group.First().ItemNumber, $"Alternate group {group.Key} must have exactly one line with priority 1."));
+            {
+                issues.Add(new(
+                    IssueSeverity.Error,
+                    group.First().ItemNumber,
+                    $"Alternate group {group.Key} must have exactly one line with priority 1."));
+            }
             var total = group.Sum(bomItem => bomItem.UsageProbabilityPercent);
             if (total != 100m)
-                issues.Add(new(IssueSeverity.Warning, group.First().ItemNumber, $"Usage probabilities in alternate group {group.Key} total {total:0.##}% instead of 100%."));
+            {
+                issues.Add(new(
+                    IssueSeverity.Warning,
+                    group.First().ItemNumber,
+                    $"Usage probabilities in alternate group {group.Key} total {total:0.##}% instead of 100%."));
+            }
         }
 
-        foreach (var duplicate in revision.Items.Where(bomItem => bomItem.AlternateGroup is null && bomItem.VariantCondition is null && bomItem.ValidFrom is null && bomItem.ValidTo is null)
-                     .GroupBy(bomItem => bomItem.MaterialId).Where(bomItemGroup => bomItemGroup.Count() > 1))
+        foreach (var duplicate in revision.Items
+            .Where(bomItem => bomItem.AlternateGroup is null
+                && bomItem.VariantCondition is null
+                && bomItem.ValidFrom is null
+                && bomItem.ValidTo is null)
+            .GroupBy(bomItem => bomItem.MaterialId)
+            .Where(bomItemGroup => bomItemGroup.Count() > 1))
         {
-            var code = context.Materials.TryGetValue(duplicate.Key, out var materialFacts) ? materialFacts.Code : "A material";
-            issues.Add(new(IssueSeverity.Warning, duplicate.First().ItemNumber, $"{code} appears on {duplicate.Count()} lines; consider combining them."));
+            var code = context.Materials.TryGetValue(duplicate.Key, out var materialFacts)
+                ? materialFacts.Code
+                : "A material";
+            issues.Add(new(
+                IssueSeverity.Warning,
+                duplicate.First().ItemNumber,
+                $"{code} appears on {duplicate.Count()} lines; consider combining them."));
         }
         return issues;
     }
@@ -217,12 +378,19 @@ public enum ChangeKind
 
 public sealed record FieldChange(string Field, string? Old, string? New);
 
-public sealed record ItemDifference(ChangeKind Kind, Guid MaterialId, int? OldItemNumber, int? NewItemNumber, IReadOnlyList<FieldChange> Changes);
+public sealed record ItemDifference(
+    ChangeKind Kind,
+    Guid MaterialId,
+    int? OldItemNumber,
+    int? NewItemNumber,
+    IReadOnlyList<FieldChange> Changes);
 
 /// <summary>Compares the lines of two BOM revisions. Lines are matched by material and item number, then by material alone.</summary>
 public static class BomComparer
 {
-    public static IReadOnlyList<ItemDifference> Compare(IReadOnlyCollection<BomItem> oldItems, IReadOnlyCollection<BomItem> newItems)
+    public static IReadOnlyList<ItemDifference> Compare(
+        IReadOnlyCollection<BomItem> oldItems,
+        IReadOnlyCollection<BomItem> newItems)
     {
         var result = new List<ItemDifference>();
         var unmatchedNew = newItems.OrderBy(bomItem => bomItem.ItemNumber).ToList();
@@ -231,26 +399,49 @@ public static class BomComparer
 
         foreach (var bomItem in oldItems.OrderBy(bomItem => bomItem.ItemNumber))
         {
-            var match = unmatchedNew.FirstOrDefault(existingBomItem => existingBomItem.MaterialId == bomItem.MaterialId && existingBomItem.ItemNumber == bomItem.ItemNumber);
-            if (match is null) { unmatchedOld.Add(bomItem); continue; }
+            var match = unmatchedNew.FirstOrDefault(existingBomItem => existingBomItem.MaterialId == bomItem.MaterialId
+                && existingBomItem.ItemNumber == bomItem.ItemNumber);
+            if (match is null)
+            {
+                unmatchedOld.Add(bomItem);
+                continue;
+            }
             pairs.Add((bomItem, match));
             unmatchedNew.Remove(match);
         }
         foreach (var bomItem in unmatchedOld.ToList())
         {
-            var match = unmatchedNew.FirstOrDefault(existingBomItem => existingBomItem.MaterialId == bomItem.MaterialId);
-            if (match is null) continue;
+            var match = unmatchedNew.FirstOrDefault(
+                existingBomItem => existingBomItem.MaterialId == bomItem.MaterialId);
+            if (match is null)
+            {
+                continue;
+            }
             pairs.Add((bomItem, match));
             unmatchedNew.Remove(match);
             unmatchedOld.Remove(bomItem);
         }
 
-        foreach (var bomItem in unmatchedOld) result.Add(new(ChangeKind.Removed, bomItem.MaterialId, bomItem.ItemNumber, null, []));
-        foreach (var bomItem in unmatchedNew) result.Add(new(ChangeKind.Added, bomItem.MaterialId, null, bomItem.ItemNumber, []));
+        foreach (var bomItem in unmatchedOld)
+        {
+            result.Add(new(ChangeKind.Removed, bomItem.MaterialId, bomItem.ItemNumber, null, []));
+        }
+        foreach (var bomItem in unmatchedNew)
+        {
+            result.Add(new(ChangeKind.Added, bomItem.MaterialId, null, bomItem.ItemNumber, []));
+        }
         foreach (var (otherBomItem, bomItemValue) in pairs)
         {
             var changes = Diff(otherBomItem, bomItemValue);
-            if (changes.Count > 0) result.Add(new(ChangeKind.Changed, bomItemValue.MaterialId, otherBomItem.ItemNumber, bomItemValue.ItemNumber, changes));
+            if (changes.Count > 0)
+            {
+                result.Add(new(
+                    ChangeKind.Changed,
+                    bomItemValue.MaterialId,
+                    otherBomItem.ItemNumber,
+                    bomItemValue.ItemNumber,
+                    changes));
+            }
         }
         return result.OrderBy(itemDifference => itemDifference.NewItemNumber ?? itemDifference.OldItemNumber).ToList();
     }
@@ -258,7 +449,10 @@ public static class BomComparer
     private static List<FieldChange> Diff(BomItem bomItem, BomItem otherBomItem)
     {
         var list = new List<FieldChange>();
-        void Check<T>(string field, T item, T otherItem) { if (!EqualityComparer<T>.Default.Equals(item, otherItem)) list.Add(new(field, item?.ToString(), otherItem?.ToString())); }
+        void Check<T>(string field, T item, T otherItem) { if (!EqualityComparer<T>.Default.Equals(item, otherItem))
+        {
+            list.Add(new(field, item?.ToString(), otherItem?.ToString()));
+        } }
         Check("Item number", bomItem.ItemNumber, otherBomItem.ItemNumber);
         Check("Quantity", bomItem.Quantity.ToString("0.######"), otherBomItem.Quantity.ToString("0.######"));
         Check("Unit", bomItem.UomId, otherBomItem.UomId);
@@ -268,14 +462,22 @@ public static class BomComparer
         Check("Operation", bomItem.OperationNumber, otherBomItem.OperationNumber);
         Check("Alternate group", bomItem.AlternateGroup, otherBomItem.AlternateGroup);
         Check("Alternate priority", bomItem.AlternatePriority, otherBomItem.AlternatePriority);
-        Check("Usage probability %", bomItem.UsageProbabilityPercent.ToString("0.##"), otherBomItem.UsageProbabilityPercent.ToString("0.##"));
+        Check(
+            "Usage probability %",
+            bomItem.UsageProbabilityPercent.ToString("0.##"),
+            otherBomItem.UsageProbabilityPercent.ToString("0.##"));
         Check("Reference designators", bomItem.ReferenceDesignators, otherBomItem.ReferenceDesignators);
         Check("Variant condition", bomItem.VariantCondition, otherBomItem.VariantCondition);
         Check("Valid from", bomItem.ValidFrom, otherBomItem.ValidFrom);
         Check("Valid to", bomItem.ValidTo, otherBomItem.ValidTo);
         Check("Critical", bomItem.IsCritical, otherBomItem.IsCritical);
         Check("Backflushed", bomItem.IsBackflushed, otherBomItem.IsBackflushed);
-        Check("Substitutes", string.Join(",", bomItem.Substitutes.Select(bomItemSubstitute => bomItemSubstitute.MaterialId).Order()), string.Join(",", otherBomItem.Substitutes.Select(bomItemSubstitute => bomItemSubstitute.MaterialId).Order()));
+        Check(
+            "Substitutes",
+            string.Join(",", bomItem.Substitutes.Select(bomItemSubstitute => bomItemSubstitute.MaterialId).Order()),
+            string.Join(
+                ",",
+                otherBomItem.Substitutes.Select(bomItemSubstitute => bomItemSubstitute.MaterialId).Order()));
         return list;
     }
 }
@@ -288,12 +490,25 @@ public static class BomComparer
 public static class BomSelector
 {
     private static readonly BomUsage[] FallbackOrder =
-        [BomUsage.Manufacturing, BomUsage.Production, BomUsage.Assembly, BomUsage.Batch, BomUsage.Configurable, BomUsage.Engineering];
+        [
+            BomUsage.Manufacturing,
+            BomUsage.Production,
+            BomUsage.Assembly,
+            BomUsage.Batch,
+            BomUsage.Configurable,
+            BomUsage.Engineering];
 
-    public static (Bom Bom, BomRevision Revision)? Select(IEnumerable<Bom> boms, BomUsage usage, Guid? plantId, Guid? variantId, DateTimeOffset at)
+    public static (Bom Bom, BomRevision Revision)? Select(
+        IEnumerable<Bom> boms,
+        BomUsage usage,
+        Guid? plantId,
+        Guid? variantId,
+        DateTimeOffset at)
     {
         var candidates = boms
-            .Where(bom => bom.IsActive && (bom.PlantId is null || bom.PlantId == plantId) && (bom.ProductVariantId is null || bom.ProductVariantId == variantId))
+            .Where(bom => bom.IsActive
+                && (bom.PlantId is null || bom.PlantId == plantId)
+                && (bom.ProductVariantId is null || bom.ProductVariantId == variantId))
             .Select(bom => (Bom: bom, Revision: bom.EffectiveRevision(at)))
             .Where(bom => bom.Revision is not null)
             .Where(bom => bom.Bom.Usage == usage || FallbackOrder.Contains(bom.Bom.Usage))
@@ -306,5 +521,15 @@ public static class BomSelector
     }
 
     public static BomStructure ToStructure(Bom bom, BomRevision revision)
-        => new(bom.Id, revision.Id, revision.RevisionCode, bom.ProductId, bom.BaseQuantity, bom.BaseUomId, bom.YieldPercent, revision.Items.ToList());
+    {
+        return new(
+            bom.Id,
+            revision.Id,
+            revision.RevisionCode,
+            bom.ProductId,
+            bom.BaseQuantity,
+            bom.BaseUomId,
+            bom.YieldPercent,
+            revision.Items.ToList());
+    }
 }

@@ -41,9 +41,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         cookieAuthenticationOptions.Events.OnValidatePrincipal = async context =>
         {
             // The cookie is only valid while its server-side session is active.
-            var otherSessionId = context.Principal?.FindFirst(MesClaimTypes.SessionId)?.Value;
+            var sessionIdClaim = context.Principal?.FindFirst(MesClaimTypes.SessionId)?.Value;
             var authenticationService = context.HttpContext.RequestServices.GetRequiredService<IMesAuthenticationService>();
-            if (!Guid.TryParse(otherSessionId, out var sessionId) || !await authenticationService.IsSessionActiveAsync(sessionId))
+            if (!Guid.TryParse(sessionIdClaim, out var sessionId)
+                || !await authenticationService.IsSessionActiveAsync(sessionId))
             {
                 context.RejectPrincipal();
                 await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
@@ -59,7 +60,11 @@ builder.Services.AddRateLimiter(rateLimiterOptions =>
     rateLimiterOptions.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     rateLimiterOptions.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("Security:LoginRateLimitPerMinute", 20), Window = TimeSpan.FromMinutes(1) }));
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("Security:LoginRateLimitPerMinute", 20),
+            Window = TimeSpan.FromMinutes(1)
+        }));
 });
 
 var app = builder.Build();
@@ -81,6 +86,8 @@ app.MapHealthChecks("/health").AllowAnonymous();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 if (!app.Configuration.GetValue("Database:SkipInitialization", false))
+{
     await app.Services.GetRequiredService<DatabaseInitializer>().InitializeAsync();
+}
 
 app.Run();

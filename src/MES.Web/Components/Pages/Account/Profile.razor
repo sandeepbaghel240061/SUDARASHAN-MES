@@ -112,7 +112,8 @@
     private async Task EnableMfa()
     {
         if (await Backend.TryAsync<IMesAuthenticationService>(
-            mesAuthenticationService => mesAuthenticationService.EnableMfaAsync(new MfaCodeRequest(_authenticatorCode ?? "")),
+            mesAuthenticationService => mesAuthenticationService.EnableMfaAsync(new MfaCodeRequest(_authenticatorCode
+                ?? "")),
             "MFA is now on."))
         {
             _mfaSetup = null;
@@ -124,7 +125,8 @@
     private async Task DisableMfa()
     {
         if (await Backend.TryAsync<IMesAuthenticationService>(
-            mesAuthenticationService => mesAuthenticationService.DisableMfaAsync(new MfaCodeRequest(_authenticatorCode ?? "")),
+            mesAuthenticationService => mesAuthenticationService.DisableMfaAsync(new MfaCodeRequest(_authenticatorCode
+                ?? "")),
             "MFA turned off."))
         {
             _authenticatorCode = null;

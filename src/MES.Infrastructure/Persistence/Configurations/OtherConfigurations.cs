@@ -40,7 +40,16 @@ internal sealed class ConfigurationParameterConfiguration : IEntityTypeConfigura
         builder.Property(configurationParameter => configurationParameter.Description).HasMaxLength(500);
         // NULL scope ids (global parameters) must also be unique: NULLS NOT DISTINCT on PostgreSQL,
         // native behaviour on SQL Server.
-        builder.HasIndex(configurationParameter => new { configurationParameter.TenantId, configurationParameter.Key, configurationParameter.Scope, configurationParameter.ScopeId }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken)
+        builder
+            .HasIndex(configurationParameter => new
+            {
+                configurationParameter.TenantId,
+                configurationParameter.Key,
+                configurationParameter.Scope,
+                configurationParameter.ScopeId
+            })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken)
             .AreNullsDistinct(false);
     }
 }
@@ -56,8 +65,15 @@ internal sealed class ShiftConfiguration : IEntityTypeConfiguration<ShiftDefinit
         builder.Ignore(shiftDefinition => shiftDefinition.CrossesMidnight);
         builder.Ignore(shiftDefinition => shiftDefinition.Duration);
         builder.Ignore(shiftDefinition => shiftDefinition.NetWorkingTime);
-        builder.HasOne<Plant>().WithMany().HasForeignKey(shiftDefinition => shiftDefinition.PlantId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(shiftDefinition => new { shiftDefinition.PlantId, shiftDefinition.Code }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
+        builder
+            .HasOne<Plant>()
+            .WithMany()
+            .HasForeignKey(shiftDefinition => shiftDefinition.PlantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(shiftDefinition => new { shiftDefinition.PlantId, shiftDefinition.Code })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
     }
 }
 
@@ -70,10 +86,23 @@ internal sealed class CalendarConfiguration : IEntityTypeConfiguration<Productio
         builder.Property(productionCalendar => productionCalendar.Code).HasMaxLength(50);
         builder.Property(productionCalendar => productionCalendar.Name).HasMaxLength(100);
         builder.Property(productionCalendar => productionCalendar.Description).HasMaxLength(500);
-        builder.HasOne<Plant>().WithMany().HasForeignKey(productionCalendar => productionCalendar.PlantId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasMany(productionCalendar => productionCalendar.Exceptions).WithOne().HasForeignKey(calendarException => calendarException.CalendarId).OnDelete(DeleteBehavior.Cascade);
-        builder.Navigation(productionCalendar => productionCalendar.Exceptions).UsePropertyAccessMode(PropertyAccessMode.Field);
-        builder.HasIndex(productionCalendar => new { productionCalendar.PlantId, productionCalendar.Code }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
+        builder
+            .HasOne<Plant>()
+            .WithMany()
+            .HasForeignKey(productionCalendar => productionCalendar.PlantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasMany(productionCalendar => productionCalendar.Exceptions)
+            .WithOne()
+            .HasForeignKey(calendarException => calendarException.CalendarId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .Navigation(productionCalendar => productionCalendar.Exceptions)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder
+            .HasIndex(productionCalendar => new { productionCalendar.PlantId, productionCalendar.Code })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
     }
 }
 
@@ -105,9 +134,20 @@ internal sealed class UomConversionConfiguration : IEntityTypeConfiguration<UomC
         builder.ToTable("UomConversions", Schemas.MasterData);
         Cfg.Auditable(builder);
         builder.Property(uomConversion => uomConversion.Factor).HasPrecision(28, 10);
-        builder.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(uomConversion => uomConversion.FromUomId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(uomConversion => uomConversion.ToUomId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(uomConversion => new { uomConversion.FromUomId, uomConversion.ToUomId }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
+        builder
+            .HasOne<UnitOfMeasure>()
+            .WithMany()
+            .HasForeignKey(uomConversion => uomConversion.FromUomId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<UnitOfMeasure>()
+            .WithMany()
+            .HasForeignKey(uomConversion => uomConversion.ToUomId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(uomConversion => new { uomConversion.FromUomId, uomConversion.ToUomId })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
     }
 }
 
@@ -129,8 +169,16 @@ internal sealed class MaterialConfiguration : IEntityTypeConfiguration<Material>
         builder.Property(material => material.Name).HasMaxLength(200);
         builder.Property(material => material.Description).HasMaxLength(1000);
         builder.Property(material => material.ErpReference).HasMaxLength(50);
-        builder.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(material => material.BaseUomId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<ProductFamily>().WithMany().HasForeignKey(material => material.ProductFamilyId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<UnitOfMeasure>()
+            .WithMany()
+            .HasForeignKey(material => material.BaseUomId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<ProductFamily>()
+            .WithMany()
+            .HasForeignKey(material => material.ProductFamilyId)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(material => new { material.TenantId, material.Type, material.Status });
     }
 }
@@ -143,11 +191,31 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(product => product.Name).HasMaxLength(200);
         builder.Property(product => product.Description).HasMaxLength(1000);
         builder.Ignore(product => product.ReleasedRevision);
-        builder.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(product => product.BaseUomId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<ProductFamily>().WithMany().HasForeignKey(product => product.ProductFamilyId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Material>().WithMany().HasForeignKey(product => product.MaterialId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasMany(product => product.Revisions).WithOne().HasForeignKey(productRevision => productRevision.ProductId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasMany(product => product.Variants).WithOne().HasForeignKey(productVariant => productVariant.ProductId).OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasOne<UnitOfMeasure>()
+            .WithMany()
+            .HasForeignKey(product => product.BaseUomId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<ProductFamily>()
+            .WithMany()
+            .HasForeignKey(product => product.ProductFamilyId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Material>()
+            .WithMany()
+            .HasForeignKey(product => product.MaterialId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasMany(product => product.Revisions)
+            .WithOne()
+            .HasForeignKey(productRevision => productRevision.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasMany(product => product.Variants)
+            .WithOne()
+            .HasForeignKey(productVariant => productVariant.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(product => product.Revisions).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(product => product.Variants).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
@@ -200,7 +268,10 @@ internal sealed class SupplierConfiguration : IEntityTypeConfiguration<Supplier>
 
 internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
 {
-    public void Configure(EntityTypeBuilder<Customer> builder) => SupplierConfiguration.PartnerColumns(builder, "Customers");
+    public void Configure(EntityTypeBuilder<Customer> builder)
+    {
+        SupplierConfiguration.PartnerColumns(builder, "Customers");
+    }
 }
 
 internal sealed class OperatorConfiguration : IEntityTypeConfiguration<Operator>
@@ -214,8 +285,15 @@ internal sealed class OperatorConfiguration : IEntityTypeConfiguration<Operator>
         builder.Property(@operator => @operator.LastName).HasMaxLength(100);
         builder.Property(@operator => @operator.BadgeId).HasMaxLength(50);
         builder.Ignore(@operator => @operator.FullName);
-        builder.HasOne<Plant>().WithMany().HasForeignKey(@operator => @operator.PlantId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(@operator => new { @operator.TenantId, @operator.EmployeeNumber }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
+        builder
+            .HasOne<Plant>()
+            .WithMany()
+            .HasForeignKey(@operator => @operator.PlantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(@operator => new { @operator.TenantId, @operator.EmployeeNumber })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
         builder.HasIndex(@operator => new { @operator.TenantId, @operator.BadgeId });
     }
 }
@@ -228,7 +306,11 @@ internal sealed class ToolConfiguration : IEntityTypeConfiguration<Tool>
         builder.Property(tool => tool.Name).HasMaxLength(200);
         builder.Property(tool => tool.ToolType).HasMaxLength(100);
         builder.Property(tool => tool.SerialNumber).HasMaxLength(100);
-        builder.HasOne<Plant>().WithMany().HasForeignKey(tool => tool.PlantId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Plant>()
+            .WithMany()
+            .HasForeignKey(tool => tool.PlantId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -241,7 +323,11 @@ internal sealed class OperationConfiguration : IEntityTypeConfiguration<Operatio
         builder.Property(operationDefinition => operationDefinition.Description).HasMaxLength(1000);
         builder.Property(operationDefinition => operationDefinition.SetupTimeSeconds).HasPrecision(12, 3);
         builder.Property(operationDefinition => operationDefinition.CycleTimeSeconds).HasPrecision(12, 3);
-        builder.HasOne<WorkCenter>().WithMany().HasForeignKey(operationDefinition => operationDefinition.DefaultWorkCenterId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<WorkCenter>()
+            .WithMany()
+            .HasForeignKey(operationDefinition => operationDefinition.DefaultWorkCenterId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 

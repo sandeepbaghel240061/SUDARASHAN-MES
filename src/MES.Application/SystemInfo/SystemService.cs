@@ -18,7 +18,11 @@ public interface ISystemService
     Task<IReadOnlyList<ModuleInfo>> GetModulesAsync(CancellationToken cancellationToken = default);
 }
 
-internal sealed class SystemService(IApplicationDbContext dbContext, IAccessGuard guard, ICurrentUser user, IClock clock) : ISystemService
+internal sealed class SystemService(
+    IApplicationDbContext dbContext,
+    IAccessGuard guard,
+    ICurrentUser user,
+    IClock clock) : ISystemService
 {
     public async Task<DashboardSummary> GetDashboardAsync(CancellationToken cancellationToken = default)
     {
@@ -36,14 +40,32 @@ internal sealed class SystemService(IApplicationDbContext dbContext, IAccessGuar
             await dbContext.Machines.CountAsync(cancellationToken),
             await dbContext.Warehouses.CountAsync(cancellationToken),
             await dbContext.Materials.CountAsync(cancellationToken),
-            await dbContext.Materials.CountAsync(material => material.Status == MaterialStatus.Active, cancellationToken),
+            await dbContext.Materials.CountAsync(
+                material => material.Status == MaterialStatus.Active,
+                cancellationToken),
             await dbContext.Products.CountAsync(cancellationToken),
-            await dbContext.Products.SelectMany(product => product.Revisions).CountAsync(productRevision => productRevision.Status == RevisionStatus.InReview, cancellationToken),
+            await dbContext.Products
+                .SelectMany(product => product.Revisions)
+                .CountAsync(productRevision => productRevision.Status == RevisionStatus.InReview, cancellationToken),
             await dbContext.Operators.CountAsync(@operator => @operator.IsActive, cancellationToken),
-            await dbContext.Tools.CountAsync(tool => tool.CalibrationDueOn != null && tool.CalibrationDueOn < today && tool.Status != ToolStatus.Retired, cancellationToken),
-            await dbContext.UserSessions.CountAsync(userSession => userSession.TenantId == tenant && userSession.RevokedAtUtc == null && userSession.ExpiresAtUtc > now, cancellationToken),
-            await dbContext.LoginAttempts.CountAsync(loginAttempt => loginAttempt.TenantId == tenant && loginAttempt.Result != Domain.Security.LoginResult.Succeeded && loginAttempt.OccurredAtUtc >= since, cancellationToken),
-            await dbContext.AuditEntries.CountAsync(auditEntry => auditEntry.TenantId == tenant && auditEntry.OccurredAtUtc >= since, cancellationToken));
+            await dbContext.Tools.CountAsync(
+                tool => tool.CalibrationDueOn != null
+                    && tool.CalibrationDueOn < today
+                    && tool.Status != ToolStatus.Retired,
+                cancellationToken),
+            await dbContext.UserSessions.CountAsync(
+                userSession => userSession.TenantId == tenant
+                    && userSession.RevokedAtUtc == null
+                    && userSession.ExpiresAtUtc > now,
+                cancellationToken),
+            await dbContext.LoginAttempts.CountAsync(
+                loginAttempt => loginAttempt.TenantId == tenant
+                    && loginAttempt.Result != Domain.Security.LoginResult.Succeeded
+                    && loginAttempt.OccurredAtUtc >= since,
+                cancellationToken),
+            await dbContext.AuditEntries.CountAsync(
+                auditEntry => auditEntry.TenantId == tenant && auditEntry.OccurredAtUtc >= since,
+                cancellationToken));
     }
 
     public async Task<IReadOnlyList<ModuleInfo>> GetModulesAsync(CancellationToken cancellationToken = default)

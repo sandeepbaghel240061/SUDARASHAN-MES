@@ -69,7 +69,13 @@ public class ChangeOrder : TenantEntity
 
     private ChangeOrder() { }
 
-    public ChangeOrder(string number, string title, string? description, ChangeReason reason, ChangePriority priority, string requestedBy)
+    public ChangeOrder(
+        string number,
+        string title,
+        string? description,
+        ChangeReason reason,
+        ChangePriority priority,
+        string requestedBy)
     {
         Number = Guard.Code(number, "Change order number");
         RequestedBy = Guard.Required(requestedBy, "Requested by", 256);
@@ -105,11 +111,20 @@ public class ChangeOrder : TenantEntity
 
     private void EnsureDraft()
     {
-        if (Status != ChangeOrderStatus.Draft) throw new DomainException($"Change order {Number} is {Status}; only Draft change orders can be changed.");
+        if (Status != ChangeOrderStatus.Draft)
+        {
+            throw new DomainException($"Change order {Number} is {Status}; only Draft change orders can be changed.");
+        }
     }
 
-    public void Update(string title, string? description, ChangeReason reason, ChangePriority priority, DateTimeOffset? plannedEffectiveDate,
-        string? impactAssessment, StockDisposition disposition)
+    public void Update(
+        string title,
+        string? description,
+        ChangeReason reason,
+        ChangePriority priority,
+        DateTimeOffset? plannedEffectiveDate,
+        string? impactAssessment,
+        StockDisposition disposition)
     {
         EnsureDraft();
         Title = Guard.Required(title, "Title");
@@ -121,10 +136,18 @@ public class ChangeOrder : TenantEntity
         Disposition = disposition;
     }
 
-    public ChangeOrderItem AddItem(ChangeObjectType type, Guid objectId, Guid revisionId, string label, string? description)
+    public ChangeOrderItem AddItem(
+        ChangeObjectType type,
+        Guid objectId,
+        Guid revisionId,
+        string label,
+        string? description)
     {
         EnsureDraft();
-        if (_items.Any(changeOrderItem => changeOrderItem.RevisionId == revisionId)) throw new DomainException("This revision is already part of the change order.");
+        if (_items.Any(changeOrderItem => changeOrderItem.RevisionId == revisionId))
+        {
+            throw new DomainException("This revision is already part of the change order.");
+        }
         var item = new ChangeOrderItem(Id, type, objectId, revisionId, label, description);
         _items.Add(item);
         return item;
@@ -133,7 +156,8 @@ public class ChangeOrder : TenantEntity
     public ChangeOrderItem RemoveItem(Guid itemId)
     {
         EnsureDraft();
-        var item = _items.FirstOrDefault(changeOrderItem => changeOrderItem.Id == itemId) ?? throw new DomainException("Item not found on this change order.");
+        var item = _items.FirstOrDefault(changeOrderItem => changeOrderItem.Id == itemId)
+            ?? throw new DomainException("Item not found on this change order.");
         _items.Remove(item);
         return item;
     }
@@ -142,9 +166,17 @@ public class ChangeOrder : TenantEntity
     {
         EnsureDraft();
         var name = Guard.Required(stepName, "Approval step", 100);
-        if (_approvals.Any(changeOrderApproval => string.Equals(changeOrderApproval.StepName, name, StringComparison.OrdinalIgnoreCase)))
+        if (_approvals.Any(changeOrderApproval => string.Equals(
+            changeOrderApproval.StepName,
+            name,
+            StringComparison.OrdinalIgnoreCase)))
+        {
             throw new DomainException($"Approval step '{name}' already exists.");
-        var step = new ChangeOrderApproval(Id, _approvals.Count == 0 ? 1 : _approvals.Max(changeOrderApproval => changeOrderApproval.Sequence) + 1, name);
+        }
+        var step = new ChangeOrderApproval(
+            Id,
+            _approvals.Count == 0 ? 1 : _approvals.Max(changeOrderApproval => changeOrderApproval.Sequence) + 1,
+            name);
         _approvals.Add(step);
         return step;
     }
@@ -152,35 +184,61 @@ public class ChangeOrder : TenantEntity
     public void RemoveApprovalStep(Guid stepId)
     {
         EnsureDraft();
-        var step = _approvals.FirstOrDefault(changeOrderApproval => changeOrderApproval.Id == stepId) ?? throw new DomainException("Approval step not found.");
+        var step = _approvals.FirstOrDefault(changeOrderApproval => changeOrderApproval.Id == stepId)
+            ?? throw new DomainException("Approval step not found.");
         _approvals.Remove(step);
         var nextItemNumber = 1;
-        foreach (var changeOrderApproval in _approvals.OrderBy(changeOrderApproval => changeOrderApproval.Sequence)) changeOrderApproval.Resequence(nextItemNumber++);
+        foreach (var changeOrderApproval in _approvals.OrderBy(changeOrderApproval => changeOrderApproval.Sequence))
+        {
+            changeOrderApproval.Resequence(nextItemNumber++);
+        }
     }
 
     public void Submit(string submitter, DateTimeOffset now)
     {
         EnsureDraft();
-        if (_items.Count == 0) throw new DomainException("Add at least one BOM or routing revision before submitting.");
-        if (_approvals.Count == 0) throw new DomainException("Add at least one approval step before submitting.");
-        if (string.IsNullOrWhiteSpace(Description)) throw new DomainException("Describe the change before submitting.");
+        if (_items.Count == 0)
+        {
+            throw new DomainException("Add at least one BOM or routing revision before submitting.");
+        }
+        if (_approvals.Count == 0)
+        {
+            throw new DomainException("Add at least one approval step before submitting.");
+        }
+        if (string.IsNullOrWhiteSpace(Description))
+        {
+            throw new DomainException("Describe the change before submitting.");
+        }
         SubmittedBy = Guard.Required(submitter, "Submitter");
         SubmittedAtUtc = now;
-        foreach (var changeOrderApproval in _approvals) changeOrderApproval.Reset();
+        foreach (var changeOrderApproval in _approvals)
+        {
+            changeOrderApproval.Reset();
+        }
         Status = ChangeOrderStatus.InReview;
     }
 
     /// <summary>The next step waiting for a decision (steps are decided in sequence).</summary>
-    public ChangeOrderApproval? CurrentStep => _approvals.Where(changeOrderApproval => changeOrderApproval.Decision == ApprovalDecision.Pending).OrderBy(changeOrderApproval => changeOrderApproval.Sequence).FirstOrDefault();
+    public ChangeOrderApproval? CurrentStep => _approvals
+        .Where(changeOrderApproval => changeOrderApproval.Decision == ApprovalDecision.Pending)
+        .OrderBy(changeOrderApproval => changeOrderApproval.Sequence)
+        .FirstOrDefault();
 
     /// <summary>Records approval of the current step. Returns true when the whole change order is now approved.</summary>
     public bool Approve(string approver, DateTimeOffset now, string? comment)
     {
         var step = DecisionStep(approver);
-        if (_approvals.Any(changeOrderApproval => changeOrderApproval.Decision == ApprovalDecision.Approved && string.Equals(changeOrderApproval.DecidedBy, approver, StringComparison.OrdinalIgnoreCase)))
-            throw new DomainException("Segregation of duties: one person cannot approve two steps of the same change order.");
+        if (_approvals.Any(changeOrderApproval => changeOrderApproval.Decision == ApprovalDecision.Approved
+            && string.Equals(changeOrderApproval.DecidedBy, approver, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new DomainException(
+                "Segregation of duties: one person cannot approve two steps of the same change order.");
+        }
         step.Decide(ApprovalDecision.Approved, approver, now, comment);
-        if (CurrentStep is not null) return false;
+        if (CurrentStep is not null)
+        {
+            return false;
+        }
         Status = ChangeOrderStatus.Approved;
         return true;
     }
@@ -206,17 +264,31 @@ public class ChangeOrder : TenantEntity
 
     private ChangeOrderApproval DecisionStep(string approver)
     {
-        if (Status != ChangeOrderStatus.InReview) throw new DomainException($"Change order {Number} is {Status}; only change orders In review can be decided.");
-        if (string.Equals(approver, SubmittedBy, StringComparison.OrdinalIgnoreCase) || string.Equals(approver, RequestedBy, StringComparison.OrdinalIgnoreCase))
-            throw new DomainException("Segregation of duties: the requester or submitter of a change order cannot approve or reject it.");
+        if (Status != ChangeOrderStatus.InReview)
+        {
+            throw new DomainException(
+                $"Change order {Number} is {Status}; only change orders In review can be decided.");
+        }
+        if (string.Equals(approver, SubmittedBy, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(approver, RequestedBy, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new DomainException(
+                "Segregation of duties: the requester or submitter of a change order cannot approve or reject it.");
+        }
         return CurrentStep ?? throw new DomainException("No approval step is waiting for a decision.");
     }
 
     public void Implement(string implementer, DateTimeOffset now, string noticeNumber, string? noticeText)
     {
-        if (Status != ChangeOrderStatus.Approved) throw new DomainException($"Change order {Number} is {Status}; only Approved change orders can be implemented.");
+        if (Status != ChangeOrderStatus.Approved)
+        {
+            throw new DomainException(
+                $"Change order {Number} is {Status}; only Approved change orders can be implemented.");
+        }
         if (string.Equals(implementer, SubmittedBy, StringComparison.OrdinalIgnoreCase))
+        {
             throw new DomainException("Segregation of duties: the submitter of a change order cannot implement it.");
+        }
         ImplementedBy = implementer;
         ImplementedAtUtc = now;
         EffectiveFrom = PlannedEffectiveDate is { } planned && planned > now ? planned : now;
@@ -228,7 +300,9 @@ public class ChangeOrder : TenantEntity
     public void Cancel(string actor, DateTimeOffset now, string reason)
     {
         if (Status is not (ChangeOrderStatus.Draft or ChangeOrderStatus.InReview or ChangeOrderStatus.Approved))
+        {
             throw new DomainException($"Change order {Number} is {Status} and can no longer be cancelled.");
+        }
         Close(ChangeOrderStatus.Cancelled, actor, now, Guard.Required(reason, "Cancellation reason", 1000));
     }
 
@@ -246,7 +320,13 @@ public class ChangeOrderItem : Entity
 {
     private ChangeOrderItem() { }
 
-    internal ChangeOrderItem(Guid changeOrderId, ChangeObjectType type, Guid objectId, Guid revisionId, string label, string? description)
+    internal ChangeOrderItem(
+        Guid changeOrderId,
+        ChangeObjectType type,
+        Guid objectId,
+        Guid revisionId,
+        string label,
+        string? description)
     {
         ChangeOrderId = changeOrderId;
         ObjectType = type;

@@ -115,7 +115,14 @@
 
     private async Task Save(FormDialogResult dialogResult)
     {
-        var request = new OperatorRequest(_employeeNumber ?? "", _firstName ?? "", _lastName ?? "", _plantId, _badgeId, _userId, _version);
+        var request = new OperatorRequest(
+            _employeeNumber ?? "",
+            _firstName ?? "",
+            _lastName ?? "",
+            _plantId,
+            _badgeId,
+            _userId,
+            _version);
         if (await Backend.TryAsync<IReferenceDataService>(
             referenceDataService => referenceDataService.SaveOperatorAsync(_editingId, request),
             "Saved."))

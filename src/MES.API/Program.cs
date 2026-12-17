@@ -50,10 +50,13 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             // user deactivation take effect immediately (within the 30 s session cache).
             OnTokenValidated = async context =>
             {
-                var otherSessionId = context.Principal?.FindFirstValue(MesClaimTypes.SessionId);
+                var sessionIdClaim = context.Principal?.FindFirstValue(MesClaimTypes.SessionId);
                 var authenticationService = context.HttpContext.RequestServices.GetRequiredService<IMesAuthenticationService>();
-                if (!Guid.TryParse(otherSessionId, out var sessionId) || !await authenticationService.IsSessionActiveAsync(sessionId, context.HttpContext.RequestAborted))
+                if (!Guid.TryParse(sessionIdClaim, out var sessionId)
+                    || !await authenticationService.IsSessionActiveAsync(sessionId, context.HttpContext.RequestAborted))
+                {
                     context.Fail("Session is no longer active.");
+                }
             },
         };
     });
@@ -64,10 +67,15 @@ builder.Services.AddRateLimiter(rateLimiterOptions =>
     rateLimiterOptions.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     rateLimiterOptions.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("Security:LoginRateLimitPerMinute", 20), Window = TimeSpan.FromMinutes(1) }));
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("Security:LoginRateLimitPerMinute", 20),
+            Window = TimeSpan.FromMinutes(1)
+        }));
 });
 
-builder.Services.ConfigureHttpJsonOptions(jsonOptions => jsonOptions.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.ConfigureHttpJsonOptions(
+    jsonOptions => jsonOptions.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ProblemExceptionHandler>();
 builder.Services.AddOpenApi("v1", openApiOptions =>
@@ -85,21 +93,31 @@ builder.Services.AddOpenApi("v1", openApiOptions =>
 builder.Services.AddCors(corsOptions => corsOptions.AddPolicy("configured", corsPolicyBuilder =>
 {
     var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
-    if (origins.Length > 0) corsPolicyBuilder.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod();
+    if (origins.Length > 0)
+    {
+        corsPolicyBuilder.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod();
+    }
 }));
 
 var otlp = builder.Configuration["OpenTelemetry:OtlpEndpoint"];
-builder.Services.AddOpenTelemetry()
+builder.Services
+    .AddOpenTelemetry()
     .ConfigureResource(resourceBuilder => resourceBuilder.AddService("sudarashan-mes-api"))
     .WithTracing(tracerProviderBuilder =>
     {
         tracerProviderBuilder.AddAspNetCoreInstrumentation();
-        if (!string.IsNullOrWhiteSpace(otlp)) tracerProviderBuilder.AddOtlpExporter(otlpExporterOptions => otlpExporterOptions.Endpoint = new Uri(otlp));
+        if (!string.IsNullOrWhiteSpace(otlp))
+        {
+            tracerProviderBuilder.AddOtlpExporter(otlpExporterOptions => otlpExporterOptions.Endpoint = new Uri(otlp));
+        }
     })
     .WithMetrics(meterProviderBuilder =>
     {
         meterProviderBuilder.AddAspNetCoreInstrumentation();
-        if (!string.IsNullOrWhiteSpace(otlp)) meterProviderBuilder.AddOtlpExporter(otlpExporterOptions => otlpExporterOptions.Endpoint = new Uri(otlp));
+        if (!string.IsNullOrWhiteSpace(otlp))
+        {
+            meterProviderBuilder.AddOtlpExporter(otlpExporterOptions => otlpExporterOptions.Endpoint = new Uri(otlp));
+        }
     });
 
 var app = builder.Build();
@@ -108,7 +126,10 @@ var app = builder.Build();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-if (!app.Environment.IsDevelopment()) app.UseHsts();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
 app.UseCors("configured");
 app.UseAuthentication();
 app.UseAuthorization();
@@ -136,7 +157,9 @@ api.MapEngineeringEndpoints();
 api.MapProductionEndpoints();
 
 if (!app.Configuration.GetValue("Database:SkipInitialization", false))
+{
     await app.Services.GetRequiredService<DatabaseInitializer>().InitializeAsync();
+}
 
 app.Run();
 

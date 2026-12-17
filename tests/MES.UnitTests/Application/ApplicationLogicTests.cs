@@ -19,30 +19,77 @@ public class ConfigurationTests
     [InlineData(ParameterDataType.Json, "{\"a\":1}", true)]
     [InlineData(ParameterDataType.Json, "{a:1", false)]
     public void Values_are_validated_by_type(ParameterDataType type, string value, bool valid)
-        => ConfigurationParameter.IsValid(type, value).ShouldBe(valid);
+    {
+        ConfigurationParameter.IsValid(type, value).ShouldBe(valid);
+    }
 
     [Fact]
     public void Keys_are_normalized_and_scopes_checked()
     {
-        var configurationParameter = new ConfigurationParameter("Production.OEE.Target", ConfigurationScope.Global, null, ParameterDataType.Boolean, " True ", null);
+        var configurationParameter = new ConfigurationParameter(
+            "Production.OEE.Target",
+            ConfigurationScope.Global,
+            null,
+            ParameterDataType.Boolean,
+            " True ",
+            null);
         configurationParameter.Key.ShouldBe("production.oee.target");
         configurationParameter.Value.ShouldBe("true");
-        Should.Throw<DomainException>(() => new ConfigurationParameter("bad key!", ConfigurationScope.Global, null, ParameterDataType.String, "x", null));
-        Should.Throw<DomainException>(() => new ConfigurationParameter("k", ConfigurationScope.Plant, null, ParameterDataType.String, "x", null));
-        Should.Throw<DomainException>(() => new ConfigurationParameter("k", ConfigurationScope.Global, Guid.NewGuid(), ParameterDataType.String, "x", null));
+        Should.Throw<DomainException>(() => new ConfigurationParameter(
+            "bad key!",
+            ConfigurationScope.Global,
+            null,
+            ParameterDataType.String,
+            "x",
+            null));
+        Should.Throw<DomainException>(() => new ConfigurationParameter(
+            "k",
+            ConfigurationScope.Plant,
+            null,
+            ParameterDataType.String,
+            "x",
+            null));
+        Should.Throw<DomainException>(() => new ConfigurationParameter(
+            "k",
+            ConfigurationScope.Global,
+            Guid.NewGuid(),
+            ParameterDataType.String,
+            "x",
+            null));
     }
 
     [Fact]
     public void Most_specific_scope_wins()
     {
         Guid plant = Guid.NewGuid(), line = Guid.NewGuid(), workCenterId = Guid.NewGuid(), machine = Guid.NewGuid();
-        var global = new ConfigurationParameter("oee", ConfigurationScope.Global, null, ParameterDataType.Decimal, "0.85", null);
-        var lineParameter = new ConfigurationParameter("oee", ConfigurationScope.ProductionLine, line, ParameterDataType.Decimal, "0.80", null);
-        var otherLine = new ConfigurationParameter("oee", ConfigurationScope.ProductionLine, Guid.NewGuid(), ParameterDataType.Decimal, "0.50", null);
+        var global = new ConfigurationParameter(
+            "oee",
+            ConfigurationScope.Global,
+            null,
+            ParameterDataType.Decimal,
+            "0.85",
+            null);
+        var lineParameter = new ConfigurationParameter(
+            "oee",
+            ConfigurationScope.ProductionLine,
+            line,
+            ParameterDataType.Decimal,
+            "0.80",
+            null);
+        var otherLine = new ConfigurationParameter(
+            "oee",
+            ConfigurationScope.ProductionLine,
+            Guid.NewGuid(),
+            ParameterDataType.Decimal,
+            "0.50",
+            null);
         var chain = new List<(ConfigurationScope, Guid?)>
         {
-            (ConfigurationScope.Machine, machine), (ConfigurationScope.WorkCenter, workCenterId), (ConfigurationScope.ProductionLine, line),
-            (ConfigurationScope.Plant, plant), (ConfigurationScope.Global, null),
+            (ConfigurationScope.Machine, machine),
+            (ConfigurationScope.WorkCenter, workCenterId),
+            (ConfigurationScope.ProductionLine, line),
+            (ConfigurationScope.Plant, plant),
+            (ConfigurationScope.Global, null),
         };
         ConfigurationResolution.PickMostSpecific([global, otherLine, lineParameter], chain).ShouldBe(lineParameter);
         ConfigurationResolution.PickMostSpecific([global, otherLine], chain).ShouldBe(global);
@@ -56,18 +103,26 @@ public class GuardTests
     [InlineData(" pun1 ", "PUN1")]
     [InlineData("TRQ-0001", "TRQ-0001")]
     [InlineData("a/b.c_d", "A/B.C_D")]
-    public void Valid_codes(string input, string expected) => Guard.Code(input).ShouldBe(expected);
+    public void Valid_codes(string input, string expected)
+    {
+        Guard.Code(input).ShouldBe(expected);
+    }
 
     [Theory]
     [InlineData("")]
     [InlineData("-X")]
     [InlineData("HAS SPACE")]
     [InlineData("ÄÖ")]
-    public void Invalid_codes(string input) => Should.Throw<DomainException>(() => Guard.Code(input));
+    public void Invalid_codes(string input)
+    {
+        Should.Throw<DomainException>(() => Guard.Code(input));
+    }
 
     [Fact]
     public void Codes_longer_than_50_are_rejected()
-        => Should.Throw<DomainException>(() => Guard.Code(new string('A', 51)));
+    {
+        Should.Throw<DomainException>(() => Guard.Code(new string('A', 51)));
+    }
 
     [Fact]
     public void Time_zone_and_currency()
@@ -94,7 +149,9 @@ public class CsvTests
 
     [Fact]
     public void Unterminated_quote_fails()
-        => Should.Throw<FormatException>(() => Csv.Parse("a,\"b\n"));
+    {
+        Should.Throw<FormatException>(() => Csv.Parse("a,\"b\n"));
+    }
 
     [Theory]
     [InlineData("=SUM(A1)", "'=SUM(A1)")]
@@ -103,7 +160,9 @@ public class CsvTests
     [InlineData("a,b", "\"a,b\"")]
     [InlineData(null, "")]
     public void Escapes_values_and_blocks_formula_injection(string? input, string expected)
-        => Csv.Escape(input).ShouldBe(expected);
+    {
+        Csv.Escape(input).ShouldBe(expected);
+    }
 
     [Fact]
     public void Round_trip()

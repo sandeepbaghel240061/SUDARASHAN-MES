@@ -36,7 +36,10 @@ public class UnitOfMeasure : TenantEntity
     public void Update(string name, int decimalPlaces)
     {
         Name = Guard.Required(name, "Name", 100);
-        if (decimalPlaces is < 0 or > 6) throw new DomainException("Decimal places must be between 0 and 6.");
+        if (decimalPlaces is < 0 or > 6)
+        {
+            throw new DomainException("Decimal places must be between 0 and 6.");
+        }
         DecimalPlaces = decimalPlaces;
     }
 
@@ -51,7 +54,10 @@ public class UomConversion : TenantEntity
 
     public UomConversion(Guid fromUomId, Guid toUomId, decimal factor)
     {
-        if (fromUomId == toUomId) throw new DomainException("A unit cannot be converted to itself.");
+        if (fromUomId == toUomId)
+        {
+            throw new DomainException("A unit cannot be converted to itself.");
+        }
         FromUomId = fromUomId;
         ToUomId = toUomId;
         SetFactor(factor);

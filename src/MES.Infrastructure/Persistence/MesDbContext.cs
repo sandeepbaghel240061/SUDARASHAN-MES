@@ -38,7 +38,12 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     private readonly IClock _clock;
     private readonly ICorrelationIdAccessor? _correlation;
 
-    public MesDbContext(DbContextOptions<MesDbContext> options, ITenantContext? tenant = null, ICurrentUser? user = null, IClock? clock = null, ICorrelationIdAccessor? correlation = null)
+    public MesDbContext(
+        DbContextOptions<MesDbContext> options,
+        ITenantContext? tenant = null,
+        ICurrentUser? user = null,
+        IClock? clock = null,
+        ICorrelationIdAccessor? correlation = null)
         : base(options)
     {
         _tenant = tenant;
@@ -95,33 +100,51 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
         IdentityModel.Configure(builder);
 
         // Unique indexes ignore soft-deleted rows; the filter SQL differs per provider.
-        foreach (var index in builder.Model.GetEntityTypes().SelectMany(mutableEntityType => mutableEntityType.GetIndexes()))
+        foreach (var index in builder.Model
+            .GetEntityTypes()
+            .SelectMany(mutableEntityType => mutableEntityType.GetIndexes()))
         {
             var filter = index.GetFilter();
-            if (filter == Schemas.NotDeletedFilterToken) index.SetFilter(NotDeletedFilter);
+            if (filter == Schemas.NotDeletedFilterToken)
+            {
+                index.SetFilter(NotDeletedFilter);
+            }
             else if (filter?.StartsWith(Schemas.NotDeletedFilterToken + "|", StringComparison.Ordinal) == true)
             {
                 var column = filter[(Schemas.NotDeletedFilterToken.Length + 1)..];
-                index.SetFilter($"{NotDeletedFilter} AND {(IsSqlServer ? $"[{column}]" : $"\"{column}\"")} IS NOT NULL");
+                index.SetFilter(
+                    $"{NotDeletedFilter} AND {(IsSqlServer ? $"[{column}]" : $"\"{column}\"")} IS NOT NULL");
             }
         }
 
-        foreach (var entityType in builder.Model.GetEntityTypes().Where(mutableEntityType => !mutableEntityType.IsOwned()))
+        foreach (var entityType in builder.Model
+            .GetEntityTypes()
+            .Where(mutableEntityType => !mutableEntityType.IsOwned()))
         {
             var color = entityType.ClrType;
 
             // Keys are generated in the domain (Guid v7), never by the database.
-            if (typeof(Entity).IsAssignableFrom(color)) builder.Entity(color).Property(nameof(Entity.Id)).ValueGeneratedNever();
+            if (typeof(Entity).IsAssignableFrom(color))
+            {
+                builder.Entity(color).Property(nameof(Entity.Id)).ValueGeneratedNever();
+            }
 
-            if (typeof(IVersioned).IsAssignableFrom(color)) builder.Entity(color).Property(nameof(IVersioned.Version)).IsConcurrencyToken();
+            if (typeof(IVersioned).IsAssignableFrom(color))
+            {
+                builder.Entity(color).Property(nameof(IVersioned.Version)).IsConcurrencyToken();
+            }
 
             foreach (var property in entityType.GetProperties())
             {
                 var type = Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType;
                 // Enums are stored as readable strings, except [Flags] enums which stay numeric.
-                if (type.IsEnum && type.GetCustomAttribute<FlagsAttribute>() is null && property.GetValueConverter() is null)
+                if (type.IsEnum
+                    && type.GetCustomAttribute<FlagsAttribute>() is null
+                    && property.GetValueConverter() is null)
                 {
-                    property.SetValueConverter((ValueConverter)Activator.CreateInstance(typeof(EnumToStringConverter<>).MakeGenericType(type), [null])!);
+                    property.SetValueConverter((ValueConverter)Activator.CreateInstance(
+                        typeof(EnumToStringConverter<>).MakeGenericType(type),
+                        [null])!);
                     property.SetMaxLength(50);
                 }
                 if (type == typeof(decimal) && property.GetPrecision() is null)
@@ -135,7 +158,9 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
             var softDelete = typeof(ISoftDeletable).IsAssignableFrom(color);
             if (tenantScoped || softDelete)
             {
-                var method = typeof(MesDbContext).GetMethod(nameof(ApplyFilter), BindingFlags.NonPublic | BindingFlags.Instance)!
+                var method = typeof(MesDbContext).GetMethod(
+                    nameof(ApplyFilter),
+                    BindingFlags.NonPublic | BindingFlags.Instance)!
                     .MakeGenericMethod(color);
                 method.Invoke(this, [builder, tenantScoped, softDelete]);
             }
@@ -146,7 +171,8 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     {
         Expression<Func<T, bool>> filter = (tenantScoped, softDelete) switch
         {
-            (true, true) => entity => !EF.Property<bool>(entity, nameof(ISoftDeletable.IsDeleted)) && EF.Property<Guid>(entity, nameof(ITenantScoped.TenantId)) == CurrentTenantId,
+            (true, true) => entity => !EF.Property<bool>(entity, nameof(ISoftDeletable.IsDeleted))
+                && EF.Property<Guid>(entity, nameof(ITenantScoped.TenantId)) == CurrentTenantId,
             (true, false) => entity => EF.Property<Guid>(entity, nameof(ITenantScoped.TenantId)) == CurrentTenantId,
             _ => entity => !EF.Property<bool>(entity, nameof(ISoftDeletable.IsDeleted)),
         };
@@ -157,7 +183,9 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public string NotDeletedFilter => IsSqlServer ? "[IsDeleted] = 0" : "\"IsDeleted\" = false";
 
     public void ExpectVersion(IVersioned entity, Guid expectedVersion)
-        => Entry(entity).Property(nameof(IVersioned.Version)).OriginalValue = expectedVersion;
+    {
+        Entry(entity).Property(nameof(IVersioned.Version)).OriginalValue = expectedVersion;
+    }
 
     public async Task InTransactionAsync(Func<Task> work, CancellationToken cancellationToken = default)
     {
@@ -172,9 +200,13 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
-        => SaveChangesAsync(acceptAllChangesOnSuccess).GetAwaiter().GetResult();
+    {
+        return SaveChangesAsync(acceptAllChangesOnSuccess).GetAwaiter().GetResult();
+    }
 
-    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
     {
         ChangeTracker.DetectChanges();
         var now = _clock.UtcNow;
@@ -200,7 +232,9 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
         foreach (var entry in ChangeTracker.Entries().ToList())
         {
             if (entry.Entity is AuditEntry && entry.State is EntityState.Modified or EntityState.Deleted)
+            {
                 throw new InvalidOperationException("Audit entries are immutable.");
+            }
 
             if (entry.State == EntityState.Deleted && entry.Entity is ISoftDeletable soft)
             {
@@ -214,14 +248,37 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
             {
                 case EntityState.Added:
                     if (entry.Entity is ITenantScoped scoped && scoped.TenantId == Guid.Empty)
-                        scoped.TenantId = _tenant?.TenantId ?? throw new InvalidOperationException($"No tenant in context while adding {entry.Entity.GetType().Name}.");
-                    if (entry.Entity is IAuditable auditable) { auditable.CreatedAtUtc = now; auditable.CreatedBy = actor; }
-                    if (entry.Entity is MesUser mesUser && mesUser.CreatedAtUtc == default) { mesUser.CreatedAtUtc = now; mesUser.CreatedBy = actor; }
+                    {
+                        scoped.TenantId = _tenant?.TenantId
+                            ?? throw new InvalidOperationException(
+                                $"No tenant in context while adding {entry.Entity.GetType().Name}.");
+                    }
+                    if (entry.Entity is IAuditable auditable)
+                    {
+                        auditable.CreatedAtUtc = now;
+                        auditable.CreatedBy = actor;
+                    }
+                    if (entry.Entity is MesUser mesUser && mesUser.CreatedAtUtc == default)
+                    {
+                        mesUser.CreatedAtUtc = now;
+                        mesUser.CreatedBy = actor;
+                    }
                     break;
                 case EntityState.Modified:
-                    if (entry.Entity is IAuditable otherAuditable) { otherAuditable.ModifiedAtUtc = now; otherAuditable.ModifiedBy = actor; }
-                    if (entry.Entity is IVersioned versioned) versioned.Version = Guid.NewGuid();
-                    if (entry.Entity is MesUser otherMesUser) { otherMesUser.ModifiedAtUtc = now; otherMesUser.ModifiedBy = actor; }
+                    if (entry.Entity is IAuditable otherAuditable)
+                    {
+                        otherAuditable.ModifiedAtUtc = now;
+                        otherAuditable.ModifiedBy = actor;
+                    }
+                    if (entry.Entity is IVersioned versioned)
+                    {
+                        versioned.Version = Guid.NewGuid();
+                    }
+                    if (entry.Entity is MesUser otherMesUser)
+                    {
+                        otherMesUser.ModifiedAtUtc = now;
+                        otherMesUser.ModifiedBy = actor;
+                    }
                     break;
             }
         }
@@ -236,12 +293,16 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
 
     // High-volume security records have their own history tables and are not duplicated into the audit trail.
     // Order events are themselves the immutable production history.
-    private static bool IsAudited(object entity) => entity is not (AuditEntry or LoginAttempt or UserSession or IdentityUserToken<Guid> or OrderEvent);
+    private static bool IsAudited(object entity)
+    {
+        return entity is not (AuditEntry or LoginAttempt or UserSession or IdentityUserToken<Guid> or OrderEvent);
+    }
 
     private void WriteAudit(DateTimeOffset now, string actor)
     {
         var entries = ChangeTracker.Entries()
-            .Where(entityEntry => entityEntry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted && IsAudited(entityEntry.Entity))
+            .Where(entityEntry => entityEntry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
+                && IsAudited(entityEntry.Entity))
             .ToList();
         foreach (var entry in entries)
         {
@@ -250,26 +311,42 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
             if (entry.State == EntityState.Added)
             {
                 action = AuditAction.Created;
-                foreach (var propertyEntry in entry.Properties.Where(propertyEntry => !SensitiveProperties.Contains(propertyEntry.Metadata.Name)))
+                foreach (var propertyEntry in entry.Properties.Where(
+                    propertyEntry => !SensitiveProperties.Contains(propertyEntry.Metadata.Name)))
+                {
                     changes[propertyEntry.Metadata.Name] = new { @new = propertyEntry.CurrentValue };
+                }
             }
-            else if (entry.State == EntityState.Deleted || (entry.Entity is ISoftDeletable { IsDeleted: true } && entry.Property(nameof(ISoftDeletable.IsDeleted)).IsModified))
+            else if (entry.State == EntityState.Deleted
+                || (entry.Entity is ISoftDeletable { IsDeleted: true }
+                    && entry.Property(nameof(ISoftDeletable.IsDeleted)).IsModified))
             {
                 action = AuditAction.Deleted;
-                foreach (var propertyEntry in entry.Properties.Where(propertyEntry => !SensitiveProperties.Contains(propertyEntry.Metadata.Name) && !propertyEntry.Metadata.IsShadowProperty()))
+                foreach (var propertyEntry in entry.Properties.Where(
+                    propertyEntry => !SensitiveProperties.Contains(propertyEntry.Metadata.Name)
+                    && !propertyEntry.Metadata.IsShadowProperty()))
+                {
                     changes[propertyEntry.Metadata.Name] = new { old = propertyEntry.OriginalValue };
+                }
             }
             else
             {
                 action = AuditAction.Updated;
-                foreach (var propertyEntry in entry.Properties.Where(propertyEntry => propertyEntry.IsModified && !Equals(propertyEntry.OriginalValue, propertyEntry.CurrentValue)))
+                foreach (var propertyEntry in entry.Properties.Where(propertyEntry => propertyEntry.IsModified
+                    && !Equals(propertyEntry.OriginalValue, propertyEntry.CurrentValue)))
                 {
-                    if (propertyEntry.Metadata.Name is nameof(IAuditable.ModifiedAtUtc) or nameof(IAuditable.ModifiedBy) or nameof(IVersioned.Version)) continue;
+                    if (propertyEntry.Metadata.Name is nameof(IAuditable.ModifiedAtUtc) or nameof(IAuditable.ModifiedBy) or nameof(IVersioned.Version))
+                    {
+                        continue;
+                    }
                     changes[propertyEntry.Metadata.Name] = SensitiveProperties.Contains(propertyEntry.Metadata.Name)
                         ? new { old = (object?)"***", @new = (object?)"***" }
                         : new { old = propertyEntry.OriginalValue, @new = propertyEntry.CurrentValue };
                 }
-                if (changes.Count == 0) continue;
+                if (changes.Count == 0)
+                {
+                    continue;
+                }
             }
 
             var tenantId = entry.Entity switch
@@ -279,8 +356,17 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
                 MesRole mesRole => mesRole.TenantId,
                 _ => _tenant?.TenantId,
             };
-            AuditEntries.Add(new AuditEntry(tenantId, _user?.UserId?.ToString(), actor, action, entry.Metadata.ClrType.Name, KeyOf(entry),
-                JsonSerializer.Serialize(changes, AuditJson), null, _correlation?.CorrelationId, now));
+            AuditEntries.Add(new AuditEntry(
+                tenantId,
+                _user?.UserId?.ToString(),
+                actor,
+                action,
+                entry.Metadata.ClrType.Name,
+                KeyOf(entry),
+                JsonSerializer.Serialize(changes, AuditJson),
+                null,
+                _correlation?.CorrelationId,
+                now));
         }
     }
 
@@ -289,7 +375,11 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     private static string KeyOf(EntityEntry entry)
     {
         var key = entry.Metadata.FindPrimaryKey();
-        return key is null ? "?" : string.Join("|", key.Properties.Select(property => entry.Property(property.Name).CurrentValue?.ToString()));
+        return key is null
+            ? "?"
+            : string.Join(
+                "|",
+                key.Properties.Select(property => entry.Property(property.Name).CurrentValue?.ToString()));
     }
 
     private static bool IsUniqueViolation(DbUpdateException exception)

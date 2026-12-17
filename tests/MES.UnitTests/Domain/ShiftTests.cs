@@ -8,8 +8,15 @@ public class ShiftTests
 {
     private static readonly Guid Plant = Guid.NewGuid();
 
-    private static ShiftDefinition Shift(string code, int startHour, int endHour, WorkDays days = WorkDays.All, int breakMinutes = 30)
-        => new(Plant, code, code, new TimeOnly(startHour, 0), new TimeOnly(endHour, 0), breakMinutes, days);
+    private static ShiftDefinition Shift(
+        string code,
+        int startHour,
+        int endHour,
+        WorkDays days = WorkDays.All,
+        int breakMinutes = 30)
+    {
+        return new(Plant, code, code, new TimeOnly(startHour, 0), new TimeOnly(endHour, 0), breakMinutes, days);
+    }
 
     [Fact]
     public void Day_shift_duration_and_net_time()
@@ -44,8 +51,12 @@ public class ShiftTests
     {
         // Friday night shift running into Saturday morning, weekdays only.
         var shiftDefinition = Shift("C", 22, 6, WorkDays.Weekdays);
-        shiftDefinition.GetProductionDate(new DateTime(2026, 12, 19, 2, 0, 0)).ShouldBe(new DateOnly(2026, 12, 18)); // Sat 02:00 -> Fri
-        shiftDefinition.GetProductionDate(new DateTime(2026, 12, 20, 2, 0, 0)).ShouldBeNull(); // Sun 02:00 -> Sat not worked
+        shiftDefinition
+            .GetProductionDate(new DateTime(2026, 12, 19, 2, 0, 0))
+            .ShouldBe(new DateOnly(2026, 12, 18)); // Sat 02:00 -> Fri
+        shiftDefinition
+            .GetProductionDate(new DateTime(2026, 12, 20, 2, 0, 0))
+            .ShouldBeNull(); // Sun 02:00 -> Sat not worked
     }
 
     [Theory]
@@ -53,11 +64,17 @@ public class ShiftTests
     [InlineData(6, 14, 480, "Breaks")]
     [InlineData(6, 14, -1, "negative")]
     public void Invalid_shifts_are_rejected(int start, int end, int otherBreakMinutes, string message)
-        => Should.Throw<DomainException>(() => Shift("X", start, end, breakMinutes: otherBreakMinutes)).Message.ShouldContain(message);
+    {
+        Should
+            .Throw<DomainException>(() => Shift("X", start, end, breakMinutes: otherBreakMinutes)).Message
+            .ShouldContain(message);
+    }
 
     [Fact]
     public void Shift_without_work_days_is_rejected()
-        => Should.Throw<DomainException>(() => Shift("X", 6, 14, WorkDays.None));
+    {
+        Should.Throw<DomainException>(() => Shift("X", 6, 14, WorkDays.None));
+    }
 
     [Fact]
     public void Overlap_detection_handles_midnight_and_work_days()
@@ -69,7 +86,9 @@ public class ShiftTests
         ShiftOverlap.Overlaps(otherShiftDefinition, shiftDefinitionValue).ShouldBeFalse();
         ShiftOverlap.Overlaps(shiftDefinitionValue, shiftDefinition).ShouldBeFalse();
         ShiftOverlap.Overlaps(Shift("X", 5, 7), shiftDefinition).ShouldBeTrue();
-        ShiftOverlap.Overlaps(Shift("Y", 4, 7), shiftDefinitionValue).ShouldBeTrue(); // overlaps the tail after midnight
+        ShiftOverlap
+            .Overlaps(Shift("Y", 4, 7), shiftDefinitionValue)
+            .ShouldBeTrue(); // overlaps the tail after midnight
 
         var weekdays = Shift("W", 8, 16, WorkDays.Weekdays);
         var weekend = Shift("S", 8, 16, WorkDays.Saturday | WorkDays.Sunday);
@@ -87,7 +106,14 @@ public class ShiftTests
 
 public class ProductionCalendarTests
 {
-    private readonly ShiftDefinition _weekdayShift = new(Guid.NewGuid(), "A", "Day", new TimeOnly(6, 0), new TimeOnly(14, 0), 30, WorkDays.Weekdays);
+    private readonly ShiftDefinition _weekdayShift = new(
+        Guid.NewGuid(),
+        "A",
+        "Day",
+        new TimeOnly(6, 0),
+        new TimeOnly(14, 0),
+        30,
+        WorkDays.Weekdays);
 
     [Fact]
     public void Exceptions_override_the_shift_pattern()

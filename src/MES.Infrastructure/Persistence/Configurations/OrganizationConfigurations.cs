@@ -47,8 +47,15 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         builder.Property(company => company.CurrencyCode).HasMaxLength(3);
         builder.Property(company => company.TimeZoneId).HasMaxLength(64);
         builder.Property(company => company.DefaultCulture).HasMaxLength(10);
-        builder.HasOne<Tenant>().WithMany().HasForeignKey(company => company.TenantId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(company => new { company.TenantId, company.Code }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
+        builder
+            .HasOne<Tenant>()
+            .WithMany()
+            .HasForeignKey(company => company.TenantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(company => new { company.TenantId, company.Code })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
     }
 }
 
@@ -57,8 +64,15 @@ internal sealed class BusinessUnitConfiguration : IEntityTypeConfiguration<Busin
     public void Configure(EntityTypeBuilder<BusinessUnit> builder)
     {
         OrgConfig.Common(builder, "BusinessUnits");
-        builder.HasOne<Company>().WithMany().HasForeignKey(businessUnit => businessUnit.CompanyId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(businessUnit => new { businessUnit.CompanyId, businessUnit.Code }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
+        builder
+            .HasOne<Company>()
+            .WithMany()
+            .HasForeignKey(businessUnit => businessUnit.CompanyId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(businessUnit => new { businessUnit.CompanyId, businessUnit.Code })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
     }
 }
 
@@ -72,9 +86,20 @@ internal sealed class PlantConfiguration : IEntityTypeConfiguration<Plant>
         builder.Property(plant => plant.Address).HasMaxLength(300);
         builder.Property(plant => plant.City).HasMaxLength(100);
         builder.Property(plant => plant.CountryCode).HasMaxLength(2);
-        builder.HasOne<Company>().WithMany().HasForeignKey(plant => plant.CompanyId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<BusinessUnit>().WithMany().HasForeignKey(plant => plant.BusinessUnitId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(plant => new { plant.CompanyId, plant.Code }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
+        builder
+            .HasOne<Company>()
+            .WithMany()
+            .HasForeignKey(plant => plant.CompanyId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<BusinessUnit>()
+            .WithMany()
+            .HasForeignKey(plant => plant.BusinessUnitId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(plant => new { plant.CompanyId, plant.Code })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
     }
 }
 
@@ -83,8 +108,15 @@ internal sealed class FactoryConfiguration : IEntityTypeConfiguration<Factory>
     public void Configure(EntityTypeBuilder<Factory> builder)
     {
         OrgConfig.Common(builder, "Factories");
-        builder.HasOne<Plant>().WithMany().HasForeignKey(factory => factory.PlantId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(factory => new { factory.PlantId, factory.Code }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
+        builder
+            .HasOne<Plant>()
+            .WithMany()
+            .HasForeignKey(factory => factory.PlantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(factory => new { factory.PlantId, factory.Code })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
     }
 }
 
@@ -94,8 +126,15 @@ internal sealed class DepartmentConfiguration : IEntityTypeConfiguration<Departm
     {
         OrgConfig.Common(builder, "Departments");
         builder.Property(department => department.CostCenter).HasMaxLength(50);
-        builder.HasOne<Plant>().WithMany().HasForeignKey(department => department.PlantId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(department => new { department.PlantId, department.Code }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
+        builder
+            .HasOne<Plant>()
+            .WithMany()
+            .HasForeignKey(department => department.PlantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(department => new { department.PlantId, department.Code })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
     }
 }
 
@@ -104,8 +143,15 @@ internal sealed class ProductionAreaConfiguration : IEntityTypeConfiguration<Pro
     public void Configure(EntityTypeBuilder<ProductionArea> builder)
     {
         OrgConfig.Common(builder, "ProductionAreas");
-        builder.HasOne<Factory>().WithMany().HasForeignKey(productionArea => productionArea.FactoryId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(productionArea => new { productionArea.FactoryId, productionArea.Code }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
+        builder
+            .HasOne<Factory>()
+            .WithMany()
+            .HasForeignKey(productionArea => productionArea.FactoryId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(productionArea => new { productionArea.FactoryId, productionArea.Code })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
     }
 }
 
@@ -115,8 +161,15 @@ internal sealed class ProductionLineConfiguration : IEntityTypeConfiguration<Pro
     {
         OrgConfig.Common(builder, "ProductionLines");
         builder.Property(productionLine => productionLine.TaktTimeSeconds).HasPrecision(12, 3);
-        builder.HasOne<ProductionArea>().WithMany().HasForeignKey(productionLine => productionLine.ProductionAreaId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(productionLine => new { productionLine.ProductionAreaId, productionLine.Code }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
+        builder
+            .HasOne<ProductionArea>()
+            .WithMany()
+            .HasForeignKey(productionLine => productionLine.ProductionAreaId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(productionLine => new { productionLine.ProductionAreaId, productionLine.Code })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
     }
 }
 
@@ -127,8 +180,15 @@ internal sealed class WorkCenterConfiguration : IEntityTypeConfiguration<WorkCen
         OrgConfig.Common(builder, "WorkCenters");
         builder.Property(workCenter => workCenter.CostCenter).HasMaxLength(50);
         builder.Property(workCenter => workCenter.CapacityPerHour).HasPrecision(12, 3);
-        builder.HasOne<ProductionLine>().WithMany().HasForeignKey(workCenter => workCenter.ProductionLineId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(workCenter => new { workCenter.ProductionLineId, workCenter.Code }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
+        builder
+            .HasOne<ProductionLine>()
+            .WithMany()
+            .HasForeignKey(workCenter => workCenter.ProductionLineId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(workCenter => new { workCenter.ProductionLineId, workCenter.Code })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
     }
 }
 
@@ -137,8 +197,15 @@ internal sealed class WorkstationConfiguration : IEntityTypeConfiguration<Workst
     public void Configure(EntityTypeBuilder<Workstation> builder)
     {
         OrgConfig.Common(builder, "Workstations");
-        builder.HasOne<WorkCenter>().WithMany().HasForeignKey(workstation => workstation.WorkCenterId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(workstation => new { workstation.WorkCenterId, workstation.Code }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
+        builder
+            .HasOne<WorkCenter>()
+            .WithMany()
+            .HasForeignKey(workstation => workstation.WorkCenterId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(workstation => new { workstation.WorkCenterId, workstation.Code })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
     }
 }
 
@@ -151,10 +218,21 @@ internal sealed class MachineConfiguration : IEntityTypeConfiguration<Machine>
         builder.Property(machine => machine.Manufacturer).HasMaxLength(100);
         builder.Property(machine => machine.Model).HasMaxLength(100);
         builder.Property(machine => machine.SerialNumber).HasMaxLength(100);
-        builder.HasOne<WorkCenter>().WithMany().HasForeignKey(machine => machine.WorkCenterId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Workstation>().WithMany().HasForeignKey(machine => machine.WorkstationId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<WorkCenter>()
+            .WithMany()
+            .HasForeignKey(machine => machine.WorkCenterId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Workstation>()
+            .WithMany()
+            .HasForeignKey(machine => machine.WorkstationId)
+            .OnDelete(DeleteBehavior.Restrict);
         // Machine codes are referenced by integrations, so they are unique across the tenant.
-        builder.HasIndex(machine => new { machine.TenantId, machine.Code }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
+        builder
+            .HasIndex(machine => new { machine.TenantId, machine.Code })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
     }
 }
 
@@ -163,8 +241,15 @@ internal sealed class WarehouseConfiguration : IEntityTypeConfiguration<Warehous
     public void Configure(EntityTypeBuilder<Warehouse> builder)
     {
         OrgConfig.Common(builder, "Warehouses");
-        builder.HasOne<Plant>().WithMany().HasForeignKey(warehouse => warehouse.PlantId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(warehouse => new { warehouse.PlantId, warehouse.Code }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
+        builder
+            .HasOne<Plant>()
+            .WithMany()
+            .HasForeignKey(warehouse => warehouse.PlantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(warehouse => new { warehouse.PlantId, warehouse.Code })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
     }
 }
 
@@ -173,8 +258,19 @@ internal sealed class StorageLocationConfiguration : IEntityTypeConfiguration<St
     public void Configure(EntityTypeBuilder<StorageLocation> builder)
     {
         OrgConfig.Common(builder, "StorageLocations");
-        builder.HasOne<Warehouse>().WithMany().HasForeignKey(storageLocation => storageLocation.WarehouseId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<StorageLocation>().WithMany().HasForeignKey(storageLocation => storageLocation.ParentLocationId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(storageLocation => new { storageLocation.WarehouseId, storageLocation.Code }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
+        builder
+            .HasOne<Warehouse>()
+            .WithMany()
+            .HasForeignKey(storageLocation => storageLocation.WarehouseId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<StorageLocation>()
+            .WithMany()
+            .HasForeignKey(storageLocation => storageLocation.ParentLocationId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(storageLocation => new { storageLocation.WarehouseId, storageLocation.Code })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
     }
 }
