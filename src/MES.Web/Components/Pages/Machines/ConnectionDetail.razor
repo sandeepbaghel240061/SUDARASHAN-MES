@@ -1,0 +1,676 @@
+@page "/machines/connections/{ConnectionId:guid}"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Connection · SUDARASHAN-MES</PageTitle>
+
+@if (_connection is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    var summary = _connection.Summary;
+    <PageHeader Title="@($"{summary.Code} · {summary.Name}")" Subtitle="@($"{Formatting.Humanize(summary.Protocol)} {summary.Endpoint}{(summary.Port is null ? "" : ":" + summary.Port)} via {summary.GatewayCode}, machine {summary.MachineCode}")">
+        <Actions>
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+            <MudButton Variant="Variant.Outlined" Href="@($"/machines/{summary.MachineId}")" StartIcon="@Icons.Material.Filled.Monitor">Live view</MudButton>
+            @if (CanConfigure)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="EditConnection">Edit</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="ToggleEnabled">@(summary.IsEnabled ? "Disable" : "Enable")</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="DeleteConnection">Delete</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    <MudPaper Class="pa-3 mb-3">
+        <div class="d-flex gap-4 flex-wrap align-center">
+            @if (summary.IsEnabled)
+            {
+                <ConnectionStateChip State="summary.State" />
+            }
+            else
+            {
+                <MudChip T="string" Size="Size.Small">Disabled</MudChip>
+            }
+            <MudText Typo="Typo.body2">Since @Formatting.Local(summary.StateSinceUtc)</MudText>
+            <MudText Typo="Typo.body2">Last data @Formatting.Local(summary.LastDataAtUtc)</MudText>
+            <MudText Typo="Typo.body2">Reconnects: @summary.ReconnectCount</MudText>
+            <MudText Typo="Typo.body2">Polling every @_connection.PollingIntervalMilliseconds ms</MudText>
+            <MudText Typo="Typo.body2">Reports production: @(summary.AutoReportProduction ? "yes" : "no")</MudText>
+        </div>
+        @if (summary.LastError is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mt-2">@summary.LastError</MudAlert>
+        }
+    </MudPaper>
+
+    <MudTabs Elevation="1" Rounded="true" TabPanelsClass="pa-3">
+        <MudTabPanel Text="@($"Tags ({_connection.Tags.Count})")">
+            @if (CanConfigure)
+            {
+                <MudButton Class="mb-2" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddTag">Add tag</MudButton>
+                @if (SelectedProtocol is { } protocol)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="ml-3">Address format: @protocol.AddressHelp</MudText>
+                }
+            }
+            <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Name</th>
+                        <th>Address</th>
+                        <th>Type</th>
+                        <th>Access</th>
+                        <th>Role</th>
+                        <th>Scaling</th>
+                        <th>Value</th>
+                        <th>History</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var tag in _connection.Tags)
+                    {
+                        <tr>
+                            <td>@tag.Code @(tag.IsEnabled ? "" : "(disabled)")</td>
+                            <td>@tag.Name</td>
+                            <td><code>@tag.Address</code></td>
+                            <td>@tag.DataType</td>
+                            <td>@tag.Access</td>
+                            <td>@(tag.Role == SignalRole.None ? "" : Formatting.Humanize(tag.Role))</td>
+                            <td><MudText Typo="Typo.caption">× @tag.ScaleFactor + @tag.Offset, deadband @tag.Deadband</MudText></td>
+                            <td>
+                                @tag.Value @tag.EngineeringUnit
+                                @if (tag.Quality is { } quality && quality != TagQuality.Good)
+                                {
+                                    <MudText Typo="Typo.caption" Color="Color.Error"> @quality</MudText>
+                                }
+                            </td>
+                            <td>@(tag.IsHistorized ? "Yes" : "")</td>
+                            <td style="white-space:nowrap">
+                                @if (CanConfigure)
+                                {
+                                    <MudButton Size="Size.Small" OnClick="() => EditTag(tag)">Edit</MudButton>
+                                    <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => RemoveTag(tag)">Remove</MudButton>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudTabPanel>
+
+        <MudTabPanel Text="@($"Alarm rules ({_connection.AlarmRules.Count})")">
+            @if (CanConfigure)
+            {
+                <MudButton Class="mb-2" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddAlarmRule" Disabled="_connection.Tags.Count == 0">Add alarm rule</MudButton>
+            }
+            <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Condition</th>
+                        <th>Severity</th>
+                        <th>Message</th>
+                        <th>Andon</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var rule in _connection.AlarmRules)
+                    {
+                        <tr>
+                            <td>@rule.Code @(rule.IsEnabled ? "" : "(disabled)")</td>
+                            <td><code>@rule.TagCode @ConditionSymbol(rule.Condition) @rule.Threshold</code></td>
+                            <td><AlarmSeverityChip Severity="rule.Severity" /></td>
+                            <td>@rule.Message</td>
+                            <td>@(rule.RaiseAndon ? rule.AndonCategory.ToString() : "")</td>
+                            <td style="white-space:nowrap">
+                                @if (CanConfigure)
+                                {
+                                    <MudButton Size="Size.Small" OnClick="() => EditAlarmRule(rule)">Edit</MudButton>
+                                    <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => RemoveAlarmRule(rule)">Remove</MudButton>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudTabPanel>
+
+        <MudTabPanel Text="@($"Handshakes ({_connection.Handshakes.Count})")">
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+                A handshake answers the machine: when the trigger tag changes to the trigger value, the MES performs the action and writes the success or failure value to the acknowledge tag.
+                Interlocks that protect people stay in the machine's safety system; the MES never replaces them.
+            </MudText>
+            @if (CanConfigure)
+            {
+                <MudButton Class="mb-2" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddHandshake" Disabled="_connection.Tags.Count == 0">Add handshake</MudButton>
+            }
+            <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Trigger</th>
+                        <th>Action</th>
+                        <th>Answer</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var handshake in _connection.Handshakes)
+                    {
+                        <tr>
+                            <td>@handshake.Code @(handshake.IsEnabled ? "" : "(disabled)")</td>
+                            <td><code>@handshake.TriggerTagCode = @handshake.TriggerValue</code></td>
+                            <td>@Formatting.Humanize(handshake.Action)</td>
+                            <td><code>@handshake.AcknowledgeTagCode := @handshake.SuccessValue / @handshake.FailureValue</code></td>
+                            <td style="white-space:nowrap">
+                                @if (CanConfigure)
+                                {
+                                    <MudButton Size="Size.Small" OnClick="() => EditHandshake(handshake)">Edit</MudButton>
+                                    <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => RemoveHandshake(handshake)">Remove</MudButton>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudTabPanel>
+    </MudTabs>
+}
+
+<FormDialog @bind-Visible="_connectionDialogVisible" Title="Edit connection" OnSave="SaveConnection">
+    <ConnectionForm Model="_connectionModel" Gateways="_gateways" Machines="_machines" Protocols="_protocols" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_tagDialogVisible" Title="@(_editingTagId is null ? "Add tag" : "Edit tag")" OnSave="SaveTag">
+    <div class="d-flex gap-3">
+        <MudTextField @bind-Value="_tagCode" Label="Code" />
+        <MudTextField @bind-Value="_tagName" Label="Name" />
+    </div>
+    <MudTextField @bind-Value="_tagAddress" Label="Address" HelperText="@SelectedProtocol?.AddressHelp" />
+    <div class="d-flex gap-3">
+        <MudSelect T="TagDataType" @bind-Value="_tagDataType" Label="Data type">
+            @foreach (var dataType in Enum.GetValues<TagDataType>())
+            {
+                <MudSelectItem T="TagDataType" Value="dataType">@dataType</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="TagAccess" @bind-Value="_tagAccess" Label="Access">
+            @foreach (var access in Enum.GetValues<TagAccess>())
+            {
+                <MudSelectItem T="TagAccess" Value="access">@access</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="SignalRole" @bind-Value="_tagRole" Label="Meaning for the MES">
+            @foreach (var role in Enum.GetValues<SignalRole>())
+            {
+                <MudSelectItem T="SignalRole" Value="role">@Formatting.Humanize(role)</MudSelectItem>
+            }
+        </MudSelect>
+    </div>
+    <div class="d-flex gap-3">
+        <MudNumericField T="decimal" @bind-Value="_tagScaleFactor" Label="Scale factor" />
+        <MudNumericField T="decimal" @bind-Value="_tagOffset" Label="Offset" />
+        <MudNumericField T="decimal" @bind-Value="_tagDeadband" Label="Deadband" Min="0" />
+        <MudTextField @bind-Value="_tagEngineeringUnit" Label="Unit" />
+    </div>
+    <MudCheckBox T="bool" @bind-Value="_tagIsHistorized" Label="Keep history (trend charts)" />
+    <MudCheckBox T="bool" @bind-Value="_tagIsEnabled" Label="Enabled" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_alarmDialogVisible" Title="@(_editingAlarmRuleId is null ? "Add alarm rule" : "Edit alarm rule")" OnSave="SaveAlarmRule">
+    <MudTextField @bind-Value="_alarmCode" Label="Code" />
+    <div class="d-flex gap-3">
+        <MudSelect T="Guid?" @bind-Value="_alarmTagId" Label="Tag">
+            @foreach (var tag in _connection?.Tags ?? [])
+            {
+                <MudSelectItem T="Guid?" Value="tag.Id">@tag.Code</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="AlarmCondition" @bind-Value="_alarmCondition" Label="Condition">
+            @foreach (var condition in Enum.GetValues<AlarmCondition>())
+            {
+                <MudSelectItem T="AlarmCondition" Value="condition">@ConditionSymbol(condition)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_alarmThreshold" Label="Value" />
+    </div>
+    <MudSelect T="AlarmSeverity" @bind-Value="_alarmSeverity" Label="Severity">
+        @foreach (var severity in Enum.GetValues<AlarmSeverity>())
+        {
+            <MudSelectItem T="AlarmSeverity" Value="severity">@severity</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_alarmMessage" Label="Message" />
+    <div class="d-flex gap-3 align-center">
+        <MudCheckBox T="bool" @bind-Value="_alarmRaiseAndon" Label="Raise an Andon call" />
+        <MudSelect T="AndonCategory" @bind-Value="_alarmAndonCategory" Label="Andon category" Disabled="!_alarmRaiseAndon">
+            @foreach (var category in Enum.GetValues<AndonCategory>())
+            {
+                <MudSelectItem T="AndonCategory" Value="category">@category</MudSelectItem>
+            }
+        </MudSelect>
+    </div>
+    <MudCheckBox T="bool" @bind-Value="_alarmIsEnabled" Label="Enabled" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_handshakeDialogVisible" Title="@(_editingHandshakeId is null ? "Add handshake" : "Edit handshake")" OnSave="SaveHandshake">
+    <MudTextField @bind-Value="_handshakeCode" Label="Code" />
+    <div class="d-flex gap-3">
+        <MudSelect T="Guid?" @bind-Value="_handshakeTriggerTagId" Label="Trigger tag">
+            @foreach (var tag in _connection?.Tags ?? [])
+            {
+                <MudSelectItem T="Guid?" Value="tag.Id">@tag.Code</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_handshakeTriggerValue" Label="Trigger value" />
+    </div>
+    <MudSelect T="HandshakeAction" @bind-Value="_handshakeAction" Label="Action">
+        @foreach (var action in Enum.GetValues<HandshakeAction>())
+        {
+            <MudSelectItem T="HandshakeAction" Value="action">@Formatting.Humanize(action)</MudSelectItem>
+        }
+    </MudSelect>
+    <div class="d-flex gap-3">
+        <MudSelect T="Guid?" @bind-Value="_handshakeAcknowledgeTagId" Label="Acknowledge tag (writable)">
+            @foreach (var tag in _connection?.Tags ?? [])
+            {
+                if (tag.Access != TagAccess.Read)
+                {
+                    <MudSelectItem T="Guid?" Value="tag.Id">@tag.Code</MudSelectItem>
+                }
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_handshakeSuccessValue" Label="Success value" />
+        <MudTextField @bind-Value="_handshakeFailureValue" Label="Failure value" />
+    </div>
+    <MudCheckBox T="bool" @bind-Value="_handshakeIsEnabled" Label="Enabled" />
+</FormDialog>
+
+@code {
+    [Parameter] public Guid ConnectionId { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanConfigure => Permissions.Has(MES.Shared.Security.Permissions.Machines.Configure);
+
+    private ConnectionDto? _connection;
+    private IReadOnlyList<GatewayDto> _gateways = [];
+    private IReadOnlyList<MachineOptionDto> _machines = [];
+    private IReadOnlyList<ProtocolDto> _protocols = [];
+
+    private bool _connectionDialogVisible;
+    private ConnectionFormModel _connectionModel = new();
+
+    private bool _tagDialogVisible;
+    private Guid? _editingTagId;
+    private string _tagCode = "";
+    private string _tagName = "";
+    private string _tagAddress = "";
+    private TagDataType _tagDataType = TagDataType.Int16;
+    private TagAccess _tagAccess = TagAccess.Read;
+    private SignalRole _tagRole = SignalRole.None;
+    private decimal _tagScaleFactor = 1;
+    private decimal _tagOffset;
+    private decimal _tagDeadband;
+    private string? _tagEngineeringUnit;
+    private bool _tagIsHistorized;
+    private bool _tagIsEnabled = true;
+
+    private bool _alarmDialogVisible;
+    private Guid? _editingAlarmRuleId;
+    private string _alarmCode = "";
+    private Guid? _alarmTagId;
+    private AlarmCondition _alarmCondition = AlarmCondition.Equal;
+    private string _alarmThreshold = "1";
+    private AlarmSeverity _alarmSeverity = AlarmSeverity.Warning;
+    private string _alarmMessage = "";
+    private bool _alarmRaiseAndon;
+    private AndonCategory _alarmAndonCategory = AndonCategory.Maintenance;
+    private bool _alarmIsEnabled = true;
+
+    private bool _handshakeDialogVisible;
+    private Guid? _editingHandshakeId;
+    private string _handshakeCode = "";
+    private Guid? _handshakeTriggerTagId;
+    private string _handshakeTriggerValue = "1";
+    private HandshakeAction _handshakeAction = HandshakeAction.ValidateRunningOperation;
+    private Guid? _handshakeAcknowledgeTagId;
+    private string _handshakeSuccessValue = "1";
+    private string _handshakeFailureValue = "2";
+    private bool _handshakeIsEnabled = true;
+
+    private ProtocolDto? SelectedProtocol
+    {
+        get
+        {
+            if (_connection is null)
+            {
+                return null;
+            }
+            foreach (var protocol in _protocols)
+            {
+                if (protocol.Protocol == _connection.Summary.Protocol)
+                {
+                    return protocol;
+                }
+            }
+            return null;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (_, protocols) = await Backend.TryAsync<IMachineConfigurationService, IReadOnlyList<ProtocolDto>>(
+            configurationService => configurationService.ProtocolsAsync());
+        _protocols = protocols ?? [];
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var connectionId = ConnectionId;
+        var (_, connection) = await Backend.TryAsync<IMachineConfigurationService, ConnectionDto>(
+            configurationService => configurationService.GetConnectionAsync(connectionId));
+        _connection = connection;
+    }
+
+    private static string ConditionSymbol(AlarmCondition condition)
+    {
+        switch (condition)
+        {
+            case AlarmCondition.Equal:
+                return "=";
+            case AlarmCondition.NotEqual:
+                return "≠";
+            case AlarmCondition.GreaterThan:
+                return ">";
+            case AlarmCondition.GreaterOrEqual:
+                return "≥";
+            case AlarmCondition.LessThan:
+                return "<";
+            default:
+                return "≤";
+        }
+    }
+
+    // ---- connection ----------------------------------------------------------------------------
+
+    private async Task EditConnection()
+    {
+        if (_gateways.Count == 0)
+        {
+            var (_, gateways) = await Backend.TryAsync<IMachineConfigurationService, IReadOnlyList<GatewayDto>>(
+                configurationService => configurationService.GatewaysAsync(null));
+            var (_, machines) = await Backend.TryAsync<IMachineConfigurationService, IReadOnlyList<MachineOptionDto>>(
+                configurationService => configurationService.MachinesAsync(null));
+            _gateways = gateways ?? [];
+            _machines = machines ?? [];
+        }
+        _connectionModel = ConnectionFormModel.From(_connection!);
+        _connectionDialogVisible = true;
+    }
+
+    private async Task SaveConnection(FormDialogResult dialogResult)
+    {
+        var request = _connectionModel.ToRequest(_connection!.Version);
+        await SaveAndReload(
+            dialogResult,
+            configurationService => configurationService.UpdateConnectionAsync(ConnectionId, request),
+            "Connection saved. The gateway picks up the change within a minute.");
+    }
+
+    private async Task ToggleEnabled()
+    {
+        var enable = !_connection!.Summary.IsEnabled;
+        var (succeeded, connection) = await Backend.TryAsync<IMachineConfigurationService, ConnectionDto>(
+            configurationService => configurationService.SetConnectionEnabledAsync(ConnectionId, enable));
+        if (succeeded)
+        {
+            _connection = connection;
+        }
+    }
+
+    private async Task DeleteConnection()
+    {
+        var succeeded = await Backend.TryAsync<IMachineConfigurationService>(
+            configurationService => configurationService.DeleteConnectionAsync(ConnectionId),
+            "Connection deleted.");
+        if (succeeded)
+        {
+            Navigation.NavigateTo("/machines/connections");
+        }
+    }
+
+    // ---- tags ----------------------------------------------------------------------------------
+
+    private void AddTag()
+    {
+        _editingTagId = null;
+        _tagCode = "";
+        _tagName = "";
+        _tagAddress = "";
+        _tagDataType = TagDataType.Int16;
+        _tagAccess = TagAccess.Read;
+        _tagRole = SignalRole.None;
+        _tagScaleFactor = 1;
+        _tagOffset = 0;
+        _tagDeadband = 0;
+        _tagEngineeringUnit = null;
+        _tagIsHistorized = false;
+        _tagIsEnabled = true;
+        _tagDialogVisible = true;
+    }
+
+    private void EditTag(TagDto tag)
+    {
+        _editingTagId = tag.Id;
+        _tagCode = tag.Code;
+        _tagName = tag.Name;
+        _tagAddress = tag.Address;
+        _tagDataType = tag.DataType;
+        _tagAccess = tag.Access;
+        _tagRole = tag.Role;
+        _tagScaleFactor = tag.ScaleFactor;
+        _tagOffset = tag.Offset;
+        _tagDeadband = tag.Deadband;
+        _tagEngineeringUnit = tag.EngineeringUnit;
+        _tagIsHistorized = tag.IsHistorized;
+        _tagIsEnabled = tag.IsEnabled;
+        _tagDialogVisible = true;
+    }
+
+    private async Task SaveTag(FormDialogResult dialogResult)
+    {
+        var request = new TagRequest(
+            _tagCode,
+            _tagName,
+            _tagAddress,
+            _tagDataType,
+            _tagAccess,
+            _tagRole,
+            _tagScaleFactor,
+            _tagOffset,
+            _tagDeadband,
+            _tagEngineeringUnit,
+            _tagIsHistorized,
+            _tagIsEnabled);
+        if (_editingTagId is { } tagId)
+        {
+            await SaveAndReload(
+                dialogResult,
+                configurationService => configurationService.UpdateTagAsync(ConnectionId, tagId, request),
+                "Tag saved.");
+        }
+        else
+        {
+            await SaveAndReload(
+                dialogResult,
+                configurationService => configurationService.AddTagAsync(ConnectionId, request),
+                "Tag added.");
+        }
+    }
+
+    private async Task RemoveTag(TagDto tag)
+    {
+        await ChangeAndReload(configurationService => configurationService.RemoveTagAsync(ConnectionId, tag.Id), "Tag removed.");
+    }
+
+    // ---- alarm rules ---------------------------------------------------------------------------
+
+    private void AddAlarmRule()
+    {
+        _editingAlarmRuleId = null;
+        _alarmCode = "";
+        _alarmTagId = null;
+        _alarmCondition = AlarmCondition.Equal;
+        _alarmThreshold = "1";
+        _alarmSeverity = AlarmSeverity.Warning;
+        _alarmMessage = "";
+        _alarmRaiseAndon = false;
+        _alarmAndonCategory = AndonCategory.Maintenance;
+        _alarmIsEnabled = true;
+        _alarmDialogVisible = true;
+    }
+
+    private void EditAlarmRule(AlarmRuleDto rule)
+    {
+        _editingAlarmRuleId = rule.Id;
+        _alarmCode = rule.Code;
+        _alarmTagId = rule.TagId;
+        _alarmCondition = rule.Condition;
+        _alarmThreshold = rule.Threshold;
+        _alarmSeverity = rule.Severity;
+        _alarmMessage = rule.Message;
+        _alarmRaiseAndon = rule.RaiseAndon;
+        _alarmAndonCategory = rule.AndonCategory;
+        _alarmIsEnabled = rule.IsEnabled;
+        _alarmDialogVisible = true;
+    }
+
+    private async Task SaveAlarmRule(FormDialogResult dialogResult)
+    {
+        var request = new AlarmRuleRequest(
+            _alarmCode,
+            _alarmTagId ?? Guid.Empty,
+            _alarmCondition,
+            _alarmThreshold,
+            _alarmSeverity,
+            _alarmMessage,
+            _alarmRaiseAndon,
+            _alarmAndonCategory,
+            _alarmIsEnabled);
+        if (_editingAlarmRuleId is { } alarmRuleId)
+        {
+            await SaveAndReload(
+                dialogResult,
+                configurationService => configurationService.UpdateAlarmRuleAsync(ConnectionId, alarmRuleId, request),
+                "Alarm rule saved.");
+        }
+        else
+        {
+            await SaveAndReload(
+                dialogResult,
+                configurationService => configurationService.AddAlarmRuleAsync(ConnectionId, request),
+                "Alarm rule added.");
+        }
+    }
+
+    private async Task RemoveAlarmRule(AlarmRuleDto rule)
+    {
+        await ChangeAndReload(
+            configurationService => configurationService.RemoveAlarmRuleAsync(ConnectionId, rule.Id),
+            "Alarm rule removed.");
+    }
+
+    // ---- handshakes ----------------------------------------------------------------------------
+
+    private void AddHandshake()
+    {
+        _editingHandshakeId = null;
+        _handshakeCode = "";
+        _handshakeTriggerTagId = null;
+        _handshakeTriggerValue = "1";
+        _handshakeAction = HandshakeAction.ValidateRunningOperation;
+        _handshakeAcknowledgeTagId = null;
+        _handshakeSuccessValue = "1";
+        _handshakeFailureValue = "2";
+        _handshakeIsEnabled = true;
+        _handshakeDialogVisible = true;
+    }
+
+    private void EditHandshake(HandshakeDto handshake)
+    {
+        _editingHandshakeId = handshake.Id;
+        _handshakeCode = handshake.Code;
+        _handshakeTriggerTagId = handshake.TriggerTagId;
+        _handshakeTriggerValue = handshake.TriggerValue;
+        _handshakeAction = handshake.Action;
+        _handshakeAcknowledgeTagId = handshake.AcknowledgeTagId;
+        _handshakeSuccessValue = handshake.SuccessValue;
+        _handshakeFailureValue = handshake.FailureValue;
+        _handshakeIsEnabled = handshake.IsEnabled;
+        _handshakeDialogVisible = true;
+    }
+
+    private async Task SaveHandshake(FormDialogResult dialogResult)
+    {
+        var request = new HandshakeRequest(
+            _handshakeCode,
+            _handshakeTriggerTagId ?? Guid.Empty,
+            _handshakeTriggerValue,
+            _handshakeAction,
+            _handshakeAcknowledgeTagId ?? Guid.Empty,
+            _handshakeSuccessValue,
+            _handshakeFailureValue,
+            _handshakeIsEnabled);
+        if (_editingHandshakeId is { } handshakeId)
+        {
+            await SaveAndReload(
+                dialogResult,
+                configurationService => configurationService.UpdateHandshakeAsync(ConnectionId, handshakeId, request),
+                "Handshake saved.");
+        }
+        else
+        {
+            await SaveAndReload(
+                dialogResult,
+                configurationService => configurationService.AddHandshakeAsync(ConnectionId, request),
+                "Handshake added.");
+        }
+    }
+
+    private async Task RemoveHandshake(HandshakeDto handshake)
+    {
+        await ChangeAndReload(
+            configurationService => configurationService.RemoveHandshakeAsync(ConnectionId, handshake.Id),
+            "Handshake removed.");
+    }
+
+    // ---- helpers -------------------------------------------------------------------------------
+
+    private async Task SaveAndReload(
+        FormDialogResult dialogResult,
+        Func<IMachineConfigurationService, Task<ConnectionDto>> change,
+        string successMessage)
+    {
+        var (succeeded, connection) = await Backend.TryAsync(change, successMessage);
+        if (succeeded)
+        {
+            _connection = connection;
+            dialogResult.Saved = true;
+        }
+    }
+
+    private async Task ChangeAndReload(Func<IMachineConfigurationService, Task<ConnectionDto>> change, string successMessage)
+    {
+        var (succeeded, connection) = await Backend.TryAsync(change, successMessage);
+        if (succeeded)
+        {
+            _connection = connection;
+        }
+    }
+}

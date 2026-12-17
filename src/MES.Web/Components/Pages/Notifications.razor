@@ -1,0 +1,109 @@
+@page "/notifications"
+@using MES.Notification
+@using MES.Domain.Notifications
+@inject Backend Backend
+
+<PageTitle>Notifications · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Notifications" Subtitle="Messages for you, for example Andon calls and escalations for your role.">
+    <Actions>
+        <MudCheckBox T="bool" Value="_unreadOnly" ValueChanged="UnreadOnlyChanged" Label="Unread only" />
+        <MudButton Variant="Variant.Outlined" OnClick="MarkAllRead">Mark all as read</MudButton>
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    @if (_notifications.Count == 0)
+    {
+        <MudText Color="Color.Secondary">No notifications.</MudText>
+    }
+    @foreach (var notification in _notifications)
+    {
+        var isUnread = notification.ReadAtUtc is null;
+        <div class="d-flex gap-3 align-start py-2" style="border-bottom:1px solid #eee">
+            <MudIcon Icon="@IconFor(notification.Severity)" Color="@ColorFor(notification.Severity)" />
+            <div class="flex-grow-1">
+                <MudText Typo="Typo.subtitle2" Style="@(isUnread ? "font-weight:700" : "")">@notification.Title</MudText>
+                <MudText Typo="Typo.body2">@notification.Message</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@Formatting.Local(notification.CreatedAtUtc)</MudText>
+            </div>
+            @if (notification.Link is not null)
+            {
+                <MudButton Size="Size.Small" Href="@notification.Link">Open</MudButton>
+            }
+            @if (isUnread)
+            {
+                <MudButton Size="Size.Small" OnClick="() => MarkRead(notification)">Mark read</MudButton>
+            }
+        </div>
+    }
+</MudPaper>
+
+@code {
+    private IReadOnlyList<NotificationDto> _notifications = [];
+    private bool _unreadOnly;
+
+    protected override Task OnInitializedAsync()
+    {
+        return Load();
+    }
+
+    private async Task Load()
+    {
+        var unreadOnly = _unreadOnly;
+        var (_, notifications) = await Backend.TryAsync<INotificationService, IReadOnlyList<NotificationDto>>(
+            notificationService => notificationService.MineAsync(unreadOnly, 100));
+        _notifications = notifications ?? [];
+    }
+
+    private async Task UnreadOnlyChanged(bool unreadOnly)
+    {
+        _unreadOnly = unreadOnly;
+        await Load();
+    }
+
+    private async Task MarkRead(NotificationDto notification)
+    {
+        var succeeded = await Backend.TryAsync<INotificationService>(
+            notificationService => notificationService.MarkReadAsync(notification.Id));
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    private async Task MarkAllRead()
+    {
+        var succeeded = await Backend.TryAsync<INotificationService>(
+            notificationService => notificationService.MarkAllReadAsync());
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    private static string IconFor(NotificationSeverity severity)
+    {
+        switch (severity)
+        {
+            case NotificationSeverity.Critical:
+                return Icons.Material.Filled.Error;
+            case NotificationSeverity.Warning:
+                return Icons.Material.Filled.Warning;
+            default:
+                return Icons.Material.Filled.Info;
+        }
+    }
+
+    private static Color ColorFor(NotificationSeverity severity)
+    {
+        switch (severity)
+        {
+            case NotificationSeverity.Critical:
+                return Color.Error;
+            case NotificationSeverity.Warning:
+                return Color.Warning;
+            default:
+                return Color.Info;
+        }
+    }
+}

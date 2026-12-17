@@ -1,0 +1,218 @@
+@page "/andon/calls"
+@implements IDisposable
+@inject Backend Backend
+
+<PageTitle>Andon calls · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Andon calls" Subtitle="Calls for help from operators and machine alarms. Unacknowledged calls escalate by the escalation rules.">
+    <Actions>
+        <MudCheckBox T="bool" Value="_openOnly" ValueChanged="OpenOnlyChanged" Label="Open only" />
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+        @if (CanRaise)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.NotificationsActive" OnClick="OpenRaise">Raise Andon</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr>
+                <th>Number</th>
+                <th>Status</th>
+                <th>Category</th>
+                <th>Where</th>
+                <th>Message</th>
+                <th>Raised</th>
+                <th>Level</th>
+                <th>Response</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var call in _calls)
+            {
+                <tr>
+                    <td>@call.Number</td>
+                    <td><AndonStatusChip Status="call.Status" /></td>
+                    <td>@call.Category @(call.Source == AndonSource.MachineAlarm ? "(machine)" : "")</td>
+                    <td>@call.PlantCode @call.LineCode @call.WorkCenterCode @call.MachineCode</td>
+                    <td>
+                        @call.Message
+                        @if (call.Resolution is not null)
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Success"> Resolved: @call.Resolution</MudText>
+                        }
+                    </td>
+                    <td><MudText Typo="Typo.caption">@call.RaisedBy, @Formatting.Local(call.RaisedAtUtc)</MudText></td>
+                    <td>@call.EscalationLevel</td>
+                    <td>@call.ResponseMinutes.ToString("0") min</td>
+                    <td style="white-space:nowrap">
+                        @if (CanRespond && call.Status == AndonStatus.Open)
+                        {
+                            <MudButton Size="Size.Small" OnClick="() => Acknowledge(call)">Acknowledge</MudButton>
+                        }
+                        @if (CanRespond && call.Status != AndonStatus.Resolved)
+                        {
+                            <MudButton Size="Size.Small" Color="Color.Success" OnClick="() => OpenResolve(call)">Resolve</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_calls.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No calls.</MudText>
+    }
+</MudPaper>
+
+<FormDialog @bind-Visible="_raiseDialogVisible" Title="Raise Andon" SaveText="Raise" OnSave="Raise">
+    <MudSelect T="AndonCategory" @bind-Value="_category" Label="Help needed from">
+        @foreach (var category in Enum.GetValues<AndonCategory>())
+        {
+            <MudSelectItem T="AndonCategory" Value="category">@category</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="Guid?" @bind-Value="_lineId" Label="Production line">
+        @foreach (var line in _lines)
+        {
+            <MudSelectItem T="Guid?" Value="line.Id">@line.PlantCode / @line.Code · @line.Name</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="Guid?" @bind-Value="_machineId" Label="Machine (optional)" Clearable="true">
+        @foreach (var machine in _machines)
+        {
+            <MudSelectItem T="Guid?" Value="machine.Id">@machine.Code · @machine.Name</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_message" Label="What is the problem?" Lines="2" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_resolveDialogVisible" Title="@($"Resolve {_resolving?.Number}")" SaveText="Resolve" OnSave="Resolve">
+    <MudTextField @bind-Value="_resolution" Label="What was done?" Lines="2" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanRaise => Permissions.Has(MES.Shared.Security.Permissions.Andon.Raise);
+    private bool CanRespond => Permissions.Has(MES.Shared.Security.Permissions.Andon.Respond);
+
+    private IReadOnlyList<AndonCallDto> _calls = [];
+    private IReadOnlyList<LineOptionDto> _lines = [];
+    private IReadOnlyList<MachineOptionDto> _machines = [];
+    private bool _openOnly = true;
+    private Timer? _timer;
+
+    private bool _raiseDialogVisible;
+    private AndonCategory _category = AndonCategory.Production;
+    private Guid? _lineId;
+    private Guid? _machineId;
+    private string _message = "";
+
+    private bool _resolveDialogVisible;
+    private AndonCallDto? _resolving;
+    private string _resolution = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        _timer = new Timer(OnTimer, null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
+    }
+
+    private void OnTimer(object? state)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await Load();
+            StateHasChanged();
+        });
+    }
+
+    private async Task OpenOnlyChanged(bool openOnly)
+    {
+        _openOnly = openOnly;
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var filter = new AndonFilter(null, null, _openOnly, 300);
+        var (_, calls) = await Backend.TryAsync<IAndonService, IReadOnlyList<AndonCallDto>>(
+            andonService => andonService.CallsAsync(filter));
+        if (calls is not null)
+        {
+            _calls = calls;
+        }
+    }
+
+    private async Task OpenRaise()
+    {
+        if (_lines.Count == 0)
+        {
+            var (_, lines) = await Backend.TryAsync<IAndonService, IReadOnlyList<LineOptionDto>>(
+                andonService => andonService.LinesAsync());
+            _lines = lines ?? [];
+        }
+        if (_machines.Count == 0)
+        {
+            var (_, machines) = await Backend.TryAsync<IMachineConfigurationService, IReadOnlyList<MachineOptionDto>>(
+                configurationService => configurationService.MachinesAsync(null));
+            _machines = machines ?? [];
+        }
+        _category = AndonCategory.Production;
+        _message = "";
+        _machineId = null;
+        _raiseDialogVisible = true;
+    }
+
+    private async Task Raise(FormDialogResult dialogResult)
+    {
+        var request = new RaiseAndonRequest(_category, _message, null, _lineId, null, _machineId);
+        var succeeded = await Backend.TryAsync<IAndonService>(
+            andonService => andonService.RaiseAsync(request),
+            "Andon raised. The first responder has been notified.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task Acknowledge(AndonCallDto call)
+    {
+        var succeeded = await Backend.TryAsync<IAndonService>(
+            andonService => andonService.AcknowledgeAsync(call.Id),
+            "Acknowledged. Escalation stops.");
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    private void OpenResolve(AndonCallDto call)
+    {
+        _resolving = call;
+        _resolution = "";
+        _resolveDialogVisible = true;
+    }
+
+    private async Task Resolve(FormDialogResult dialogResult)
+    {
+        var callId = _resolving!.Id;
+        var request = new ResolveAndonRequest(_resolution);
+        var succeeded = await Backend.TryAsync<IAndonService>(
+            andonService => andonService.ResolveAsync(callId, request),
+            "Call resolved.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+    }
+}

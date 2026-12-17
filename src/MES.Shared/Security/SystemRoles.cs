@@ -11,6 +11,8 @@ public static class SystemRoles
     public const string Operator = "Operator";
     public const string ProductionPlanner = "ProductionPlanner";
     public const string ProductionSupervisor = "ProductionSupervisor";
+    public const string TeamLeader = "TeamLeader";
+    public const string MaintenanceTechnician = "MaintenanceTechnician";
 
     public static IReadOnlyDictionary<string, (string Description, string[] Permissions)> Defaults { get; } =
         new Dictionary<string, (string, string[])>
@@ -32,12 +34,20 @@ public static class SystemRoles
                 Permissions.Production.Plan,
                 Permissions.Production.Execute,
                 Permissions.Production.Supervise,
+                Permissions.Machines.Read,
+                Permissions.Machines.Configure,
+                Permissions.Machines.Operate,
+                Permissions.Andon.Read,
+                Permissions.Andon.Raise,
+                Permissions.Andon.Respond,
+                Permissions.Andon.Configure,
             ]),
             [Engineer] = ("Maintains master data, BOMs, routings and engineering changes",
             [
                 Permissions.Organization.Read, Permissions.MasterData.Read, Permissions.MasterData.Manage,
                 Permissions.MasterData.Import, Permissions.Configuration.Read,
                 Permissions.Engineering.Read, Permissions.Engineering.Manage, Permissions.Production.Read,
+                Permissions.Machines.Read, Permissions.Machines.Configure, Permissions.Andon.Read,
             ]),
             [QualityManager] = ("Approves product, BOM and routing revisions and engineering changes",
             [
@@ -48,6 +58,10 @@ public static class SystemRoles
                 Permissions.Engineering.Approve,
                 Permissions.Audit.Read,
                 Permissions.Production.Read,
+                Permissions.Machines.Read,
+                Permissions.Andon.Read,
+                Permissions.Andon.Raise,
+                Permissions.Andon.Respond,
             ]),
             [Auditor] = ("Read-only access including the audit trail",
             [
@@ -60,11 +74,14 @@ public static class SystemRoles
                 Permissions.Audit.Read,
                 Permissions.System.Read,
                 Permissions.Production.Read,
+                Permissions.Machines.Read,
+                Permissions.Andon.Read,
             ]),
             [Operator] = ("Shop-floor operator",
             [
                 Permissions.Organization.Read, Permissions.MasterData.Read, Permissions.Engineering.Read,
                 Permissions.Production.Read, Permissions.Production.Execute,
+                Permissions.Machines.Read, Permissions.Andon.Read, Permissions.Andon.Raise,
             ]),
             [ProductionPlanner] = ("Plans, schedules and dispatches production orders",
             [
@@ -74,6 +91,8 @@ public static class SystemRoles
                 Permissions.Configuration.Read,
                 Permissions.Production.Read,
                 Permissions.Production.Plan,
+                Permissions.Machines.Read,
+                Permissions.Andon.Read,
             ]),
             [ProductionSupervisor] = ("Runs the shift: dispatching, execution, holds, reversals, rework and order completion",
             [
@@ -85,6 +104,36 @@ public static class SystemRoles
                 Permissions.Production.Plan,
                 Permissions.Production.Execute,
                 Permissions.Production.Supervise,
+                Permissions.Machines.Read,
+                Permissions.Machines.Operate,
+                Permissions.Andon.Read,
+                Permissions.Andon.Raise,
+                Permissions.Andon.Respond,
+            ]),
+            [TeamLeader] = ("First responder on the line: answers Andon calls and supports operators",
+            [
+                Permissions.Organization.Read,
+                Permissions.MasterData.Read,
+                Permissions.Engineering.Read,
+                Permissions.Production.Read,
+                Permissions.Production.Execute,
+                Permissions.Machines.Read,
+                Permissions.Machines.Operate,
+                Permissions.Andon.Read,
+                Permissions.Andon.Raise,
+                Permissions.Andon.Respond,
+            ]),
+            [MaintenanceTechnician] = ("Responds to machine alarms and maintenance Andon calls",
+            [
+                Permissions.Organization.Read,
+                Permissions.MasterData.Read,
+                Permissions.Engineering.Read,
+                Permissions.Production.Read,
+                Permissions.Machines.Read,
+                Permissions.Machines.Operate,
+                Permissions.Andon.Read,
+                Permissions.Andon.Raise,
+                Permissions.Andon.Respond,
             ]),
         };
 }

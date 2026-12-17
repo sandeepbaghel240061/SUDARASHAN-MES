@@ -1,0 +1,19 @@
+@using MES.Domain.Machines
+<MudChip T="string" Size="Size.Small" Color="ColorFor(Status)">@Status</MudChip>
+
+@code {
+    [Parameter] public AndonStatus Status { get; set; }
+
+    private static Color ColorFor(AndonStatus status)
+    {
+        switch (status)
+        {
+            case AndonStatus.Open:
+                return Color.Error;
+            case AndonStatus.Acknowledged:
+                return Color.Warning;
+            default:
+                return Color.Success;
+        }
+    }
+}

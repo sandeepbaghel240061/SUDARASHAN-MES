@@ -2,7 +2,9 @@ using MES.Domain.Audit;
 using MES.Domain.Common;
 using MES.Domain.Configuration;
 using MES.Domain.Engineering;
+using MES.Domain.Machines;
 using MES.Domain.MasterData;
+using MES.Domain.Notifications;
 using MES.Domain.Organization;
 using MES.Domain.Production;
 using MES.Domain.Security;
@@ -52,6 +54,22 @@ public interface IApplicationDbContext
     DbSet<ManufacturingResource> Resources { get; }
 
     DbSet<ProductionOrder> ProductionOrders { get; }
+
+    DbSet<EdgeGateway> EdgeGateways { get; }
+    DbSet<EdgeGatewayStatus> EdgeGatewayStatuses { get; }
+    DbSet<MachineConnection> MachineConnections { get; }
+    DbSet<ConnectionStatus> ConnectionStatuses { get; }
+    DbSet<TagSnapshot> TagSnapshots { get; }
+    DbSet<TagSample> TagSamples { get; }
+    DbSet<MachineStatus> MachineStatuses { get; }
+    DbSet<MachineStateRecord> MachineStateRecords { get; }
+    DbSet<MachineAlarm> MachineAlarms { get; }
+    DbSet<MachineEvent> MachineEvents { get; }
+    DbSet<TagWriteCommand> TagWriteCommands { get; }
+    DbSet<EdgeBatchReceipt> EdgeBatchReceipts { get; }
+    DbSet<AndonCall> AndonCalls { get; }
+    DbSet<AndonEscalationRule> AndonEscalationRules { get; }
+    DbSet<UserNotification> Notifications { get; }
 
     DbSet<LoginAttempt> LoginAttempts { get; }
     DbSet<UserSession> UserSessions { get; }

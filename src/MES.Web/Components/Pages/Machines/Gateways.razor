@@ -1,0 +1,204 @@
+@page "/machines/gateways"
+@inject Backend Backend
+
+<PageTitle>Edge gateways · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Edge gateways" Subtitle="Gateway computers near the machines. Each runs MES.EdgeGateway, buffers data while offline and forwards it to the MES.">
+    <Actions>
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+        @if (CanConfigure)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="Create">New gateway</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Plant</th>
+                <th>Status</th>
+                <th>Last seen</th>
+                <th>Configuration</th>
+                <th class="text-right">Buffered / dropped</th>
+                <th>Connections</th>
+                <th>Key</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var gateway in _gateways)
+            {
+                <tr>
+                    <td>@gateway.Code</td>
+                    <td>@gateway.Name</td>
+                    <td>@gateway.PlantCode</td>
+                    <td>
+                        @if (!gateway.IsEnabled)
+                        {
+                            <MudChip T="string" Size="Size.Small">Disabled</MudChip>
+                        }
+                        else if (gateway.IsOnline)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Success">Online</MudChip>
+                        }
+                        else
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Error">Offline</MudChip>
+                        }
+                    </td>
+                    <td>
+                        <MudText Typo="Typo.caption">@Formatting.Local(gateway.LastSeenAtUtc)</MudText>
+                        @if (gateway.HostName is not null)
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Secondary"> @gateway.HostName (@gateway.AgentVersion)</MudText>
+                        }
+                    </td>
+                    <td>
+                        v@(gateway.ConfigurationVersion)
+                        @if (gateway.ReportedConfigurationVersion is { } reportedVersion && reportedVersion != gateway.ConfigurationVersion)
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Warning"> (gateway has v@(reportedVersion))</MudText>
+                        }
+                    </td>
+                    <td class="text-right">@gateway.BufferedSampleCount / @gateway.DroppedSampleCount</td>
+                    <td><MudLink Href="@($"/machines/connections?gatewayId={gateway.Id}")">@gateway.ConnectionCount</MudLink></td>
+                    <td>
+                        @if (gateway.HasKey)
+                        {
+                            <MudText Typo="Typo.caption">issued @Formatting.Local(gateway.KeyIssuedAtUtc)</MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Warning">no key</MudText>
+                        }
+                    </td>
+                    <td style="white-space:nowrap">
+                        @if (CanConfigure)
+                        {
+                            <MudButton Size="Size.Small" OnClick="() => Edit(gateway)">Edit</MudButton>
+                            <MudButton Size="Size.Small" OnClick="() => ToggleEnabled(gateway)">@(gateway.IsEnabled ? "Disable" : "Enable")</MudButton>
+                            <MudButton Size="Size.Small" Color="Color.Warning" OnClick="() => IssueKey(gateway)">@(gateway.HasKey ? "Replace key" : "Issue key")</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_gateways.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No gateways yet. Create one, issue a key and install MES.EdgeGateway on the gateway computer.</MudText>
+    }
+</MudPaper>
+
+<FormDialog @bind-Visible="_editDialogVisible" Title="@(_editing is null ? "New gateway" : "Edit gateway")" OnSave="Save">
+    <OrgUnitPicker Scope="ConfigurationScope.Plant" @bind-Value="_plantId" />
+    <MudTextField @bind-Value="_code" Label="Code" Disabled="_editing is not null" />
+    <MudTextField @bind-Value="_name" Label="Name" />
+    <MudTextField @bind-Value="_description" Label="Description" Lines="2" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_keyDialogVisible" Title="Gateway key">
+    @if (_issuedKey is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-3">Copy the key now. It is shown only once and the previous key no longer works.</MudAlert>
+        <MudTextField Value="_issuedKey.Key" Label="@($"Key for {_issuedKey.GatewayCode}")" ReadOnly="true" Variant="Variant.Outlined" />
+        <MudText Typo="Typo.body2" Class="mt-3" Style="white-space:pre-wrap">@_issuedKey.Instructions</MudText>
+    }
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanConfigure => Permissions.Has(MES.Shared.Security.Permissions.Machines.Configure);
+
+    private IReadOnlyList<GatewayDto> _gateways = [];
+    private bool _editDialogVisible;
+    private bool _keyDialogVisible;
+    private GatewayDto? _editing;
+    private Guid? _plantId;
+    private string _code = "";
+    private string _name = "";
+    private string? _description;
+    private GatewayKeyDto? _issuedKey;
+
+    protected override Task OnInitializedAsync()
+    {
+        return Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, gateways) = await Backend.TryAsync<IMachineConfigurationService, IReadOnlyList<GatewayDto>>(
+            configurationService => configurationService.GatewaysAsync(null));
+        _gateways = gateways ?? [];
+    }
+
+    private void Create()
+    {
+        _editing = null;
+        _plantId = null;
+        _code = "";
+        _name = "";
+        _description = null;
+        _editDialogVisible = true;
+    }
+
+    private void Edit(GatewayDto gateway)
+    {
+        _editing = gateway;
+        _plantId = gateway.PlantId;
+        _code = gateway.Code;
+        _name = gateway.Name;
+        _description = gateway.Description;
+        _editDialogVisible = true;
+    }
+
+    private async Task Save(FormDialogResult dialogResult)
+    {
+        var request = new GatewayRequest(_plantId ?? Guid.Empty, _code, _name, _description, _editing?.Version);
+        bool succeeded;
+        if (_editing is null)
+        {
+            succeeded = await Backend.TryAsync<IMachineConfigurationService>(
+                configurationService => configurationService.CreateGatewayAsync(request),
+                "Gateway created. Issue a key to connect it.");
+        }
+        else
+        {
+            var gatewayId = _editing.Id;
+            succeeded = await Backend.TryAsync<IMachineConfigurationService>(
+                configurationService => configurationService.UpdateGatewayAsync(gatewayId, request),
+                "Gateway saved.");
+        }
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task ToggleEnabled(GatewayDto gateway)
+    {
+        var enable = !gateway.IsEnabled;
+        var succeeded = await Backend.TryAsync<IMachineConfigurationService>(
+            configurationService => configurationService.SetGatewayEnabledAsync(gateway.Id, enable));
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    private async Task IssueKey(GatewayDto gateway)
+    {
+        var (succeeded, issuedKey) = await Backend.TryAsync<IMachineConfigurationService, GatewayKeyDto>(
+            configurationService => configurationService.IssueGatewayKeyAsync(gateway.Id));
+        if (succeeded)
+        {
+            _issuedKey = issuedKey;
+            _keyDialogVisible = true;
+            await Load();
+        }
+    }
+}

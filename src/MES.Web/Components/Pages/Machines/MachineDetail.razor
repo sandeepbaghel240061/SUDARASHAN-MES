@@ -1,0 +1,295 @@
+@page "/machines/{MachineId:guid}"
+@implements IDisposable
+@inject Backend Backend
+
+<PageTitle>Machine · SUDARASHAN-MES</PageTitle>
+
+@if (_detail is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    var overview = _detail.Overview;
+    <PageHeader Title="@($"{overview.Code} · {overview.Name}")" Subtitle="@($"Work center {overview.WorkCenterCode}. Refreshed every 5 seconds.")">
+        <Actions>
+            <MachineStateChip State="overview.State" />
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+        </Actions>
+    </PageHeader>
+
+    <MudGrid>
+        <MudItem xs="12" md="7">
+            <MudPaper Class="pa-3 mb-3">
+                <MudText Typo="Typo.h6">Live values</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead>
+                        <tr>
+                            <th>Tag</th>
+                            <th>Value</th>
+                            <th>Quality</th>
+                            <th>Time</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var value in _detail.Values)
+                        {
+                            <tr>
+                                <td>@value.Code <MudText Typo="Typo.caption" Color="Color.Secondary">@value.Name</MudText></td>
+                                <td><b>@value.Value</b> @value.EngineeringUnit</td>
+                                <td>
+                                    @if (value.Quality is { } quality)
+                                    {
+                                        <MudText Typo="Typo.caption" Color="@(quality == TagQuality.Good ? Color.Success : Color.Error)">@quality</MudText>
+                                    }
+                                </td>
+                                <td><MudText Typo="Typo.caption">@Formatting.Local(value.SourceTimestampUtc)</MudText></td>
+                                <td style="white-space:nowrap">
+                                    @if (value.IsHistorized)
+                                    {
+                                        <MudButton Size="Size.Small" OnClick="() => ShowHistory(value)">History</MudButton>
+                                    }
+                                    @if (value.IsWritable && CanOperate)
+                                    {
+                                        <MudButton Size="Size.Small" Color="Color.Warning" OnClick="() => OpenWrite(value)">Write</MudButton>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+
+            @if (_historyTag is not null)
+            {
+                <MudPaper Class="pa-3 mb-3">
+                    <div class="d-flex align-center">
+                        <MudText Typo="Typo.h6" Class="flex-grow-1">@_historyTag.Code, last 8 hours</MudText>
+                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => _historyTag = null" />
+                    </div>
+                    @if (_historySeries.Count > 0)
+                    {
+                        <MudChart ChartType="ChartType.Line" ChartSeries="_historySeries" ChartLabels="_historyLabels" Width="100%" Height="260px" />
+                    }
+                    else
+                    {
+                        <MudText Color="Color.Secondary">No numeric history in this period.</MudText>
+                    }
+                </MudPaper>
+            }
+
+            <MudPaper Class="pa-3 mb-3">
+                <MudText Typo="Typo.h6">State history (last 24 hours)</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        @foreach (var period in _detail.StateHistory)
+                        {
+                            <tr>
+                                <td><MachineStateChip State="period.State" /></td>
+                                <td>@Formatting.Local(period.StartUtc)</td>
+                                <td>@(period.EndUtc is null ? "now" : Formatting.Local(period.EndUtc))</td>
+                                <td class="text-right">@period.Minutes.ToString("0.0") min</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="5">
+            <MudPaper Class="pa-3 mb-3">
+                <MudText Typo="Typo.h6">Connections</MudText>
+                @foreach (var connection in _detail.Connections)
+                {
+                    <div class="d-flex gap-2 align-center">
+                        <MudLink Href="@($"/machines/connections/{connection.Id}")">@connection.Code</MudLink>
+                        <ConnectionStateChip State="connection.State" />
+                        <MudText Typo="Typo.caption">@Formatting.Humanize(connection.Protocol) via @connection.GatewayCode</MudText>
+                    </div>
+                }
+                @if (overview.RunningOrderNumber is not null)
+                {
+                    <MudText Typo="Typo.body2" Class="mt-2">Running operation: @overview.RunningOrderNumber/@overview.RunningOperationNumber</MudText>
+                }
+            </MudPaper>
+
+            <MudPaper Class="pa-3 mb-3">
+                <MudText Typo="Typo.h6">Active alarms</MudText>
+                @if (_detail.ActiveAlarms.Count == 0)
+                {
+                    <MudText Color="Color.Secondary">None.</MudText>
+                }
+                @foreach (var alarm in _detail.ActiveAlarms)
+                {
+                    <div class="d-flex gap-2 align-center mb-1">
+                        <AlarmSeverityChip Severity="alarm.Severity" />
+                        <MudText Typo="Typo.body2" Class="flex-grow-1">@alarm.Message <MudText Typo="Typo.caption" Color="Color.Secondary">@Formatting.Local(alarm.RaisedAtUtc)</MudText></MudText>
+                        @if (alarm.AcknowledgedAtUtc is null && CanOperate)
+                        {
+                            <MudButton Size="Size.Small" OnClick="() => Acknowledge(alarm)">Acknowledge</MudButton>
+                        }
+                    </div>
+                }
+            </MudPaper>
+
+            <MudPaper Class="pa-3 mb-3">
+                <MudText Typo="Typo.h6">Recent writes</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        @foreach (var write in _detail.RecentWrites)
+                        {
+                            <tr>
+                                <td>@write.TagCode := @write.Value</td>
+                                <td>@write.Status</td>
+                                <td><MudText Typo="Typo.caption">@write.RequestedBy, @Formatting.Local(write.RequestedAtUtc)</MudText></td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.h6">Events</MudText>
+                @foreach (var machineEvent in _detail.RecentEvents)
+                {
+                    <MudText Typo="Typo.body2"><MudText Typo="Typo.caption" Color="Color.Secondary">@Formatting.Local(machineEvent.OccurredAtUtc) @machineEvent.Kind</MudText> @machineEvent.Message</MudText>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+<FormDialog @bind-Visible="_writeDialogVisible" Title="@($"Write {_writeTag?.Code}")" SaveText="Send to machine" OnSave="SendWrite">
+    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
+        The value is sent to the machine controller through the gateway. It is not written if the gateway cannot deliver it within the command lifetime. Safety functions are never controlled from the MES.
+    </MudAlert>
+    <MudTextField @bind-Value="_writeValue" Label="@($"Value ({_writeTag?.EngineeringUnit})")" />
+    <MudTextField @bind-Value="_writeReason" Label="Reason (recorded in the audit trail)" />
+</FormDialog>
+
+@code {
+    [Parameter] public Guid MachineId { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanOperate => Permissions.Has(MES.Shared.Security.Permissions.Machines.Operate);
+
+    private MachineDetailDto? _detail;
+    private Timer? _timer;
+
+    private TagValueDto? _historyTag;
+    private List<ChartSeries<double>> _historySeries = [];
+    private string[] _historyLabels = [];
+
+    private bool _writeDialogVisible;
+    private TagValueDto? _writeTag;
+    private string _writeValue = "";
+    private string _writeReason = "";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+        _timer ??= new Timer(OnTimer, null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+    }
+
+    private void OnTimer(object? state)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await Load();
+            StateHasChanged();
+        });
+    }
+
+    private async Task Load()
+    {
+        var machineId = MachineId;
+        var (succeeded, detail) = await Backend.TryAsync<IMachineMonitoringService, MachineDetailDto>(
+            monitoringService => monitoringService.MachineAsync(machineId));
+        if (succeeded)
+        {
+            _detail = detail;
+        }
+    }
+
+    private async Task ShowHistory(TagValueDto tag)
+    {
+        _historyTag = tag;
+        var toUtc = DateTimeOffset.UtcNow;
+        var fromUtc = toUtc.AddHours(-8);
+        var (_, points) = await Backend.TryAsync<IMachineMonitoringService, IReadOnlyList<TagHistoryPointDto>>(
+            monitoringService => monitoringService.TagHistoryAsync(tag.TagId, fromUtc, toUtc, 300));
+
+        var values = new List<double>();
+        var labels = new List<string>();
+        var labelEvery = 1;
+        if (points is not null && points.Count > 12)
+        {
+            labelEvery = points.Count / 12;
+        }
+        var index = 0;
+        foreach (var point in points ?? [])
+        {
+            if (point.NumericValue is { } numericValue)
+            {
+                values.Add((double)numericValue);
+                if (index % labelEvery == 0)
+                {
+                    labels.Add(point.TimestampUtc.ToLocalTime().ToString("HH:mm"));
+                }
+                else
+                {
+                    labels.Add("");
+                }
+                index = index + 1;
+            }
+        }
+
+        _historySeries = [];
+        if (values.Count > 0)
+        {
+            var series = new ChartSeries<double>();
+            series.Name = tag.Code;
+            series.Data = values.ToArray();
+            _historySeries.Add(series);
+        }
+        _historyLabels = labels.ToArray();
+    }
+
+    private void OpenWrite(TagValueDto tag)
+    {
+        _writeTag = tag;
+        _writeValue = tag.Value ?? "";
+        _writeReason = "";
+        _writeDialogVisible = true;
+    }
+
+    private async Task SendWrite(FormDialogResult dialogResult)
+    {
+        var tagId = _writeTag!.TagId;
+        var request = new WriteTagRequest(_writeValue, _writeReason);
+        var succeeded = await Backend.TryAsync<IMachineMonitoringService>(
+            monitoringService => monitoringService.WriteTagAsync(tagId, request),
+            "Write queued. The gateway sends it with its next exchange.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task Acknowledge(MachineAlarmDto alarm)
+    {
+        var succeeded = await Backend.TryAsync<IMachineMonitoringService>(
+            monitoringService => monitoringService.AcknowledgeAlarmAsync(alarm.Id),
+            "Alarm acknowledged.");
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+    }
+}

@@ -3,8 +3,8 @@
 An enterprise Manufacturing Execution System (MES / MOM) platform built on C# and .NET 10:
 ASP.NET Core, Blazor (Interactive Server) with MudBlazor, Entity Framework Core, and PostgreSQL or SQL Server.
 
-> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering) and Phase 4 (Production execution) in development, not production-ready.**
-> The platform core, administration portal and REST API are working. Machine integration, quality, traceability and the other shop-floor modules are
+> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering), Phase 4 (Production execution) and Phase 5 (Machine integration, Andon, notifications) in development, not production-ready.**
+> The platform core, administration portal and REST API are working. Quality, traceability and the other shop-floor modules are
 > **planned and not implemented**. Their projects exist only as labelled placeholders. Do not use this
 > release to run a production line. The in-app page *Modules and roadmap* shows the live status of every module.
 
@@ -59,6 +59,26 @@ terminals (screens refresh every 30 seconds). The SQL Server migration for Phase
 been run against a SQL Server instance. On a database created before Phase 4, the seeded roles receive their default
 production permissions once at start-up.
 
+## What Phase 5 adds (in development)
+
+| Area | Delivered |
+|---|---|
+| Edge gateway | `MES.EdgeGateway`, an independent .NET worker near the machines: remote configuration (cached on disk), one connection runner per machine with automatic reconnect, change detection with deadband and scaling, store-and-forward buffer in SQLite (nothing lost while the MES or network is down; oldest values dropped and counted only when full), idempotent batches, immediate upload of handshake triggers, write commands executed once and never after expiry, health reporting. Authenticated with a gateway key that is shown once and stored only as a hash. |
+| Protocols | OPC UA, MQTT, Modbus TCP, Modbus RTU (serial or over TCP), REST polling, and a machine simulator that only development and test environments allow. S7, EtherNet/IP, PROFINET, IPC-CFX, Hermes, SECS/GEM and WebSockets are listed as planned and cannot be configured. |
+| Machine configuration | Gateways per plant, machine connections, tags (address validated per protocol, data type, access, scaling, deadband, history, signal role), alarm rules (condition, severity, optional Andon call) and handshakes (validate running operation, confirm good or scrap part, answered with a write). Every change raises the gateway's configuration version. |
+| Live data | Live values, machine state derived from signals (offline, down, setup, running, idle), state history, events, cycle time, production counts confirmed on the operation running on the machine, supervised writes with reason and audit, alarms that raise and clear themselves and can be acknowledged. |
+| History (PDS / ODS) | Recent machine history stays in the production database (PDS); history older than 7 days moves to the historical database (ODS, connection string `MesArchive`). Tag history queries read both. |
+| Andon | Andon calls from operators and machine alarms, numbered `AN-`, acknowledged and resolved with a note, escalation by rules per category and plant (operator → team leader → supervisor → maintenance → quality → production manager) with in-app notifications and e-mail. Andon board per line for the current shift: target and actual, rejects, downtime, machine status, cycle and takt time, OEE (availability × performance × quality), open calls. |
+| Notifications | In-app notifications with a bell in the portal, e-mail outbox over SMTP with retries. |
+| API and live updates | `/api/v1/machines`, `/api/v1/andon`, `/api/v1/notifications`, the gateway protocol at `/api/v1/edge`, and a SignalR hub at `/hubs/shopfloor` (MachineChanged, AlarmChanged, AndonChanged). Portal screens refresh every 5 to 10 seconds. |
+| Security | New permissions `machines.read`, `machines.configure`, `machines.operate`, `andon.read`, `andon.raise`, `andon.respond`, `andon.configure`; new roles *TeamLeader* and *MaintenanceTechnician*. Operators can raise Andon calls but cannot write to machines; supervisors can. |
+| Tests | 160 unit tests (including a Modbus TCP driver against an in-process device, the offline buffer and the connection runner) and 20 API integration tests (2 new end-to-end machine and Andon scenarios) against PostgreSQL. |
+
+Not in Phase 5 yet: the planned protocols above, OPC UA subscriptions (values are polled), mobile push notifications
+and SMS, and OPC UA certificate management screens. The SQL Server migrations for Phase 5 (production and historical
+database) are generated and compile but have not been run against a SQL Server instance. To run machine integration,
+start the API (it receives the gateway uploads and runs the background housekeeping) and at least one edge gateway.
+
 Known gaps in Phase 1 (tracked for later phases): SSO / OpenID Connect / Active Directory, attribute-based access control,
 Redis caching, Dapper read models, reporting views and table partitioning, notification and integration settings.
 The SQL Server migrations (Phase 1 and Phase 2) are generated and compile, but they have not yet been run against a SQL Server instance.
@@ -85,6 +105,22 @@ Sign in as `admin` with the development password from `Seed:AdminPassword` in `a
 You are asked to change it on first sign-in. Development mode also seeds clearly labelled **demo data**
 (company `DEMO`, plant `PUN1`, a simulated torque controller `TRQ-0001`). Demo data is never seeded unless
 `Seed:DemoData` is `true`.
+
+### Try machine integration with the simulator (development only)
+
+1. In the portal open **Machines → Edge gateways**, create a gateway for plant `PUN1` and choose **Issue key**.
+2. Open **Machines → Connections**, create a connection for machine `TRQ-0001` with protocol *Simulator (development
+   and test only)* and endpoint `simulator`, then add tags with the addresses `running`, `good-count`, `scrap-count`,
+   `temperature` and `memory` (see the address help on the screen).
+3. Start the gateway: `EdgeGateway__GatewayKey=<key> dotnet run --project src/MES.EdgeGateway`
+   (its development settings point at the local API and allow the simulator).
+4. Watch **Machines → Live monitor**, **Machines → Alarms** and **Andon → Andon board**.
+
+### Historical database (ODS)
+
+Set `ConnectionStrings:MesArchive` (user secrets or environment variable `ConnectionStrings__MesArchive`) to the
+historical database, for example `SudarshanODS` on SQL Server. The API creates the `archive` schema there on start-up
+and moves machine history older than `MachineIntegration:LiveHistoryDays` into it.
 
 ### With Docker
 

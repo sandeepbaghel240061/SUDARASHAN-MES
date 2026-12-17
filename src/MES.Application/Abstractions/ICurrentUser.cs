@@ -40,3 +40,15 @@ public interface IAuditTrail
         string description,
         object? details = null);
 }
+
+/// <summary>A user who can receive notifications.</summary>
+public sealed record DirectoryUser(Guid UserId, string UserName, string DisplayName, string? Email);
+
+/// <summary>Looks up active users of the current tenant, for notifications and escalation.</summary>
+public interface IUserDirectory
+{
+    /// <summary>Active users holding the role (matched by name, without regard to case).</summary>
+    Task<IReadOnlyList<DirectoryUser>> ActiveUsersInRoleAsync(string roleName, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<string>> RoleNamesAsync(CancellationToken cancellationToken = default);
+}

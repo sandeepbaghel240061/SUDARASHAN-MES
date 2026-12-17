@@ -6,6 +6,7 @@
     <ProjectReference Include="..\MES.Infrastructure\MES.Infrastructure.csproj" />
     <ProjectReference Include="..\MES.Engineering\MES.Engineering.csproj" />
     <ProjectReference Include="..\MES.Production\MES.Production.csproj" />
+    <ProjectReference Include="..\MES.MachineIntegration\MES.MachineIntegration.csproj" />
     <ProjectReference Include="..\..\database\Migrations\MES.Migrations.PostgreSql\MES.Migrations.PostgreSql.csproj" />
     <ProjectReference Include="..\..\database\Migrations\MES.Migrations.SqlServer\MES.Migrations.SqlServer.csproj" />
   </ItemGroup>

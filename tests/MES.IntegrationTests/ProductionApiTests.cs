@@ -226,7 +226,7 @@ public class ProductionApiTests(MesApiFactory factory)
     // ---- helpers ------------------------------------------------------------------------------------
 
     /// <summary>Product with a released BOM (2 × steel per unit, backflushed at op 10) and a released two-step routing at work center WC10.</summary>
-    private static async Task<(Guid Product, Guid Steel, Guid Plant, Guid WorkCenter)> SetUpProductAsync(
+    internal static async Task<(Guid Product, Guid Steel, Guid Plant, Guid WorkCenter)> SetUpProductAsync(
         HttpClient admin,
         HttpClient approver,
         string prefix)
