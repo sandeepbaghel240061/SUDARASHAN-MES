@@ -5,7 +5,10 @@
 <PageTitle>Bills of materials · SUDARASHAN-MES</PageTitle>
 <PageHeader Title="Bills of materials" Subtitle="Engineering, manufacturing and other BOMs per product, plant, variant and alternative, with controlled revisions.">
     <Actions>
-        @if (CanManage) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New BOM</MudButton> }
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New BOM</MudButton>
+        }
     </Actions>
 </PageHeader>
 
@@ -13,26 +16,53 @@
     <div class="d-flex gap-3 flex-wrap align-center">
         <MudTextField T="string" Value="_search" ValueChanged="Search" Placeholder="Search product or BOM" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="300" Immediate="true" Style="max-width:320px" />
         <MudSelect T="BomUsage?" Value="_usage" ValueChanged="FilterUsage" Label="Usage" Clearable="true" Dense="true" Style="max-width:220px">
-            @foreach (var u in Enum.GetValues<BomUsage>()) { <MudSelectItem T="BomUsage?" Value="u">@Formatting.Humanize(u)</MudSelectItem> }
+            @foreach (var bomUsage in Enum.GetValues<BomUsage>())
+            {
+                <MudSelectItem T="BomUsage?" Value="bomUsage">@Formatting.Humanize(bomUsage)</MudSelectItem>
+            }
         </MudSelect>
-        @if (ProductId is not null) { <MudChip T="string" OnClose="@(_ => Nav.NavigateTo("/engineering/boms"))" Color="Color.Primary" Variant="Variant.Outlined">Filtered to one product</MudChip> }
+        @if (ProductId is not null)
+        {
+            <MudChip T="string" OnClose="@(_ => Nav.NavigateTo("/engineering/boms"))" Color="Color.Primary" Variant="Variant.Outlined">Filtered to one product</MudChip>
+        }
     </div>
     <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-        <thead><tr><th>Product</th><th>BOM</th><th>Usage</th><th>Plant</th><th>Variant</th><th>Alt</th><th>Effective rev</th><th>Open rev</th><th>Status</th></tr></thead>
+        <thead>
+            <tr>
+                <th>Product</th>
+                <th>BOM</th>
+                <th>Usage</th>
+                <th>Plant</th>
+                <th>Variant</th>
+                <th>Alt</th>
+                <th>Effective rev</th>
+                <th>Open rev</th>
+                <th>Status</th>
+            </tr>
+        </thead>
         <tbody>
-            @foreach (var b in _page?.Items ?? [])
+            @foreach (var bomSummary in _page?.Items ?? [])
             {
-                <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/engineering/boms/{b.Id}"))">
-                    <td><b>@b.ProductCode</b><br /><MudText Typo="Typo.caption">@b.ProductName</MudText></td>
-                    <td>@b.Name</td><td>@Formatting.Humanize(b.Usage)</td><td>@(b.PlantCode ?? "All")</td><td>@(b.VariantCode ?? "All")</td><td>@b.Alternative</td>
-                    <td>@(b.EffectiveRevision ?? "—")</td>
-                    <td>@if (b.OpenRevision is not null) { <span>@b.OpenRevision </span><RevisionChip Status="b.OpenRevisionStatus!.Value" /> }</td>
-                    <td><ActiveChip Active="b.IsActive" /></td>
+                <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/engineering/boms/{bomSummary.Id}"))">
+                    <td><b>@bomSummary.ProductCode</b><br /><MudText Typo="Typo.caption">@bomSummary.ProductName</MudText></td>
+                    <td>@bomSummary.Name</td>
+                    <td>@Formatting.Humanize(bomSummary.Usage)</td>
+                    <td>@(bomSummary.PlantCode ?? "All")</td>
+                    <td>@(bomSummary.VariantCode ?? "All")</td>
+                    <td>@bomSummary.Alternative</td>
+                    <td>@(bomSummary.EffectiveRevision ?? "—")</td>
+                    <td>
+                        @if (bomSummary.OpenRevision is not null)
+                        {
+                            <span>@bomSummary.OpenRevision </span><RevisionChip Status="bomSummary.OpenRevisionStatus!.Value" />
+                        }
+                    </td>
+                    <td><ActiveChip Active="bomSummary.IsActive" /></td>
                 </tr>
             }
         </tbody>
     </MudSimpleTable>
-    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="25" PageChanged="GoTo" />
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNumber" PageSize="25" PageChanged="GoTo" />
 </MudPaper>
 
 <FormDialog @bind-Visible="_dialog" Title="New BOM" OnSave="Save">
@@ -46,20 +76,53 @@
     private PagedResult<BomSummaryDto>? _page;
     private string? _search;
     private BomUsage? _usage;
-    private int _pageNo = 1;
+    private int _pageNumber = 1;
     private bool _dialog;
     private BomHeaderForm.FormModel _model = new();
 
     protected override Task OnParametersSetAsync() => Load();
-    private async Task Load() => (_, _page) = await Backend.TryAsync<IBomService, PagedResult<BomSummaryDto>>(s => s.ListAsync(new PageRequest(_pageNo, 25, _search), ProductId, _usage));
-    private async Task Search(string? v) { _search = v; _pageNo = 1; await Load(); }
-    private async Task FilterUsage(BomUsage? u) { _usage = u; _pageNo = 1; await Load(); }
-    private async Task GoTo(int p) { _pageNo = p; await Load(); }
-    private void New() { _model = new BomHeaderForm.FormModel { ProductId = ProductId ?? Guid.Empty }; _dialog = true; }
 
-    private async Task Save(FormDialogResult r)
+    private async Task Load()
     {
-        var (ok, b) = await Backend.TryAsync<IBomService, BomDto>(s => s.CreateAsync(_model.ToRequest()), "BOM created with Draft revision A.");
-        if (ok) { r.Saved = true; Nav.NavigateTo($"/engineering/boms/{b!.Id}"); }
+        (_, _page) = await Backend.TryAsync<IBomService, PagedResult<BomSummaryDto>>(
+            bomService => bomService.ListAsync(new PageRequest(_pageNumber, 25, _search), ProductId, _usage));
+    }
+
+    private async Task Search(string? searchText)
+    {
+        _search = searchText;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task FilterUsage(BomUsage? bomUsage)
+    {
+        _usage = bomUsage;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task GoTo(int pageNumber)
+    {
+        _pageNumber = pageNumber;
+        await Load();
+    }
+
+    private void New()
+    {
+        _model = new BomHeaderForm.FormModel { ProductId = ProductId ?? Guid.Empty };
+        _dialog = true;
+    }
+
+    private async Task Save(FormDialogResult dialogResult)
+    {
+        var (succeeded, bom) = await Backend.TryAsync<IBomService, BomDto>(
+            bomService => bomService.CreateAsync(_model.ToRequest()),
+            "BOM created with Draft revision A.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            Nav.NavigateTo($"/engineering/boms/{bom!.Id}");
+        }
     }
 }

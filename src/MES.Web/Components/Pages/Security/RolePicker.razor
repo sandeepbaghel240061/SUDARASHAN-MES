@@ -1,10 +1,10 @@
 @using MES.Application.Security
 <MudText Typo="Typo.body2" Class="mb-1">Roles</MudText>
 <div class="d-flex flex-wrap gap-2">
-    @foreach (var r in Roles)
+    @foreach (var role in Roles)
     {
-        var name = r.Name;
-        <MudCheckBox T="bool" Value="Selected.Contains(name)" ValueChanged="v => Toggle(name, v)" Label="@name" />
+        var name = role.Name;
+        <MudCheckBox T="bool" Value="Selected.Contains(name)" ValueChanged="isChecked => Toggle(name, isChecked)" Label="@name" />
     }
 </div>
 
@@ -16,7 +16,14 @@
     private Task Toggle(string name, bool on)
     {
         var set = Selected.ToHashSet();
-        if (on) set.Add(name); else set.Remove(name);
+        if (on)
+        {
+            set.Add(name);
+        }
+        else
+        {
+            set.Remove(name);
+        }
         return SelectedChanged.InvokeAsync(set);
     }
 }

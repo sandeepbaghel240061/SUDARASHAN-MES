@@ -9,66 +9,66 @@ namespace MES.Production;
 
 public interface IProductionMonitoringService
 {
-    Task<ProductionOverviewDto> OverviewAsync(Guid? plantId, CancellationToken ct = default);
+    Task<ProductionOverviewDto> OverviewAsync(Guid? plantId, CancellationToken cancellationToken = default);
     /// <summary>Work in process per work center: queued and running operations of released orders.</summary>
-    Task<IReadOnlyList<WipDto>> WipAsync(Guid? plantId, CancellationToken ct = default);
+    Task<IReadOnlyList<WipDto>> WipAsync(Guid? plantId, CancellationToken cancellationToken = default);
     /// <summary>Production history: confirmations (including reversals) filtered by time, work center, order or product.</summary>
-    Task<PagedResult<ConfirmationDto>> HistoryAsync(PageRequest page, HistoryFilter filter, CancellationToken ct = default);
+    Task<PagedResult<ConfirmationDto>> HistoryAsync(PageRequest page, HistoryFilter filter, CancellationToken cancellationToken = default);
 }
 
 internal sealed class ProductionMonitoringService(ProductionData data, ProductionMapper mapper, IAccessGuard guard, IClock clock) : IProductionMonitoringService
 {
     private IApplicationDbContext Db => data.Db;
 
-    public async Task<ProductionOverviewDto> OverviewAsync(Guid? plantId, CancellationToken ct = default)
+    public async Task<ProductionOverviewDto> OverviewAsync(Guid? plantId, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Production.Read, ct);
+        await guard.DemandAsync(Permissions.Production.Read, cancellationToken);
         var now = clock.UtcNow;
         var dayStart = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
-        var q = Db.ProductionOrders.AsNoTracking().Where(o => plantId == null || o.PlantId == plantId);
-        var counts = await q.GroupBy(o => o.Status).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
-        var completedToday = await q.CountAsync(o => o.ActualEnd >= dayStart && (o.Status == OrderStatus.Completed || o.Status == OrderStatus.Closed), ct);
-        var late = await q.CountAsync(o => o.DueDate < now && (o.Status == OrderStatus.Created || o.Status == OrderStatus.Released || o.Status == OrderStatus.InProgress || o.Status == OrderStatus.OnHold), ct);
-        var today = await q.SelectMany(o => o.Confirmations).Where(c => c.ConfirmedAtUtc >= dayStart)
-            .GroupBy(_ => 1).Select(g => new { Good = g.Sum(c => c.GoodQuantity), Scrap = g.Sum(c => c.ScrapQuantity), Rework = g.Sum(c => c.ReworkQuantity) })
-            .FirstOrDefaultAsync(ct);
+        var productionOrderQuery = Db.ProductionOrders.AsNoTracking().Where(productionOrder => plantId == null || productionOrder.PlantId == plantId);
+        var counts = await productionOrderQuery.GroupBy(productionOrder => productionOrder.Status).Select(productionOrderGroup => new { productionOrderGroup.Key, Count = productionOrderGroup.Count() }).ToDictionaryAsync(row => row.Key, row => row.Count, cancellationToken);
+        var completedToday = await productionOrderQuery.CountAsync(productionOrder => productionOrder.ActualEnd >= dayStart && (productionOrder.Status == OrderStatus.Completed || productionOrder.Status == OrderStatus.Closed), cancellationToken);
+        var late = await productionOrderQuery.CountAsync(productionOrder => productionOrder.DueDate < now && (productionOrder.Status == OrderStatus.Created || productionOrder.Status == OrderStatus.Released || productionOrder.Status == OrderStatus.InProgress || productionOrder.Status == OrderStatus.OnHold), cancellationToken);
+        var today = await productionOrderQuery.SelectMany(productionOrder => productionOrder.Confirmations).Where(productionConfirmation => productionConfirmation.ConfirmedAtUtc >= dayStart)
+            .GroupBy(_ => 1).Select(productionConfirmationGroup => new { Good = productionConfirmationGroup.Sum(productionConfirmation => productionConfirmation.GoodQuantity), Scrap = productionConfirmationGroup.Sum(productionConfirmation => productionConfirmation.ScrapQuantity), Rework = productionConfirmationGroup.Sum(productionConfirmation => productionConfirmation.ReworkQuantity) })
+            .FirstOrDefaultAsync(cancellationToken);
         return new ProductionOverviewDto(counts.GetValueOrDefault(OrderStatus.Created), counts.GetValueOrDefault(OrderStatus.Released), counts.GetValueOrDefault(OrderStatus.InProgress),
             counts.GetValueOrDefault(OrderStatus.OnHold), completedToday, late, today?.Good ?? 0, today?.Scrap ?? 0, today?.Rework ?? 0);
     }
 
-    public async Task<IReadOnlyList<WipDto>> WipAsync(Guid? plantId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<WipDto>> WipAsync(Guid? plantId, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Production.Read, ct);
+        await guard.DemandAsync(Permissions.Production.Read, cancellationToken);
         var active = new[] { OperationStatus.Ready, OperationStatus.Running, OperationStatus.Paused };
         var orders = await data.OrdersWithOperations()
-            .Where(o => (plantId == null || o.PlantId == plantId) && (o.Status == OrderStatus.Released || o.Status == OrderStatus.InProgress || o.Status == OrderStatus.OnHold))
-            .ToListAsync(ct);
-        var rows = orders.SelectMany(o => o.Operations.Where(x => x.WorkCenterId != null && active.Contains(x.Status)).Select(x => (o, x))).ToList();
-        var items = await mapper.DispatchItemsAsync(rows, clock.UtcNow, ct);
-        var wcIds = items.Select(i => i.WorkCenterId!.Value).Distinct().ToList();
-        var wcs = await Db.WorkCenters.AsNoTracking().Where(w => wcIds.Contains(w.Id)).ToDictionaryAsync(w => w.Id, w => new { w.Code, w.Name }, ct);
-        return items.GroupBy(i => i.WorkCenterId!.Value).Select(g => new WipDto(g.Key, wcs[g.Key].Code, wcs[g.Key].Name,
-                g.Count(i => i.Status == OperationStatus.Ready), g.Count(i => i.Status is OperationStatus.Running or OperationStatus.Paused),
-                g.Sum(i => i.WipQuantity), ShopFloorService.Order(g).ToList()))
-            .OrderBy(w => w.WorkCenterCode).ToList();
+            .Where(productionOrder => (plantId == null || productionOrder.PlantId == plantId) && (productionOrder.Status == OrderStatus.Released || productionOrder.Status == OrderStatus.InProgress || productionOrder.Status == OrderStatus.OnHold))
+            .ToListAsync(cancellationToken);
+        var rows = orders.SelectMany(productionOrder => productionOrder.Operations.Where(orderOperation => orderOperation.WorkCenterId != null && active.Contains(orderOperation.Status)).Select(orderOperation => (productionOrder, orderOperation))).ToList();
+        var items = await mapper.DispatchItemsAsync(rows, clock.UtcNow, cancellationToken);
+        var workCenterIds = items.Select(dispatchItemDto => dispatchItemDto.WorkCenterId!.Value).Distinct().ToList();
+        var workCenterInfo = await Db.WorkCenters.AsNoTracking().Where(workCenter => workCenterIds.Contains(workCenter.Id)).ToDictionaryAsync(workCenter => workCenter.Id, workCenter => new { workCenter.Code, workCenter.Name }, cancellationToken);
+        return items.GroupBy(dispatchItemDto => dispatchItemDto.WorkCenterId!.Value).Select(dispatchItemDtoGroup => new WipDto(dispatchItemDtoGroup.Key, workCenterInfo[dispatchItemDtoGroup.Key].Code, workCenterInfo[dispatchItemDtoGroup.Key].Name,
+                dispatchItemDtoGroup.Count(dispatchItemDto => dispatchItemDto.Status == OperationStatus.Ready), dispatchItemDtoGroup.Count(dispatchItemDto => dispatchItemDto.Status is OperationStatus.Running or OperationStatus.Paused),
+                dispatchItemDtoGroup.Sum(dispatchItemDto => dispatchItemDto.WipQuantity), ShopFloorService.Order(dispatchItemDtoGroup).ToList()))
+            .OrderBy(wipDto => wipDto.WorkCenterCode).ToList();
     }
 
-    public async Task<PagedResult<ConfirmationDto>> HistoryAsync(PageRequest page, HistoryFilter f, CancellationToken ct = default)
+    public async Task<PagedResult<ConfirmationDto>> HistoryAsync(PageRequest page, HistoryFilter filter, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Production.Read, ct);
-        var q = from o in Db.ProductionOrders.AsNoTracking()
-                from c in o.Confirmations
-                join p in Db.Products on o.ProductId equals p.Id
-                select new { c, o.Number, ProductCode = p.Code, o.ProductId };
-        if (f.From is { } from) q = q.Where(x => x.c.ConfirmedAtUtc >= from);
-        if (f.To is { } to) q = q.Where(x => x.c.ConfirmedAtUtc < to);
-        if (f.WorkCenterId is { } wc) q = q.Where(x => x.c.WorkCenterId == wc);
-        if (f.OrderId is { } oid) q = q.Where(x => x.c.ProductionOrderId == oid);
-        if (f.ProductId is { } pid) q = q.Where(x => x.ProductId == pid);
-        var total = await q.CountAsync(ct);
-        var rows = await q.OrderByDescending(x => x.c.ConfirmedAtUtc).Skip(page.Skip).Take(page.SafePageSize).ToListAsync(ct);
-        var orders = rows.GroupBy(x => x.c.ProductionOrderId).ToDictionary(g => g.Key, g => (g.First().Number, (string?)g.First().ProductCode));
-        var items = await mapper.ConfirmationsAsync(rows.Select(x => x.c), orders, ct);
+        await guard.DemandAsync(Permissions.Production.Read, cancellationToken);
+        var rowQuery = from productionOrder in Db.ProductionOrders.AsNoTracking()
+                from c in productionOrder.Confirmations
+                join product in Db.Products on productionOrder.ProductId equals product.Id
+                select new { c, productionOrder.Number, ProductCode = product.Code, productionOrder.ProductId };
+        if (filter.From is { } from) rowQuery = rowQuery.Where(row => row.c.ConfirmedAtUtc >= from);
+        if (filter.To is { } to) rowQuery = rowQuery.Where(row => row.c.ConfirmedAtUtc < to);
+        if (filter.WorkCenterId is { } workCenterId) rowQuery = rowQuery.Where(row => row.c.WorkCenterId == workCenterId);
+        if (filter.OrderId is { } orderId) rowQuery = rowQuery.Where(row => row.c.ProductionOrderId == orderId);
+        if (filter.ProductId is { } productId) rowQuery = rowQuery.Where(row => row.ProductId == productId);
+        var total = await rowQuery.CountAsync(cancellationToken);
+        var rows = await rowQuery.OrderByDescending(row => row.c.ConfirmedAtUtc).Skip(page.Skip).Take(page.SafePageSize).ToListAsync(cancellationToken);
+        var orders = rows.GroupBy(row => row.c.ProductionOrderId).ToDictionary(rowGroup => rowGroup.Key, rowGroup => (rowGroup.First().Number, (string?)rowGroup.First().ProductCode));
+        var items = await mapper.ConfirmationsAsync(rows.Select(row => row.c), orders, cancellationToken);
         return new PagedResult<ConfirmationDto>(items, total, page.SafePage, page.SafePageSize);
     }
 }

@@ -29,37 +29,37 @@ public sealed class Backend(IServiceScopeFactory scopes, IPrincipalAccessor circ
             if (successMessage is not null) snackbar.Add(successMessage, Severity.Success);
             return (true, result);
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            Report(ex);
+            Report(exception);
             return (false, default);
         }
     }
 
     public async Task<bool> TryAsync<TService>(Func<TService, Task> call, string? successMessage = null) where TService : notnull
     {
-        var (ok, _) = await TryAsync<TService, bool>(async s => { await call(s); return true; }, successMessage);
-        return ok;
+        var (succeeded, _) = await TryAsync<TService, bool>(async item => { await call(item); return true; }, successMessage);
+        return succeeded;
     }
 
     public Task<bool> HasPermissionAsync(string permission)
-        => QueryAsync<IAccessGuard, bool>(g => g.HasAsync(permission));
+        => QueryAsync<IAccessGuard, bool>(accessGuard => accessGuard.HasAsync(permission));
 
-    public void Report(Exception ex)
+    public void Report(Exception exception)
     {
-        switch (ex)
+        switch (exception)
         {
-            case ValidationFailedException v:
-                snackbar.Add(string.Join(" ", v.Errors.SelectMany(e => e.Value)), Severity.Warning);
+            case ValidationFailedException otherException:
+                snackbar.Add(string.Join(" ", otherException.Errors.SelectMany(entry => entry.Value)), Severity.Warning);
                 break;
             case DomainException or ConflictException or NotFoundException:
-                snackbar.Add(ex.Message, Severity.Warning);
+                snackbar.Add(exception.Message, Severity.Warning);
                 break;
             case ForbiddenException or UnauthenticatedException:
-                snackbar.Add(ex.Message, Severity.Error);
+                snackbar.Add(exception.Message, Severity.Error);
                 break;
             default:
-                logger.LogError(ex, "Unexpected error in UI call");
+                logger.LogError(exception, "Unexpected error in UI call");
                 snackbar.Add("An unexpected error occurred. It has been logged.", Severity.Error);
                 break;
         }

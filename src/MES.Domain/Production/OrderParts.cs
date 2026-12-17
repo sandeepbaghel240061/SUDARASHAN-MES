@@ -32,7 +32,7 @@ public class OrderOperation : Entity
         SkillCode = source.SkillCode;
         IsReportingPoint = source.IsReportingPoint;
         WorkInstructions = source.WorkInstructions;
-        PredecessorNumbers = string.Join(',', predecessors.Distinct().OrderBy(n => n));
+        PredecessorNumbers = string.Join(',', predecessors.Distinct().OrderBy(predecessor => predecessor));
         Status = OperationStatus.Pending;
     }
 
@@ -229,21 +229,21 @@ public class ProductionConfirmation : Entity
 {
     private ProductionConfirmation() { }
 
-    internal ProductionConfirmation(Guid orderId, OrderOperation op, ConfirmationData d, DateTimeOffset now, string actor)
+    internal ProductionConfirmation(Guid orderId, OrderOperation operation, ConfirmationData confirmationData, DateTimeOffset now, string actor)
     {
         ProductionOrderId = orderId;
-        OperationId = op.Id;
-        OperationNumber = op.OperationNumber;
-        WorkCenterId = op.WorkCenterId;
-        GoodQuantity = d.GoodQuantity;
-        ScrapQuantity = d.ScrapQuantity;
-        ReworkQuantity = d.ReworkQuantity;
-        ScrapReason = Guard.Optional(d.ScrapReason, "Scrap reason", 200);
-        OperatorId = d.OperatorId ?? op.AssignedOperatorId;
-        MachineId = d.MachineId ?? op.AssignedMachineId;
-        LaborMinutes = d.LaborMinutes;
-        IsFinal = d.IsFinal;
-        Comment = Guard.Optional(d.Comment, "Comment", 1000);
+        OperationId = operation.Id;
+        OperationNumber = operation.OperationNumber;
+        WorkCenterId = operation.WorkCenterId;
+        GoodQuantity = confirmationData.GoodQuantity;
+        ScrapQuantity = confirmationData.ScrapQuantity;
+        ReworkQuantity = confirmationData.ReworkQuantity;
+        ScrapReason = Guard.Optional(confirmationData.ScrapReason, "Scrap reason", 200);
+        OperatorId = confirmationData.OperatorId ?? operation.AssignedOperatorId;
+        MachineId = confirmationData.MachineId ?? operation.AssignedMachineId;
+        LaborMinutes = confirmationData.LaborMinutes;
+        IsFinal = confirmationData.IsFinal;
+        Comment = Guard.Optional(confirmationData.Comment, "Comment", 1000);
         ConfirmedBy = actor;
         ConfirmedAtUtc = now;
     }
@@ -272,19 +272,19 @@ public class ProductionConfirmation : Entity
     internal ProductionConfirmation CreateReversal(string reason, DateTimeOffset now, string actor)
     {
         IsReversed = true;
-        var r = (ProductionConfirmation)MemberwiseClone();
-        r.Id = Guid.CreateVersion7();
-        r.GoodQuantity = -GoodQuantity;
-        r.ScrapQuantity = -ScrapQuantity;
-        r.ReworkQuantity = -ReworkQuantity;
-        r.LaborMinutes = LaborMinutes is null ? null : -LaborMinutes;
-        r.IsFinal = false;
-        r.Comment = reason;
-        r.ConfirmedBy = actor;
-        r.ConfirmedAtUtc = now;
-        r.ReversalOfId = Id;
-        r.IsReversed = false;
-        return r;
+        var productionConfirmation = (ProductionConfirmation)MemberwiseClone();
+        productionConfirmation.Id = Guid.CreateVersion7();
+        productionConfirmation.GoodQuantity = -GoodQuantity;
+        productionConfirmation.ScrapQuantity = -ScrapQuantity;
+        productionConfirmation.ReworkQuantity = -ReworkQuantity;
+        productionConfirmation.LaborMinutes = LaborMinutes is null ? null : -LaborMinutes;
+        productionConfirmation.IsFinal = false;
+        productionConfirmation.Comment = reason;
+        productionConfirmation.ConfirmedBy = actor;
+        productionConfirmation.ConfirmedAtUtc = now;
+        productionConfirmation.ReversalOfId = Id;
+        productionConfirmation.IsReversed = false;
+        return productionConfirmation;
     }
 }
 

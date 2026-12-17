@@ -7,7 +7,10 @@
 <PageTitle>Operators · SUDARASHAN-MES</PageTitle>
 <PageHeader Title="Operator master" Subtitle="Shop-floor personnel and their badges. Skills and qualifications arrive with the Workforce module (Phase 7).">
     <Actions>
-        @if (CanManage) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New operator</MudButton> }
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New operator</MudButton>
+        }
     </Actions>
 </PageHeader>
 
@@ -16,26 +19,35 @@
     <MudSimpleTable Dense="true" Hover="true" Elevation="0">
         <thead><tr><th>Employee no.</th><th>Name</th><th>Plant</th><th>Badge</th><th>Status</th><th></th></tr></thead>
         <tbody>
-            @foreach (var o in _page?.Items ?? [])
+            @foreach (var machineOperator in _page?.Items ?? [])
             {
-                <tr><td><b>@o.EmployeeNumber</b></td><td>@o.FirstName @o.LastName</td><td>@PlantName(o.PlantId)</td><td>@o.BadgeId</td><td><ActiveChip Active="o.IsActive" /></td>
+                <tr>
+                    <td><b>@machineOperator.EmployeeNumber</b></td>
+                    <td>@machineOperator.FirstName @machineOperator.LastName</td>
+                    <td>@PlantName(machineOperator.PlantId)</td>
+                    <td>@machineOperator.BadgeId</td>
+                    <td><ActiveChip Active="machineOperator.IsActive" /></td>
                     <td class="text-right">@if (CanManage) {
-                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => Edit(o)" />
-                        <MudIconButton Size="Size.Small" Icon="@(o.IsActive ? Icons.Material.Filled.Block : Icons.Material.Filled.CheckCircle)" OnClick="() => Toggle(o)" /> }</td></tr>
+                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => Edit(machineOperator)" />
+                        <MudIconButton Size="Size.Small" Icon="@(machineOperator.IsActive ? Icons.Material.Filled.Block : Icons.Material.Filled.CheckCircle)" OnClick="() => Toggle(machineOperator)" /> }</td></tr>
             }
         </tbody>
     </MudSimpleTable>
-    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="25" PageChanged="GoTo" />
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNumber" PageSize="25" PageChanged="GoTo" />
 </MudPaper>
 
-<FormDialog @bind-Visible="_dialog" Title="@(_id is null ? "New operator" : "Edit operator")" OnSave="Save">
+<FormDialog @bind-Visible="_dialog" Title="@(_editingId is null ? "New operator" : "Edit operator")" OnSave="Save">
     <MudGrid Spacing="2">
-        <MudItem xs="4"><MudTextField @bind-Value="_number" Label="Employee number" Disabled="_id is not null" /></MudItem>
-        <MudItem xs="4"><MudTextField @bind-Value="_first" Label="First name" /></MudItem>
-        <MudItem xs="4"><MudTextField @bind-Value="_last" Label="Last name" /></MudItem>
-        <MudItem xs="6"><MudSelect T="Guid?" @bind-Value="_plant" Label="Plant" Clearable="true">
-            @foreach (var p in _plants) { <MudSelectItem T="Guid?" Value="p.Id">@p.Code · @p.Name</MudSelectItem> }</MudSelect></MudItem>
-        <MudItem xs="6"><MudTextField @bind-Value="_badge" Label="Badge / RFID id" /></MudItem>
+        <MudItem xs="4"><MudTextField @bind-Value="_employeeNumber" Label="Employee number" Disabled="_editingId is not null" /></MudItem>
+        <MudItem xs="4"><MudTextField @bind-Value="_firstName" Label="First name" /></MudItem>
+        <MudItem xs="4"><MudTextField @bind-Value="_lastName" Label="Last name" /></MudItem>
+        <MudItem xs="6"><MudSelect T="Guid?" @bind-Value="_plantId" Label="Plant" Clearable="true">
+            @foreach (var plant in _plants)
+            {
+                <MudSelectItem T="Guid?" Value="plant.Id">@plant.Code · @plant.Name</MudSelectItem>
+            }
+            </MudSelect></MudItem>
+        <MudItem xs="6"><MudTextField @bind-Value="_badgeId" Label="Badge / RFID id" /></MudItem>
     </MudGrid>
 </FormDialog>
 
@@ -44,27 +56,80 @@
     private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.MasterData.Manage);
     private PagedResult<OperatorDto>? _page;
     private IReadOnlyList<OrganizationUnitDto> _plants = [];
-    private string? _search, _number, _first, _last, _badge;
-    private int _pageNo = 1;
+    private string? _search, _employeeNumber, _firstName, _lastName, _badgeId;
+    private int _pageNumber = 1;
     private bool _dialog;
-    private Guid? _id, _version, _plant, _user;
+    private Guid? _editingId, _version, _plantId, _userId;
 
     protected override async Task OnInitializedAsync()
     {
         await Load();
-        var (_, plants) = await Backend.TryAsync<IOrganizationService, PagedResult<OrganizationUnitDto>>(s => s.ListAsync(OrganizationLevel.Plant, null, new PageRequest(1, 500)));
+        var (_, plants) = await Backend.TryAsync<IOrganizationService, PagedResult<OrganizationUnitDto>>(
+            organizationService => organizationService.ListAsync(
+                OrganizationLevel.Plant,
+                null,
+                new PageRequest(1, 500)));
         _plants = plants?.Items ?? [];
     }
-    private string PlantName(Guid? id) => _plants.FirstOrDefault(p => p.Id == id)?.Code ?? "";
-    private async Task Load() => (_, _page) = await Backend.TryAsync<IReferenceDataService, PagedResult<OperatorDto>>(s => s.ListOperatorsAsync(new PageRequest(_pageNo, 25, _search)));
-    private async Task Search(string? v) { _search = v; _pageNo = 1; await Load(); }
-    private async Task GoTo(int p) { _pageNo = p; await Load(); }
-    private void New() { _id = _version = _plant = _user = null; _number = _first = _last = _badge = null; _dialog = true; }
-    private void Edit(OperatorDto o) { _id = o.Id; _version = o.Version; _number = o.EmployeeNumber; _first = o.FirstName; _last = o.LastName; _plant = o.PlantId; _badge = o.BadgeId; _user = o.UserId; _dialog = true; }
-    private async Task Save(FormDialogResult r)
+
+    private string PlantName(Guid? id) => _plants.FirstOrDefault(plant => plant.Id == id)?.Code ?? "";
+
+    private async Task Load()
     {
-        var req = new OperatorRequest(_number ?? "", _first ?? "", _last ?? "", _plant, _badge, _user, _version);
-        if (await Backend.TryAsync<IReferenceDataService>(s => s.SaveOperatorAsync(_id, req), "Saved.")) { r.Saved = true; await Load(); }
+        (_, _page) = await Backend.TryAsync<IReferenceDataService, PagedResult<OperatorDto>>(
+            referenceDataService => referenceDataService.ListOperatorsAsync(new PageRequest(_pageNumber, 25, _search)));
     }
-    private async Task Toggle(OperatorDto o) { if (await Backend.TryAsync<IReferenceDataService>(s => s.SetOperatorActiveAsync(o.Id, !o.IsActive))) await Load(); }
+
+    private async Task Search(string? searchText)
+    {
+        _search = searchText;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task GoTo(int pageNumber)
+    {
+        _pageNumber = pageNumber;
+        await Load();
+    }
+
+    private void New()
+    {
+        _editingId = _version = _plantId = _userId = null;
+        _employeeNumber = _firstName = _lastName = _badgeId = null;
+        _dialog = true;
+    }
+
+    private void Edit(OperatorDto machineOperator)
+    {
+        _editingId = machineOperator.Id;
+        _version = machineOperator.Version;
+        _employeeNumber = machineOperator.EmployeeNumber;
+        _firstName = machineOperator.FirstName;
+        _lastName = machineOperator.LastName;
+        _plantId = machineOperator.PlantId;
+        _badgeId = machineOperator.BadgeId;
+        _userId = machineOperator.UserId;
+        _dialog = true;
+    }
+
+    private async Task Save(FormDialogResult dialogResult)
+    {
+        var request = new OperatorRequest(_employeeNumber ?? "", _firstName ?? "", _lastName ?? "", _plantId, _badgeId, _userId, _version);
+        if (await Backend.TryAsync<IReferenceDataService>(
+            referenceDataService => referenceDataService.SaveOperatorAsync(_editingId, request),
+            "Saved."))
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task Toggle(OperatorDto machineOperator) { if (await Backend.TryAsync<IReferenceDataService>(
+        referenceDataService => referenceDataService.SetOperatorActiveAsync(
+            machineOperator.Id,
+            !machineOperator.IsActive)))
+    {
+        await Load();
+    } }
 }

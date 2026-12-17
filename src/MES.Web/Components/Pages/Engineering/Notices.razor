@@ -10,25 +10,48 @@
     <MudSimpleTable Dense="true" Hover="true" Elevation="0">
         <thead><tr><th>Notice</th><th>Change order</th><th>Title</th><th>Reason</th><th>Revisions</th></tr></thead>
         <tbody>
-            @foreach (var c in _page?.Items ?? [])
+            @foreach (var changeOrderSummary in _page?.Items ?? [])
             {
-                <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/engineering/change-orders/{c.Id}"))">
-                    <td><b>@c.NoticeNumber</b></td><td>@c.Number</td><td>@c.Title</td><td>@Formatting.Humanize(c.Reason)</td><td>@c.ItemCount</td>
+                <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/engineering/change-orders/{changeOrderSummary.Id}"))">
+                    <td><b>@changeOrderSummary.NoticeNumber</b></td>
+                    <td>@changeOrderSummary.Number</td>
+                    <td>@changeOrderSummary.Title</td>
+                    <td>@Formatting.Humanize(changeOrderSummary.Reason)</td>
+                    <td>@changeOrderSummary.ItemCount</td>
                 </tr>
             }
         </tbody>
     </MudSimpleTable>
-    @if ((_page?.TotalCount ?? 0) == 0) { <MudText Typo="Typo.body2" Color="Color.Secondary" Class="pa-3">No change notices issued yet.</MudText> }
-    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="25" PageChanged="GoTo" />
+    @if ((_page?.TotalCount ?? 0) == 0)
+    {
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="pa-3">No change notices issued yet.</MudText>
+    }
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNumber" PageSize="25" PageChanged="GoTo" />
 </MudPaper>
 
 @code {
     private PagedResult<ChangeOrderSummaryDto>? _page;
     private string? _search;
-    private int _pageNo = 1;
+    private int _pageNumber = 1;
 
     protected override Task OnInitializedAsync() => Load();
-    private async Task Load() => (_, _page) = await Backend.TryAsync<IChangeOrderService, PagedResult<ChangeOrderSummaryDto>>(s => s.ListNoticesAsync(new PageRequest(_pageNo, 25, _search)));
-    private async Task Search(string? v) { _search = v; _pageNo = 1; await Load(); }
-    private async Task GoTo(int p) { _pageNo = p; await Load(); }
+
+    private async Task Load()
+    {
+        (_, _page) = await Backend.TryAsync<IChangeOrderService, PagedResult<ChangeOrderSummaryDto>>(
+            changeOrderService => changeOrderService.ListNoticesAsync(new PageRequest(_pageNumber, 25, _search)));
+    }
+
+    private async Task Search(string? searchText)
+    {
+        _search = searchText;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task GoTo(int pageNumber)
+    {
+        _pageNumber = pageNumber;
+        await Load();
+    }
 }

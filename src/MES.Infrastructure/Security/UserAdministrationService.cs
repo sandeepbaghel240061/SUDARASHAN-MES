@@ -19,7 +19,7 @@ namespace MES.Infrastructure.Security;
 /// access immediately and are written to the audit trail.
 /// </summary>
 internal sealed class UserAdministrationService(
-    MesDbContext db,
+    MesDbContext dbContext,
     UserManager<MesUser> users,
     IAccessGuard guard,
     ICurrentUser currentUser,
@@ -30,227 +30,227 @@ internal sealed class UserAdministrationService(
 {
     private Guid Tenant => currentUser.TenantId ?? throw new UnauthenticatedException();
 
-    public async Task<PagedResult<UserDto>> ListAsync(PageRequest page, CancellationToken ct = default)
+    public async Task<PagedResult<UserDto>> ListAsync(PageRequest page, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Users.Read, ct);
-        var q = db.Users.AsNoTracking().Where(u => u.TenantId == Tenant);
-        if (!page.IncludeInactive) q = q.Where(u => u.IsActive);
+        await guard.DemandAsync(Permissions.Users.Read, cancellationToken);
+        var mesUserQuery = dbContext.Users.AsNoTracking().Where(mesUser => mesUser.TenantId == Tenant);
+        if (!page.IncludeInactive) mesUserQuery = mesUserQuery.Where(mesUser => mesUser.IsActive);
         if (!string.IsNullOrWhiteSpace(page.Search))
         {
-            var p = QueryExtensions.LikePattern(page.Search);
-            q = q.Where(u => EF.Functions.Like(u.NormalizedUserName!, p, "\\") || EF.Functions.Like(u.NormalizedEmail!, p, "\\") || EF.Functions.Like(u.DisplayName.ToUpper(), p, "\\"));
+            var searchPattern = QueryExtensions.LikePattern(page.Search);
+            mesUserQuery = mesUserQuery.Where(mesUser => EF.Functions.Like(mesUser.NormalizedUserName!, searchPattern, "\\") || EF.Functions.Like(mesUser.NormalizedEmail!, searchPattern, "\\") || EF.Functions.Like(mesUser.DisplayName.ToUpper(), searchPattern, "\\"));
         }
-        var total = await q.CountAsync(ct);
-        var list = await q.OrderBy(u => u.UserName).Skip(page.Skip).Take(page.SafePageSize).ToListAsync(ct);
-        var roles = await RolesByUserAsync(list.Select(u => u.Id).ToList(), ct);
+        var total = await mesUserQuery.CountAsync(cancellationToken);
+        var list = await mesUserQuery.OrderBy(mesUser => mesUser.UserName).Skip(page.Skip).Take(page.SafePageSize).ToListAsync(cancellationToken);
+        var roles = await RolesByUserAsync(list.Select(mesUser => mesUser.Id).ToList(), cancellationToken);
         var now = clock.UtcNow;
-        return new PagedResult<UserDto>(list.Select(u => ToDto(u, roles.GetValueOrDefault(u.Id) ?? [], now)).ToList(), total, page.SafePage, page.SafePageSize);
+        return new PagedResult<UserDto>(list.Select(mesUser => ToDto(mesUser, roles.GetValueOrDefault(mesUser.Id) ?? [], now)).ToList(), total, page.SafePage, page.SafePageSize);
     }
 
-    public async Task<UserDto> GetAsync(Guid id, CancellationToken ct = default)
+    public async Task<UserDto> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Users.Read, ct);
-        return await ToDtoAsync(db, await FindAsync(id, ct), clock, ct);
+        await guard.DemandAsync(Permissions.Users.Read, cancellationToken);
+        return await ToDtoAsync(dbContext, await FindAsync(id, cancellationToken), clock, cancellationToken);
     }
 
-    public async Task<UserDto> CreateAsync(CreateUserRequest r, CancellationToken ct = default)
+    public async Task<UserDto> CreateAsync(CreateUserRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Users.Manage, ct);
-        var roleIds = await ResolveRolesAsync(r.Roles, ct);
+        await guard.DemandAsync(Permissions.Users.Manage, cancellationToken);
+        var roleIds = await ResolveRolesAsync(request.Roles, cancellationToken);
         var user = new MesUser
         {
             TenantId = Tenant,
-            UserName = (r.UserName ?? "").Trim(),
-            Email = (r.Email ?? "").Trim(),
-            DisplayName = string.IsNullOrWhiteSpace(r.DisplayName) ? (r.UserName ?? "").Trim() : r.DisplayName.Trim(),
-            PhoneNumber = string.IsNullOrWhiteSpace(r.PhoneNumber) ? null : r.PhoneNumber.Trim(),
-            MustChangePassword = r.MustChangePassword,
+            UserName = (request.UserName ?? "").Trim(),
+            Email = (request.Email ?? "").Trim(),
+            DisplayName = string.IsNullOrWhiteSpace(request.DisplayName) ? (request.UserName ?? "").Trim() : request.DisplayName.Trim(),
+            PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim(),
+            MustChangePassword = request.MustChangePassword,
             PasswordChangedAtUtc = clock.UtcNow,
             LockoutEnabled = true,
         };
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        IdentityErrors.ThrowIfFailed(await users.CreateAsync(user, r.Password ?? ""), "Password");
-        foreach (var roleId in roleIds) db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = user.Id, RoleId = roleId });
-        audit.Record(AuditAction.SecurityEvent, nameof(MesUser), user.Id.ToString(), $"User {user.UserName} created with roles: {string.Join(", ", r.Roles)}");
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return await ToDtoAsync(db, user, clock, ct);
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        IdentityErrors.ThrowIfFailed(await users.CreateAsync(user, request.Password ?? ""), "Password");
+        foreach (var roleId in roleIds) dbContext.UserRoles.Add(new IdentityUserRole<Guid> { UserId = user.Id, RoleId = roleId });
+        audit.Record(AuditAction.SecurityEvent, nameof(MesUser), user.Id.ToString(), $"User {user.UserName} created with roles: {string.Join(", ", request.Roles)}");
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return await ToDtoAsync(dbContext, user, clock, cancellationToken);
     }
 
-    public async Task<UserDto> UpdateAsync(Guid id, UpdateUserRequest r, CancellationToken ct = default)
+    public async Task<UserDto> UpdateAsync(Guid id, UpdateUserRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Users.Manage, ct);
-        var user = await FindAsync(id, ct);
-        user.DisplayName = string.IsNullOrWhiteSpace(r.DisplayName) ? user.DisplayName : r.DisplayName.Trim();
-        user.PhoneNumber = string.IsNullOrWhiteSpace(r.PhoneNumber) ? null : r.PhoneNumber.Trim();
-        IdentityErrors.ThrowIfFailed(await users.SetEmailAsync(user, (r.Email ?? "").Trim()), "Email");
-        return await ToDtoAsync(db, user, clock, ct);
+        await guard.DemandAsync(Permissions.Users.Manage, cancellationToken);
+        var user = await FindAsync(id, cancellationToken);
+        user.DisplayName = string.IsNullOrWhiteSpace(request.DisplayName) ? user.DisplayName : request.DisplayName.Trim();
+        user.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
+        IdentityErrors.ThrowIfFailed(await users.SetEmailAsync(user, (request.Email ?? "").Trim()), "Email");
+        return await ToDtoAsync(dbContext, user, clock, cancellationToken);
     }
 
-    public async Task<UserDto> SetActiveAsync(Guid id, bool active, CancellationToken ct = default)
+    public async Task<UserDto> SetActiveAsync(Guid id, bool active, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Users.Manage, ct);
-        var user = await FindAsync(id, ct);
+        await guard.DemandAsync(Permissions.Users.Manage, cancellationToken);
+        var user = await FindAsync(id, cancellationToken);
         if (!active && user.Id == currentUser.UserId) throw new ConflictException("You cannot deactivate your own account.");
-        if (!active) await EnsureNotLastAdministratorAsync(user.Id, [], ct);
+        if (!active) await EnsureNotLastAdministratorAsync(user.Id, [], cancellationToken);
         user.IsActive = active;
         await users.UpdateSecurityStampAsync(user);
-        if (!active) await RevokeAllSessionsAsync(user.Id, "User deactivated", ct);
+        if (!active) await RevokeAllSessionsAsync(user.Id, "User deactivated", cancellationToken);
         audit.Record(AuditAction.SecurityEvent, nameof(MesUser), user.Id.ToString(), active ? $"User {user.UserName} activated" : $"User {user.UserName} deactivated");
-        await db.SaveChangesAsync(ct);
+        await dbContext.SaveChangesAsync(cancellationToken);
         permissions.Invalidate(user.Id);
-        return await ToDtoAsync(db, user, clock, ct);
+        return await ToDtoAsync(dbContext, user, clock, cancellationToken);
     }
 
-    public async Task<UserDto> UnlockAsync(Guid id, CancellationToken ct = default)
+    public async Task<UserDto> UnlockAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Users.Manage, ct);
-        var user = await FindAsync(id, ct);
+        await guard.DemandAsync(Permissions.Users.Manage, cancellationToken);
+        var user = await FindAsync(id, cancellationToken);
         await users.SetLockoutEndDateAsync(user, null);
         await users.ResetAccessFailedCountAsync(user);
         audit.Record(AuditAction.SecurityEvent, nameof(MesUser), user.Id.ToString(), $"User {user.UserName} unlocked");
-        await db.SaveChangesAsync(ct);
-        return await ToDtoAsync(db, user, clock, ct);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return await ToDtoAsync(dbContext, user, clock, cancellationToken);
     }
 
-    public async Task ResetPasswordAsync(Guid id, ResetPasswordRequest r, CancellationToken ct = default)
+    public async Task ResetPasswordAsync(Guid id, ResetPasswordRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Users.Manage, ct);
-        var user = await FindAsync(id, ct);
+        await guard.DemandAsync(Permissions.Users.Manage, cancellationToken);
+        var user = await FindAsync(id, cancellationToken);
         var token = await users.GeneratePasswordResetTokenAsync(user);
-        IdentityErrors.ThrowIfFailed(await users.ResetPasswordAsync(user, token, r.NewPassword ?? ""), "NewPassword");
-        user.MustChangePassword = r.MustChangePassword;
+        IdentityErrors.ThrowIfFailed(await users.ResetPasswordAsync(user, token, request.NewPassword ?? ""), "NewPassword");
+        user.MustChangePassword = request.MustChangePassword;
         user.PasswordChangedAtUtc = clock.UtcNow;
         await users.UpdateAsync(user);
-        await RevokeAllSessionsAsync(user.Id, "Password reset by administrator", ct);
+        await RevokeAllSessionsAsync(user.Id, "Password reset by administrator", cancellationToken);
         audit.Record(AuditAction.SecurityEvent, nameof(MesUser), user.Id.ToString(), $"Password of {user.UserName} reset by administrator");
-        await db.SaveChangesAsync(ct);
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<UserDto> SetRolesAsync(Guid id, SetRolesRequest r, CancellationToken ct = default)
+    public async Task<UserDto> SetRolesAsync(Guid id, SetRolesRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Users.Manage, ct);
-        var user = await FindAsync(id, ct);
-        var roleIds = await ResolveRolesAsync(r.Roles, ct);
-        await EnsureNotLastAdministratorAsync(user.Id, roleIds, ct);
-        var current = await db.UserRoles.Where(ur => ur.UserId == user.Id).ToListAsync(ct);
-        db.UserRoles.RemoveRange(current.Where(c => !roleIds.Contains(c.RoleId)));
-        foreach (var roleId in roleIds.Where(rid => current.All(c => c.RoleId != rid)))
-            db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = user.Id, RoleId = roleId });
-        audit.Record(AuditAction.SecurityEvent, nameof(MesUser), user.Id.ToString(), $"Roles of {user.UserName} set to: {string.Join(", ", r.Roles)}");
-        await db.SaveChangesAsync(ct);
+        await guard.DemandAsync(Permissions.Users.Manage, cancellationToken);
+        var user = await FindAsync(id, cancellationToken);
+        var roleIds = await ResolveRolesAsync(request.Roles, cancellationToken);
+        await EnsureNotLastAdministratorAsync(user.Id, roleIds, cancellationToken);
+        var current = await dbContext.UserRoles.Where(userRole => userRole.UserId == user.Id).ToListAsync(cancellationToken);
+        dbContext.UserRoles.RemoveRange(current.Where(userRole => !roleIds.Contains(userRole.RoleId)));
+        foreach (var roleId in roleIds.Where(roleId => current.All(userRole => userRole.RoleId != roleId)))
+            dbContext.UserRoles.Add(new IdentityUserRole<Guid> { UserId = user.Id, RoleId = roleId });
+        audit.Record(AuditAction.SecurityEvent, nameof(MesUser), user.Id.ToString(), $"Roles of {user.UserName} set to: {string.Join(", ", request.Roles)}");
+        await dbContext.SaveChangesAsync(cancellationToken);
         permissions.Invalidate(user.Id);
-        return await ToDtoAsync(db, user, clock, ct);
+        return await ToDtoAsync(dbContext, user, clock, cancellationToken);
     }
 
-    public async Task ResetMfaAsync(Guid id, CancellationToken ct = default)
+    public async Task ResetMfaAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Users.Manage, ct);
-        var user = await FindAsync(id, ct);
+        await guard.DemandAsync(Permissions.Users.Manage, cancellationToken);
+        var user = await FindAsync(id, cancellationToken);
         await users.SetTwoFactorEnabledAsync(user, false);
         await users.ResetAuthenticatorKeyAsync(user);
         audit.Record(AuditAction.SecurityEvent, nameof(MesUser), user.Id.ToString(), $"MFA of {user.UserName} reset by administrator");
-        await db.SaveChangesAsync(ct);
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<PagedResult<LoginAttemptDto>> GetLoginHistoryAsync(Guid? userId, PageRequest page, CancellationToken ct = default)
+    public async Task<PagedResult<LoginAttemptDto>> GetLoginHistoryAsync(Guid? userId, PageRequest page, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Users.Read, ct);
-        var q = db.LoginAttempts.AsNoTracking().Where(l => l.TenantId == Tenant);
-        if (userId is { } uid) q = q.Where(l => l.UserId == uid);
+        await guard.DemandAsync(Permissions.Users.Read, cancellationToken);
+        var loginAttemptQuery = dbContext.LoginAttempts.AsNoTracking().Where(loginAttempt => loginAttempt.TenantId == Tenant);
+        if (userId is { } otherUserId) loginAttemptQuery = loginAttemptQuery.Where(loginAttempt => loginAttempt.UserId == otherUserId);
         if (!string.IsNullOrWhiteSpace(page.Search))
         {
-            var p = QueryExtensions.LikePattern(page.Search);
-            q = q.Where(l => EF.Functions.Like(l.UserName.ToUpper(), p, "\\"));
+            var searchPattern = QueryExtensions.LikePattern(page.Search);
+            loginAttemptQuery = loginAttemptQuery.Where(loginAttempt => EF.Functions.Like(loginAttempt.UserName.ToUpper(), searchPattern, "\\"));
         }
-        return await q.OrderByDescending(l => l.OccurredAtUtc)
-            .Select(l => new LoginAttemptDto(l.Id, l.UserId, l.UserName, l.Result, l.Client, l.IpAddress, l.UserAgent, l.OccurredAtUtc))
-            .ToPagedAsync(page, ct);
+        return await loginAttemptQuery.OrderByDescending(loginAttempt => loginAttempt.OccurredAtUtc)
+            .Select(loginAttempt => new LoginAttemptDto(loginAttempt.Id, loginAttempt.UserId, loginAttempt.UserName, loginAttempt.Result, loginAttempt.Client, loginAttempt.IpAddress, loginAttempt.UserAgent, loginAttempt.OccurredAtUtc))
+            .ToPagedAsync(page, cancellationToken);
     }
 
-    public async Task<PagedResult<SessionDto>> GetSessionsAsync(Guid? userId, bool activeOnly, PageRequest page, CancellationToken ct = default)
+    public async Task<PagedResult<SessionDto>> GetSessionsAsync(Guid? userId, bool activeOnly, PageRequest page, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Users.ManageSessions, ct);
+        await guard.DemandAsync(Permissions.Users.ManageSessions, cancellationToken);
         var now = clock.UtcNow;
-        var q = from s in db.UserSessions.AsNoTracking()
-                join u in db.Users.AsNoTracking() on s.UserId equals u.Id
+        var rowQuery = from s in dbContext.UserSessions.AsNoTracking()
+                join mesUser in dbContext.Users.AsNoTracking() on s.UserId equals mesUser.Id
                 where s.TenantId == Tenant
-                select new { s, u.UserName };
-        if (userId is { } uid) q = q.Where(x => x.s.UserId == uid);
-        if (activeOnly) q = q.Where(x => x.s.RevokedAtUtc == null && x.s.ExpiresAtUtc > now);
-        return await q.OrderByDescending(x => x.s.LastSeenAtUtc)
-            .Select(x => new SessionDto(x.s.Id, x.s.UserId, x.UserName!, x.s.Client, x.s.IpAddress, x.s.UserAgent, x.s.CreatedAtUtc, x.s.LastSeenAtUtc,
-                x.s.ExpiresAtUtc, x.s.RevokedAtUtc, x.s.RevokedBy, x.s.RevokedAtUtc == null && x.s.ExpiresAtUtc > now))
-            .ToPagedAsync(page, ct);
+                select new { s, mesUser.UserName };
+        if (userId is { } otherUserId) rowQuery = rowQuery.Where(row => row.s.UserId == otherUserId);
+        if (activeOnly) rowQuery = rowQuery.Where(row => row.s.RevokedAtUtc == null && row.s.ExpiresAtUtc > now);
+        return await rowQuery.OrderByDescending(row => row.s.LastSeenAtUtc)
+            .Select(row => new SessionDto(row.s.Id, row.s.UserId, row.UserName!, row.s.Client, row.s.IpAddress, row.s.UserAgent, row.s.CreatedAtUtc, row.s.LastSeenAtUtc,
+                row.s.ExpiresAtUtc, row.s.RevokedAtUtc, row.s.RevokedBy, row.s.RevokedAtUtc == null && row.s.ExpiresAtUtc > now))
+            .ToPagedAsync(page, cancellationToken);
     }
 
-    public async Task RevokeSessionAsync(Guid sessionId, string reason, CancellationToken ct = default)
+    public async Task RevokeSessionAsync(Guid sessionId, string reason, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Users.ManageSessions, ct);
-        var session = await db.UserSessions.FirstOrDefaultAsync(s => s.Id == sessionId && s.TenantId == Tenant, ct) ?? throw new NotFoundException("Session", sessionId);
+        await guard.DemandAsync(Permissions.Users.ManageSessions, cancellationToken);
+        var session = await dbContext.UserSessions.FirstOrDefaultAsync(userSession => userSession.Id == sessionId && userSession.TenantId == Tenant, cancellationToken) ?? throw new NotFoundException("Session", sessionId);
         session.Revoke(guard.ActorName, string.IsNullOrWhiteSpace(reason) ? "Revoked by administrator" : reason, clock.UtcNow);
         audit.Record(AuditAction.SecurityEvent, "UserSession", session.Id.ToString(), $"Session revoked: {reason}");
-        await db.SaveChangesAsync(ct);
+        await dbContext.SaveChangesAsync(cancellationToken);
         cache.Remove(AuthenticationService.SessionKey(sessionId));
     }
 
     // ---- helpers ----------------------------------------------------------------------------------
 
-    private async Task<MesUser> FindAsync(Guid id, CancellationToken ct)
-        => await db.Users.FirstOrDefaultAsync(u => u.Id == id && u.TenantId == Tenant, ct) ?? throw new NotFoundException("User", id);
+    private async Task<MesUser> FindAsync(Guid id, CancellationToken cancellationToken)
+        => await dbContext.Users.FirstOrDefaultAsync(mesUser => mesUser.Id == id && mesUser.TenantId == Tenant, cancellationToken) ?? throw new NotFoundException("User", id);
 
-    private async Task<List<Guid>> ResolveRolesAsync(IReadOnlyList<string>? names, CancellationToken ct)
+    private async Task<List<Guid>> ResolveRolesAsync(IReadOnlyList<string>? names, CancellationToken cancellationToken)
     {
-        var wanted = (names ?? []).Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim().ToUpperInvariant()).Distinct().ToList();
-        var roles = await db.Roles.Where(r => r.TenantId == Tenant && wanted.Contains(r.NormalizedName!)).Select(r => new { r.Id, r.NormalizedName }).ToListAsync(ct);
-        var unknown = wanted.Except(roles.Select(r => r.NormalizedName!)).ToList();
+        var wanted = (names ?? []).Where(roleName => !string.IsNullOrWhiteSpace(roleName)).Select(roleName => roleName.Trim().ToUpperInvariant()).Distinct().ToList();
+        var roles = await dbContext.Roles.Where(mesRole => mesRole.TenantId == Tenant && wanted.Contains(mesRole.NormalizedName!)).Select(mesRole => new { mesRole.Id, mesRole.NormalizedName }).ToListAsync(cancellationToken);
+        var unknown = wanted.Except(roles.Select(role => role.NormalizedName!)).ToList();
         if (unknown.Count > 0) throw new ValidationFailedException("Roles", $"Unknown roles: {string.Join(", ", unknown)}.");
-        return roles.Select(r => r.Id).ToList();
+        return roles.Select(role => role.Id).ToList();
     }
 
     /// <summary>A tenant must always keep at least one active System Administrator.</summary>
-    private async Task EnsureNotLastAdministratorAsync(Guid userId, IReadOnlyCollection<Guid> newRoleIds, CancellationToken ct)
+    private async Task EnsureNotLastAdministratorAsync(Guid userId, IReadOnlyCollection<Guid> newRoleIds, CancellationToken cancellationToken)
     {
-        var adminRoleId = await db.Roles.Where(r => r.TenantId == Tenant && r.NormalizedName == SystemRoles.Administrator.ToUpperInvariant()).Select(r => (Guid?)r.Id).FirstOrDefaultAsync(ct);
+        var adminRoleId = await dbContext.Roles.Where(mesRole => mesRole.TenantId == Tenant && mesRole.NormalizedName == SystemRoles.Administrator.ToUpperInvariant()).Select(mesRole => (Guid?)mesRole.Id).FirstOrDefaultAsync(cancellationToken);
         if (adminRoleId is null || newRoleIds.Contains(adminRoleId.Value)) return;
-        var isAdmin = await db.UserRoles.AnyAsync(ur => ur.UserId == userId && ur.RoleId == adminRoleId, ct);
+        var isAdmin = await dbContext.UserRoles.AnyAsync(userRole => userRole.UserId == userId && userRole.RoleId == adminRoleId, cancellationToken);
         if (!isAdmin) return;
-        var otherAdmins = await (from ur in db.UserRoles
-                                 join u in db.Users on ur.UserId equals u.Id
-                                 where ur.RoleId == adminRoleId && u.Id != userId && u.IsActive
-                                 select u.Id).AnyAsync(ct);
+        var otherAdmins = await (from userRole in dbContext.UserRoles
+                                 join mesUser in dbContext.Users on userRole.UserId equals mesUser.Id
+                                 where userRole.RoleId == adminRoleId && mesUser.Id != userId && mesUser.IsActive
+                                 select mesUser.Id).AnyAsync(cancellationToken);
         if (!otherAdmins) throw new ConflictException("This is the last active System Administrator. Assign the role to someone else first.");
     }
 
-    private async Task RevokeAllSessionsAsync(Guid userId, string reason, CancellationToken ct)
+    private async Task RevokeAllSessionsAsync(Guid userId, string reason, CancellationToken cancellationToken)
     {
         var now = clock.UtcNow;
-        var sessions = await db.UserSessions.Where(s => s.UserId == userId && s.RevokedAtUtc == null).ToListAsync(ct);
-        foreach (var s in sessions)
+        var sessions = await dbContext.UserSessions.Where(userSession => userSession.UserId == userId && userSession.RevokedAtUtc == null).ToListAsync(cancellationToken);
+        foreach (var userSession in sessions)
         {
-            s.Revoke(currentUser.UserName ?? "system", reason, now);
-            cache.Remove(AuthenticationService.SessionKey(s.Id));
+            userSession.Revoke(currentUser.UserName ?? "system", reason, now);
+            cache.Remove(AuthenticationService.SessionKey(userSession.Id));
         }
     }
 
-    private async Task<Dictionary<Guid, List<string>>> RolesByUserAsync(List<Guid> userIds, CancellationToken ct)
-        => (await (from ur in db.UserRoles.AsNoTracking()
-                   join r in db.Roles.AsNoTracking() on ur.RoleId equals r.Id
-                   where userIds.Contains(ur.UserId)
-                   select new { ur.UserId, r.Name }).ToListAsync(ct))
-            .GroupBy(x => x.UserId).ToDictionary(g => g.Key, g => g.Select(x => x.Name!).OrderBy(n => n).ToList());
+    private async Task<Dictionary<Guid, List<string>>> RolesByUserAsync(List<Guid> userIds, CancellationToken cancellationToken)
+        => (await (from userRole in dbContext.UserRoles.AsNoTracking()
+                   join mesRole in dbContext.Roles.AsNoTracking() on userRole.RoleId equals mesRole.Id
+                   where userIds.Contains(userRole.UserId)
+                   select new { userRole.UserId, mesRole.Name }).ToListAsync(cancellationToken))
+            .GroupBy(row => row.UserId).ToDictionary(rowGroup => rowGroup.Key, rowGroup => rowGroup.Select(row => row.Name!).OrderBy(roleName => roleName).ToList());
 
-    internal static async Task<UserDto> ToDtoAsync(MesDbContext db, MesUser u, IClock clock, CancellationToken ct)
+    internal static async Task<UserDto> ToDtoAsync(MesDbContext otherDbContext, MesUser mesUser, IClock clock, CancellationToken cancellationToken)
     {
-        var roles = await (from ur in db.UserRoles.AsNoTracking()
-                           join r in db.Roles.AsNoTracking() on ur.RoleId equals r.Id
-                           where ur.UserId == u.Id
-                           orderby r.Name
-                           select r.Name!).ToListAsync(ct);
-        return ToDto(u, roles, clock.UtcNow);
+        var roles = await (from userRole in otherDbContext.UserRoles.AsNoTracking()
+                           join mesRole in otherDbContext.Roles.AsNoTracking() on userRole.RoleId equals mesRole.Id
+                           where userRole.UserId == mesUser.Id
+                           orderby mesRole.Name
+                           select mesRole.Name!).ToListAsync(cancellationToken);
+        return ToDto(mesUser, roles, clock.UtcNow);
     }
 
-    private static UserDto ToDto(MesUser u, IReadOnlyList<string> roles, DateTimeOffset now)
-        => new(u.Id, u.UserName!, u.Email ?? "", u.DisplayName, u.PhoneNumber, u.IsActive, u.LockoutEnd is { } end && end > now,
-            u.TwoFactorEnabled, u.MustChangePassword, u.CreatedAtUtc, u.LastLoginAtUtc, roles);
+    private static UserDto ToDto(MesUser mesUser, IReadOnlyList<string> roles, DateTimeOffset now)
+        => new(mesUser.Id, mesUser.UserName!, mesUser.Email ?? "", mesUser.DisplayName, mesUser.PhoneNumber, mesUser.IsActive, mesUser.LockoutEnd is { } end && end > now,
+            mesUser.TwoFactorEnabled, mesUser.MustChangePassword, mesUser.CreatedAtUtc, mesUser.LastLoginAtUtc, roles);
 }

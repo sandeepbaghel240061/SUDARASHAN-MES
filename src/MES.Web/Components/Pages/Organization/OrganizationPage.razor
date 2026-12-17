@@ -55,8 +55,8 @@
                         <MudMenu Label="Add" StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Outlined" Size="Size.Small" Disabled="!_selected.IsActive">
                             @foreach (var child in OrganizationLevels.ChildrenOf(_selected.Level))
                             {
-                                var c = child;
-                                <MudMenuItem OnClick="() => StartCreate(c, _selected.Id)">@OrganizationLevels.DisplayName(c)</MudMenuItem>
+                                var organizationLevel = child;
+                                <MudMenuItem OnClick="() => StartCreate(organizationLevel, _selected.Id)">@OrganizationLevels.DisplayName(organizationLevel)</MudMenuItem>
                             }
                         </MudMenu>
                         <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="StartEdit">Edit</MudButton>
@@ -68,7 +68,10 @@
                     <tbody>
                         @foreach (var (label, value) in Details(_selected))
                         {
-                            <tr><td style="width:220px"><MudText Typo="Typo.body2" Color="Color.Secondary">@label</MudText></td><td>@value</td></tr>
+                            <tr>
+                                <td style="width:220px"><MudText Typo="Typo.body2" Color="Color.Secondary">@label</MudText></td>
+                                <td>@value</td>
+                            </tr>
                         }
                     </tbody>
                 </MudSimpleTable>
@@ -78,7 +81,7 @@
 </MudGrid>
 
 <FormDialog @bind-Visible="_dialog" Title="@_dialogTitle" OnSave="Save">
-    <OrganizationForm Model="_form" IsNew="_isNew" Plants="_plantsForBu" />
+    <OrganizationForm Model="_form" IsNew="_isNew" Plants="_plantsForBusinessUnit" />
 </FormDialog>
 
 @code {
@@ -91,14 +94,15 @@
     private bool _dialog, _isNew;
     private string _dialogTitle = "";
     private OrganizationForm.FormModel _form = new();
-    private IReadOnlyList<OrganizationUnitDto> _plantsForBu = [];
+    private IReadOnlyList<OrganizationUnitDto> _plantsForBusinessUnit = [];
 
     protected override Task OnInitializedAsync() => LoadTree();
 
     private async Task LoadTree()
     {
-        var (ok, tree) = await Backend.TryAsync<IOrganizationService, IReadOnlyList<OrganizationNode>>(s => s.GetTreeAsync(_includeInactive));
-        _tree = ok ? tree : [];
+        var (succeeded, tree) = await Backend.TryAsync<IOrganizationService, IReadOnlyList<OrganizationNode>>(
+            organizationService => organizationService.GetTreeAsync(_includeInactive));
+        _tree = succeeded ? tree : [];
     }
 
     private async Task ToggleInactive(bool value)
@@ -126,26 +130,33 @@
         </li>
     };
 
-    private static string IconFor(OrganizationLevel level) => level switch
+    private static string IconFor(OrganizationLevel level)
     {
-        OrganizationLevel.Company => Icons.Material.Filled.Business,
-        OrganizationLevel.BusinessUnit => Icons.Material.Filled.Workspaces,
-        OrganizationLevel.Plant => Icons.Material.Filled.Factory,
-        OrganizationLevel.Factory => Icons.Material.Filled.Domain,
-        OrganizationLevel.Department => Icons.Material.Filled.Groups,
-        OrganizationLevel.ProductionArea => Icons.Material.Filled.GridView,
-        OrganizationLevel.ProductionLine => Icons.Material.Filled.LinearScale,
-        OrganizationLevel.WorkCenter => Icons.Material.Filled.Hub,
-        OrganizationLevel.Workstation => Icons.Material.Filled.Desk,
-        OrganizationLevel.Machine => Icons.Material.Filled.PrecisionManufacturing,
-        OrganizationLevel.Warehouse => Icons.Material.Filled.Warehouse,
-        _ => Icons.Material.Filled.Inventory2,
-    };
+        return level switch
+        {
+            OrganizationLevel.Company => Icons.Material.Filled.Business,
+            OrganizationLevel.BusinessUnit => Icons.Material.Filled.Workspaces,
+            OrganizationLevel.Plant => Icons.Material.Filled.Factory,
+            OrganizationLevel.Factory => Icons.Material.Filled.Domain,
+            OrganizationLevel.Department => Icons.Material.Filled.Groups,
+            OrganizationLevel.ProductionArea => Icons.Material.Filled.GridView,
+            OrganizationLevel.ProductionLine => Icons.Material.Filled.LinearScale,
+            OrganizationLevel.WorkCenter => Icons.Material.Filled.Hub,
+            OrganizationLevel.Workstation => Icons.Material.Filled.Desk,
+            OrganizationLevel.Machine => Icons.Material.Filled.PrecisionManufacturing,
+            OrganizationLevel.Warehouse => Icons.Material.Filled.Warehouse,
+            _ => Icons.Material.Filled.Inventory2,
+        };
+    }
 
     private async Task Select(OrganizationNode node)
     {
-        var (ok, unit) = await Backend.TryAsync<IOrganizationService, OrganizationUnitDto>(s => s.GetAsync(node.Level, node.Id));
-        if (ok) _selected = unit;
+        var (succeeded, unit) = await Backend.TryAsync<IOrganizationService, OrganizationUnitDto>(
+            organizationService => organizationService.GetAsync(node.Level, node.Id));
+        if (succeeded)
+        {
+            _selected = unit;
+        }
     }
 
     private async Task StartCreate(OrganizationLevel level, Guid? parentId)
@@ -164,29 +175,52 @@
 
     private async Task StartEdit()
     {
-        if (_selected is null) return;
+        if (_selected is null)
+        {
+            return;
+        }
         _isNew = false;
         _form = OrganizationForm.FormModel.From(_selected);
-        if (_selected.Level == OrganizationLevel.Plant) await LoadBusinessUnits(_selected.ParentId);
+        if (_selected.Level == OrganizationLevel.Plant)
+        {
+            await LoadBusinessUnits(_selected.ParentId);
+        }
         _dialogTitle = $"Edit {OrganizationLevels.DisplayName(_selected.Level).ToLowerInvariant()} {_selected.Code}";
         _dialog = true;
     }
 
     private async Task LoadBusinessUnits(Guid? companyId)
     {
-        _plantsForBu = [];
-        if (companyId is null) return;
-        var (ok, page) = await Backend.TryAsync<IOrganizationService, PagedResult<OrganizationUnitDto>>(s => s.ListAsync(OrganizationLevel.BusinessUnit, companyId, new PageRequest(1, 500)));
-        if (ok) _plantsForBu = page!.Items;
+        _plantsForBusinessUnit = [];
+        if (companyId is null)
+        {
+            return;
+        }
+        var (succeeded, page) = await Backend.TryAsync<IOrganizationService, PagedResult<OrganizationUnitDto>>(
+            organizationService => organizationService.ListAsync(
+                OrganizationLevel.BusinessUnit,
+                companyId,
+                new PageRequest(1, 500)));
+        if (succeeded)
+        {
+            _plantsForBusinessUnit = page!.Items;
+        }
     }
 
     private async Task Save(FormDialogResult result)
     {
         var request = _form.ToRequest();
-        var (ok, saved) = _isNew
-            ? await Backend.TryAsync<IOrganizationService, OrganizationUnitDto>(s => s.CreateAsync(request), $"{OrganizationLevels.DisplayName(request.Level)} created.")
-            : await Backend.TryAsync<IOrganizationService, OrganizationUnitDto>(s => s.UpdateAsync(_selected!.Level, _selected.Id, request), "Changes saved.");
-        if (!ok) return;
+        var (succeeded, saved) = _isNew
+            ? await Backend.TryAsync<IOrganizationService, OrganizationUnitDto>(
+                organizationService => organizationService.CreateAsync(request),
+                $"{OrganizationLevels.DisplayName(request.Level)} created.")
+            : await Backend.TryAsync<IOrganizationService, OrganizationUnitDto>(
+                organizationService => organizationService.UpdateAsync(_selected!.Level, _selected.Id, request),
+                "Changes saved.");
+        if (!succeeded)
+        {
+            return;
+        }
         result.Saved = true;
         _selected = saved;
         await LoadTree();
@@ -194,45 +228,113 @@
 
     private async Task ToggleActive()
     {
-        if (_selected is null) return;
+        if (_selected is null)
+        {
+            return;
+        }
         var target = !_selected.IsActive;
-        var (ok, unit) = await Backend.TryAsync<IOrganizationService, OrganizationUnitDto>(s => s.SetActiveAsync(_selected.Level, _selected.Id, target), target ? "Activated." : "Deactivated.");
-        if (ok) { _selected = unit; await LoadTree(); }
+        var (succeeded, unit) = await Backend.TryAsync<IOrganizationService, OrganizationUnitDto>(
+            organizationService => organizationService.SetActiveAsync(_selected.Level, _selected.Id, target),
+            target ? "Activated." : "Deactivated.");
+        if (succeeded)
+        {
+            _selected = unit;
+            await LoadTree();
+        }
     }
 
     private async Task Delete()
     {
-        if (_selected is null) return;
-        if (await Backend.TryAsync<IOrganizationService>(s => s.DeleteAsync(_selected.Level, _selected.Id), $"{_selected.Code} deleted."))
+        if (_selected is null)
+        {
+            return;
+        }
+        if (await Backend.TryAsync<IOrganizationService>(
+            organizationService => organizationService.DeleteAsync(_selected.Level, _selected.Id),
+            $"{_selected.Code} deleted."))
         {
             _selected = null;
             await LoadTree();
         }
     }
 
-    private static IEnumerable<(string, string?)> Details(OrganizationUnitDto u)
+    private static IEnumerable<(string, string?)> Details(OrganizationUnitDto organizationUnit)
     {
-        yield return ("Code", u.Code);
-        yield return ("Name", u.Name);
-        yield return ("Description", u.Description);
-        if (u.LegalName is not null) yield return ("Legal name", u.LegalName);
-        if (u.CountryCode is not null) yield return ("Country", u.CountryCode);
-        if (u.CurrencyCode is not null) yield return ("Currency", u.CurrencyCode);
-        if (u.TimeZoneId is not null) yield return ("Time zone", u.TimeZoneId);
-        if (u.DefaultCulture is not null) yield return ("Default culture", u.DefaultCulture);
-        if (u.Industry is not null) yield return ("Industry", u.Industry.ToString());
-        if (u.Address is not null || u.City is not null) yield return ("Address", $"{u.Address} {u.City}".Trim());
-        if (u.CostCenter is not null) yield return ("Cost center", u.CostCenter);
-        if (u.Mode is not null) yield return ("Manufacturing mode", u.Mode.ToString());
-        if (u.TaktTimeSeconds is not null) yield return ("Takt time (s)", u.TaktTimeSeconds.ToString());
-        if (u.CapacityPerHour is not null) yield return ("Capacity per hour", u.CapacityPerHour.ToString());
-        if (u.MachineType is not null) yield return ("Machine type", u.MachineType);
-        if (u.Manufacturer is not null) yield return ("Manufacturer / model", $"{u.Manufacturer} {u.Model}".Trim());
-        if (u.SerialNumber is not null) yield return ("Serial number", u.SerialNumber);
-        if (u.CommissionedOn is not null) yield return ("Commissioned on", u.CommissionedOn.Value.ToString("yyyy-MM-dd"));
-        if (u.WarehouseType is not null) yield return ("Warehouse type", u.WarehouseType.ToString());
-        if (u.StorageLocationType is not null) yield return ("Location type", u.StorageLocationType.ToString());
-        if (u.IsBlocked is not null) yield return ("Blocked", u.IsBlocked.Value ? "Yes" : "No");
-        yield return ("Id", u.Id.ToString());
+        yield return ("Code", organizationUnit.Code);
+        yield return ("Name", organizationUnit.Name);
+        yield return ("Description", organizationUnit.Description);
+        if (organizationUnit.LegalName is not null)
+        {
+            yield return ("Legal name", organizationUnit.LegalName);
+        }
+        if (organizationUnit.CountryCode is not null)
+        {
+            yield return ("Country", organizationUnit.CountryCode);
+        }
+        if (organizationUnit.CurrencyCode is not null)
+        {
+            yield return ("Currency", organizationUnit.CurrencyCode);
+        }
+        if (organizationUnit.TimeZoneId is not null)
+        {
+            yield return ("Time zone", organizationUnit.TimeZoneId);
+        }
+        if (organizationUnit.DefaultCulture is not null)
+        {
+            yield return ("Default culture", organizationUnit.DefaultCulture);
+        }
+        if (organizationUnit.Industry is not null)
+        {
+            yield return ("Industry", organizationUnit.Industry.ToString());
+        }
+        if (organizationUnit.Address is not null || organizationUnit.City is not null)
+        {
+            yield return ("Address", $"{organizationUnit.Address} {organizationUnit.City}".Trim());
+        }
+        if (organizationUnit.CostCenter is not null)
+        {
+            yield return ("Cost center", organizationUnit.CostCenter);
+        }
+        if (organizationUnit.Mode is not null)
+        {
+            yield return ("Manufacturing mode", organizationUnit.Mode.ToString());
+        }
+        if (organizationUnit.TaktTimeSeconds is not null)
+        {
+            yield return ("Takt time (s)", organizationUnit.TaktTimeSeconds.ToString());
+        }
+        if (organizationUnit.CapacityPerHour is not null)
+        {
+            yield return ("Capacity per hour", organizationUnit.CapacityPerHour.ToString());
+        }
+        if (organizationUnit.MachineType is not null)
+        {
+            yield return ("Machine type", organizationUnit.MachineType);
+        }
+        if (organizationUnit.Manufacturer is not null)
+        {
+            yield return ("Manufacturer / model", $"{organizationUnit.Manufacturer} {organizationUnit.Model}".Trim());
+        }
+        if (organizationUnit.SerialNumber is not null)
+        {
+            yield return ("Serial number", organizationUnit.SerialNumber);
+        }
+        if (organizationUnit.CommissionedOn is not null)
+        {
+            yield return ("Commissioned on", organizationUnit.CommissionedOn.Value.ToString("yyyy-MM-dd"));
+        }
+        if (organizationUnit.WarehouseType is not null)
+        {
+            yield return ("Warehouse type", organizationUnit.WarehouseType.ToString());
+        }
+        if (organizationUnit.StorageLocationType is not null)
+        {
+            yield return ("Location type", organizationUnit.StorageLocationType.ToString());
+        }
+        if (organizationUnit.IsBlocked is not null)
+        {
+            yield return ("Blocked", organizationUnit.IsBlocked.Value ? "Yes" : "No");
+        }
+        yield return ("Id", organizationUnit.Id.ToString());
     }
 }

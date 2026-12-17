@@ -87,15 +87,15 @@ public sealed record OrganizationUnitRequest
     public StorageLocationType? StorageLocationType { get; init; }
     public bool? IsBlocked { get; init; }
 
-    public static OrganizationUnitRequest FromDto(OrganizationUnitDto d) => new()
+    public static OrganizationUnitRequest FromDto(OrganizationUnitDto organizationUnitDto) => new()
     {
-        Level = d.Level, ParentId = d.ParentId, Code = d.Code, Name = d.Name, Description = d.Description, Version = d.Version,
-        LegalName = d.LegalName, DefaultCulture = d.DefaultCulture, CountryCode = d.CountryCode, CurrencyCode = d.CurrencyCode,
-        TimeZoneId = d.TimeZoneId, BusinessUnitId = d.BusinessUnitId, Address = d.Address, City = d.City, Industry = d.Industry,
-        CostCenter = d.CostCenter, Mode = d.Mode, TaktTimeSeconds = d.TaktTimeSeconds, CapacityPerHour = d.CapacityPerHour,
-        WorkstationId = d.WorkstationId, MachineType = d.MachineType, Manufacturer = d.Manufacturer, Model = d.Model,
-        SerialNumber = d.SerialNumber, CommissionedOn = d.CommissionedOn, WarehouseType = d.WarehouseType,
-        ParentLocationId = d.ParentLocationId, StorageLocationType = d.StorageLocationType, IsBlocked = d.IsBlocked,
+        Level = organizationUnitDto.Level, ParentId = organizationUnitDto.ParentId, Code = organizationUnitDto.Code, Name = organizationUnitDto.Name, Description = organizationUnitDto.Description, Version = organizationUnitDto.Version,
+        LegalName = organizationUnitDto.LegalName, DefaultCulture = organizationUnitDto.DefaultCulture, CountryCode = organizationUnitDto.CountryCode, CurrencyCode = organizationUnitDto.CurrencyCode,
+        TimeZoneId = organizationUnitDto.TimeZoneId, BusinessUnitId = organizationUnitDto.BusinessUnitId, Address = organizationUnitDto.Address, City = organizationUnitDto.City, Industry = organizationUnitDto.Industry,
+        CostCenter = organizationUnitDto.CostCenter, Mode = organizationUnitDto.Mode, TaktTimeSeconds = organizationUnitDto.TaktTimeSeconds, CapacityPerHour = organizationUnitDto.CapacityPerHour,
+        WorkstationId = organizationUnitDto.WorkstationId, MachineType = organizationUnitDto.MachineType, Manufacturer = organizationUnitDto.Manufacturer, Model = organizationUnitDto.Model,
+        SerialNumber = organizationUnitDto.SerialNumber, CommissionedOn = organizationUnitDto.CommissionedOn, WarehouseType = organizationUnitDto.WarehouseType,
+        ParentLocationId = organizationUnitDto.ParentLocationId, StorageLocationType = organizationUnitDto.StorageLocationType, IsBlocked = organizationUnitDto.IsBlocked,
     };
 }
 
@@ -123,7 +123,7 @@ public static class OrganizationLevels
 
     /// <summary>Levels that can be created directly under a given level.</summary>
     public static IReadOnlyList<OrganizationLevel> ChildrenOf(OrganizationLevel level)
-        => Enum.GetValues<OrganizationLevel>().Where(l => ParentOf(l) == level).ToList();
+        => Enum.GetValues<OrganizationLevel>().Where(organizationLevel => ParentOf(organizationLevel) == level).ToList();
 
     /// <summary>URL segment used by the REST API, e.g. "production-lines".</summary>
     public static string RouteSegment(OrganizationLevel level) => level switch
@@ -145,9 +145,9 @@ public static class OrganizationLevels
 
     public static bool TryParseRoute(string segment, out OrganizationLevel level)
     {
-        foreach (var l in Enum.GetValues<OrganizationLevel>())
+        foreach (var organizationLevel in Enum.GetValues<OrganizationLevel>())
         {
-            if (string.Equals(RouteSegment(l), segment, StringComparison.OrdinalIgnoreCase)) { level = l; return true; }
+            if (string.Equals(RouteSegment(organizationLevel), segment, StringComparison.OrdinalIgnoreCase)) { level = organizationLevel; return true; }
         }
         level = default;
         return false;

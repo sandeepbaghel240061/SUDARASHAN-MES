@@ -18,18 +18,18 @@ public static partial class Guard
 
     public static string Required(string? value, string field, int maxLength = 200)
     {
-        var v = (value ?? string.Empty).Trim();
-        if (v.Length == 0) throw new DomainException($"{field} is required.");
-        if (v.Length > maxLength) throw new DomainException($"{field} must be at most {maxLength} characters.");
-        return v;
+        var trimmed = (value ?? string.Empty).Trim();
+        if (trimmed.Length == 0) throw new DomainException($"{field} is required.");
+        if (trimmed.Length > maxLength) throw new DomainException($"{field} must be at most {maxLength} characters.");
+        return trimmed;
     }
 
     public static string? Optional(string? value, string field, int maxLength = 1000)
     {
-        var v = value?.Trim();
-        if (string.IsNullOrEmpty(v)) return null;
-        if (v.Length > maxLength) throw new DomainException($"{field} must be at most {maxLength} characters.");
-        return v;
+        var trimmed = value?.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return null;
+        if (trimmed.Length > maxLength) throw new DomainException($"{field} must be at most {maxLength} characters.");
+        return trimmed;
     }
 
     public static decimal NonNegative(decimal value, string field)
@@ -48,8 +48,8 @@ public static partial class Guard
 
     public static string CurrencyCode(string? code)
     {
-        var c = Required(code, "Currency", 3).ToUpperInvariant();
-        if (c.Length != 3 || !c.All(char.IsAsciiLetterUpper)) throw new DomainException("Currency must be a 3-letter ISO 4217 code.");
-        return c;
+        var currencyCode = Required(code, "Currency", 3).ToUpperInvariant();
+        if (currencyCode.Length != 3 || !currencyCode.All(char.IsAsciiLetterUpper)) throw new DomainException("Currency must be a 3-letter ISO 4217 code.");
+        return currencyCode;
     }
 }

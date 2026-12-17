@@ -9,121 +9,121 @@ namespace MES.Application.MasterData;
 
 public interface IUomService
 {
-    Task<PagedResult<UomDto>> ListAsync(PageRequest page, CancellationToken ct = default);
-    Task<UomDto> CreateAsync(UomRequest request, CancellationToken ct = default);
-    Task<UomDto> UpdateAsync(Guid id, UomRequest request, CancellationToken ct = default);
-    Task<UomDto> SetActiveAsync(Guid id, bool active, CancellationToken ct = default);
-    Task DeleteAsync(Guid id, CancellationToken ct = default);
-    Task<IReadOnlyList<UomConversionDto>> ListConversionsAsync(CancellationToken ct = default);
-    Task<UomConversionDto> CreateConversionAsync(UomConversionRequest request, CancellationToken ct = default);
-    Task DeleteConversionAsync(Guid id, CancellationToken ct = default);
-    Task<ConvertQuantityResult> ConvertAsync(decimal quantity, string fromCode, string toCode, CancellationToken ct = default);
+    Task<PagedResult<UomDto>> ListAsync(PageRequest page, CancellationToken cancellationToken = default);
+    Task<UomDto> CreateAsync(UomRequest request, CancellationToken cancellationToken = default);
+    Task<UomDto> UpdateAsync(Guid id, UomRequest request, CancellationToken cancellationToken = default);
+    Task<UomDto> SetActiveAsync(Guid id, bool active, CancellationToken cancellationToken = default);
+    Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<UomConversionDto>> ListConversionsAsync(CancellationToken cancellationToken = default);
+    Task<UomConversionDto> CreateConversionAsync(UomConversionRequest request, CancellationToken cancellationToken = default);
+    Task DeleteConversionAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<ConvertQuantityResult> ConvertAsync(decimal quantity, string fromCode, string toCode, CancellationToken cancellationToken = default);
 }
 
-internal sealed class UomService(IApplicationDbContext db, IAccessGuard guard) : IUomService
+internal sealed class UomService(IApplicationDbContext dbContext, IAccessGuard guard) : IUomService
 {
-    public async Task<PagedResult<UomDto>> ListAsync(PageRequest page, CancellationToken ct = default)
+    public async Task<PagedResult<UomDto>> ListAsync(PageRequest page, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Read, ct);
-        var q = db.UnitsOfMeasure.AsNoTracking();
-        if (!page.IncludeInactive) q = q.Where(u => u.IsActive);
+        await guard.DemandAsync(Permissions.MasterData.Read, cancellationToken);
+        var unitOfMeasureQuery = dbContext.UnitsOfMeasure.AsNoTracking();
+        if (!page.IncludeInactive) unitOfMeasureQuery = unitOfMeasureQuery.Where(unitOfMeasure => unitOfMeasure.IsActive);
         if (!string.IsNullOrWhiteSpace(page.Search))
         {
-            var p = QueryExtensions.LikePattern(page.Search);
-            q = q.Where(u => EF.Functions.Like(u.Code, p, "\\") || EF.Functions.Like(u.Name.ToUpper(), p, "\\"));
+            var searchPattern = QueryExtensions.LikePattern(page.Search);
+            unitOfMeasureQuery = unitOfMeasureQuery.Where(unitOfMeasure => EF.Functions.Like(unitOfMeasure.Code, searchPattern, "\\") || EF.Functions.Like(unitOfMeasure.Name.ToUpper(), searchPattern, "\\"));
         }
-        return await q.OrderBy(u => u.Category).ThenBy(u => u.Code)
-            .Select(u => new UomDto(u.Id, u.Code, u.Name, u.Category, u.DecimalPlaces, u.IsActive, u.Version)).ToPagedAsync(page, ct);
+        return await unitOfMeasureQuery.OrderBy(unitOfMeasure => unitOfMeasure.Category).ThenBy(unitOfMeasure => unitOfMeasure.Code)
+            .Select(unitOfMeasure => new UomDto(unitOfMeasure.Id, unitOfMeasure.Code, unitOfMeasure.Name, unitOfMeasure.Category, unitOfMeasure.DecimalPlaces, unitOfMeasure.IsActive, unitOfMeasure.Version)).ToPagedAsync(page, cancellationToken);
     }
 
-    public async Task<UomDto> CreateAsync(UomRequest r, CancellationToken ct = default)
+    public async Task<UomDto> CreateAsync(UomRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        var uom = new UnitOfMeasure(r.Code, r.Name, r.Category, r.DecimalPlaces);
-        if (await db.UnitsOfMeasure.AnyAsync(u => u.Code == uom.Code, ct)) throw new ConflictException($"Unit {uom.Code} already exists.");
-        db.UnitsOfMeasure.Add(uom);
-        await db.SaveChangesAsync(ct);
-        return Map(uom);
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        var unitOfMeasure = new UnitOfMeasure(request.Code, request.Name, request.Category, request.DecimalPlaces);
+        if (await dbContext.UnitsOfMeasure.AnyAsync(existingUnitOfMeasure => existingUnitOfMeasure.Code == unitOfMeasure.Code, cancellationToken)) throw new ConflictException($"Unit {unitOfMeasure.Code} already exists.");
+        dbContext.UnitsOfMeasure.Add(unitOfMeasure);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Map(unitOfMeasure);
     }
 
-    public async Task<UomDto> UpdateAsync(Guid id, UomRequest r, CancellationToken ct = default)
+    public async Task<UomDto> UpdateAsync(Guid id, UomRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        var uom = await FindAsync(id, ct);
-        if (r.Version is { } v) db.ExpectVersion(uom, v);
-        uom.Update(r.Name, r.DecimalPlaces);
-        await db.SaveChangesAsync(ct);
-        return Map(uom);
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        var unitOfMeasure = await FindAsync(id, cancellationToken);
+        if (request.Version is { } version) dbContext.ExpectVersion(unitOfMeasure, version);
+        unitOfMeasure.Update(request.Name, request.DecimalPlaces);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Map(unitOfMeasure);
     }
 
-    public async Task<UomDto> SetActiveAsync(Guid id, bool active, CancellationToken ct = default)
+    public async Task<UomDto> SetActiveAsync(Guid id, bool active, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        var uom = await FindAsync(id, ct);
-        if (active) uom.Activate(); else uom.Deactivate();
-        await db.SaveChangesAsync(ct);
-        return Map(uom);
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        var unitOfMeasure = await FindAsync(id, cancellationToken);
+        if (active) unitOfMeasure.Activate(); else unitOfMeasure.Deactivate();
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Map(unitOfMeasure);
     }
 
-    public async Task DeleteAsync(Guid id, CancellationToken ct = default)
+    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        var uom = await FindAsync(id, ct);
-        if (await db.Materials.AnyAsync(m => m.BaseUomId == id, ct) || await db.Products.AnyAsync(p => p.BaseUomId == id, ct))
-            throw new ConflictException($"Unit {uom.Code} is used by materials or products. Deactivate it instead.");
-        var conversions = await db.UomConversions.Where(c => c.FromUomId == id || c.ToUomId == id).ToListAsync(ct);
-        db.UomConversions.RemoveRange(conversions);
-        db.UnitsOfMeasure.Remove(uom);
-        await db.SaveChangesAsync(ct);
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        var unitOfMeasure = await FindAsync(id, cancellationToken);
+        if (await dbContext.Materials.AnyAsync(material => material.BaseUomId == id, cancellationToken) || await dbContext.Products.AnyAsync(product => product.BaseUomId == id, cancellationToken))
+            throw new ConflictException($"Unit {unitOfMeasure.Code} is used by materials or products. Deactivate it instead.");
+        var conversions = await dbContext.UomConversions.Where(uomConversion => uomConversion.FromUomId == id || uomConversion.ToUomId == id).ToListAsync(cancellationToken);
+        dbContext.UomConversions.RemoveRange(conversions);
+        dbContext.UnitsOfMeasure.Remove(unitOfMeasure);
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<UomConversionDto>> ListConversionsAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<UomConversionDto>> ListConversionsAsync(CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Read, ct);
-        return await (from c in db.UomConversions.AsNoTracking()
-                      join f in db.UnitsOfMeasure on c.FromUomId equals f.Id
-                      join t in db.UnitsOfMeasure on c.ToUomId equals t.Id
-                      orderby f.Code, t.Code
-                      select new UomConversionDto(c.Id, f.Id, f.Code, t.Id, t.Code, c.Factor)).ToListAsync(ct);
+        await guard.DemandAsync(Permissions.MasterData.Read, cancellationToken);
+        return await (from uomConversion in dbContext.UomConversions.AsNoTracking()
+                      join unitOfMeasure in dbContext.UnitsOfMeasure on uomConversion.FromUomId equals unitOfMeasure.Id
+                      join otherUnitOfMeasure in dbContext.UnitsOfMeasure on uomConversion.ToUomId equals otherUnitOfMeasure.Id
+                      orderby unitOfMeasure.Code, otherUnitOfMeasure.Code
+                      select new UomConversionDto(uomConversion.Id, unitOfMeasure.Id, unitOfMeasure.Code, otherUnitOfMeasure.Id, otherUnitOfMeasure.Code, uomConversion.Factor)).ToListAsync(cancellationToken);
     }
 
-    public async Task<UomConversionDto> CreateConversionAsync(UomConversionRequest r, CancellationToken ct = default)
+    public async Task<UomConversionDto> CreateConversionAsync(UomConversionRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        var from = await FindAsync(r.FromUomId, ct);
-        var to = await FindAsync(r.ToUomId, ct);
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        var from = await FindAsync(request.FromUomId, cancellationToken);
+        var to = await FindAsync(request.ToUomId, cancellationToken);
         if (from.Category != to.Category)
             throw new ConflictException($"{from.Code} ({from.Category}) and {to.Code} ({to.Category}) are different kinds of unit and cannot be converted.");
-        if (await db.UomConversions.AnyAsync(c => (c.FromUomId == from.Id && c.ToUomId == to.Id) || (c.FromUomId == to.Id && c.ToUomId == from.Id), ct))
+        if (await dbContext.UomConversions.AnyAsync(uomConversion => (uomConversion.FromUomId == from.Id && uomConversion.ToUomId == to.Id) || (uomConversion.FromUomId == to.Id && uomConversion.ToUomId == from.Id), cancellationToken))
             throw new ConflictException($"A conversion between {from.Code} and {to.Code} already exists.");
-        var conversion = new UomConversion(from.Id, to.Id, r.Factor);
-        db.UomConversions.Add(conversion);
-        await db.SaveChangesAsync(ct);
+        var conversion = new UomConversion(from.Id, to.Id, request.Factor);
+        dbContext.UomConversions.Add(conversion);
+        await dbContext.SaveChangesAsync(cancellationToken);
         return new UomConversionDto(conversion.Id, from.Id, from.Code, to.Id, to.Code, conversion.Factor);
     }
 
-    public async Task DeleteConversionAsync(Guid id, CancellationToken ct = default)
+    public async Task DeleteConversionAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        var c = await db.UomConversions.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Conversion", id);
-        db.UomConversions.Remove(c);
-        await db.SaveChangesAsync(ct);
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        var uomConversion = await dbContext.UomConversions.FirstOrDefaultAsync(existingUomConversion => existingUomConversion.Id == id, cancellationToken) ?? throw new NotFoundException("Conversion", id);
+        dbContext.UomConversions.Remove(uomConversion);
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<ConvertQuantityResult> ConvertAsync(decimal quantity, string fromCode, string toCode, CancellationToken ct = default)
+    public async Task<ConvertQuantityResult> ConvertAsync(decimal quantity, string fromCode, string toCode, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Read, ct);
+        await guard.DemandAsync(Permissions.MasterData.Read, cancellationToken);
         var codes = new[] { fromCode.Trim().ToUpperInvariant(), toCode.Trim().ToUpperInvariant() };
-        var units = await db.UnitsOfMeasure.AsNoTracking().Where(u => codes.Contains(u.Code)).ToListAsync(ct);
-        var from = units.FirstOrDefault(u => u.Code == codes[0]) ?? throw new NotFoundException("Unit", codes[0]);
-        var to = units.FirstOrDefault(u => u.Code == codes[1]) ?? throw new NotFoundException("Unit", codes[1]);
-        var converter = new UomConverter(await db.UomConversions.AsNoTracking().ToListAsync(ct));
+        var units = await dbContext.UnitsOfMeasure.AsNoTracking().Where(unitOfMeasure => codes.Contains(unitOfMeasure.Code)).ToListAsync(cancellationToken);
+        var from = units.FirstOrDefault(unitOfMeasure => unitOfMeasure.Code == codes[0]) ?? throw new NotFoundException("Unit", codes[0]);
+        var to = units.FirstOrDefault(unitOfMeasure => unitOfMeasure.Code == codes[1]) ?? throw new NotFoundException("Unit", codes[1]);
+        var converter = new UomConverter(await dbContext.UomConversions.AsNoTracking().ToListAsync(cancellationToken));
         var factor = converter.FindFactor(from.Id, to.Id) ?? throw new ConflictException($"No conversion path from {from.Code} to {to.Code}.");
         return new ConvertQuantityResult(quantity, from.Code, Math.Round(quantity * factor, to.DecimalPlaces, MidpointRounding.AwayFromZero), to.Code, factor);
     }
 
-    private async Task<UnitOfMeasure> FindAsync(Guid id, CancellationToken ct)
-        => await db.UnitsOfMeasure.FirstOrDefaultAsync(u => u.Id == id, ct) ?? throw new NotFoundException("Unit of measure", id);
+    private async Task<UnitOfMeasure> FindAsync(Guid id, CancellationToken cancellationToken)
+        => await dbContext.UnitsOfMeasure.FirstOrDefaultAsync(unitOfMeasure => unitOfMeasure.Id == id, cancellationToken) ?? throw new NotFoundException("Unit of measure", id);
 
-    private static UomDto Map(UnitOfMeasure u) => new(u.Id, u.Code, u.Name, u.Category, u.DecimalPlaces, u.IsActive, u.Version);
+    private static UomDto Map(UnitOfMeasure unitOfMeasure) => new(unitOfMeasure.Id, unitOfMeasure.Code, unitOfMeasure.Name, unitOfMeasure.Category, unitOfMeasure.DecimalPlaces, unitOfMeasure.IsActive, unitOfMeasure.Version);
 }

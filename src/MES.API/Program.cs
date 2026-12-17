@@ -32,10 +32,10 @@ builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptio
 var jwt = builder.Configuration.GetSection(JwtOptions.Section).Get<JwtOptions>() ?? new JwtOptions();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(o =>
+    .AddJwtBearer(jwtBearerOptions =>
     {
-        o.MapInboundClaims = false;
-        o.TokenValidationParameters = new TokenValidationParameters
+        jwtBearerOptions.MapInboundClaims = false;
+        jwtBearerOptions.TokenValidationParameters = new TokenValidationParameters
         {
             ValidIssuer = jwt.Issuer,
             ValidAudience = jwt.Audience,
@@ -44,35 +44,35 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ClockSkew = TimeSpan.FromSeconds(30),
             NameClaimType = ClaimTypes.Name,
         };
-        o.Events = new JwtBearerEvents
+        jwtBearerOptions.Events = new JwtBearerEvents
         {
             // A token is only as valid as its server-side session: revocation, sign-out and
             // user deactivation take effect immediately (within the 30 s session cache).
-            OnTokenValidated = async ctx =>
+            OnTokenValidated = async context =>
             {
-                var sid = ctx.Principal?.FindFirstValue(MesClaimTypes.SessionId);
-                var auth = ctx.HttpContext.RequestServices.GetRequiredService<IMesAuthenticationService>();
-                if (!Guid.TryParse(sid, out var sessionId) || !await auth.IsSessionActiveAsync(sessionId, ctx.HttpContext.RequestAborted))
-                    ctx.Fail("Session is no longer active.");
+                var otherSessionId = context.Principal?.FindFirstValue(MesClaimTypes.SessionId);
+                var authenticationService = context.HttpContext.RequestServices.GetRequiredService<IMesAuthenticationService>();
+                if (!Guid.TryParse(otherSessionId, out var sessionId) || !await authenticationService.IsSessionActiveAsync(sessionId, context.HttpContext.RequestAborted))
+                    context.Fail("Session is no longer active.");
             },
         };
     });
 builder.Services.AddAuthorization();
 
-builder.Services.AddRateLimiter(o =>
+builder.Services.AddRateLimiter(rateLimiterOptions =>
 {
-    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+    rateLimiterOptions.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    rateLimiterOptions.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("Security:LoginRateLimitPerMinute", 20), Window = TimeSpan.FromMinutes(1) }));
 });
 
-builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.ConfigureHttpJsonOptions(jsonOptions => jsonOptions.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ProblemExceptionHandler>();
-builder.Services.AddOpenApi("v1", o =>
+builder.Services.AddOpenApi("v1", openApiOptions =>
 {
-    o.AddDocumentTransformer((doc, _, _) =>
+    openApiOptions.AddDocumentTransformer((doc, _, _) =>
     {
         doc.Info.Title = "SUDARASHAN-MES API";
         doc.Info.Version = "v1";
@@ -82,24 +82,24 @@ builder.Services.AddOpenApi("v1", o =>
     });
 });
 
-builder.Services.AddCors(o => o.AddPolicy("configured", p =>
+builder.Services.AddCors(corsOptions => corsOptions.AddPolicy("configured", corsPolicyBuilder =>
 {
     var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
-    if (origins.Length > 0) p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod();
+    if (origins.Length > 0) corsPolicyBuilder.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod();
 }));
 
 var otlp = builder.Configuration["OpenTelemetry:OtlpEndpoint"];
 builder.Services.AddOpenTelemetry()
-    .ConfigureResource(r => r.AddService("sudarashan-mes-api"))
-    .WithTracing(t =>
+    .ConfigureResource(resourceBuilder => resourceBuilder.AddService("sudarashan-mes-api"))
+    .WithTracing(tracerProviderBuilder =>
     {
-        t.AddAspNetCoreInstrumentation();
-        if (!string.IsNullOrWhiteSpace(otlp)) t.AddOtlpExporter(e => e.Endpoint = new Uri(otlp));
+        tracerProviderBuilder.AddAspNetCoreInstrumentation();
+        if (!string.IsNullOrWhiteSpace(otlp)) tracerProviderBuilder.AddOtlpExporter(otlpExporterOptions => otlpExporterOptions.Endpoint = new Uri(otlp));
     })
-    .WithMetrics(m =>
+    .WithMetrics(meterProviderBuilder =>
     {
-        m.AddAspNetCoreInstrumentation();
-        if (!string.IsNullOrWhiteSpace(otlp)) m.AddOtlpExporter(e => e.Endpoint = new Uri(otlp));
+        meterProviderBuilder.AddAspNetCoreInstrumentation();
+        if (!string.IsNullOrWhiteSpace(otlp)) meterProviderBuilder.AddOtlpExporter(otlpExporterOptions => otlpExporterOptions.Endpoint = new Uri(otlp));
     });
 
 var app = builder.Build();
@@ -117,10 +117,10 @@ app.UseRateLimiter();
 app.MapOpenApi("/openapi/{documentName}.json");
 if (app.Configuration.GetValue("Swagger:Enabled", app.Environment.IsDevelopment()))
 {
-    app.UseSwaggerUI(o =>
+    app.UseSwaggerUI(swaggerUIOptions =>
     {
-        o.SwaggerEndpoint("/openapi/v1.json", "SUDARASHAN-MES API v1");
-        o.RoutePrefix = "swagger";
+        swaggerUIOptions.SwaggerEndpoint("/openapi/v1.json", "SUDARASHAN-MES API v1");
+        swaggerUIOptions.RoutePrefix = "swagger";
     });
 }
 

@@ -12,33 +12,33 @@ namespace MES.Engineering;
 
 public interface IBomService
 {
-    Task<PagedResult<BomSummaryDto>> ListAsync(PageRequest page, Guid? productId = null, BomUsage? usage = null, CancellationToken ct = default);
-    Task<BomDto> GetAsync(Guid id, CancellationToken ct = default);
-    Task<BomDto> CreateAsync(BomRequest request, CancellationToken ct = default);
-    Task<BomDto> UpdateAsync(Guid id, BomRequest request, CancellationToken ct = default);
-    Task<BomDto> SetActiveAsync(Guid id, bool active, CancellationToken ct = default);
-    Task<BomDto> DeriveManufacturingBomAsync(Guid engineeringBomId, DeriveBomRequest request, CancellationToken ct = default);
+    Task<PagedResult<BomSummaryDto>> ListAsync(PageRequest page, Guid? productId = null, BomUsage? usage = null, CancellationToken cancellationToken = default);
+    Task<BomDto> GetAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<BomDto> CreateAsync(BomRequest request, CancellationToken cancellationToken = default);
+    Task<BomDto> UpdateAsync(Guid id, BomRequest request, CancellationToken cancellationToken = default);
+    Task<BomDto> SetActiveAsync(Guid id, bool active, CancellationToken cancellationToken = default);
+    Task<BomDto> DeriveManufacturingBomAsync(Guid engineeringBomId, DeriveBomRequest request, CancellationToken cancellationToken = default);
 
-    Task<BomRevisionDetailDto> GetRevisionAsync(Guid bomId, Guid revisionId, CancellationToken ct = default);
-    Task<BomDto> AddRevisionAsync(Guid bomId, EngineeringRevisionRequest request, CancellationToken ct = default);
-    Task<BomDto> EditRevisionAsync(Guid bomId, Guid revisionId, EngineeringRevisionRequest request, CancellationToken ct = default);
-    Task<BomDto> SubmitRevisionAsync(Guid bomId, Guid revisionId, CancellationToken ct = default);
-    Task<BomDto> ApproveRevisionAsync(Guid bomId, Guid revisionId, EngineeringReviewRequest review, CancellationToken ct = default);
-    Task<BomDto> RejectRevisionAsync(Guid bomId, Guid revisionId, EngineeringReviewRequest review, CancellationToken ct = default);
-    Task<BomDto> ObsoleteRevisionAsync(Guid bomId, Guid revisionId, CancellationToken ct = default);
+    Task<BomRevisionDetailDto> GetRevisionAsync(Guid bomId, Guid revisionId, CancellationToken cancellationToken = default);
+    Task<BomDto> AddRevisionAsync(Guid bomId, EngineeringRevisionRequest request, CancellationToken cancellationToken = default);
+    Task<BomDto> EditRevisionAsync(Guid bomId, Guid revisionId, EngineeringRevisionRequest request, CancellationToken cancellationToken = default);
+    Task<BomDto> SubmitRevisionAsync(Guid bomId, Guid revisionId, CancellationToken cancellationToken = default);
+    Task<BomDto> ApproveRevisionAsync(Guid bomId, Guid revisionId, EngineeringReviewRequest review, CancellationToken cancellationToken = default);
+    Task<BomDto> RejectRevisionAsync(Guid bomId, Guid revisionId, EngineeringReviewRequest review, CancellationToken cancellationToken = default);
+    Task<BomDto> ObsoleteRevisionAsync(Guid bomId, Guid revisionId, CancellationToken cancellationToken = default);
 
-    Task<BomRevisionDetailDto> AddItemAsync(Guid bomId, Guid revisionId, BomItemRequest request, CancellationToken ct = default);
-    Task<BomRevisionDetailDto> UpdateItemAsync(Guid bomId, Guid revisionId, Guid itemId, BomItemRequest request, CancellationToken ct = default);
-    Task<BomRevisionDetailDto> RemoveItemAsync(Guid bomId, Guid revisionId, Guid itemId, CancellationToken ct = default);
-    Task<BomRevisionDetailDto> ReorderItemsAsync(Guid bomId, Guid revisionId, ReorderRequest request, CancellationToken ct = default);
-    Task<BomRevisionDetailDto> AddSubstituteAsync(Guid bomId, Guid revisionId, Guid itemId, SubstituteRequest request, CancellationToken ct = default);
-    Task<BomRevisionDetailDto> RemoveSubstituteAsync(Guid bomId, Guid revisionId, Guid itemId, Guid substituteId, CancellationToken ct = default);
+    Task<BomRevisionDetailDto> AddItemAsync(Guid bomId, Guid revisionId, BomItemRequest request, CancellationToken cancellationToken = default);
+    Task<BomRevisionDetailDto> UpdateItemAsync(Guid bomId, Guid revisionId, Guid itemId, BomItemRequest request, CancellationToken cancellationToken = default);
+    Task<BomRevisionDetailDto> RemoveItemAsync(Guid bomId, Guid revisionId, Guid itemId, CancellationToken cancellationToken = default);
+    Task<BomRevisionDetailDto> ReorderItemsAsync(Guid bomId, Guid revisionId, ReorderRequest request, CancellationToken cancellationToken = default);
+    Task<BomRevisionDetailDto> AddSubstituteAsync(Guid bomId, Guid revisionId, Guid itemId, SubstituteRequest request, CancellationToken cancellationToken = default);
+    Task<BomRevisionDetailDto> RemoveSubstituteAsync(Guid bomId, Guid revisionId, Guid itemId, Guid substituteId, CancellationToken cancellationToken = default);
 
-    Task<ExplosionDto> ExplodeAsync(Guid bomId, ExplosionRequest request, CancellationToken ct = default);
-    Task<BomValidationDto> ValidateAsync(Guid bomId, Guid revisionId, CancellationToken ct = default);
-    Task<BomComparisonDto> CompareAsync(Guid leftRevisionId, Guid rightRevisionId, CancellationToken ct = default);
-    Task<IReadOnlyList<WhereUsedDto>> WhereUsedAsync(Guid materialId, bool multiLevel, bool includeHistory, CancellationToken ct = default);
-    Task<IReadOnlyList<MaterialOptionDto>> SearchMaterialsAsync(string? search, int take = 50, CancellationToken ct = default);
+    Task<ExplosionDto> ExplodeAsync(Guid bomId, ExplosionRequest request, CancellationToken cancellationToken = default);
+    Task<BomValidationDto> ValidateAsync(Guid bomId, Guid revisionId, CancellationToken cancellationToken = default);
+    Task<BomComparisonDto> CompareAsync(Guid leftRevisionId, Guid rightRevisionId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<WhereUsedDto>> WhereUsedAsync(Guid materialId, bool multiLevel, bool includeHistory, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<MaterialOptionDto>> SearchMaterialsAsync(string? search, int take = 50, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -50,330 +50,330 @@ internal sealed class BomService(EngineeringData data, IAccessGuard guard, IAudi
 {
     private IApplicationDbContext Db => data.Db;
 
-    public async Task<PagedResult<BomSummaryDto>> ListAsync(PageRequest page, Guid? productId = null, BomUsage? usage = null, CancellationToken ct = default)
+    public async Task<PagedResult<BomSummaryDto>> ListAsync(PageRequest page, Guid? productId = null, BomUsage? usage = null, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Read, ct);
-        var q = Db.Boms.AsNoTracking();
-        if (productId is { } pid) q = q.Where(b => b.ProductId == pid);
-        if (usage is { } u) q = q.Where(b => b.Usage == u);
-        if (!page.IncludeInactive) q = q.Where(b => b.IsActive);
-        var rows = from b in q
-                   join p in Db.Products on b.ProductId equals p.Id
-                   join pl in Db.Plants on b.PlantId equals pl.Id into pls
-                   from pl in pls.DefaultIfEmpty()
-                   select new { b, p.Code, ProductName = p.Name, PlantCode = pl != null ? pl.Code : null };
+        await guard.DemandAsync(Permissions.Engineering.Read, cancellationToken);
+        var bomQuery = Db.Boms.AsNoTracking();
+        if (productId is { } otherProductId) bomQuery = bomQuery.Where(bom => bom.ProductId == otherProductId);
+        if (usage is { } bomUsage) bomQuery = bomQuery.Where(bom => bom.Usage == bomUsage);
+        if (!page.IncludeInactive) bomQuery = bomQuery.Where(bom => bom.IsActive);
+        var rows = from b in bomQuery
+                   join product in Db.Products on b.ProductId equals product.Id
+                   join plant in Db.Plants on b.PlantId equals plant.Id into plants
+                   from otherPlant in plants.DefaultIfEmpty()
+                   select new { b, product.Code, ProductName = product.Name, PlantCode = otherPlant != null ? otherPlant.Code : null };
         if (!string.IsNullOrWhiteSpace(page.Search))
         {
             var pattern = QueryExtensions.LikePattern(page.Search);
-            rows = rows.Where(x => EF.Functions.Like(x.Code, pattern, "\\") || EF.Functions.Like(x.b.Name.ToUpper(), pattern, "\\") || EF.Functions.Like(x.ProductName.ToUpper(), pattern, "\\"));
+            rows = rows.Where(row => EF.Functions.Like(row.Code, pattern, "\\") || EF.Functions.Like(row.b.Name.ToUpper(), pattern, "\\") || EF.Functions.Like(row.ProductName.ToUpper(), pattern, "\\"));
         }
-        var total = await rows.CountAsync(ct);
-        var pageRows = await rows.OrderBy(x => x.Code).ThenBy(x => x.b.Usage).ThenBy(x => x.b.Alternative)
-            .Skip(page.Skip).Take(page.SafePageSize).ToListAsync(ct);
-        var ids = pageRows.Select(r => r.b.Id).ToList();
-        var revisions = await Db.Boms.AsNoTracking().Where(b => ids.Contains(b.Id)).SelectMany(b => b.Revisions).ToListAsync(ct);
-        var variantIds = pageRows.Where(r => r.b.ProductVariantId != null).Select(r => r.b.ProductVariantId!.Value).ToList();
-        var variants = await VariantCodesAsync(variantIds, ct);
+        var total = await rows.CountAsync(cancellationToken);
+        var pageRows = await rows.OrderBy(row => row.Code).ThenBy(row => row.b.Usage).ThenBy(row => row.b.Alternative)
+            .Skip(page.Skip).Take(page.SafePageSize).ToListAsync(cancellationToken);
+        var ids = pageRows.Select(pageRow => pageRow.b.Id).ToList();
+        var revisions = await Db.Boms.AsNoTracking().Where(bom => ids.Contains(bom.Id)).SelectMany(bom => bom.Revisions).ToListAsync(cancellationToken);
+        var variantIds = pageRows.Where(pageRow => pageRow.b.ProductVariantId != null).Select(pageRow => pageRow.b.ProductVariantId!.Value).ToList();
+        var variants = await VariantCodesAsync(variantIds, cancellationToken);
         var now = clock.UtcNow;
-        var items = pageRows.Select(r =>
+        var items = pageRows.Select(pageRow =>
         {
-            var revs = revisions.Where(v => v.BomId == r.b.Id).ToList();
-            var effective = RevisionRules.EffectiveAt(revs, now);
-            var open = revs.FirstOrDefault(v => v.Status is RevisionStatus.Draft or RevisionStatus.InReview);
-            return new BomSummaryDto(r.b.Id, r.b.ProductId, r.Code, r.ProductName, r.b.Usage, r.b.PlantId, r.PlantCode, r.b.ProductVariantId,
-                r.b.ProductVariantId is { } v ? variants.GetValueOrDefault(v) : null, r.b.Alternative, r.b.Name, r.b.IsActive, effective?.RevisionCode, open?.RevisionCode, open?.Status);
+            var otherRevisions = revisions.Where(bomRevision => bomRevision.BomId == pageRow.b.Id).ToList();
+            var effective = RevisionRules.EffectiveAt(otherRevisions, now);
+            var open = otherRevisions.FirstOrDefault(bomRevision => bomRevision.Status is RevisionStatus.Draft or RevisionStatus.InReview);
+            return new BomSummaryDto(pageRow.b.Id, pageRow.b.ProductId, pageRow.Code, pageRow.ProductName, pageRow.b.Usage, pageRow.b.PlantId, pageRow.PlantCode, pageRow.b.ProductVariantId,
+                pageRow.b.ProductVariantId is { } productVariantId ? variants.GetValueOrDefault(productVariantId) : null, pageRow.b.Alternative, pageRow.b.Name, pageRow.b.IsActive, effective?.RevisionCode, open?.RevisionCode, open?.Status);
         }).ToList();
         return new PagedResult<BomSummaryDto>(items, total, page.SafePage, page.SafePageSize);
     }
 
-    public async Task<BomDto> GetAsync(Guid id, CancellationToken ct = default)
+    public async Task<BomDto> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Read, ct);
-        return await MapAsync(await data.LoadBomAsync(id, ct, tracking: false), ct);
+        await guard.DemandAsync(Permissions.Engineering.Read, cancellationToken);
+        return await MapAsync(await data.LoadBomAsync(id, cancellationToken, tracking: false), cancellationToken);
     }
 
-    public async Task<BomDto> CreateAsync(BomRequest r, CancellationToken ct = default)
+    public async Task<BomDto> CreateAsync(BomRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Manage, ct);
-        await ValidateHeaderAsync(r, ct);
-        var bom = new Bom(r.ProductId, r.Usage, r.PlantId, r.ProductVariantId, r.Alternative, r.Name, r.Description, r.BaseQuantity, r.BaseUomId, r.YieldPercent);
-        await EnsureUniqueScopeAsync(bom, ct);
+        await guard.DemandAsync(Permissions.Engineering.Manage, cancellationToken);
+        await ValidateHeaderAsync(request, cancellationToken);
+        var bom = new Bom(request.ProductId, request.Usage, request.PlantId, request.ProductVariantId, request.Alternative, request.Name, request.Description, request.BaseQuantity, request.BaseUomId, request.YieldPercent);
+        await EnsureUniqueScopeAsync(bom, cancellationToken);
         bom.AddRevision("A", "Initial revision", null, null);
         Db.Boms.Add(bom);
-        await Db.SaveChangesAsync(ct);
-        return await MapAsync(bom, ct);
+        await Db.SaveChangesAsync(cancellationToken);
+        return await MapAsync(bom, cancellationToken);
     }
 
-    public async Task<BomDto> UpdateAsync(Guid id, BomRequest r, CancellationToken ct = default)
+    public async Task<BomDto> UpdateAsync(Guid id, BomRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Manage, ct);
-        var bom = await data.LoadBomAsync(id, ct);
-        if (r.Version is { } v) Db.ExpectVersion(bom, v);
-        if (r.ProductId != bom.ProductId || r.Usage != bom.Usage || r.PlantId != bom.PlantId || r.ProductVariantId != bom.ProductVariantId || r.Alternative != bom.Alternative)
-            throw new ValidationFailedException(nameof(r.ProductId), "Product, usage, plant, variant and alternative identify the BOM and cannot be changed. Create a new BOM instead.");
-        if (!await Db.UnitsOfMeasure.AnyAsync(u => u.Id == r.BaseUomId, ct)) throw new ValidationFailedException(nameof(r.BaseUomId), "Unit of measure not found.");
-        if (bom.Revisions.Any(x => x.Status is RevisionStatus.Released or RevisionStatus.Superseded) && (r.BaseQuantity != bom.BaseQuantity || r.BaseUomId != bom.BaseUomId || r.YieldPercent != bom.YieldPercent))
+        await guard.DemandAsync(Permissions.Engineering.Manage, cancellationToken);
+        var bom = await data.LoadBomAsync(id, cancellationToken);
+        if (request.Version is { } version) Db.ExpectVersion(bom, version);
+        if (request.ProductId != bom.ProductId || request.Usage != bom.Usage || request.PlantId != bom.PlantId || request.ProductVariantId != bom.ProductVariantId || request.Alternative != bom.Alternative)
+            throw new ValidationFailedException(nameof(request.ProductId), "Product, usage, plant, variant and alternative identify the BOM and cannot be changed. Create a new BOM instead.");
+        if (!await Db.UnitsOfMeasure.AnyAsync(unitOfMeasure => unitOfMeasure.Id == request.BaseUomId, cancellationToken)) throw new ValidationFailedException(nameof(request.BaseUomId), "Unit of measure not found.");
+        if (bom.Revisions.Any(bomRevision => bomRevision.Status is RevisionStatus.Released or RevisionStatus.Superseded) && (request.BaseQuantity != bom.BaseQuantity || request.BaseUomId != bom.BaseUomId || request.YieldPercent != bom.YieldPercent))
             throw new ConflictException("Base quantity, unit and yield of a BOM with released revisions cannot change, because they scale every released quantity. Create a new BOM or alternative.");
-        bom.Update(r.Name, r.Description, r.BaseQuantity, r.BaseUomId, r.YieldPercent);
-        await Db.SaveChangesAsync(ct);
-        return await MapAsync(bom, ct);
+        bom.Update(request.Name, request.Description, request.BaseQuantity, request.BaseUomId, request.YieldPercent);
+        await Db.SaveChangesAsync(cancellationToken);
+        return await MapAsync(bom, cancellationToken);
     }
 
-    public async Task<BomDto> SetActiveAsync(Guid id, bool active, CancellationToken ct = default)
+    public async Task<BomDto> SetActiveAsync(Guid id, bool active, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Manage, ct);
-        var bom = await data.LoadBomAsync(id, ct);
+        await guard.DemandAsync(Permissions.Engineering.Manage, cancellationToken);
+        var bom = await data.LoadBomAsync(id, cancellationToken);
         if (active) bom.Activate(); else bom.Deactivate();
-        await Db.SaveChangesAsync(ct);
-        return await MapAsync(bom, ct);
+        await Db.SaveChangesAsync(cancellationToken);
+        return await MapAsync(bom, cancellationToken);
     }
 
-    public async Task<BomDto> DeriveManufacturingBomAsync(Guid engineeringBomId, DeriveBomRequest r, CancellationToken ct = default)
+    public async Task<BomDto> DeriveManufacturingBomAsync(Guid engineeringBomId, DeriveBomRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Manage, ct);
-        var ebom = await data.LoadBomAsync(engineeringBomId, ct, tracking: false);
-        if (ebom.Usage != BomUsage.Engineering) throw new ConflictException("A manufacturing BOM can only be derived from an engineering BOM.");
-        var source = r.SourceRevisionId is { } sid ? ebom.GetRevision(sid)
-            : ebom.EffectiveRevision(clock.UtcNow) ?? ebom.Revisions.Where(x => x.Status == RevisionStatus.Released).OrderByDescending(x => x.EffectiveFrom).FirstOrDefault()
+        await guard.DemandAsync(Permissions.Engineering.Manage, cancellationToken);
+        var engineeringBom = await data.LoadBomAsync(engineeringBomId, cancellationToken, tracking: false);
+        if (engineeringBom.Usage != BomUsage.Engineering) throw new ConflictException("A manufacturing BOM can only be derived from an engineering BOM.");
+        var source = request.SourceRevisionId is { } sessionId ? engineeringBom.GetRevision(sessionId)
+            : engineeringBom.EffectiveRevision(clock.UtcNow) ?? engineeringBom.Revisions.Where(bomRevision => bomRevision.Status == RevisionStatus.Released).OrderByDescending(bomRevision => bomRevision.EffectiveFrom).FirstOrDefault()
               ?? throw new ConflictException("The engineering BOM has no released revision to derive from.");
-        if (r.PlantId is { } plant && !await Db.Plants.AnyAsync(p => p.Id == plant, ct)) throw new ValidationFailedException(nameof(r.PlantId), "Plant not found.");
-        var existing = await Db.Boms.Where(b => b.ProductId == ebom.ProductId && b.Usage == BomUsage.Manufacturing && b.PlantId == r.PlantId && b.ProductVariantId == ebom.ProductVariantId)
-            .Select(b => b.Alternative).ToListAsync(ct);
+        if (request.PlantId is { } plant && !await Db.Plants.AnyAsync(existingPlant => existingPlant.Id == plant, cancellationToken)) throw new ValidationFailedException(nameof(request.PlantId), "Plant not found.");
+        var existing = await Db.Boms.Where(bom => bom.ProductId == engineeringBom.ProductId && bom.Usage == BomUsage.Manufacturing && bom.PlantId == request.PlantId && bom.ProductVariantId == engineeringBom.ProductVariantId)
+            .Select(bom => bom.Alternative).ToListAsync(cancellationToken);
         var alternative = existing.Count == 0 ? 1 : existing.Max() + 1;
-        var mbom = new Bom(ebom.ProductId, BomUsage.Manufacturing, r.PlantId, ebom.ProductVariantId, alternative,
-            string.IsNullOrWhiteSpace(r.Name) ? $"{ebom.Name} (MBOM)" : r.Name, $"Derived from engineering BOM {ebom.Name} rev {source.RevisionCode}",
-            ebom.BaseQuantity, ebom.BaseUomId, ebom.YieldPercent);
-        mbom.MarkDerivedFrom(ebom.Id);
-        var rev = mbom.AddRevision("A", $"Derived from EBOM {ebom.Name} rev {source.RevisionCode}", null, null);
-        foreach (var item in source.Items.OrderBy(i => i.ItemNumber))
+        var manufacturingBom = new Bom(engineeringBom.ProductId, BomUsage.Manufacturing, request.PlantId, engineeringBom.ProductVariantId, alternative,
+            string.IsNullOrWhiteSpace(request.Name) ? $"{engineeringBom.Name} (MBOM)" : request.Name, $"Derived from engineering BOM {engineeringBom.Name} rev {source.RevisionCode}",
+            engineeringBom.BaseQuantity, engineeringBom.BaseUomId, engineeringBom.YieldPercent);
+        manufacturingBom.MarkDerivedFrom(engineeringBom.Id);
+        var revision = manufacturingBom.AddRevision("A", $"Derived from EBOM {engineeringBom.Name} rev {source.RevisionCode}", null, null);
+        foreach (var item in source.Items.OrderBy(bomItem => bomItem.ItemNumber))
         {
-            var copy = rev.AddItem(item.ToData());
-            foreach (var s in item.Substitutes) copy.AddSubstitute(s.MaterialId, s.QuantityFactor, s.Priority, s.Reason, s.ValidFrom, s.ValidTo);
+            var copy = revision.AddItem(item.ToData());
+            foreach (var bomItemSubstitute in item.Substitutes) copy.AddSubstitute(bomItemSubstitute.MaterialId, bomItemSubstitute.QuantityFactor, bomItemSubstitute.Priority, bomItemSubstitute.Reason, bomItemSubstitute.ValidFrom, bomItemSubstitute.ValidTo);
         }
-        Db.Boms.Add(mbom);
-        audit.Record(AuditAction.BusinessEvent, nameof(Bom), mbom.Id.ToString(), $"Manufacturing BOM derived from engineering BOM {ebom.Name} rev {source.RevisionCode}");
-        await Db.SaveChangesAsync(ct);
-        return await MapAsync(mbom, ct);
+        Db.Boms.Add(manufacturingBom);
+        audit.Record(AuditAction.BusinessEvent, nameof(Bom), manufacturingBom.Id.ToString(), $"Manufacturing BOM derived from engineering BOM {engineeringBom.Name} rev {source.RevisionCode}");
+        await Db.SaveChangesAsync(cancellationToken);
+        return await MapAsync(manufacturingBom, cancellationToken);
     }
 
     // ---- revisions --------------------------------------------------------------------------------
 
-    public async Task<BomRevisionDetailDto> GetRevisionAsync(Guid bomId, Guid revisionId, CancellationToken ct = default)
+    public async Task<BomRevisionDetailDto> GetRevisionAsync(Guid bomId, Guid revisionId, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Read, ct);
-        var bom = await data.LoadBomAsync(bomId, ct, tracking: false);
-        return await MapRevisionAsync(bom, bom.GetRevision(revisionId), ct);
+        await guard.DemandAsync(Permissions.Engineering.Read, cancellationToken);
+        var bom = await data.LoadBomAsync(bomId, cancellationToken, tracking: false);
+        return await MapRevisionAsync(bom, bom.GetRevision(revisionId), cancellationToken);
     }
 
-    public Task<BomDto> AddRevisionAsync(Guid bomId, EngineeringRevisionRequest r, CancellationToken ct = default)
+    public Task<BomDto> AddRevisionAsync(Guid bomId, EngineeringRevisionRequest request, CancellationToken cancellationToken = default)
         => MutateAsync(bomId, Permissions.Engineering.Manage, bom =>
         {
-            var copyFrom = r.CopyFromRevisionId ?? bom.Revisions.Where(x => x.Status != RevisionStatus.Rejected).OrderByDescending(x => x.CreatedAtUtc).Select(x => (Guid?)x.Id).FirstOrDefault();
-            var rev = bom.AddRevision(r.RevisionCode, r.ChangeDescription, r.EffectiveFrom, copyFrom);
-            return $"Revision {rev.RevisionCode} created";
-        }, ct);
+            var copyFrom = request.CopyFromRevisionId ?? bom.Revisions.Where(bomRevision => bomRevision.Status != RevisionStatus.Rejected).OrderByDescending(bomRevision => bomRevision.CreatedAtUtc).Select(bomRevision => (Guid?)bomRevision.Id).FirstOrDefault();
+            var revision = bom.AddRevision(request.RevisionCode, request.ChangeDescription, request.EffectiveFrom, copyFrom);
+            return $"Revision {revision.RevisionCode} created";
+        }, cancellationToken);
 
-    public Task<BomDto> EditRevisionAsync(Guid bomId, Guid revisionId, EngineeringRevisionRequest r, CancellationToken ct = default)
-        => MutateAsync(bomId, Permissions.Engineering.Manage, bom => { bom.GetRevision(revisionId).Edit(r.ChangeDescription, r.EffectiveFrom); return null; }, ct);
+    public Task<BomDto> EditRevisionAsync(Guid bomId, Guid revisionId, EngineeringRevisionRequest request, CancellationToken cancellationToken = default)
+        => MutateAsync(bomId, Permissions.Engineering.Manage, bom => { bom.GetRevision(revisionId).Edit(request.ChangeDescription, request.EffectiveFrom); return null; }, cancellationToken);
 
-    public async Task<BomDto> SubmitRevisionAsync(Guid bomId, Guid revisionId, CancellationToken ct = default)
+    public async Task<BomDto> SubmitRevisionAsync(Guid bomId, Guid revisionId, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Manage, ct);
-        var bom = await data.LoadBomAsync(bomId, ct);
-        var rev = bom.GetRevision(revisionId);
-        var validation = await ValidateLoadedAsync(bom, rev, ct);
+        await guard.DemandAsync(Permissions.Engineering.Manage, cancellationToken);
+        var bom = await data.LoadBomAsync(bomId, cancellationToken);
+        var revision = bom.GetRevision(revisionId);
+        var validation = await ValidateLoadedAsync(bom, revision, cancellationToken);
         if (!validation.CanSubmit)
-            throw new ConflictException("The revision has validation errors: " + string.Join(" ", validation.Issues.Where(i => i.Severity == IssueSeverity.Error).Select(i => (i.ItemNumber is null ? "" : $"Item {i.ItemNumber}: ") + i.Message)));
-        rev.Submit(guard.ActorName, clock.UtcNow);
-        audit.Record(AuditAction.BusinessEvent, nameof(Bom), bom.Id.ToString(), $"{bom.Describe()}: revision {rev.RevisionCode} submitted for review");
-        await Db.SaveChangesAsync(ct);
-        return await MapAsync(bom, ct);
+            throw new ConflictException("The revision has validation errors: " + string.Join(" ", validation.Issues.Where(issueDto => issueDto.Severity == IssueSeverity.Error).Select(issueDto => (issueDto.ItemNumber is null ? "" : $"Item {issueDto.ItemNumber}: ") + issueDto.Message)));
+        revision.Submit(guard.ActorName, clock.UtcNow);
+        audit.Record(AuditAction.BusinessEvent, nameof(Bom), bom.Id.ToString(), $"{bom.Describe()}: revision {revision.RevisionCode} submitted for review");
+        await Db.SaveChangesAsync(cancellationToken);
+        return await MapAsync(bom, cancellationToken);
     }
 
-    public Task<BomDto> ApproveRevisionAsync(Guid bomId, Guid revisionId, EngineeringReviewRequest review, CancellationToken ct = default)
+    public Task<BomDto> ApproveRevisionAsync(Guid bomId, Guid revisionId, EngineeringReviewRequest review, CancellationToken cancellationToken = default)
         => MutateAsync(bomId, Permissions.Engineering.Approve, bom =>
         {
             bom.ReleaseRevision(revisionId, guard.ActorName, clock.UtcNow, review.Comment);
             return $"Revision {bom.GetRevision(revisionId).RevisionCode} approved and released";
-        }, ct);
+        }, cancellationToken);
 
-    public Task<BomDto> RejectRevisionAsync(Guid bomId, Guid revisionId, EngineeringReviewRequest review, CancellationToken ct = default)
+    public Task<BomDto> RejectRevisionAsync(Guid bomId, Guid revisionId, EngineeringReviewRequest review, CancellationToken cancellationToken = default)
         => MutateAsync(bomId, Permissions.Engineering.Approve, bom =>
         {
-            var rev = bom.GetRevision(revisionId);
-            rev.Reject(guard.ActorName, clock.UtcNow, review.Comment ?? "");
-            return $"Revision {rev.RevisionCode} rejected";
-        }, ct);
+            var revision = bom.GetRevision(revisionId);
+            revision.Reject(guard.ActorName, clock.UtcNow, review.Comment ?? "");
+            return $"Revision {revision.RevisionCode} rejected";
+        }, cancellationToken);
 
-    public Task<BomDto> ObsoleteRevisionAsync(Guid bomId, Guid revisionId, CancellationToken ct = default)
+    public Task<BomDto> ObsoleteRevisionAsync(Guid bomId, Guid revisionId, CancellationToken cancellationToken = default)
         => MutateAsync(bomId, Permissions.Engineering.Approve, bom =>
         {
-            var rev = bom.GetRevision(revisionId);
-            rev.MakeObsolete(clock.UtcNow);
-            return $"Revision {rev.RevisionCode} made obsolete";
-        }, ct);
+            var revision = bom.GetRevision(revisionId);
+            revision.MakeObsolete(clock.UtcNow);
+            return $"Revision {revision.RevisionCode} made obsolete";
+        }, cancellationToken);
 
     // ---- items ------------------------------------------------------------------------------------
 
-    public async Task<BomRevisionDetailDto> AddItemAsync(Guid bomId, Guid revisionId, BomItemRequest r, CancellationToken ct = default)
+    public async Task<BomRevisionDetailDto> AddItemAsync(Guid bomId, Guid revisionId, BomItemRequest request, CancellationToken cancellationToken = default)
     {
-        var data2 = await ItemDataAsync(r, ct);
-        return await MutateItemsAsync(bomId, revisionId, rev => rev.AddItem(data2), ct);
+        var secondData = await ItemDataAsync(request, cancellationToken);
+        return await MutateItemsAsync(bomId, revisionId, revision => revision.AddItem(secondData), cancellationToken);
     }
 
-    public async Task<BomRevisionDetailDto> UpdateItemAsync(Guid bomId, Guid revisionId, Guid itemId, BomItemRequest r, CancellationToken ct = default)
+    public async Task<BomRevisionDetailDto> UpdateItemAsync(Guid bomId, Guid revisionId, Guid itemId, BomItemRequest request, CancellationToken cancellationToken = default)
     {
-        var data2 = await ItemDataAsync(r, ct);
-        return await MutateItemsAsync(bomId, revisionId, rev => rev.UpdateItem(itemId, data2), ct);
+        var secondData = await ItemDataAsync(request, cancellationToken);
+        return await MutateItemsAsync(bomId, revisionId, revision => revision.UpdateItem(itemId, secondData), cancellationToken);
     }
 
-    public Task<BomRevisionDetailDto> RemoveItemAsync(Guid bomId, Guid revisionId, Guid itemId, CancellationToken ct = default)
-        => MutateItemsAsync(bomId, revisionId, rev => rev.RemoveItem(itemId), ct);
+    public Task<BomRevisionDetailDto> RemoveItemAsync(Guid bomId, Guid revisionId, Guid itemId, CancellationToken cancellationToken = default)
+        => MutateItemsAsync(bomId, revisionId, revision => revision.RemoveItem(itemId), cancellationToken);
 
-    public Task<BomRevisionDetailDto> ReorderItemsAsync(Guid bomId, Guid revisionId, ReorderRequest r, CancellationToken ct = default)
-        => MutateItemsAsync(bomId, revisionId, rev => rev.Reorder(r.ItemIds), ct, twoPhase: true);
+    public Task<BomRevisionDetailDto> ReorderItemsAsync(Guid bomId, Guid revisionId, ReorderRequest request, CancellationToken cancellationToken = default)
+        => MutateItemsAsync(bomId, revisionId, revision => revision.Reorder(request.ItemIds), cancellationToken, twoPhase: true);
 
-    public async Task<BomRevisionDetailDto> AddSubstituteAsync(Guid bomId, Guid revisionId, Guid itemId, SubstituteRequest r, CancellationToken ct = default)
+    public async Task<BomRevisionDetailDto> AddSubstituteAsync(Guid bomId, Guid revisionId, Guid itemId, SubstituteRequest request, CancellationToken cancellationToken = default)
     {
-        if (!await Db.Materials.AnyAsync(m => m.Id == r.MaterialId, ct)) throw new ValidationFailedException(nameof(r.MaterialId), "Material not found.");
-        return await MutateItemsAsync(bomId, revisionId, rev =>
+        if (!await Db.Materials.AnyAsync(material => material.Id == request.MaterialId, cancellationToken)) throw new ValidationFailedException(nameof(request.MaterialId), "Material not found.");
+        return await MutateItemsAsync(bomId, revisionId, revision =>
         {
-            rev.EnsureEditable();
-            rev.GetItem(itemId).AddSubstitute(r.MaterialId, r.QuantityFactor, r.Priority, r.Reason, r.ValidFrom, r.ValidTo);
-        }, ct);
+            revision.EnsureEditable();
+            revision.GetItem(itemId).AddSubstitute(request.MaterialId, request.QuantityFactor, request.Priority, request.Reason, request.ValidFrom, request.ValidTo);
+        }, cancellationToken);
     }
 
-    public Task<BomRevisionDetailDto> RemoveSubstituteAsync(Guid bomId, Guid revisionId, Guid itemId, Guid substituteId, CancellationToken ct = default)
-        => MutateItemsAsync(bomId, revisionId, rev =>
+    public Task<BomRevisionDetailDto> RemoveSubstituteAsync(Guid bomId, Guid revisionId, Guid itemId, Guid substituteId, CancellationToken cancellationToken = default)
+        => MutateItemsAsync(bomId, revisionId, revision =>
         {
-            rev.EnsureEditable();
-            rev.GetItem(itemId).RemoveSubstitute(substituteId);
-        }, ct);
+            revision.EnsureEditable();
+            revision.GetItem(itemId).RemoveSubstitute(substituteId);
+        }, cancellationToken);
 
     // ---- analysis ---------------------------------------------------------------------------------
 
-    public async Task<ExplosionDto> ExplodeAsync(Guid bomId, ExplosionRequest r, CancellationToken ct = default)
+    public async Task<ExplosionDto> ExplodeAsync(Guid bomId, ExplosionRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Read, ct);
-        var bom = await data.LoadBomAsync(bomId, ct, tracking: false);
-        var at = r.At ?? clock.UtcNow;
-        var revision = r.RevisionId is { } rid ? bom.GetRevision(rid)
+        await guard.DemandAsync(Permissions.Engineering.Read, cancellationToken);
+        var bom = await data.LoadBomAsync(bomId, cancellationToken, tracking: false);
+        var at = request.At ?? clock.UtcNow;
+        var revision = request.RevisionId is { } roleId ? bom.GetRevision(roleId)
             : bom.EffectiveRevision(at) ?? throw new ConflictException($"BOM {bom.Name} has no revision effective at {at:yyyy-MM-dd}. Pick a revision to preview.");
         string? attributes = null;
-        if (r.ProductVariantId is { } vid)
+        if (request.ProductVariantId is { } variantId)
         {
-            var product = await Db.Products.AsNoTracking().Include(p => p.Variants).FirstAsync(p => p.Id == bom.ProductId, ct);
-            attributes = (product.Variants.FirstOrDefault(v => v.Id == vid) ?? throw new ValidationFailedException(nameof(r.ProductVariantId), "Variant not found on this product.")).Attributes ?? "";
+            var product = await Db.Products.AsNoTracking().Include(existingProduct => existingProduct.Variants).FirstAsync(existingProduct => existingProduct.Id == bom.ProductId, cancellationToken);
+            attributes = (product.Variants.FirstOrDefault(productVariant => productVariant.Id == variantId) ?? throw new ValidationFailedException(nameof(request.ProductVariantId), "Variant not found on this product.")).Attributes ?? "";
         }
-        var resolver = await data.ChildResolverAsync(revision.Items, bom.Usage, bom.PlantId, at, ct);
-        var converter = await data.UomConverterAsync(ct);
-        var result = BomExplosion.Explode(BomSelector.ToStructure(bom, revision), r.Quantity, new ExplosionOptions(at, attributes, r.Alternates), resolver, converter.FindFactor);
+        var resolver = await data.ChildResolverAsync(revision.Items, bom.Usage, bom.PlantId, at, cancellationToken);
+        var converter = await data.UomConverterAsync(cancellationToken);
+        var result = BomExplosion.Explode(BomSelector.ToStructure(bom, revision), request.Quantity, new ExplosionOptions(at, attributes, request.Alternates), resolver, converter.FindFactor);
 
-        var materials = await data.MaterialsAsync(result.Lines.Select(l => l.Item.MaterialId), ct);
-        var uoms = await data.UomCodesAsync(ct);
-        var product2 = await Db.Products.AsNoTracking().Where(p => p.Id == bom.ProductId).Select(p => p.Code).FirstAsync(ct);
-        return new ExplosionDto(bom.Id, bom.Name, product2, revision.RevisionCode, r.Quantity, uoms.GetValueOrDefault(bom.BaseUomId, "?"), at,
-            result.Lines.Select(l =>
+        var materials = await data.MaterialsAsync(result.Lines.Select(explodedLine => explodedLine.Item.MaterialId), cancellationToken);
+        var unitCodes = await data.UomCodesAsync(cancellationToken);
+        var secondProduct = await Db.Products.AsNoTracking().Where(product => product.Id == bom.ProductId).Select(product => product.Code).FirstAsync(cancellationToken);
+        return new ExplosionDto(bom.Id, bom.Name, secondProduct, revision.RevisionCode, request.Quantity, unitCodes.GetValueOrDefault(bom.BaseUomId, "?"), at,
+            result.Lines.Select(explodedLine =>
             {
-                var m = materials.GetValueOrDefault(l.Item.MaterialId);
-                return new ExplodedLineDto(l.Level, l.Path, l.ParentPath, l.Item.ItemNumber, l.Item.MaterialId, m?.Code ?? "?", m?.Name ?? "Unknown material", l.RequiredQuantity,
-                    uoms.GetValueOrDefault(l.Item.UomId, "?"), l.Item.Category, l.Item.ScrapPercent, l.Item.OperationNumber, l.Item.AlternateGroup, l.Item.IsCritical,
-                    l.HasChildren, l.ChildBomId, l.ChildRevisionCode, l.Item.ReferenceDesignators, l.Warning);
+                var materialInfo = materials.GetValueOrDefault(explodedLine.Item.MaterialId);
+                return new ExplodedLineDto(explodedLine.Level, explodedLine.Path, explodedLine.ParentPath, explodedLine.Item.ItemNumber, explodedLine.Item.MaterialId, materialInfo?.Code ?? "?", materialInfo?.Name ?? "Unknown material", explodedLine.RequiredQuantity,
+                    unitCodes.GetValueOrDefault(explodedLine.Item.UomId, "?"), explodedLine.Item.Category, explodedLine.Item.ScrapPercent, explodedLine.Item.OperationNumber, explodedLine.Item.AlternateGroup, explodedLine.Item.IsCritical,
+                    explodedLine.HasChildren, explodedLine.ChildBomId, explodedLine.ChildRevisionCode, explodedLine.Item.ReferenceDesignators, explodedLine.Warning);
             }).ToList(),
-            result.Requirements.Select(q =>
+            result.Requirements.Select(materialRequirement =>
             {
-                var m = materials.GetValueOrDefault(q.MaterialId);
-                return new RequirementDto(q.MaterialId, m?.Code ?? "?", m?.Name ?? "Unknown material", m?.Type ?? MaterialType.Component, m?.Status ?? MaterialStatus.Draft,
-                    q.Quantity, uoms.GetValueOrDefault(q.UomId, "?"), q.IsMadeInHouse, q.LowestLevel, q.IsCritical);
+                var materialInfo = materials.GetValueOrDefault(materialRequirement.MaterialId);
+                return new RequirementDto(materialRequirement.MaterialId, materialInfo?.Code ?? "?", materialInfo?.Name ?? "Unknown material", materialInfo?.Type ?? MaterialType.Component, materialInfo?.Status ?? MaterialStatus.Draft,
+                    materialRequirement.Quantity, unitCodes.GetValueOrDefault(materialRequirement.UomId, "?"), materialRequirement.IsMadeInHouse, materialRequirement.LowestLevel, materialRequirement.IsCritical);
             }).ToList(),
             result.Warnings);
     }
 
-    public async Task<BomValidationDto> ValidateAsync(Guid bomId, Guid revisionId, CancellationToken ct = default)
+    public async Task<BomValidationDto> ValidateAsync(Guid bomId, Guid revisionId, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Read, ct);
-        var bom = await data.LoadBomAsync(bomId, ct, tracking: false);
-        return await ValidateLoadedAsync(bom, bom.GetRevision(revisionId), ct);
+        await guard.DemandAsync(Permissions.Engineering.Read, cancellationToken);
+        var bom = await data.LoadBomAsync(bomId, cancellationToken, tracking: false);
+        return await ValidateLoadedAsync(bom, bom.GetRevision(revisionId), cancellationToken);
     }
 
     /// <summary>Validation and manufacturing-feasibility check of a revision (used before submission).</summary>
-    internal async Task<BomValidationDto> ValidateLoadedAsync(Bom bom, BomRevision revision, CancellationToken ct)
+    internal async Task<BomValidationDto> ValidateLoadedAsync(Bom bom, BomRevision revision, CancellationToken cancellationToken)
     {
-        var product = await Db.Products.AsNoTracking().FirstAsync(p => p.Id == bom.ProductId, ct);
-        var materialIds = revision.Items.Select(i => i.MaterialId).Concat(revision.Items.SelectMany(i => i.Substitutes).Select(s => s.MaterialId));
-        var infos = await data.MaterialsAsync(materialIds, ct);
-        var materials = infos.ToDictionary(kv => kv.Key, kv => new MaterialFacts(kv.Key, kv.Value.Code, kv.Value.Status, kv.Value.BaseUomId));
-        var converter = await data.UomConverterAsync(ct);
+        var product = await Db.Products.AsNoTracking().FirstAsync(existingProduct => existingProduct.Id == bom.ProductId, cancellationToken);
+        var materialIds = revision.Items.Select(bomItem => bomItem.MaterialId).Concat(revision.Items.SelectMany(bomItem => bomItem.Substitutes).Select(bomItemSubstitute => bomItemSubstitute.MaterialId));
+        var infos = await data.MaterialsAsync(materialIds, cancellationToken);
+        var materials = infos.ToDictionary(entry => entry.Key, entry => new MaterialFacts(entry.Key, entry.Value.Code, entry.Value.Status, entry.Value.BaseUomId));
+        var converter = await data.UomConverterAsync(cancellationToken);
         var now = clock.UtcNow;
 
-        var routings = await data.RoutingsWithOperations(false).Where(x => x.ProductId == bom.ProductId).ToListAsync(ct);
+        var routings = await data.RoutingsWithOperations(false).Where(existingRouting => existingRouting.ProductId == bom.ProductId).ToListAsync(cancellationToken);
         var routing = RoutingSelector.Select(routings, new RoutingSelectionCriteria(bom.ProductId, now, bom.PlantId, ProductVariantId: bom.ProductVariantId));
-        var opNumbers = routing is { } rr ? rr.Revision.Operations.Select(o => o.OperationNumber).ToHashSet() : null;
+        var operationNumbers = routing is { } routingValue ? routingValue.Revision.Operations.Select(routingOperation => routingOperation.OperationNumber).ToHashSet() : null;
 
-        var issues = BomValidator.Validate(revision, new BomValidationContext(materials, product.MaterialId, opNumbers, converter.FindFactor)).ToList();
+        var issues = BomValidator.Validate(revision, new BomValidationContext(materials, product.MaterialId, operationNumbers, converter.FindFactor)).ToList();
         if (routing is null && bom.Usage != BomUsage.Engineering)
             issues.Add(new(IssueSeverity.Warning, null, "The product has no released routing for this scope; components cannot be mapped to operations yet."));
 
         // Multi-level feasibility: the structure must explode without recursion, and made-in-house components need a BOM.
         try
         {
-            var resolver = await data.ChildResolverAsync(revision.Items, bom.Usage, bom.PlantId, now, ct);
+            var resolver = await data.ChildResolverAsync(revision.Items, bom.Usage, bom.PlantId, now, cancellationToken);
             var explosion = BomExplosion.Explode(BomSelector.ToStructure(bom, revision), bom.BaseQuantity, new ExplosionOptions(now), resolver, converter.FindFactor);
-            issues.AddRange(explosion.Warnings.Select(w => new ValidationIssue(IssueSeverity.Warning, null, w)));
-            foreach (var item in revision.Items.Where(i => resolver(i.MaterialId) is null && i.Category != BomItemCategory.Supplied))
+            issues.AddRange(explosion.Warnings.Select(warning => new ValidationIssue(IssueSeverity.Warning, null, warning)));
+            foreach (var item in revision.Items.Where(bomItem => resolver(bomItem.MaterialId) is null && bomItem.Category != BomItemCategory.Supplied))
             {
                 if (infos.TryGetValue(item.MaterialId, out var info) && info.Type == MaterialType.SemiFinished)
                     issues.Add(new(IssueSeverity.Warning, item.ItemNumber, $"{info.Code} is a semi-finished material but no effective BOM was found for it."));
             }
         }
-        catch (MES.Domain.Common.DomainException ex)
+        catch (MES.Domain.Common.DomainException exception)
         {
-            issues.Add(new(IssueSeverity.Error, null, ex.Message));
+            issues.Add(new(IssueSeverity.Error, null, exception.Message));
         }
 
-        var dto = issues.OrderByDescending(i => i.Severity).ThenBy(i => i.ItemNumber).Select(i => new IssueDto(i.Severity, i.ItemNumber, i.Message)).ToList();
-        return new BomValidationDto(bom.Id, revision.Id, revision.RevisionCode, dto, dto.All(i => i.Severity != IssueSeverity.Error), routing?.Routing.Code,
+        var dto = issues.OrderByDescending(validationIssue => validationIssue.Severity).ThenBy(validationIssue => validationIssue.ItemNumber).Select(validationIssue => new IssueDto(validationIssue.Severity, validationIssue.ItemNumber, validationIssue.Message)).ToList();
+        return new BomValidationDto(bom.Id, revision.Id, revision.RevisionCode, dto, dto.All(issueDto => issueDto.Severity != IssueSeverity.Error), routing?.Routing.Code,
             MaterialAvailabilityChecked: false,
             "Material availability against stock is not checked yet: inventory arrives with roadmap Phase 6 (material and warehouse management).");
     }
 
-    public async Task<BomComparisonDto> CompareAsync(Guid leftRevisionId, Guid rightRevisionId, CancellationToken ct = default)
+    public async Task<BomComparisonDto> CompareAsync(Guid leftRevisionId, Guid rightRevisionId, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Read, ct);
-        var boms = await data.BomsWithItems(false).Where(b => b.Revisions.Any(r => r.Id == leftRevisionId || r.Id == rightRevisionId)).ToListAsync(ct);
-        var left = boms.SelectMany(b => b.Revisions.Select(r => (b, r))).FirstOrDefault(x => x.r.Id == leftRevisionId);
-        var right = boms.SelectMany(b => b.Revisions.Select(r => (b, r))).FirstOrDefault(x => x.r.Id == rightRevisionId);
+        await guard.DemandAsync(Permissions.Engineering.Read, cancellationToken);
+        var boms = await data.BomsWithItems(false).Where(bom => bom.Revisions.Any(bomRevision => bomRevision.Id == leftRevisionId || bomRevision.Id == rightRevisionId)).ToListAsync(cancellationToken);
+        var left = boms.SelectMany(b => b.Revisions.Select(bomRevision => (b, r:bomRevision))).FirstOrDefault(bom => bom.r.Id == leftRevisionId);
+        var right = boms.SelectMany(b => b.Revisions.Select(bomRevision => (b, r:bomRevision))).FirstOrDefault(bom => bom.r.Id == rightRevisionId);
         if (left.r is null) throw new NotFoundException("BOM revision", leftRevisionId);
         if (right.r is null) throw new NotFoundException("BOM revision", rightRevisionId);
 
         var diffs = BomComparer.Compare(left.r.Items, right.r.Items);
-        var materials = await data.MaterialsAsync(left.r.Items.Concat(right.r.Items).SelectMany(i => i.Substitutes.Select(s => s.MaterialId).Append(i.MaterialId)), ct);
-        var uoms = await data.UomCodesAsync(ct);
+        var materials = await data.MaterialsAsync(Enumerable.SelectMany(Enumerable.Concat(left.r.Items, right.r.Items), (BomItem bomItem) => Enumerable.Append(Enumerable.Select(bomItem.Substitutes, (BomItemSubstitute bomItemSubstitute) => bomItemSubstitute.MaterialId), bomItem.MaterialId)), cancellationToken);
+        var unitCodes = await data.UomCodesAsync(cancellationToken);
         string? Readable(string field, string? value)
         {
             if (value is null) return null;
-            if (field == "Unit" && Guid.TryParse(value, out var u)) return uoms.GetValueOrDefault(u, value);
+            if (field == "Unit" && Guid.TryParse(value, out var unitId)) return unitCodes.GetValueOrDefault(unitId, value);
             if (field == "Substitutes")
-                return string.Join(", ", value.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(v => Guid.TryParse(v, out var g) && materials.TryGetValue(g, out var m) ? m.Code : v));
+                return string.Join(", ", value.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(part => Guid.TryParse(part, out var materialId) && materials.TryGetValue(materialId, out var materialInfo) ? materialInfo.Code : part));
             return value;
         }
         return new BomComparisonDto($"{left.b.Name} rev {left.r.RevisionCode}", $"{right.b.Name} rev {right.r.RevisionCode}",
-            diffs.Select(d =>
+            Enumerable.ToList(Enumerable.Select(diffs, (ItemDifference itemDifference) =>
             {
-                var m = materials.GetValueOrDefault(d.MaterialId);
-                return new DifferenceDto(d.Kind, d.MaterialId, m?.Code ?? "?", m?.Name ?? "Unknown material", d.OldItemNumber, d.NewItemNumber,
-                    d.Changes.Select(c => new FieldChange(c.Field, Readable(c.Field, c.Old), Readable(c.Field, c.New))).ToList());
-            }).ToList());
+                var materialInfo = materials.GetValueOrDefault(itemDifference.MaterialId);
+                return new DifferenceDto(itemDifference.Kind, itemDifference.MaterialId, materialInfo?.Code ?? "?", materialInfo?.Name ?? "Unknown material", itemDifference.OldItemNumber, itemDifference.NewItemNumber,
+                    Enumerable.ToList(Enumerable.Select(itemDifference.Changes, (FieldChange fieldChange) => new FieldChange(fieldChange.Field, Readable(fieldChange.Field, fieldChange.Old), Readable(fieldChange.Field, fieldChange.New)))));
+            })));
     }
 
-    public async Task<IReadOnlyList<WhereUsedDto>> WhereUsedAsync(Guid materialId, bool multiLevel, bool includeHistory, CancellationToken ct = default)
+    public async Task<IReadOnlyList<WhereUsedDto>> WhereUsedAsync(Guid materialId, bool multiLevel, bool includeHistory, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Read, ct);
-        if (!await Db.Materials.AnyAsync(m => m.Id == materialId, ct)) throw new NotFoundException("Material", materialId);
+        await guard.DemandAsync(Permissions.Engineering.Read, cancellationToken);
+        if (!await Db.Materials.AnyAsync(material => material.Id == materialId, cancellationToken)) throw new NotFoundException("Material", materialId);
         var statuses = includeHistory
             ? new[] { RevisionStatus.Draft, RevisionStatus.InReview, RevisionStatus.Released, RevisionStatus.Superseded, RevisionStatus.Obsolete }
             : [RevisionStatus.Draft, RevisionStatus.InReview, RevisionStatus.Released];
-        var uoms = await data.UomCodesAsync(ct);
+        var unitCodes = await data.UomCodesAsync(cancellationToken);
         var result = new List<WhereUsedDto>();
         var visited = new HashSet<Guid>();
         var frontier = new List<Guid> { materialId };
@@ -381,146 +381,146 @@ internal sealed class BomService(EngineeringData data, IAccessGuard guard, IAudi
         {
             var current = frontier.Where(visited.Add).ToList();
             if (current.Count == 0) break;
-            var rows = await (from b in Db.Boms.AsNoTracking()
-                              from r in b.Revisions
-                              from i in r.Items
-                              where statuses.Contains(r.Status) && (current.Contains(i.MaterialId) || i.Substitutes.Any(s => current.Contains(s.MaterialId)))
-                              join p in Db.Products on b.ProductId equals p.Id
+            var rows = await (from bom in Db.Boms.AsNoTracking()
+                              from bomRevision in bom.Revisions
+                              from bomItem in bomRevision.Items
+                              where statuses.Contains(bomRevision.Status) && (current.Contains(bomItem.MaterialId) || bomItem.Substitutes.Any(bomItemSubstitute => current.Contains(bomItemSubstitute.MaterialId)))
+                              join product in Db.Products on bom.ProductId equals product.Id
                               select new
                               {
-                                  BomId = b.Id, BomName = b.Name, b.Usage, ProductId = p.Id, ProductCode = p.Code, ProductName = p.Name, ProductMaterialId = p.MaterialId,
-                                  RevisionId = r.Id, r.RevisionCode, r.Status, i.ItemNumber, i.MaterialId, i.Quantity, i.UomId,
-                                  SubstituteFor = i.Substitutes.Where(s => current.Contains(s.MaterialId)).Select(s => (Guid?)s.MaterialId).FirstOrDefault(),
-                              }).ToListAsync(ct);
-            var codes = await data.MaterialsAsync(rows.Select(x => x.SubstituteFor ?? x.MaterialId), ct);
-            foreach (var x in rows.OrderBy(x => x.ProductCode).ThenBy(x => x.RevisionCode))
+                                  BomId = bom.Id, BomName = bom.Name, bom.Usage, ProductId = product.Id, ProductCode = product.Code, ProductName = product.Name, ProductMaterialId = product.MaterialId,
+                                  RevisionId = bomRevision.Id, bomRevision.RevisionCode, bomRevision.Status, bomItem.ItemNumber, bomItem.MaterialId, bomItem.Quantity, bomItem.UomId,
+                                  SubstituteFor = bomItem.Substitutes.Where(bomItemSubstitute => current.Contains(bomItemSubstitute.MaterialId)).Select(bomItemSubstitute => (Guid?)bomItemSubstitute.MaterialId).FirstOrDefault(),
+                              }).ToListAsync(cancellationToken);
+            var codes = await data.MaterialsAsync(rows.Select(row => row.SubstituteFor ?? row.MaterialId), cancellationToken);
+            foreach (var row in rows.OrderBy(row => row.ProductCode).ThenBy(row => row.RevisionCode))
             {
-                var used = current.Contains(x.MaterialId) ? x.MaterialId : x.SubstituteFor!.Value;
-                result.Add(new WhereUsedDto(level, used, codes.GetValueOrDefault(used)?.Code ?? "?", x.BomId, x.BomName, x.Usage, x.ProductId, x.ProductCode, x.ProductName,
-                    x.ProductMaterialId, x.RevisionId, x.RevisionCode, x.Status, x.ItemNumber, x.Quantity, uoms.GetValueOrDefault(x.UomId, "?"), !current.Contains(x.MaterialId)));
+                var used = current.Contains(row.MaterialId) ? row.MaterialId : row.SubstituteFor!.Value;
+                result.Add(new WhereUsedDto(level, used, codes.GetValueOrDefault(used)?.Code ?? "?", row.BomId, row.BomName, row.Usage, row.ProductId, row.ProductCode, row.ProductName,
+                    row.ProductMaterialId, row.RevisionId, row.RevisionCode, row.Status, row.ItemNumber, row.Quantity, unitCodes.GetValueOrDefault(row.UomId, "?"), !current.Contains(row.MaterialId)));
             }
-            frontier = rows.Where(x => x.ProductMaterialId != null).Select(x => x.ProductMaterialId!.Value).Distinct().ToList();
+            frontier = rows.Where(row => row.ProductMaterialId != null).Select(row => row.ProductMaterialId!.Value).Distinct().ToList();
         }
         return result;
     }
 
-    public async Task<IReadOnlyList<MaterialOptionDto>> SearchMaterialsAsync(string? search, int take = 50, CancellationToken ct = default)
+    public async Task<IReadOnlyList<MaterialOptionDto>> SearchMaterialsAsync(string? search, int take = 50, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Read, ct);
-        var q = Db.Materials.AsNoTracking().Where(m => m.Status != MaterialStatus.Obsolete);
+        await guard.DemandAsync(Permissions.Engineering.Read, cancellationToken);
+        var materialQuery = Db.Materials.AsNoTracking().Where(material => material.Status != MaterialStatus.Obsolete);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var pattern = QueryExtensions.LikePattern(search);
-            q = q.Where(m => EF.Functions.Like(m.Code, pattern, "\\") || EF.Functions.Like(m.Name.ToUpper(), pattern, "\\"));
+            materialQuery = materialQuery.Where(material => EF.Functions.Like(material.Code, pattern, "\\") || EF.Functions.Like(material.Name.ToUpper(), pattern, "\\"));
         }
-        return await (from m in q
-                      join u in Db.UnitsOfMeasure on m.BaseUomId equals u.Id
-                      orderby m.Code
-                      select new MaterialOptionDto(m.Id, m.Code, m.Name, m.Type, m.Status, m.BaseUomId, u.Code)).Take(Math.Clamp(take, 1, 200)).ToListAsync(ct);
+        return await (from material in materialQuery
+                      join unitOfMeasure in Db.UnitsOfMeasure on material.BaseUomId equals unitOfMeasure.Id
+                      orderby material.Code
+                      select new MaterialOptionDto(material.Id, material.Code, material.Name, material.Type, material.Status, material.BaseUomId, unitOfMeasure.Code)).Take(Math.Clamp(take, 1, 200)).ToListAsync(cancellationToken);
     }
 
     // ---- helpers ----------------------------------------------------------------------------------
 
-    private async Task<BomDto> MutateAsync(Guid bomId, string permission, Func<Bom, string?> action, CancellationToken ct)
+    private async Task<BomDto> MutateAsync(Guid bomId, string permission, Func<Bom, string?> action, CancellationToken cancellationToken)
     {
-        await guard.DemandAsync(permission, ct);
-        var bom = await data.LoadBomAsync(bomId, ct);
+        await guard.DemandAsync(permission, cancellationToken);
+        var bom = await data.LoadBomAsync(bomId, cancellationToken);
         var businessEvent = action(bom);
         if (businessEvent is not null) audit.Record(AuditAction.BusinessEvent, nameof(Bom), bom.Id.ToString(), $"{bom.Describe()}: {businessEvent}");
-        await Db.SaveChangesAsync(ct);
-        return await MapAsync(bom, ct);
+        await Db.SaveChangesAsync(cancellationToken);
+        return await MapAsync(bom, cancellationToken);
     }
 
-    private async Task<BomRevisionDetailDto> MutateItemsAsync(Guid bomId, Guid revisionId, Action<BomRevision> action, CancellationToken ct, bool twoPhase = false)
+    private async Task<BomRevisionDetailDto> MutateItemsAsync(Guid bomId, Guid revisionId, Action<BomRevision> action, CancellationToken cancellationToken, bool twoPhase = false)
     {
-        await guard.DemandAsync(Permissions.Engineering.Manage, ct);
-        var bom = await data.LoadBomAsync(bomId, ct);
-        var rev = bom.GetRevision(revisionId);
+        await guard.DemandAsync(Permissions.Engineering.Manage, cancellationToken);
+        var bom = await data.LoadBomAsync(bomId, cancellationToken);
+        var revision = bom.GetRevision(revisionId);
         if (twoPhase)
         {
             // Item numbers are unique per revision; renumbering is saved in two steps (one transaction) so that no
             // UPDATE statement sees two lines with the same number.
             await Db.InTransactionAsync(async () =>
             {
-                rev.BeginRenumbering();
-                await Db.SaveChangesAsync(ct);
-                action(rev);
-                await Db.SaveChangesAsync(ct);
-            }, ct);
+                revision.BeginRenumbering();
+                await Db.SaveChangesAsync(cancellationToken);
+                action(revision);
+                await Db.SaveChangesAsync(cancellationToken);
+            }, cancellationToken);
         }
         else
         {
-            action(rev);
-            await Db.SaveChangesAsync(ct);
+            action(revision);
+            await Db.SaveChangesAsync(cancellationToken);
         }
-        return await MapRevisionAsync(bom, rev, ct);
+        return await MapRevisionAsync(bom, revision, cancellationToken);
     }
 
-    private async Task<BomItemData> ItemDataAsync(BomItemRequest r, CancellationToken ct)
+    private async Task<BomItemData> ItemDataAsync(BomItemRequest bomItemRequest, CancellationToken cancellationToken)
     {
-        var material = await Db.Materials.AsNoTracking().FirstOrDefaultAsync(m => m.Id == r.MaterialId, ct)
-                       ?? throw new ValidationFailedException(nameof(r.MaterialId), "Select an existing component material.");
-        var uomId = r.UomId ?? material.BaseUomId;
-        if (!await Db.UnitsOfMeasure.AnyAsync(u => u.Id == uomId, ct)) throw new ValidationFailedException(nameof(r.UomId), "Unit of measure not found.");
-        return new BomItemData(r.ItemNumber, r.MaterialId, r.Quantity, uomId, r.Category, r.ScrapPercent, r.IsFixedQuantity, r.OperationNumber, r.AlternateGroup,
-            r.AlternatePriority, r.UsageProbabilityPercent, r.ReferenceDesignators, r.VariantCondition, r.ValidFrom, r.ValidTo, r.IsCritical, r.IsBackflushed, r.Notes);
+        var material = await Db.Materials.AsNoTracking().FirstOrDefaultAsync(existingMaterial => existingMaterial.Id == bomItemRequest.MaterialId, cancellationToken)
+                       ?? throw new ValidationFailedException(nameof(bomItemRequest.MaterialId), "Select an existing component material.");
+        var uomId = bomItemRequest.UomId ?? material.BaseUomId;
+        if (!await Db.UnitsOfMeasure.AnyAsync(unitOfMeasure => unitOfMeasure.Id == uomId, cancellationToken)) throw new ValidationFailedException(nameof(bomItemRequest.UomId), "Unit of measure not found.");
+        return new BomItemData(bomItemRequest.ItemNumber, bomItemRequest.MaterialId, bomItemRequest.Quantity, uomId, bomItemRequest.Category, bomItemRequest.ScrapPercent, bomItemRequest.IsFixedQuantity, bomItemRequest.OperationNumber, bomItemRequest.AlternateGroup,
+            bomItemRequest.AlternatePriority, bomItemRequest.UsageProbabilityPercent, bomItemRequest.ReferenceDesignators, bomItemRequest.VariantCondition, bomItemRequest.ValidFrom, bomItemRequest.ValidTo, bomItemRequest.IsCritical, bomItemRequest.IsBackflushed, bomItemRequest.Notes);
     }
 
-    private async Task ValidateHeaderAsync(BomRequest r, CancellationToken ct)
+    private async Task ValidateHeaderAsync(BomRequest bomRequest, CancellationToken cancellationToken)
     {
-        var product = await Db.Products.AsNoTracking().Include(p => p.Variants).FirstOrDefaultAsync(p => p.Id == r.ProductId, ct)
-                      ?? throw new ValidationFailedException(nameof(r.ProductId), "Product not found.");
-        if (r.ProductVariantId is { } v && product.Variants.All(x => x.Id != v)) throw new ValidationFailedException(nameof(r.ProductVariantId), "The variant does not belong to the product.");
-        if (r.PlantId is { } plant && !await Db.Plants.AnyAsync(p => p.Id == plant, ct)) throw new ValidationFailedException(nameof(r.PlantId), "Plant not found.");
-        if (!await Db.UnitsOfMeasure.AnyAsync(u => u.Id == r.BaseUomId, ct)) throw new ValidationFailedException(nameof(r.BaseUomId), "Unit of measure not found.");
+        var product = await Db.Products.AsNoTracking().Include(existingProduct => existingProduct.Variants).FirstOrDefaultAsync(existingProduct => existingProduct.Id == bomRequest.ProductId, cancellationToken)
+                      ?? throw new ValidationFailedException(nameof(bomRequest.ProductId), "Product not found.");
+        if (bomRequest.ProductVariantId is { } productVariantId && product.Variants.All(productVariant => productVariant.Id != productVariantId)) throw new ValidationFailedException(nameof(bomRequest.ProductVariantId), "The variant does not belong to the product.");
+        if (bomRequest.PlantId is { } plant && !await Db.Plants.AnyAsync(existingPlant => existingPlant.Id == plant, cancellationToken)) throw new ValidationFailedException(nameof(bomRequest.PlantId), "Plant not found.");
+        if (!await Db.UnitsOfMeasure.AnyAsync(unitOfMeasure => unitOfMeasure.Id == bomRequest.BaseUomId, cancellationToken)) throw new ValidationFailedException(nameof(bomRequest.BaseUomId), "Unit of measure not found.");
     }
 
-    private async Task EnsureUniqueScopeAsync(Bom bom, CancellationToken ct)
+    private async Task EnsureUniqueScopeAsync(Bom bom, CancellationToken cancellationToken)
     {
-        if (await Db.Boms.AnyAsync(b => b.ProductId == bom.ProductId && b.Usage == bom.Usage && b.PlantId == bom.PlantId && b.ProductVariantId == bom.ProductVariantId && b.Alternative == bom.Alternative, ct))
+        if (await Db.Boms.AnyAsync(existingBom => existingBom.ProductId == bom.ProductId && existingBom.Usage == bom.Usage && existingBom.PlantId == bom.PlantId && existingBom.ProductVariantId == bom.ProductVariantId && existingBom.Alternative == bom.Alternative, cancellationToken))
             throw new ConflictException($"A {bom.Usage} BOM with alternative {bom.Alternative} already exists for this product, plant and variant.");
     }
 
-    private async Task<Dictionary<Guid, string>> VariantCodesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
-        => ids.Count == 0 ? [] : await Db.Products.AsNoTracking().SelectMany(p => p.Variants).Where(v => ids.Contains(v.Id)).ToDictionaryAsync(v => v.Id, v => v.Code, ct);
+    private async Task<Dictionary<Guid, string>> VariantCodesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+        => ids.Count == 0 ? [] : await Db.Products.AsNoTracking().SelectMany(product => product.Variants).Where(productVariant => ids.Contains(productVariant.Id)).ToDictionaryAsync(productVariant => productVariant.Id, productVariant => productVariant.Code, cancellationToken);
 
-    private async Task<BomDto> MapAsync(Bom b, CancellationToken ct)
+    private async Task<BomDto> MapAsync(Bom bom, CancellationToken cancellationToken)
     {
-        var product = await Db.Products.AsNoTracking().Where(p => p.Id == b.ProductId).Select(p => new { p.Code, p.Name, p.MaterialId }).FirstAsync(ct);
-        var plant = b.PlantId is { } pid ? await Db.Plants.AsNoTracking().Where(p => p.Id == pid).Select(p => p.Code).FirstOrDefaultAsync(ct) : null;
-        var variant = b.ProductVariantId is { } vid ? (await VariantCodesAsync([vid], ct)).GetValueOrDefault(vid) : null;
-        var uom = await Db.UnitsOfMeasure.AsNoTracking().Where(u => u.Id == b.BaseUomId).Select(u => u.Code).FirstOrDefaultAsync(ct) ?? "?";
-        var ecos = await data.ChangeOrderNumbersAsync(b.Revisions.Select(r => r.ChangeOrderId), ct);
-        return new BomDto(b.Id, b.ProductId, product.Code, product.Name, product.MaterialId, b.Usage, b.PlantId, plant, b.ProductVariantId, variant, b.Alternative, b.Name,
-            b.Description, b.BaseQuantity, b.BaseUomId, uom, b.YieldPercent, b.IsActive, b.DerivedFromBomId,
-            b.Revisions.OrderBy(r => r.CreatedAtUtc).ThenBy(r => r.RevisionCode).Select(r => MapRevision(r, ecos)).ToList(), b.Version);
+        var product = await Db.Products.AsNoTracking().Where(existingProduct => existingProduct.Id == bom.ProductId).Select(existingProduct => new { existingProduct.Code, existingProduct.Name, existingProduct.MaterialId }).FirstAsync(cancellationToken);
+        var plant = bom.PlantId is { } productId ? await Db.Plants.AsNoTracking().Where(existingPlant => existingPlant.Id == productId).Select(existingPlant => existingPlant.Code).FirstOrDefaultAsync(cancellationToken) : null;
+        var variant = bom.ProductVariantId is { } variantId ? (await VariantCodesAsync([variantId], cancellationToken)).GetValueOrDefault(variantId) : null;
+        var unitOfMeasureCode = await Db.UnitsOfMeasure.AsNoTracking().Where(unitOfMeasure => unitOfMeasure.Id == bom.BaseUomId).Select(unitOfMeasure => unitOfMeasure.Code).FirstOrDefaultAsync(cancellationToken) ?? "?";
+        var changeOrderNumbers = await data.ChangeOrderNumbersAsync(bom.Revisions.Select(bomRevision => bomRevision.ChangeOrderId), cancellationToken);
+        return new BomDto(bom.Id, bom.ProductId, product.Code, product.Name, product.MaterialId, bom.Usage, bom.PlantId, plant, bom.ProductVariantId, variant, bom.Alternative, bom.Name,
+            bom.Description, bom.BaseQuantity, bom.BaseUomId, unitOfMeasureCode, bom.YieldPercent, bom.IsActive, bom.DerivedFromBomId,
+            bom.Revisions.OrderBy(bomRevision => bomRevision.CreatedAtUtc).ThenBy(bomRevision => bomRevision.RevisionCode).Select(bomRevision => MapRevision(bomRevision, changeOrderNumbers)).ToList(), bom.Version);
     }
 
-    internal static EngineeringRevisionDto MapRevision(ControlledRevision r, IReadOnlyDictionary<Guid, string> ecos) => new(
-        r.Id, r.RevisionCode, r.ChangeDescription, r.Status, r.EffectiveFrom, r.EffectiveTo, r.SubmittedBy, r.SubmittedAtUtc, r.ApprovedBy, r.ApprovedAtUtc, r.ReviewComment,
-        r.ChangeOrderId, r.ChangeOrderId is { } id ? ecos.GetValueOrDefault(id) : null,
-        r switch { BomRevision b => b.SourceRevisionId, RoutingRevision x => x.SourceRevisionId, _ => null },
-        r switch { BomRevision b => b.Items.Count, RoutingRevision x => x.Operations.Count, _ => 0 },
-        r.CreatedBy, r.CreatedAtUtc, r.Version);
+    internal static EngineeringRevisionDto MapRevision(ControlledRevision controlledRevision, IReadOnlyDictionary<Guid, string> changeOrderNumbers) => new(
+        controlledRevision.Id, controlledRevision.RevisionCode, controlledRevision.ChangeDescription, controlledRevision.Status, controlledRevision.EffectiveFrom, controlledRevision.EffectiveTo, controlledRevision.SubmittedBy, controlledRevision.SubmittedAtUtc, controlledRevision.ApprovedBy, controlledRevision.ApprovedAtUtc, controlledRevision.ReviewComment,
+        controlledRevision.ChangeOrderId, controlledRevision.ChangeOrderId is { } id ? changeOrderNumbers.GetValueOrDefault(id) : null,
+        controlledRevision switch { BomRevision bomRevision => bomRevision.SourceRevisionId, RoutingRevision routingRevision => routingRevision.SourceRevisionId, _ => null },
+        controlledRevision switch { BomRevision otherBomRevision => otherBomRevision.Items.Count, RoutingRevision otherRoutingRevision => otherRoutingRevision.Operations.Count, _ => 0 },
+        controlledRevision.CreatedBy, controlledRevision.CreatedAtUtc, controlledRevision.Version);
 
-    private async Task<BomRevisionDetailDto> MapRevisionAsync(Bom bom, BomRevision rev, CancellationToken ct)
+    private async Task<BomRevisionDetailDto> MapRevisionAsync(Bom bom, BomRevision revision, CancellationToken cancellationToken)
     {
-        var materials = await data.MaterialsAsync(rev.Items.SelectMany(i => i.Substitutes.Select(s => s.MaterialId).Append(i.MaterialId)), ct);
-        var withBom = await data.MaterialsWithBomAsync(rev.Items.Select(i => i.MaterialId), ct);
-        var uoms = await data.UomCodesAsync(ct);
-        var ecos = await data.ChangeOrderNumbersAsync([rev.ChangeOrderId], ct);
-        var items = rev.Items.OrderBy(i => i.ItemNumber).Select(i =>
+        var materials = await data.MaterialsAsync(revision.Items.SelectMany(bomItem => bomItem.Substitutes.Select(bomItemSubstitute => bomItemSubstitute.MaterialId).Append(bomItem.MaterialId)), cancellationToken);
+        var withBom = await data.MaterialsWithBomAsync(revision.Items.Select(bomItem => bomItem.MaterialId), cancellationToken);
+        var unitCodes = await data.UomCodesAsync(cancellationToken);
+        var changeOrderNumbers = await data.ChangeOrderNumbersAsync([revision.ChangeOrderId], cancellationToken);
+        var items = revision.Items.OrderBy(bomItem => bomItem.ItemNumber).Select(bomItem =>
         {
-            var m = materials.GetValueOrDefault(i.MaterialId);
-            return new BomItemDto(i.Id, i.ItemNumber, i.MaterialId, m?.Code ?? "?", m?.Name ?? "Unknown material", m?.Type ?? MaterialType.Component, m?.Status ?? MaterialStatus.Draft,
-                i.Quantity, i.UomId, uoms.GetValueOrDefault(i.UomId, "?"), i.Category, i.ScrapPercent, i.IsFixedQuantity, i.OperationNumber, i.AlternateGroup, i.AlternatePriority,
-                i.UsageProbabilityPercent, i.ReferenceDesignators, i.VariantCondition, i.ValidFrom, i.ValidTo, i.IsCritical, i.IsBackflushed, i.Notes, withBom.Contains(i.MaterialId),
-                i.Substitutes.OrderBy(s => s.Priority).Select(s =>
+            var materialInfo = materials.GetValueOrDefault(bomItem.MaterialId);
+            return new BomItemDto(bomItem.Id, bomItem.ItemNumber, bomItem.MaterialId, materialInfo?.Code ?? "?", materialInfo?.Name ?? "Unknown material", materialInfo?.Type ?? MaterialType.Component, materialInfo?.Status ?? MaterialStatus.Draft,
+                bomItem.Quantity, bomItem.UomId, unitCodes.GetValueOrDefault(bomItem.UomId, "?"), bomItem.Category, bomItem.ScrapPercent, bomItem.IsFixedQuantity, bomItem.OperationNumber, bomItem.AlternateGroup, bomItem.AlternatePriority,
+                bomItem.UsageProbabilityPercent, bomItem.ReferenceDesignators, bomItem.VariantCondition, bomItem.ValidFrom, bomItem.ValidTo, bomItem.IsCritical, bomItem.IsBackflushed, bomItem.Notes, withBom.Contains(bomItem.MaterialId),
+                bomItem.Substitutes.OrderBy(bomItemSubstitute => bomItemSubstitute.Priority).Select(bomItemSubstitute =>
                 {
-                    var sm = materials.GetValueOrDefault(s.MaterialId);
-                    return new BomSubstituteDto(s.Id, s.MaterialId, sm?.Code ?? "?", sm?.Name ?? "Unknown material", s.QuantityFactor, s.Priority, s.Reason, s.ValidFrom, s.ValidTo);
+                    var otherMaterialInfo = materials.GetValueOrDefault(bomItemSubstitute.MaterialId);
+                    return new BomSubstituteDto(bomItemSubstitute.Id, bomItemSubstitute.MaterialId, otherMaterialInfo?.Code ?? "?", otherMaterialInfo?.Name ?? "Unknown material", bomItemSubstitute.QuantityFactor, bomItemSubstitute.Priority, bomItemSubstitute.Reason, bomItemSubstitute.ValidFrom, bomItemSubstitute.ValidTo);
                 }).ToList());
         }).ToList();
-        return new BomRevisionDetailDto(bom.Id, MapRevision(rev, ecos), items);
+        return new BomRevisionDetailDto(bom.Id, MapRevision(revision, changeOrderNumbers), items);
     }
 }

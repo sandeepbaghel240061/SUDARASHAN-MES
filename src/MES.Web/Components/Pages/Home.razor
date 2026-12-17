@@ -5,7 +5,7 @@
 <PageTitle>Dashboard · SUDARASHAN-MES</PageTitle>
 <PageHeader Title="Enterprise overview" Subtitle="Live counts from the MES database for your tenant." />
 
-@if (_d is null)
+@if (_dashboard is null)
 {
     <MudProgressLinear Indeterminate="true" />
 }
@@ -34,27 +34,31 @@ else
 }
 
 @code {
-    private DashboardSummary? _d;
+    private DashboardSummary? _dashboard;
 
-    protected override async Task OnInitializedAsync() => (_, _d) = await Backend.TryAsync<ISystemService, DashboardSummary>(s => s.GetDashboardAsync());
+    protected override async Task OnInitializedAsync()
+    {
+        (_, _dashboard) = await Backend.TryAsync<ISystemService, DashboardSummary>(
+            systemService => systemService.GetDashboardAsync());
+    }
 
     private IEnumerable<(string, int, string, string)> Tiles()
     {
-        var d = _d!;
-        yield return ("Companies", d.Companies, Icons.Material.Filled.Business, "/organization");
-        yield return ("Plants", d.Plants, Icons.Material.Filled.Factory, "/organization");
-        yield return ("Production lines", d.ProductionLines, Icons.Material.Filled.LinearScale, "/organization");
-        yield return ("Work centers", d.WorkCenters, Icons.Material.Filled.Hub, "/organization");
-        yield return ("Machines", d.Machines, Icons.Material.Filled.PrecisionManufacturing, "/organization");
-        yield return ("Warehouses", d.Warehouses, Icons.Material.Filled.Warehouse, "/organization");
-        yield return ("Materials", d.Materials, Icons.Material.Filled.Category, "/master-data/materials");
-        yield return ("Active materials", d.ActiveMaterials, Icons.Material.Filled.CheckCircle, "/master-data/materials");
-        yield return ("Products", d.Products, Icons.Material.Filled.Inventory, "/master-data/products");
-        yield return ("Revisions awaiting approval", d.RevisionsInReview, Icons.Material.Filled.RateReview, "/master-data/products");
-        yield return ("Active operators", d.Operators, Icons.Material.Filled.Badge, "/master-data/operators");
-        yield return ("Tools overdue calibration", d.ToolsCalibrationOverdue, Icons.Material.Filled.Build, "/master-data/tools");
-        yield return ("Active sessions", d.ActiveSessions, Icons.Material.Filled.People, "/security/sessions");
-        yield return ("Failed sign-ins (24 h)", d.FailedLoginsLast24h, Icons.Material.Filled.GppBad, "/security/login-history");
-        yield return ("Audit events (24 h)", d.AuditEventsLast24h, Icons.Material.Filled.History, "/audit");
+        var dashboardSummary = _dashboard!;
+        yield return ("Companies", dashboardSummary.Companies, Icons.Material.Filled.Business, "/organization");
+        yield return ("Plants", dashboardSummary.Plants, Icons.Material.Filled.Factory, "/organization");
+        yield return ("Production lines", dashboardSummary.ProductionLines, Icons.Material.Filled.LinearScale, "/organization");
+        yield return ("Work centers", dashboardSummary.WorkCenters, Icons.Material.Filled.Hub, "/organization");
+        yield return ("Machines", dashboardSummary.Machines, Icons.Material.Filled.PrecisionManufacturing, "/organization");
+        yield return ("Warehouses", dashboardSummary.Warehouses, Icons.Material.Filled.Warehouse, "/organization");
+        yield return ("Materials", dashboardSummary.Materials, Icons.Material.Filled.Category, "/master-data/materials");
+        yield return ("Active materials", dashboardSummary.ActiveMaterials, Icons.Material.Filled.CheckCircle, "/master-data/materials");
+        yield return ("Products", dashboardSummary.Products, Icons.Material.Filled.Inventory, "/master-data/products");
+        yield return ("Revisions awaiting approval", dashboardSummary.RevisionsInReview, Icons.Material.Filled.RateReview, "/master-data/products");
+        yield return ("Active operators", dashboardSummary.Operators, Icons.Material.Filled.Badge, "/master-data/operators");
+        yield return ("Tools overdue calibration", dashboardSummary.ToolsCalibrationOverdue, Icons.Material.Filled.Build, "/master-data/tools");
+        yield return ("Active sessions", dashboardSummary.ActiveSessions, Icons.Material.Filled.People, "/security/sessions");
+        yield return ("Failed sign-ins (24 h)", dashboardSummary.FailedLoginsLast24h, Icons.Material.Filled.GppBad, "/security/login-history");
+        yield return ("Audit events (24 h)", dashboardSummary.AuditEventsLast24h, Icons.Material.Filled.History, "/audit");
     }
 }

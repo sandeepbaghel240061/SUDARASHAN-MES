@@ -18,25 +18,38 @@
         <MudPaper Class="pa-3">
             <MudTextField T="string" Value="_search" ValueChanged="Search" Placeholder="Search code or name" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="300" Immediate="true" Class="mb-2" />
             <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-                <thead><tr><th>Code</th><th>Name</th><th>Category</th><th>Decimals</th><th>Status</th><th></th></tr></thead>
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Name</th>
+                        <th>Category</th>
+                        <th>Decimals</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                </thead>
                 <tbody>
-                    @foreach (var u in _page?.Items ?? [])
+                    @foreach (var uom in _page?.Items ?? [])
                     {
                         <tr>
-                            <td><b>@u.Code</b></td><td>@u.Name</td><td>@u.Category</td><td>@u.DecimalPlaces</td><td><ActiveChip Active="u.IsActive" /></td>
+                            <td><b>@uom.Code</b></td>
+                            <td>@uom.Name</td>
+                            <td>@uom.Category</td>
+                            <td>@uom.DecimalPlaces</td>
+                            <td><ActiveChip Active="uom.IsActive" /></td>
                             <td class="text-right">
                                 @if (CanManage)
                                 {
-                                    <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => Edit(u)" />
-                                    <MudIconButton Size="Size.Small" Icon="@(u.IsActive ? Icons.Material.Filled.Block : Icons.Material.Filled.CheckCircle)" OnClick="() => Toggle(u)" />
-                                    <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => Delete(u)" />
+                                    <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => Edit(uom)" />
+                                    <MudIconButton Size="Size.Small" Icon="@(uom.IsActive ? Icons.Material.Filled.Block : Icons.Material.Filled.CheckCircle)" OnClick="() => Toggle(uom)" />
+                                    <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => Delete(uom)" />
                                 }
                             </td>
                         </tr>
                     }
                 </tbody>
             </MudSimpleTable>
-            <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="50" PageChanged="GoTo" />
+            <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNumber" PageSize="50" PageChanged="GoTo" />
         </MudPaper>
     </MudItem>
     <MudItem xs="12" lg="5">
@@ -45,19 +58,27 @@
             <MudSimpleTable Dense="true" Elevation="0">
                 <thead><tr><th>From</th><th>To</th><th>Factor</th><th></th></tr></thead>
                 <tbody>
-                    @foreach (var c in _conversions)
+                    @foreach (var conversion in _conversions)
                     {
-                        <tr><td>1 @c.FromCode</td><td>@c.ToCode</td><td>@c.Factor.ToString("0.##########")</td>
-                            <td>@if (CanManage) { <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="() => DeleteConversion(c)" /> }</td></tr>
+                        <tr>
+                            <td>1 @conversion.FromCode</td>
+                            <td>@conversion.ToCode</td>
+                            <td>@conversion.Factor.ToString("0.##########")</td>
+                            <td>
+                                @if (CanManage)
+                                {
+                                    <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="() => DeleteConversion(conversion)" />
+                                }
+                            </td></tr>
                     }
                 </tbody>
             </MudSimpleTable>
             @if (CanManage)
             {
                 <div class="d-flex gap-2 align-end mt-2">
-                    <MudSelect T="Guid" @bind-Value="_convFrom" Label="From" Dense="true">@UnitOptions()</MudSelect>
-                    <MudSelect T="Guid" @bind-Value="_convTo" Label="To" Dense="true">@UnitOptions()</MudSelect>
-                    <MudNumericField T="decimal" @bind-Value="_convFactor" Label="Factor" HideSpinButtons="true" />
+                    <MudSelect T="Guid" @bind-Value="_conversionFromUnitId" Label="From" Dense="true">@UnitOptions()</MudSelect>
+                    <MudSelect T="Guid" @bind-Value="_conversionToUnitId" Label="To" Dense="true">@UnitOptions()</MudSelect>
+                    <MudNumericField T="decimal" @bind-Value="_conversionFactor" Label="Factor" HideSpinButtons="true" />
                     <MudButton Variant="Variant.Outlined" OnClick="AddConversion">Add</MudButton>
                 </div>
             }
@@ -65,7 +86,7 @@
         <MudPaper Class="pa-3">
             <MudText Typo="Typo.h6">Convert a quantity</MudText>
             <div class="d-flex gap-2 align-end">
-                <MudNumericField T="decimal" @bind-Value="_qty" Label="Quantity" HideSpinButtons="true" />
+                <MudNumericField T="decimal" @bind-Value="_quantity" Label="Quantity" HideSpinButtons="true" />
                 <MudTextField @bind-Value="_fromCode" Label="From code" />
                 <MudTextField @bind-Value="_toCode" Label="To code" />
                 <MudButton Variant="Variant.Outlined" OnClick="Convert">Convert</MudButton>
@@ -84,7 +105,10 @@
         <MudItem xs="8"><MudTextField @bind-Value="_name" Label="Name" /></MudItem>
         <MudItem xs="6">
             <MudSelect T="UomCategory" @bind-Value="_category" Label="Category" Disabled="_editId is not null">
-                @foreach (var c in Enum.GetValues<UomCategory>()) { <MudSelectItem T="UomCategory" Value="c">@c</MudSelectItem> }
+                @foreach (var uomCategory in Enum.GetValues<UomCategory>())
+                {
+                    <MudSelectItem T="UomCategory" Value="uomCategory">@uomCategory</MudSelectItem>
+                }
             </MudSelect>
         </MudItem>
         <MudItem xs="6"><MudNumericField T="int" @bind-Value="_decimals" Label="Decimal places" Min="0" Max="6" /></MudItem>
@@ -99,7 +123,7 @@
     private IReadOnlyList<UomConversionDto> _conversions = [];
     private List<UomDto> _allUnits = [];
     private string? _search;
-    private int _pageNo = 1;
+    private int _pageNumber = 1;
 
     private bool _dialog;
     private Guid? _editId;
@@ -108,9 +132,9 @@
     private UomCategory _category = UomCategory.Count;
     private int _decimals;
 
-    private Guid _convFrom, _convTo;
-    private decimal _convFactor = 1;
-    private decimal _qty = 1;
+    private Guid _conversionFromUnitId, _conversionToUnitId;
+    private decimal _conversionFactor = 1;
+    private decimal _quantity = 1;
     private string? _fromCode, _toCode;
     private ConvertQuantityResult? _converted;
 
@@ -118,45 +142,104 @@
 
     private async Task Load()
     {
-        (_, _page) = await Backend.TryAsync<IUomService, PagedResult<UomDto>>(s => s.ListAsync(new PageRequest(_pageNo, 50, _search)));
-        var (_, all) = await Backend.TryAsync<IUomService, PagedResult<UomDto>>(s => s.ListAsync(new PageRequest(1, 500, null, false)));
+        (_, _page) = await Backend.TryAsync<IUomService, PagedResult<UomDto>>(
+            uomService => uomService.ListAsync(new PageRequest(_pageNumber, 50, _search)));
+        var (_, all) = await Backend.TryAsync<IUomService, PagedResult<UomDto>>(
+            uomService => uomService.ListAsync(new PageRequest(1, 500, null, false)));
         _allUnits = all?.Items.ToList() ?? [];
-        var (_, conv) = await Backend.TryAsync<IUomService, IReadOnlyList<UomConversionDto>>(s => s.ListConversionsAsync());
+        var (_, conv) = await Backend.TryAsync<IUomService, IReadOnlyList<UomConversionDto>>(
+            uomService => uomService.ListConversionsAsync());
         _conversions = conv ?? [];
     }
 
     private RenderFragment UnitOptions() => __builder =>
     {
-        foreach (var u in _allUnits)
+        foreach (var unit in _allUnits)
         {
-            <MudSelectItem T="Guid" Value="u.Id">@u.Code</MudSelectItem>
+            <MudSelectItem T="Guid" Value="unit.Id">@unit.Code</MudSelectItem>
         }
     };
 
-    private async Task Search(string? text) { _search = text; _pageNo = 1; await Load(); }
-    private async Task GoTo(int page) { _pageNo = page; await Load(); }
+    private async Task Search(string? text)
+    {
+        _search = text;
+        _pageNumber = 1;
+        await Load();
+    }
 
-    private void New() { _editId = null; _version = null; _code = _name = null; _category = UomCategory.Count; _decimals = 0; _dialog = true; }
-    private void Edit(UomDto u) { _editId = u.Id; _version = u.Version; _code = u.Code; _name = u.Name; _category = u.Category; _decimals = u.DecimalPlaces; _dialog = true; }
+    private async Task GoTo(int page)
+    {
+        _pageNumber = page;
+        await Load();
+    }
+
+    private void New()
+    {
+        _editId = null;
+        _version = null;
+        _code = _name = null;
+        _category = UomCategory.Count;
+        _decimals = 0;
+        _dialog = true;
+    }
+
+    private void Edit(UomDto uom)
+    {
+        _editId = uom.Id;
+        _version = uom.Version;
+        _code = uom.Code;
+        _name = uom.Name;
+        _category = uom.Category;
+        _decimals = uom.DecimalPlaces;
+        _dialog = true;
+    }
 
     private async Task Save(FormDialogResult result)
     {
         var request = new UomRequest(_code ?? "", _name ?? "", _category, _decimals, _version);
-        var ok = _editId is { } id
-            ? await Backend.TryAsync<IUomService>(s => s.UpdateAsync(id, request), "Unit saved.")
-            : await Backend.TryAsync<IUomService>(s => s.CreateAsync(request), "Unit created.");
-        if (ok) { result.Saved = true; await Load(); }
+        var succeeded = _editId is { } id
+            ? await Backend.TryAsync<IUomService>(uomService => uomService.UpdateAsync(id, request), "Unit saved.")
+            : await Backend.TryAsync<IUomService>(uomService => uomService.CreateAsync(request), "Unit created.");
+        if (succeeded)
+        {
+            result.Saved = true;
+            await Load();
+        }
     }
 
-    private async Task Toggle(UomDto u) { if (await Backend.TryAsync<IUomService>(s => s.SetActiveAsync(u.Id, !u.IsActive))) await Load(); }
-    private async Task Delete(UomDto u) { if (await Backend.TryAsync<IUomService>(s => s.DeleteAsync(u.Id), $"{u.Code} deleted.")) await Load(); }
+    private async Task Toggle(UomDto uom) { if (await Backend.TryAsync<IUomService>(
+        uomService => uomService.SetActiveAsync(uom.Id, !uom.IsActive)))
+    {
+        await Load();
+    } }
+
+    private async Task Delete(UomDto uom) { if (await Backend.TryAsync<IUomService>(
+        uomService => uomService.DeleteAsync(uom.Id),
+        $"{uom.Code} deleted."))
+    {
+        await Load();
+    } }
 
     private async Task AddConversion()
     {
-        if (await Backend.TryAsync<IUomService>(s => s.CreateConversionAsync(new UomConversionRequest(_convFrom, _convTo, _convFactor)), "Conversion added.")) await Load();
+        if (await Backend.TryAsync<IUomService>(
+            uomService => uomService.CreateConversionAsync(
+                new UomConversionRequest(_conversionFromUnitId, _conversionToUnitId, _conversionFactor)),
+            "Conversion added."))
+        {
+            await Load();
+        }
     }
 
-    private async Task DeleteConversion(UomConversionDto c) { if (await Backend.TryAsync<IUomService>(s => s.DeleteConversionAsync(c.Id))) await Load(); }
+    private async Task DeleteConversion(UomConversionDto uomConversion) { if (await Backend.TryAsync<IUomService>(
+        uomService => uomService.DeleteConversionAsync(uomConversion.Id)))
+    {
+        await Load();
+    } }
 
-    private async Task Convert() => (_, _converted) = await Backend.TryAsync<IUomService, ConvertQuantityResult>(s => s.ConvertAsync(_qty, _fromCode ?? "", _toCode ?? ""));
+    private async Task Convert()
+    {
+        (_, _converted) = await Backend.TryAsync<IUomService, ConvertQuantityResult>(
+            uomService => uomService.ConvertAsync(_quantity, _fromCode ?? "", _toCode ?? ""));
+    }
 }

@@ -4,27 +4,42 @@
 <MudGrid Spacing="2" Class="mt-1">
     <MudItem xs="12" sm="6">
         <MudSelect T="Guid" Value="Model.ProductId" ValueChanged="ProductChanged" Label="Product" Disabled="LockProduct">
-            @foreach (var p in _products) { <MudSelectItem T="Guid" Value="p.Id">@p.Code · @p.Name</MudSelectItem> }
+            @foreach (var product in _products)
+            {
+                <MudSelectItem T="Guid" Value="product.Id">@product.Code · @product.Name</MudSelectItem>
+            }
         </MudSelect>
     </MudItem>
     <MudItem xs="12" sm="6">
         <MudSelect T="Guid?" @bind-Value="Model.VariantId" Label="Variant" Clearable="true" HelperText="Blank = all variants">
-            @foreach (var v in _variants) { <MudSelectItem T="Guid?" Value="v.Id">@v.Code · @v.Name</MudSelectItem> }
+            @foreach (var variant in _variants)
+            {
+                <MudSelectItem T="Guid?" Value="variant.Id">@variant.Code · @variant.Name</MudSelectItem>
+            }
         </MudSelect>
     </MudItem>
     <MudItem xs="12" sm="4">
         <MudSelect T="Guid?" Value="Model.PlantId" ValueChanged="PlantChanged" Label="Plant" Clearable="true" HelperText="Blank = all plants">
-            @foreach (var p in _plants) { <MudSelectItem T="Guid?" Value="p.Id">@p.Code · @p.Name</MudSelectItem> }
+            @foreach (var plant in _plants)
+            {
+                <MudSelectItem T="Guid?" Value="plant.Id">@plant.Code · @plant.Name</MudSelectItem>
+            }
         </MudSelect>
     </MudItem>
     <MudItem xs="12" sm="4">
         <MudSelect T="Guid?" Value="Model.LineId" ValueChanged="LineChanged" Label="Production line" Clearable="true" Disabled="Model.PlantId is null">
-            @foreach (var l in _lines) { <MudSelectItem T="Guid?" Value="l.Id">@l.Code · @l.Name</MudSelectItem> }
+            @foreach (var line in _lines)
+            {
+                <MudSelectItem T="Guid?" Value="line.Id">@line.Code · @line.Name</MudSelectItem>
+            }
         </MudSelect>
     </MudItem>
     <MudItem xs="12" sm="4">
         <MudSelect T="Guid?" @bind-Value="Model.WorkCenterId" Label="Work center" Clearable="true" Disabled="Model.LineId is null">
-            @foreach (var w in _workCenters) { <MudSelectItem T="Guid?" Value="w.Id">@w.Code · @w.Name</MudSelectItem> }
+            @foreach (var workCenter in _workCenters)
+            {
+                <MudSelectItem T="Guid?" Value="workCenter.Id">@workCenter.Code · @workCenter.Name</MudSelectItem>
+            }
         </MudSelect>
     </MudItem>
     @if (ShowLotSizes)
@@ -38,7 +53,10 @@
         <MudItem xs="4"><MudDatePicker @bind-Date="Model.At" Label="Date" DateFormat="yyyy-MM-dd" Clearable="true" HelperText="Blank = today" /></MudItem>
         <MudItem xs="4">
             <MudSelect T="RoutingType?" @bind-Value="Model.Type" Label="Type" Clearable="true" HelperText="Blank = standard or alternate">
-                @foreach (var t in Enum.GetValues<RoutingType>()) { <MudSelectItem T="RoutingType?" Value="t">@t</MudSelectItem> }
+                @foreach (var routingType in Enum.GetValues<RoutingType>())
+                {
+                    <MudSelectItem T="RoutingType?" Value="routingType">@routingType</MudSelectItem>
+                }
             </MudSelect>
         </MudItem>
     }
@@ -70,25 +88,46 @@
     {
         _products = await Lookup("products");
         _plants = await Lookup("plants");
-        if (Model.ProductId != Guid.Empty) _variants = await Lookup("variants", Model.ProductId);
-        if (Model.PlantId is { } p) _lines = await Lookup("lines", p);
-        if (Model.LineId is { } l) _workCenters = await Lookup("workcenters", l);
+        if (Model.ProductId != Guid.Empty)
+        {
+            _variants = await Lookup("variants", Model.ProductId);
+        }
+        if (Model.PlantId is { } plantId)
+        {
+            _lines = await Lookup("lines", plantId);
+        }
+        if (Model.LineId is { } lineId)
+        {
+            _workCenters = await Lookup("workcenters", lineId);
+        }
     }
 
     private Task<IReadOnlyList<LookupDto>> Lookup(string kind, Guid? parent = null)
-        => Backend.QueryAsync<IResourceService, IReadOnlyList<LookupDto>>(s => s.LookupAsync(kind, parent));
+    {
+        return Backend.QueryAsync<IResourceService, IReadOnlyList<LookupDto>>(
+            resourceService => resourceService.LookupAsync(kind, parent));
+    }
 
-    private async Task ProductChanged(Guid id) { Model.ProductId = id; Model.VariantId = null; _variants = await Lookup("variants", id); }
+    private async Task ProductChanged(Guid id)
+    {
+        Model.ProductId = id;
+        Model.VariantId = null;
+        _variants = await Lookup("variants", id);
+    }
 
     private async Task PlantChanged(Guid? id)
     {
-        Model.PlantId = id; Model.LineId = null; Model.WorkCenterId = null; _workCenters = [];
+        Model.PlantId = id;
+        Model.LineId = null;
+        Model.WorkCenterId = null;
+        _workCenters = [];
         _lines = id is null ? [] : await Lookup("lines", id);
     }
 
     private async Task LineChanged(Guid? id)
     {
-        Model.LineId = id; Model.WorkCenterId = null;
+        Model.LineId = id;
+        Model.WorkCenterId = null;
         _workCenters = id is null ? [] : await Lookup("workcenters", id);
     }
 }

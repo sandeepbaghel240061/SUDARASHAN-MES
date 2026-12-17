@@ -43,7 +43,7 @@ public class Product : TenantEntity
     public IReadOnlyCollection<ProductRevision> Revisions => _revisions;
     public IReadOnlyCollection<ProductVariant> Variants => _variants;
 
-    public ProductRevision? ReleasedRevision => _revisions.SingleOrDefault(r => r.Status == RevisionStatus.Released);
+    public ProductRevision? ReleasedRevision => _revisions.SingleOrDefault(productRevision => productRevision.Status == RevisionStatus.Released);
 
     public void Update(string name, string? description, Guid? productFamilyId, Guid baseUomId, Guid? materialId, IndustryType industry)
     {
@@ -61,9 +61,9 @@ public class Product : TenantEntity
     public ProductRevision AddRevision(string revisionCode, string? changeDescription, DateTimeOffset? effectiveFrom)
     {
         var code = Guard.Code(revisionCode, "Revision");
-        if (_revisions.Any(r => r.RevisionCode == code))
+        if (_revisions.Any(productRevision => productRevision.RevisionCode == code))
             throw new DomainException($"Product {Code} already has revision {code}.");
-        if (_revisions.Any(r => r.Status is RevisionStatus.Draft or RevisionStatus.InReview))
+        if (_revisions.Any(productRevision => productRevision.Status is RevisionStatus.Draft or RevisionStatus.InReview))
             throw new DomainException($"Product {Code} already has a revision in Draft or In review. Finish it first.");
         var revision = new ProductRevision(Id, code, changeDescription, effectiveFrom);
         _revisions.Add(revision);
@@ -71,7 +71,7 @@ public class Product : TenantEntity
     }
 
     public ProductRevision GetRevision(Guid revisionId)
-        => _revisions.FirstOrDefault(r => r.Id == revisionId) ?? throw new DomainException("Revision not found on this product.");
+        => _revisions.FirstOrDefault(productRevision => productRevision.Id == revisionId) ?? throw new DomainException("Revision not found on this product.");
 
     /// <summary>Approve and release a revision. Enforces segregation of duties.</summary>
     public void ReleaseRevision(Guid revisionId, string approver, DateTimeOffset now, string? comment)
@@ -85,17 +85,17 @@ public class Product : TenantEntity
 
     public ProductVariant AddVariant(string code, string name, string? description, string? attributes)
     {
-        var c = Guard.Code(code, "Variant code");
-        if (_variants.Any(v => v.Code == c)) throw new DomainException($"Product {Code} already has variant {c}.");
-        var variant = new ProductVariant(Id, c, name, description, attributes);
+        var variantCode = Guard.Code(code, "Variant code");
+        if (_variants.Any(productVariant => productVariant.Code == variantCode)) throw new DomainException($"Product {Code} already has variant {variantCode}.");
+        var variant = new ProductVariant(Id, variantCode, name, description, attributes);
         _variants.Add(variant);
         return variant;
     }
 
     public void RemoveVariant(Guid variantId)
     {
-        var v = _variants.FirstOrDefault(x => x.Id == variantId) ?? throw new DomainException("Variant not found on this product.");
-        _variants.Remove(v);
+        var productVariant = _variants.FirstOrDefault(existingProductVariant => existingProductVariant.Id == variantId) ?? throw new DomainException("Variant not found on this product.");
+        _variants.Remove(productVariant);
     }
 }
 

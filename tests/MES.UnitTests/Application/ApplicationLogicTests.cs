@@ -24,9 +24,9 @@ public class ConfigurationTests
     [Fact]
     public void Keys_are_normalized_and_scopes_checked()
     {
-        var p = new ConfigurationParameter("Production.OEE.Target", ConfigurationScope.Global, null, ParameterDataType.Boolean, " True ", null);
-        p.Key.ShouldBe("production.oee.target");
-        p.Value.ShouldBe("true");
+        var configurationParameter = new ConfigurationParameter("Production.OEE.Target", ConfigurationScope.Global, null, ParameterDataType.Boolean, " True ", null);
+        configurationParameter.Key.ShouldBe("production.oee.target");
+        configurationParameter.Value.ShouldBe("true");
         Should.Throw<DomainException>(() => new ConfigurationParameter("bad key!", ConfigurationScope.Global, null, ParameterDataType.String, "x", null));
         Should.Throw<DomainException>(() => new ConfigurationParameter("k", ConfigurationScope.Plant, null, ParameterDataType.String, "x", null));
         Should.Throw<DomainException>(() => new ConfigurationParameter("k", ConfigurationScope.Global, Guid.NewGuid(), ParameterDataType.String, "x", null));
@@ -35,16 +35,16 @@ public class ConfigurationTests
     [Fact]
     public void Most_specific_scope_wins()
     {
-        Guid plant = Guid.NewGuid(), line = Guid.NewGuid(), wc = Guid.NewGuid(), machine = Guid.NewGuid();
+        Guid plant = Guid.NewGuid(), line = Guid.NewGuid(), workCenterId = Guid.NewGuid(), machine = Guid.NewGuid();
         var global = new ConfigurationParameter("oee", ConfigurationScope.Global, null, ParameterDataType.Decimal, "0.85", null);
-        var linePar = new ConfigurationParameter("oee", ConfigurationScope.ProductionLine, line, ParameterDataType.Decimal, "0.80", null);
+        var lineParameter = new ConfigurationParameter("oee", ConfigurationScope.ProductionLine, line, ParameterDataType.Decimal, "0.80", null);
         var otherLine = new ConfigurationParameter("oee", ConfigurationScope.ProductionLine, Guid.NewGuid(), ParameterDataType.Decimal, "0.50", null);
         var chain = new List<(ConfigurationScope, Guid?)>
         {
-            (ConfigurationScope.Machine, machine), (ConfigurationScope.WorkCenter, wc), (ConfigurationScope.ProductionLine, line),
+            (ConfigurationScope.Machine, machine), (ConfigurationScope.WorkCenter, workCenterId), (ConfigurationScope.ProductionLine, line),
             (ConfigurationScope.Plant, plant), (ConfigurationScope.Global, null),
         };
-        ConfigurationResolution.PickMostSpecific([global, otherLine, linePar], chain).ShouldBe(linePar);
+        ConfigurationResolution.PickMostSpecific([global, otherLine, lineParameter], chain).ShouldBe(lineParameter);
         ConfigurationResolution.PickMostSpecific([global, otherLine], chain).ShouldBe(global);
         ConfigurationResolution.PickMostSpecific([otherLine], chain).ShouldBeNull();
     }

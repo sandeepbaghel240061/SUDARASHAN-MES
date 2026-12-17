@@ -13,10 +13,10 @@ public sealed class UomConverter
 
     public UomConverter(IEnumerable<UomConversion> conversions)
     {
-        foreach (var c in conversions)
+        foreach (var uomConversion in conversions)
         {
-            Add(c.FromUomId, c.ToUomId, c.Factor);
-            Add(c.ToUomId, c.FromUomId, 1m / c.Factor);
+            Add(uomConversion.FromUomId, uomConversion.ToUomId, uomConversion.Factor);
+            Add(uomConversion.ToUomId, uomConversion.FromUomId, 1m / uomConversion.Factor);
         }
     }
 
@@ -37,10 +37,10 @@ public sealed class UomConverter
         {
             var (node, factor) = queue.Dequeue();
             if (!_edges.TryGetValue(node, out var next)) continue;
-            foreach (var (target, f) in next)
+            foreach (var (target, otherFactor) in next)
             {
                 if (!visited.Add(target)) continue;
-                var total = factor * f;
+                var total = factor * otherFactor;
                 if (target == to) return total;
                 queue.Enqueue((target, total));
             }

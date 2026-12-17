@@ -6,38 +6,62 @@
 <PageTitle>Operations · SUDARASHAN-MES</PageTitle>
 <PageHeader Title="Operation master" Subtitle="Reusable operation definitions with standard setup and cycle times. Routings (Phase 2) will reference these.">
     <Actions>
-        @if (CanManage) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New operation</MudButton> }
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New operation</MudButton>
+        }
     </Actions>
 </PageHeader>
 
 <MudPaper Class="pa-3">
     <MudTextField T="string" Value="_search" ValueChanged="Search" Placeholder="Search" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="300" Immediate="true" Style="max-width:320px" />
     <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-        <thead><tr><th>Code</th><th>Name</th><th>Type</th><th>Setup (s)</th><th>Cycle (s)</th><th>Quality check</th><th>Status</th><th></th></tr></thead>
+        <thead>
+            <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Setup (s)</th>
+                <th>Cycle (s)</th>
+                <th>Quality check</th>
+                <th>Status</th>
+                <th></th>
+            </tr>
+        </thead>
         <tbody>
-            @foreach (var o in _page?.Items ?? [])
+            @foreach (var operation in _page?.Items ?? [])
             {
-                <tr><td><b>@o.Code</b></td><td>@o.Name</td><td>@o.Type</td><td>@o.SetupTimeSeconds.ToString("0.###")</td><td>@o.CycleTimeSeconds.ToString("0.###")</td>
-                    <td>@(o.RequiresQualityCheck ? "Required" : "")</td><td><ActiveChip Active="o.IsActive" /></td>
+                <tr>
+                    <td><b>@operation.Code</b></td>
+                    <td>@operation.Name</td>
+                    <td>@operation.Type</td>
+                    <td>@operation.SetupTimeSeconds.ToString("0.###")</td>
+                    <td>@operation.CycleTimeSeconds.ToString("0.###")</td>
+                    <td>@(operation.RequiresQualityCheck ? "Required" : "")</td>
+                    <td><ActiveChip Active="operation.IsActive" /></td>
                     <td class="text-right">@if (CanManage) {
-                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => Edit(o)" />
-                        <MudIconButton Size="Size.Small" Icon="@(o.IsActive ? Icons.Material.Filled.Block : Icons.Material.Filled.CheckCircle)" OnClick="() => Toggle(o)" /> }</td></tr>
+                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => Edit(operation)" />
+                        <MudIconButton Size="Size.Small" Icon="@(operation.IsActive ? Icons.Material.Filled.Block : Icons.Material.Filled.CheckCircle)" OnClick="() => Toggle(operation)" /> }</td></tr>
             }
         </tbody>
     </MudSimpleTable>
-    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="25" PageChanged="GoTo" />
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNumber" PageSize="25" PageChanged="GoTo" />
 </MudPaper>
 
-<FormDialog @bind-Visible="_dialog" Title="@(_id is null ? "New operation" : "Edit operation")" OnSave="Save">
+<FormDialog @bind-Visible="_dialog" Title="@(_editingId is null ? "New operation" : "Edit operation")" OnSave="Save">
     <MudGrid Spacing="2">
-        <MudItem xs="4"><MudTextField @bind-Value="_code" Label="Code" Disabled="_id is not null" /></MudItem>
+        <MudItem xs="4"><MudTextField @bind-Value="_code" Label="Code" Disabled="_editingId is not null" /></MudItem>
         <MudItem xs="8"><MudTextField @bind-Value="_name" Label="Name" /></MudItem>
         <MudItem xs="12"><MudTextField @bind-Value="_description" Label="Description" /></MudItem>
         <MudItem xs="6"><MudSelect T="OperationType" @bind-Value="_type" Label="Type">
-            @foreach (var t in Enum.GetValues<OperationType>()) { <MudSelectItem T="OperationType" Value="t">@t</MudSelectItem> }</MudSelect></MudItem>
-        <MudItem xs="6"><MudCheckBox T="bool" @bind-Value="_qc" Label="Requires quality check" /></MudItem>
-        <MudItem xs="6"><MudNumericField T="decimal" @bind-Value="_setup" Label="Setup time (s)" Min="0" /></MudItem>
-        <MudItem xs="6"><MudNumericField T="decimal" @bind-Value="_cycle" Label="Cycle time (s)" Min="0" /></MudItem>
+            @foreach (var operationType in Enum.GetValues<OperationType>())
+            {
+                <MudSelectItem T="OperationType" Value="operationType">@operationType</MudSelectItem>
+            }
+            </MudSelect></MudItem>
+        <MudItem xs="6"><MudCheckBox T="bool" @bind-Value="_requiresQualityCheck" Label="Requires quality check" /></MudItem>
+        <MudItem xs="6"><MudNumericField T="decimal" @bind-Value="_setupTimeSeconds" Label="Setup time (s)" Min="0" /></MudItem>
+        <MudItem xs="6"><MudNumericField T="decimal" @bind-Value="_cycleTimeSeconds" Label="Cycle time (s)" Min="0" /></MudItem>
     </MudGrid>
 </FormDialog>
 
@@ -46,22 +70,86 @@
     private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.MasterData.Manage);
     private PagedResult<OperationDto>? _page;
     private string? _search, _code, _name, _description;
-    private int _pageNo = 1;
-    private bool _dialog, _qc;
-    private Guid? _id, _version, _workCenter;
+    private int _pageNumber = 1;
+    private bool _dialog, _requiresQualityCheck;
+    private Guid? _editingId, _version, _workCenter;
     private OperationType _type;
-    private decimal _setup, _cycle = 60;
+    private decimal _setupTimeSeconds, _cycleTimeSeconds = 60;
 
     protected override Task OnInitializedAsync() => Load();
-    private async Task Load() => (_, _page) = await Backend.TryAsync<IReferenceDataService, PagedResult<OperationDto>>(s => s.ListOperationsAsync(new PageRequest(_pageNo, 25, _search)));
-    private async Task Search(string? v) { _search = v; _pageNo = 1; await Load(); }
-    private async Task GoTo(int p) { _pageNo = p; await Load(); }
-    private void New() { _id = _version = _workCenter = null; _code = _name = _description = null; _type = OperationType.Assembly; _setup = 0; _cycle = 60; _qc = false; _dialog = true; }
-    private void Edit(OperationDto o) { _id = o.Id; _version = o.Version; _code = o.Code; _name = o.Name; _description = o.Description; _type = o.Type; _setup = o.SetupTimeSeconds; _cycle = o.CycleTimeSeconds; _qc = o.RequiresQualityCheck; _workCenter = o.DefaultWorkCenterId; _dialog = true; }
-    private async Task Save(FormDialogResult r)
+
+    private async Task Load()
     {
-        var req = new OperationRequest(_code ?? "", _name ?? "", _description, _type, _setup, _cycle, _workCenter, _qc, _version);
-        if (await Backend.TryAsync<IReferenceDataService>(s => s.SaveOperationAsync(_id, req), "Saved.")) { r.Saved = true; await Load(); }
+        (_, _page) = await Backend.TryAsync<IReferenceDataService, PagedResult<OperationDto>>(
+            referenceDataService => referenceDataService.ListOperationsAsync(new PageRequest(
+                _pageNumber,
+                25,
+                _search)));
     }
-    private async Task Toggle(OperationDto o) { if (await Backend.TryAsync<IReferenceDataService>(s => s.SetOperationActiveAsync(o.Id, !o.IsActive))) await Load(); }
+
+    private async Task Search(string? searchText)
+    {
+        _search = searchText;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task GoTo(int pageNumber)
+    {
+        _pageNumber = pageNumber;
+        await Load();
+    }
+
+    private void New()
+    {
+        _editingId = _version = _workCenter = null;
+        _code = _name = _description = null;
+        _type = OperationType.Assembly;
+        _setupTimeSeconds = 0;
+        _cycleTimeSeconds = 60;
+        _requiresQualityCheck = false;
+        _dialog = true;
+    }
+
+    private void Edit(OperationDto operation)
+    {
+        _editingId = operation.Id;
+        _version = operation.Version;
+        _code = operation.Code;
+        _name = operation.Name;
+        _description = operation.Description;
+        _type = operation.Type;
+        _setupTimeSeconds = operation.SetupTimeSeconds;
+        _cycleTimeSeconds = operation.CycleTimeSeconds;
+        _requiresQualityCheck = operation.RequiresQualityCheck;
+        _workCenter = operation.DefaultWorkCenterId;
+        _dialog = true;
+    }
+
+    private async Task Save(FormDialogResult dialogResult)
+    {
+        var request = new OperationRequest(
+            _code ?? "",
+            _name ?? "",
+            _description,
+            _type,
+            _setupTimeSeconds,
+            _cycleTimeSeconds,
+            _workCenter,
+            _requiresQualityCheck,
+            _version);
+        if (await Backend.TryAsync<IReferenceDataService>(
+            referenceDataService => referenceDataService.SaveOperationAsync(_editingId, request),
+            "Saved."))
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task Toggle(OperationDto operation) { if (await Backend.TryAsync<IReferenceDataService>(
+        referenceDataService => referenceDataService.SetOperationActiveAsync(operation.Id, !operation.IsActive)))
+    {
+        await Load();
+    } }
 }

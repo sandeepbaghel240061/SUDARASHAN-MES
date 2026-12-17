@@ -97,16 +97,16 @@ public class Equipment : TenantEntity
     public void SetProperty(string name, string value, string? unit)
     {
         var key = Guard.Required(name, "Property name", 100);
-        var existing = _properties.FirstOrDefault(p => string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase));
+        var existing = _properties.FirstOrDefault(equipmentProperty => string.Equals(equipmentProperty.Name, key, StringComparison.OrdinalIgnoreCase));
         if (existing is not null) existing.Set(value, unit);
         else _properties.Add(new EquipmentProperty(Id, key, value, unit));
     }
 
     public void RemoveProperty(string name)
     {
-        var p = _properties.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase))
+        var equipmentProperty = _properties.FirstOrDefault(existingEquipmentProperty => string.Equals(existingEquipmentProperty.Name, name, StringComparison.OrdinalIgnoreCase))
                 ?? throw new DomainException($"Property '{name}' not found.");
-        _properties.Remove(p);
+        _properties.Remove(equipmentProperty);
     }
 }
 

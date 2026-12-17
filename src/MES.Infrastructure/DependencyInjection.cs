@@ -32,7 +32,7 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException($"Connection string '{ConnectionStringName}' is not configured.");
 
         services.AddDbContext<MesDbContext>(options => ConfigureProvider(options, dbOptions.Provider, connectionString));
-        services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<MesDbContext>());
+        services.AddScoped<IApplicationDbContext>(serviceProvider => serviceProvider.GetRequiredService<MesDbContext>());
 
         services.AddMemoryCache();
         services.AddSingleton<IClock, SystemClock>();
@@ -46,17 +46,17 @@ public static class DependencyInjection
         services.AddSingleton<DatabaseInitializer>();
 
         var password = configuration.GetSection("Security:Password");
-        services.AddIdentityCore<MesUser>(o =>
+        services.AddIdentityCore<MesUser>(identityOptions =>
             {
-                o.User.RequireUniqueEmail = true;
-                o.Password.RequiredLength = password.GetValue("RequiredLength", 10);
-                o.Password.RequireDigit = password.GetValue("RequireDigit", true);
-                o.Password.RequireUppercase = password.GetValue("RequireUppercase", true);
-                o.Password.RequireLowercase = password.GetValue("RequireLowercase", true);
-                o.Password.RequireNonAlphanumeric = password.GetValue("RequireNonAlphanumeric", true);
-                o.Lockout.AllowedForNewUsers = true;
-                o.Lockout.MaxFailedAccessAttempts = configuration.GetValue("Security:Lockout:MaxFailedAttempts", 5);
-                o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(configuration.GetValue("Security:Lockout:Minutes", 15));
+                identityOptions.User.RequireUniqueEmail = true;
+                identityOptions.Password.RequiredLength = password.GetValue("RequiredLength", 10);
+                identityOptions.Password.RequireDigit = password.GetValue("RequireDigit", true);
+                identityOptions.Password.RequireUppercase = password.GetValue("RequireUppercase", true);
+                identityOptions.Password.RequireLowercase = password.GetValue("RequireLowercase", true);
+                identityOptions.Password.RequireNonAlphanumeric = password.GetValue("RequireNonAlphanumeric", true);
+                identityOptions.Lockout.AllowedForNewUsers = true;
+                identityOptions.Lockout.MaxFailedAccessAttempts = configuration.GetValue("Security:Lockout:MaxFailedAttempts", 5);
+                identityOptions.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(configuration.GetValue("Security:Lockout:Minutes", 15));
             })
             .AddRoles<MesRole>()
             .AddEntityFrameworkStores<MesDbContext>()
@@ -74,7 +74,7 @@ public static class DependencyInjection
                 options.UseSqlServer(connectionString, sql => sql.MigrationsAssembly("MES.Migrations.SqlServer").MigrationsHistoryTable("__EFMigrationsHistory", Schemas.Configuration));
                 break;
             default:
-                options.UseNpgsql(connectionString, pg => pg.MigrationsAssembly("MES.Migrations.PostgreSql").MigrationsHistoryTable("__EFMigrationsHistory", Schemas.Configuration));
+                options.UseNpgsql(connectionString, pageResult => pageResult.MigrationsAssembly("MES.Migrations.PostgreSql").MigrationsHistoryTable("__EFMigrationsHistory", Schemas.Configuration));
                 break;
         }
     }

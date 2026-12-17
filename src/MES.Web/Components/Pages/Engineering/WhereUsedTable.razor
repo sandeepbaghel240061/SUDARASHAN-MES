@@ -1,14 +1,30 @@
 @inject NavigationManager Nav
 <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="mt-2">
-    <thead><tr><th>Level</th><th>Component</th><th>Used in product</th><th>BOM</th><th>Revision</th><th>Item</th><th style="text-align:right">Qty</th><th>As</th></tr></thead>
+    <thead>
+        <tr>
+            <th>Level</th>
+            <th>Component</th>
+            <th>Used in product</th>
+            <th>BOM</th>
+            <th>Revision</th>
+            <th>Item</th>
+            <th style="text-align:right">Qty</th>
+            <th>As</th>
+        </tr>
+    </thead>
     <tbody>
         @if (Rows.Count == 0) { <tr><td colspan="8">Not used in any BOM.</td></tr> }
-        @foreach (var r in Rows)
+        @foreach (var row in Rows)
         {
-            <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/engineering/boms/{r.BomId}"))">
-                <td>@r.Level</td><td>@r.MaterialCode</td><td><b>@r.ProductCode</b> @r.ProductName</td><td>@Formatting.Humanize(r.Usage) · @r.BomName</td>
-                <td>@r.RevisionCode <RevisionChip Status="r.RevisionStatus" /></td><td>@r.ItemNumber</td><td style="text-align:right">@r.Quantity.ToString("0.######") @r.UomCode</td>
-                <td>@(r.AsSubstitute ? "Substitute" : "Component")</td>
+            <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/engineering/boms/{row.BomId}"))">
+                <td>@row.Level</td>
+                <td>@row.MaterialCode</td>
+                <td><b>@row.ProductCode</b> @row.ProductName</td>
+                <td>@Formatting.Humanize(row.Usage) · @row.BomName</td>
+                <td>@row.RevisionCode <RevisionChip Status="row.RevisionStatus" /></td>
+                <td>@row.ItemNumber</td>
+                <td style="text-align:right">@row.Quantity.ToString("0.######") @row.UomCode</td>
+                <td>@(row.AsSubstitute ? "Substitute" : "Component")</td>
             </tr>
         }
     </tbody>

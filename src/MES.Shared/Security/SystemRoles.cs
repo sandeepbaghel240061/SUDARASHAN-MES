@@ -15,7 +15,7 @@ public static class SystemRoles
     public static IReadOnlyDictionary<string, (string Description, string[] Permissions)> Defaults { get; } =
         new Dictionary<string, (string, string[])>
         {
-            [Administrator] = ("Full administrative access", Permissions.All.Select(p => p.Name).ToArray()),
+            [Administrator] = ("Full administrative access", Permissions.All.Select(permissionDescriptor => permissionDescriptor.Name).ToArray()),
             [PlantManager] = ("Manages plant organization and configuration",
             [
                 Permissions.Organization.Read, Permissions.Organization.Manage,

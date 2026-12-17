@@ -4,9 +4,9 @@
 @inject Backend Backend
 
 <MudSelect T="Guid?" Value="Value" ValueChanged="ValueChanged" Label="@($"{Scope}")" Clearable="true">
-    @foreach (var u in _units)
+    @foreach (var unit in _units)
     {
-        <MudSelectItem T="Guid?" Value="u.Id">@u.Code · @u.Name</MudSelectItem>
+        <MudSelectItem T="Guid?" Value="unit.Id">@unit.Code · @unit.Name</MudSelectItem>
     }
 </MudSelect>
 
@@ -20,7 +20,10 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        if (_loaded == Scope) return;
+        if (_loaded == Scope)
+        {
+            return;
+        }
         _loaded = Scope;
         OrganizationLevel? level = Scope switch
         {
@@ -31,8 +34,16 @@
             ConfigurationScope.Machine => OrganizationLevel.Machine,
             _ => null,
         };
-        if (level is null) { _units = []; return; }
-        var (_, page) = await Backend.TryAsync<IOrganizationService, PagedResult<OrganizationUnitDto>>(s => s.ListAsync(level.Value, null, new PageRequest(1, 500, null, false)));
+        if (level is null)
+        {
+            _units = [];
+            return;
+        }
+        var (_, page) = await Backend.TryAsync<IOrganizationService, PagedResult<OrganizationUnitDto>>(
+            organizationService => organizationService.ListAsync(
+                level.Value,
+                null,
+                new PageRequest(1, 500, null, false)));
         _units = page?.Items ?? [];
     }
 }

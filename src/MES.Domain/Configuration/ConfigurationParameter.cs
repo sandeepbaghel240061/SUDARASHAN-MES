@@ -59,18 +59,18 @@ public class ConfigurationParameter : TenantEntity
 
     private void SetValue(string? value)
     {
-        var v = value?.Trim() ?? string.Empty;
-        if (v.Length > 4000) throw new DomainException("Value must be at most 4000 characters.");
-        if (!IsValid(DataType, v)) throw new DomainException($"Value '{v}' is not a valid {DataType}.");
-        Value = DataType == ParameterDataType.Boolean ? v.ToLowerInvariant() : v;
+        var trimmedValue = value?.Trim() ?? string.Empty;
+        if (trimmedValue.Length > 4000) throw new DomainException("Value must be at most 4000 characters.");
+        if (!IsValid(DataType, trimmedValue)) throw new DomainException($"Value '{trimmedValue}' is not a valid {DataType}.");
+        Value = DataType == ParameterDataType.Boolean ? trimmedValue.ToLowerInvariant() : trimmedValue;
     }
 
     public static string NormalizeKey(string? key)
     {
-        var k = Guard.Required(key, "Key", 150);
-        if (!k.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-'))
+        var normalizedKey = Guard.Required(key, "Key", 150);
+        if (!normalizedKey.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-'))
             throw new DomainException("Key may only contain letters, digits, '.', '_' and '-'.");
-        return k.ToLowerInvariant();
+        return normalizedKey.ToLowerInvariant();
     }
 
     public static bool IsValid(ParameterDataType type, string value) => type switch

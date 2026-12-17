@@ -17,10 +17,10 @@ public static class AccountEndpoints
     public static void MapAccountEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/account/login", async ([FromForm] string userName, [FromForm] string password, [FromForm] string? mfaCode, [FromForm] string? returnUrl,
-            HttpContext http, IMesAuthenticationService auth) =>
+            HttpContext httpContext, IMesAuthenticationService authenticationService) =>
         {
-            var client = new ClientInfo(ClientType.Web, http.Connection.RemoteIpAddress?.ToString(), http.Request.Headers.UserAgent.ToString());
-            var outcome = await auth.AuthenticateAsync(new LoginRequest(userName, password, mfaCode), client, SessionLifetime);
+            var client = new ClientInfo(ClientType.Web, httpContext.Connection.RemoteIpAddress?.ToString(), httpContext.Request.Headers.UserAgent.ToString());
+            var outcome = await authenticationService.AuthenticateAsync(new LoginRequest(userName, password, mfaCode), client, SessionLifetime);
             var safeReturn = !string.IsNullOrEmpty(returnUrl) && returnUrl.StartsWith('/') && !returnUrl.StartsWith("//") ? returnUrl : "/";
             if (!outcome.Succeeded)
             {
@@ -36,15 +36,15 @@ public static class AccountEndpoints
 
             var principal = MesPrincipalFactory.Create(outcome.UserId!.Value, outcome.UserName!, outcome.DisplayName ?? outcome.UserName!,
                 outcome.TenantId!.Value, outcome.SessionId!.Value, CookieAuthenticationDefaults.AuthenticationScheme);
-            await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal,
+            await httpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal,
                 new AuthenticationProperties { IsPersistent = false, ExpiresUtc = DateTimeOffset.UtcNow.Add(SessionLifetime) });
             return Results.Redirect(outcome.MustChangePassword ? "/account/profile?mustChange=true" : safeReturn);
         }).AllowAnonymous().RequireRateLimiting("login");
 
-        app.MapPost("/account/logout", async (HttpContext http, IMesAuthenticationService auth) =>
+        app.MapPost("/account/logout", async (HttpContext httpContext, IMesAuthenticationService authenticationService) =>
         {
-            if (Guid.TryParse(http.User.FindFirst(MesClaimTypes.SessionId)?.Value, out var sid)) await auth.SignOutAsync(sid);
-            await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            if (Guid.TryParse(httpContext.User.FindFirst(MesClaimTypes.SessionId)?.Value, out var sessionId)) await authenticationService.SignOutAsync(sessionId);
+            await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Results.Redirect("/account/login");
         }).WithMetadata(new RequireAntiforgeryTokenAttribute());
     }

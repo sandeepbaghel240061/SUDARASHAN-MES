@@ -4,12 +4,15 @@
 @code {
     [Parameter] public RevisionStatus Status { get; set; }
 
-    public static Color ColorOf(RevisionStatus s) => s switch
+    public static Color ColorOf(RevisionStatus revisionStatus)
     {
-        RevisionStatus.Released => Color.Success,
-        RevisionStatus.InReview => Color.Warning,
-        RevisionStatus.Rejected => Color.Error,
-        RevisionStatus.Draft => Color.Info,
-        _ => Color.Default,
-    };
+        return revisionStatus switch
+        {
+            RevisionStatus.Released => Color.Success,
+            RevisionStatus.InReview => Color.Warning,
+            RevisionStatus.Rejected => Color.Error,
+            RevisionStatus.Draft => Color.Info,
+            _ => Color.Default,
+        };
+    }
 }

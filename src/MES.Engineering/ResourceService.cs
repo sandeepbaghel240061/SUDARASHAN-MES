@@ -9,171 +9,171 @@ namespace MES.Engineering;
 
 public interface IResourceService
 {
-    Task<PagedResult<EquipmentDto>> ListEquipmentAsync(PageRequest page, Guid? plantId = null, CancellationToken ct = default);
-    Task<EquipmentDto> GetEquipmentAsync(Guid id, CancellationToken ct = default);
-    Task<EquipmentDto> SaveEquipmentAsync(Guid? id, EquipmentRequest request, CancellationToken ct = default);
-    Task<EquipmentDto> SetEquipmentStatusAsync(Guid id, EquipmentStatus status, CancellationToken ct = default);
+    Task<PagedResult<EquipmentDto>> ListEquipmentAsync(PageRequest page, Guid? plantId = null, CancellationToken cancellationToken = default);
+    Task<EquipmentDto> GetEquipmentAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<EquipmentDto> SaveEquipmentAsync(Guid? id, EquipmentRequest request, CancellationToken cancellationToken = default);
+    Task<EquipmentDto> SetEquipmentStatusAsync(Guid id, EquipmentStatus status, CancellationToken cancellationToken = default);
 
-    Task<PagedResult<ResourceDto>> ListResourcesAsync(PageRequest page, Guid? plantId = null, CancellationToken ct = default);
-    Task<ResourceDto> SaveResourceAsync(Guid? id, ResourceRequest request, CancellationToken ct = default);
-    Task<ResourceDto> SetResourceActiveAsync(Guid id, bool active, CancellationToken ct = default);
+    Task<PagedResult<ResourceDto>> ListResourcesAsync(PageRequest page, Guid? plantId = null, CancellationToken cancellationToken = default);
+    Task<ResourceDto> SaveResourceAsync(Guid? id, ResourceRequest request, CancellationToken cancellationToken = default);
+    Task<ResourceDto> SetResourceActiveAsync(Guid id, bool active, CancellationToken cancellationToken = default);
 
     /// <summary>Lookups for engineering forms: plants, lines, work centers, machines, resources, tools, operation masters.</summary>
-    Task<IReadOnlyList<LookupDto>> LookupAsync(string kind, Guid? parentId = null, CancellationToken ct = default);
+    Task<IReadOnlyList<LookupDto>> LookupAsync(string kind, Guid? parentId = null, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Equipment (asset hierarchy) and resource (capacity) masters.</summary>
-internal sealed class ResourceService(IApplicationDbContext db, IAccessGuard guard) : IResourceService
+internal sealed class ResourceService(IApplicationDbContext dbContext, IAccessGuard guard) : IResourceService
 {
-    public async Task<PagedResult<EquipmentDto>> ListEquipmentAsync(PageRequest page, Guid? plantId = null, CancellationToken ct = default)
+    public async Task<PagedResult<EquipmentDto>> ListEquipmentAsync(PageRequest page, Guid? plantId = null, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Read, ct);
-        var q = db.Equipment.AsNoTracking().Include(e => e.Properties).AsQueryable();
-        if (plantId is { } p) q = q.Where(e => e.PlantId == p);
-        if (!page.IncludeInactive) q = q.Where(e => e.Status != EquipmentStatus.Retired);
+        await guard.DemandAsync(Permissions.Engineering.Read, cancellationToken);
+        var equipmentQuery = dbContext.Equipment.AsNoTracking().Include(equipment => equipment.Properties).AsQueryable();
+        if (plantId is { } plantIdValue) equipmentQuery = equipmentQuery.Where(equipment => equipment.PlantId == plantIdValue);
+        if (!page.IncludeInactive) equipmentQuery = equipmentQuery.Where(equipment => equipment.Status != EquipmentStatus.Retired);
         if (!string.IsNullOrWhiteSpace(page.Search))
         {
             var pattern = QueryExtensions.LikePattern(page.Search);
-            q = q.Where(e => EF.Functions.Like(e.Code, pattern, "\\") || EF.Functions.Like(e.Name.ToUpper(), pattern, "\\")
-                             || (e.SerialNumber != null && EF.Functions.Like(e.SerialNumber.ToUpper(), pattern, "\\")));
+            equipmentQuery = equipmentQuery.Where(equipment => EF.Functions.Like(equipment.Code, pattern, "\\") || EF.Functions.Like(equipment.Name.ToUpper(), pattern, "\\")
+                             || (equipment.SerialNumber != null && EF.Functions.Like(equipment.SerialNumber.ToUpper(), pattern, "\\")));
         }
-        var total = await q.CountAsync(ct);
-        var rows = await q.OrderBy(e => e.Code).Skip(page.Skip).Take(page.SafePageSize).ToListAsync(ct);
-        var maps = await NamesAsync(rows, ct);
-        return new PagedResult<EquipmentDto>(rows.Select(e => Map(e, maps)).ToList(), total, page.SafePage, page.SafePageSize);
+        var total = await equipmentQuery.CountAsync(cancellationToken);
+        var rows = await equipmentQuery.OrderBy(equipment => equipment.Code).Skip(page.Skip).Take(page.SafePageSize).ToListAsync(cancellationToken);
+        var maps = await NamesAsync(rows, cancellationToken);
+        return new PagedResult<EquipmentDto>(rows.Select(equipment => Map(equipment, maps)).ToList(), total, page.SafePage, page.SafePageSize);
     }
 
-    public async Task<EquipmentDto> GetEquipmentAsync(Guid id, CancellationToken ct = default)
+    public async Task<EquipmentDto> GetEquipmentAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Read, ct);
-        var e = await db.Equipment.AsNoTracking().Include(x => x.Properties).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Equipment", id);
-        return Map(e, await NamesAsync([e], ct));
+        await guard.DemandAsync(Permissions.Engineering.Read, cancellationToken);
+        var equipment = await dbContext.Equipment.AsNoTracking().Include(existingEquipment => existingEquipment.Properties).FirstOrDefaultAsync(existingEquipment => existingEquipment.Id == id, cancellationToken) ?? throw new NotFoundException("Equipment", id);
+        return Map(equipment, await NamesAsync([equipment], cancellationToken));
     }
 
-    public async Task<EquipmentDto> SaveEquipmentAsync(Guid? id, EquipmentRequest r, CancellationToken ct = default)
+    public async Task<EquipmentDto> SaveEquipmentAsync(Guid? id, EquipmentRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Manage, ct);
-        if (!await db.Plants.AnyAsync(p => p.Id == r.PlantId, ct)) throw new ValidationFailedException(nameof(r.PlantId), "Plant not found.");
-        if (r.WorkCenterId is { } wc && !await WorkCenterInPlantAsync(wc, r.PlantId, ct)) throw new ValidationFailedException(nameof(r.WorkCenterId), "The work center is not in the selected plant.");
-        if (r.MachineId is { } m && !await db.Machines.AnyAsync(x => x.Id == m && (r.WorkCenterId == null || x.WorkCenterId == r.WorkCenterId), ct))
-            throw new ValidationFailedException(nameof(r.MachineId), "Machine not found in the selected work center.");
+        await guard.DemandAsync(Permissions.Engineering.Manage, cancellationToken);
+        if (!await dbContext.Plants.AnyAsync(plant => plant.Id == request.PlantId, cancellationToken)) throw new ValidationFailedException(nameof(request.PlantId), "Plant not found.");
+        if (request.WorkCenterId is { } workCenterId && !await WorkCenterInPlantAsync(workCenterId, request.PlantId, cancellationToken)) throw new ValidationFailedException(nameof(request.WorkCenterId), "The work center is not in the selected plant.");
+        if (request.MachineId is { } machineId && !await dbContext.Machines.AnyAsync(machine => machine.Id == machineId && (request.WorkCenterId == null || machine.WorkCenterId == request.WorkCenterId), cancellationToken))
+            throw new ValidationFailedException(nameof(request.MachineId), "Machine not found in the selected work center.");
 
-        Equipment e;
+        Equipment equipment;
         if (id is null)
         {
-            e = new Equipment(r.Code, r.Name, r.Class, r.PlantId);
-            if (await db.Equipment.AnyAsync(x => x.Code == e.Code, ct)) throw new ConflictException($"Equipment {e.Code} already exists.");
-            db.Equipment.Add(e);
+            equipment = new Equipment(request.Code, request.Name, request.Class, request.PlantId);
+            if (await dbContext.Equipment.AnyAsync(existingEquipment => existingEquipment.Code == equipment.Code, cancellationToken)) throw new ConflictException($"Equipment {equipment.Code} already exists.");
+            dbContext.Equipment.Add(equipment);
         }
         else
         {
-            e = await db.Equipment.Include(x => x.Properties).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Equipment", id);
-            if (r.Version is { } v) db.ExpectVersion(e, v);
-            if (e.PlantId != r.PlantId) throw new ValidationFailedException(nameof(r.PlantId), "Equipment cannot move between plants; retire it and create a new record.");
+            equipment = await dbContext.Equipment.Include(existingEquipment => existingEquipment.Properties).FirstOrDefaultAsync(existingEquipment => existingEquipment.Id == id, cancellationToken) ?? throw new NotFoundException("Equipment", id);
+            if (request.Version is { } version) dbContext.ExpectVersion(equipment, version);
+            if (equipment.PlantId != request.PlantId) throw new ValidationFailedException(nameof(request.PlantId), "Equipment cannot move between plants; retire it and create a new record.");
         }
-        e.Update(r.Name, r.Description, r.Class, r.WorkCenterId, r.MachineId, r.Manufacturer, r.Model, r.SerialNumber, r.AssetNumber, r.CommissionedOn);
+        equipment.Update(request.Name, request.Description, request.Class, request.WorkCenterId, request.MachineId, request.Manufacturer, request.Model, request.SerialNumber, request.AssetNumber, request.CommissionedOn);
 
-        if (r.ParentEquipmentId is { } parentId)
+        if (request.ParentEquipmentId is { } parentId)
         {
-            var parent = await db.Equipment.AsNoTracking().FirstOrDefaultAsync(x => x.Id == parentId, ct) ?? throw new ValidationFailedException(nameof(r.ParentEquipmentId), "Parent equipment not found.");
-            if (parent.PlantId != r.PlantId) throw new ValidationFailedException(nameof(r.ParentEquipmentId), "The parent equipment is in another plant.");
-            e.SetParent(parentId, await AncestorsAsync(parentId, ct));
+            var parent = await dbContext.Equipment.AsNoTracking().FirstOrDefaultAsync(existingEquipment => existingEquipment.Id == parentId, cancellationToken) ?? throw new ValidationFailedException(nameof(request.ParentEquipmentId), "Parent equipment not found.");
+            if (parent.PlantId != request.PlantId) throw new ValidationFailedException(nameof(request.ParentEquipmentId), "The parent equipment is in another plant.");
+            equipment.SetParent(parentId, await AncestorsAsync(parentId, cancellationToken));
         }
-        else e.SetParent(null, []);
+        else equipment.SetParent(null, []);
 
-        if (r.Properties is not null)
+        if (request.Properties is not null)
         {
-            foreach (var p in e.Properties.Where(p => r.Properties.All(n => !string.Equals(n.Name, p.Name, StringComparison.OrdinalIgnoreCase))).ToList()) e.RemoveProperty(p.Name);
-            foreach (var p in r.Properties) e.SetProperty(p.Name, p.Value, p.Unit);
+            foreach (var equipmentProperty in equipment.Properties.Where(equipmentProperty => request.Properties.All(equipmentPropertyDto => !string.Equals(equipmentPropertyDto.Name, equipmentProperty.Name, StringComparison.OrdinalIgnoreCase))).ToList()) equipment.RemoveProperty(equipmentProperty.Name);
+            foreach (var equipmentPropertyDto in request.Properties) equipment.SetProperty(equipmentPropertyDto.Name, equipmentPropertyDto.Value, equipmentPropertyDto.Unit);
         }
-        await db.SaveChangesAsync(ct);
-        return Map(e, await NamesAsync([e], ct));
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Map(equipment, await NamesAsync([equipment], cancellationToken));
     }
 
-    public async Task<EquipmentDto> SetEquipmentStatusAsync(Guid id, EquipmentStatus status, CancellationToken ct = default)
+    public async Task<EquipmentDto> SetEquipmentStatusAsync(Guid id, EquipmentStatus status, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Manage, ct);
-        var e = await db.Equipment.Include(x => x.Properties).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Equipment", id);
-        if (status == EquipmentStatus.Retired && await db.Equipment.AnyAsync(x => x.ParentEquipmentId == id && x.Status != EquipmentStatus.Retired, ct))
+        await guard.DemandAsync(Permissions.Engineering.Manage, cancellationToken);
+        var equipment = await dbContext.Equipment.Include(existingEquipment => existingEquipment.Properties).FirstOrDefaultAsync(existingEquipment => existingEquipment.Id == id, cancellationToken) ?? throw new NotFoundException("Equipment", id);
+        if (status == EquipmentStatus.Retired && await dbContext.Equipment.AnyAsync(existingEquipment => existingEquipment.ParentEquipmentId == id && existingEquipment.Status != EquipmentStatus.Retired, cancellationToken))
             throw new ConflictException("Retire or move the child equipment first.");
-        e.ChangeStatus(status);
-        await db.SaveChangesAsync(ct);
-        return Map(e, await NamesAsync([e], ct));
+        equipment.ChangeStatus(status);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Map(equipment, await NamesAsync([equipment], cancellationToken));
     }
 
-    public async Task<PagedResult<ResourceDto>> ListResourcesAsync(PageRequest page, Guid? plantId = null, CancellationToken ct = default)
+    public async Task<PagedResult<ResourceDto>> ListResourcesAsync(PageRequest page, Guid? plantId = null, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Read, ct);
-        var q = db.Resources.AsNoTracking();
-        if (plantId is { } p) q = q.Where(r => r.PlantId == p);
-        if (!page.IncludeInactive) q = q.Where(r => r.IsActive);
+        await guard.DemandAsync(Permissions.Engineering.Read, cancellationToken);
+        var manufacturingResourceQuery = dbContext.Resources.AsNoTracking();
+        if (plantId is { } plantIdValue) manufacturingResourceQuery = manufacturingResourceQuery.Where(manufacturingResource => manufacturingResource.PlantId == plantIdValue);
+        if (!page.IncludeInactive) manufacturingResourceQuery = manufacturingResourceQuery.Where(manufacturingResource => manufacturingResource.IsActive);
         if (!string.IsNullOrWhiteSpace(page.Search))
         {
             var pattern = QueryExtensions.LikePattern(page.Search);
-            q = q.Where(r => EF.Functions.Like(r.Code, pattern, "\\") || EF.Functions.Like(r.Name.ToUpper(), pattern, "\\"));
+            manufacturingResourceQuery = manufacturingResourceQuery.Where(manufacturingResource => EF.Functions.Like(manufacturingResource.Code, pattern, "\\") || EF.Functions.Like(manufacturingResource.Name.ToUpper(), pattern, "\\"));
         }
-        var total = await q.CountAsync(ct);
-        var rows = await q.OrderBy(r => r.Code).Skip(page.Skip).Take(page.SafePageSize).ToListAsync(ct);
-        var maps = await ResourceNamesAsync(rows, ct);
-        return new PagedResult<ResourceDto>(rows.Select(r => Map(r, maps)).ToList(), total, page.SafePage, page.SafePageSize);
+        var total = await manufacturingResourceQuery.CountAsync(cancellationToken);
+        var rows = await manufacturingResourceQuery.OrderBy(manufacturingResource => manufacturingResource.Code).Skip(page.Skip).Take(page.SafePageSize).ToListAsync(cancellationToken);
+        var maps = await ResourceNamesAsync(rows, cancellationToken);
+        return new PagedResult<ResourceDto>(rows.Select(manufacturingResource => Map(manufacturingResource, maps)).ToList(), total, page.SafePage, page.SafePageSize);
     }
 
-    public async Task<ResourceDto> SaveResourceAsync(Guid? id, ResourceRequest r, CancellationToken ct = default)
+    public async Task<ResourceDto> SaveResourceAsync(Guid? id, ResourceRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Manage, ct);
-        if (!await db.Plants.AnyAsync(p => p.Id == r.PlantId, ct)) throw new ValidationFailedException(nameof(r.PlantId), "Plant not found.");
-        if (r.WorkCenterId is { } wc && !await WorkCenterInPlantAsync(wc, r.PlantId, ct)) throw new ValidationFailedException(nameof(r.WorkCenterId), "The work center is not in the selected plant.");
-        if (r.EquipmentId is { } eq && !await db.Equipment.AnyAsync(x => x.Id == eq && x.PlantId == r.PlantId, ct)) throw new ValidationFailedException(nameof(r.EquipmentId), "Equipment not found in the selected plant.");
-        ManufacturingResource res;
+        await guard.DemandAsync(Permissions.Engineering.Manage, cancellationToken);
+        if (!await dbContext.Plants.AnyAsync(plant => plant.Id == request.PlantId, cancellationToken)) throw new ValidationFailedException(nameof(request.PlantId), "Plant not found.");
+        if (request.WorkCenterId is { } workCenterId && !await WorkCenterInPlantAsync(workCenterId, request.PlantId, cancellationToken)) throw new ValidationFailedException(nameof(request.WorkCenterId), "The work center is not in the selected plant.");
+        if (request.EquipmentId is { } equipmentId && !await dbContext.Equipment.AnyAsync(equipment => equipment.Id == equipmentId && equipment.PlantId == request.PlantId, cancellationToken)) throw new ValidationFailedException(nameof(request.EquipmentId), "Equipment not found in the selected plant.");
+        ManufacturingResource result;
         if (id is null)
         {
-            res = new ManufacturingResource(r.Code, r.Name, r.Type, r.PlantId);
-            if (await db.Resources.AnyAsync(x => x.Code == res.Code, ct)) throw new ConflictException($"Resource {res.Code} already exists.");
-            db.Resources.Add(res);
+            result = new ManufacturingResource(request.Code, request.Name, request.Type, request.PlantId);
+            if (await dbContext.Resources.AnyAsync(manufacturingResource => manufacturingResource.Code == result.Code, cancellationToken)) throw new ConflictException($"Resource {result.Code} already exists.");
+            dbContext.Resources.Add(result);
         }
         else
         {
-            res = await db.Resources.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Resource", id);
-            if (r.Version is { } v) db.ExpectVersion(res, v);
-            if (res.PlantId != r.PlantId) throw new ValidationFailedException(nameof(r.PlantId), "A resource cannot move between plants.");
+            result = await dbContext.Resources.FirstOrDefaultAsync(manufacturingResource => manufacturingResource.Id == id, cancellationToken) ?? throw new NotFoundException("Resource", id);
+            if (request.Version is { } version) dbContext.ExpectVersion(result, version);
+            if (result.PlantId != request.PlantId) throw new ValidationFailedException(nameof(request.PlantId), "A resource cannot move between plants.");
         }
-        res.Update(r.Name, r.Description, r.Type, r.WorkCenterId, r.EquipmentId, r.Units, r.HoursPerDay, r.EfficiencyPercent, r.CostRatePerHour, r.CurrencyCode);
-        await db.SaveChangesAsync(ct);
-        return Map(res, await ResourceNamesAsync([res], ct));
+        result.Update(request.Name, request.Description, request.Type, request.WorkCenterId, request.EquipmentId, request.Units, request.HoursPerDay, request.EfficiencyPercent, request.CostRatePerHour, request.CurrencyCode);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Map(result, await ResourceNamesAsync([result], cancellationToken));
     }
 
-    public async Task<ResourceDto> SetResourceActiveAsync(Guid id, bool active, CancellationToken ct = default)
+    public async Task<ResourceDto> SetResourceActiveAsync(Guid id, bool active, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Manage, ct);
-        var res = await db.Resources.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Resource", id);
-        if (active) res.Activate(); else res.Deactivate();
-        await db.SaveChangesAsync(ct);
-        return Map(res, await ResourceNamesAsync([res], ct));
+        await guard.DemandAsync(Permissions.Engineering.Manage, cancellationToken);
+        var result = await dbContext.Resources.FirstOrDefaultAsync(manufacturingResource => manufacturingResource.Id == id, cancellationToken) ?? throw new NotFoundException("Resource", id);
+        if (active) result.Activate(); else result.Deactivate();
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Map(result, await ResourceNamesAsync([result], cancellationToken));
     }
 
-    public async Task<IReadOnlyList<LookupDto>> LookupAsync(string kind, Guid? parentId = null, CancellationToken ct = default)
+    public async Task<IReadOnlyList<LookupDto>> LookupAsync(string kind, Guid? parentId = null, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Engineering.Read, ct);
-        IQueryable<LookupRow> q = kind.ToLowerInvariant() switch
+        await guard.DemandAsync(Permissions.Engineering.Read, cancellationToken);
+        IQueryable<LookupRow> lookupRowQuery = kind.ToLowerInvariant() switch
         {
-            "plants" => db.Plants.Where(x => x.IsActive).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
-            "lines" => from l in db.ProductionLines
-                       join a in db.ProductionAreas on l.ProductionAreaId equals a.Id
-                       join f in db.Factories on a.FactoryId equals f.Id
-                       where l.IsActive && (parentId == null || f.PlantId == parentId)
-                       select new LookupRow { Id = l.Id, Code = l.Code, Name = l.Name },
-            "workcenters" => db.WorkCenters.Where(x => x.IsActive && (parentId == null || x.ProductionLineId == parentId)).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
-            "machines" => db.Machines.Where(x => x.IsActive && (parentId == null || x.WorkCenterId == parentId)).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
-            "resources" => db.Resources.Where(x => x.IsActive && (parentId == null || x.PlantId == parentId)).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
-            "equipment" => db.Equipment.Where(x => x.Status != EquipmentStatus.Retired && (parentId == null || x.PlantId == parentId)).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
-            "tools" => db.Tools.Where(x => x.Status != Domain.MasterData.ToolStatus.Retired).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
-            "operations" => db.Operations.Where(x => x.IsActive).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
-            "products" => db.Products.Where(x => x.IsActive).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
-            "variants" => db.Products.Where(p => p.Id == parentId).SelectMany(p => p.Variants).Select(v => new LookupRow { Id = v.Id, Code = v.Code, Name = v.Name }),
-            "units" => db.UnitsOfMeasure.Where(x => x.IsActive).Select(x => new LookupRow { Id = x.Id, Code = x.Code, Name = x.Name }),
+            "plants" => dbContext.Plants.Where(plant => plant.IsActive).Select(plant => new LookupRow { Id = plant.Id, Code = plant.Code, Name = plant.Name }),
+            "lines" => from productionLine in dbContext.ProductionLines
+                       join productionArea in dbContext.ProductionAreas on productionLine.ProductionAreaId equals productionArea.Id
+                       join factory in dbContext.Factories on productionArea.FactoryId equals factory.Id
+                       where productionLine.IsActive && (parentId == null || factory.PlantId == parentId)
+                       select new LookupRow { Id = productionLine.Id, Code = productionLine.Code, Name = productionLine.Name },
+            "workcenters" => dbContext.WorkCenters.Where(workCenter => workCenter.IsActive && (parentId == null || workCenter.ProductionLineId == parentId)).Select(workCenter => new LookupRow { Id = workCenter.Id, Code = workCenter.Code, Name = workCenter.Name }),
+            "machines" => dbContext.Machines.Where(machine => machine.IsActive && (parentId == null || machine.WorkCenterId == parentId)).Select(machine => new LookupRow { Id = machine.Id, Code = machine.Code, Name = machine.Name }),
+            "resources" => dbContext.Resources.Where(manufacturingResource => manufacturingResource.IsActive && (parentId == null || manufacturingResource.PlantId == parentId)).Select(manufacturingResource => new LookupRow { Id = manufacturingResource.Id, Code = manufacturingResource.Code, Name = manufacturingResource.Name }),
+            "equipment" => dbContext.Equipment.Where(equipment => equipment.Status != EquipmentStatus.Retired && (parentId == null || equipment.PlantId == parentId)).Select(equipment => new LookupRow { Id = equipment.Id, Code = equipment.Code, Name = equipment.Name }),
+            "tools" => dbContext.Tools.Where(tool => tool.Status != Domain.MasterData.ToolStatus.Retired).Select(tool => new LookupRow { Id = tool.Id, Code = tool.Code, Name = tool.Name }),
+            "operations" => dbContext.Operations.Where(operationDefinition => operationDefinition.IsActive).Select(operationDefinition => new LookupRow { Id = operationDefinition.Id, Code = operationDefinition.Code, Name = operationDefinition.Name }),
+            "products" => dbContext.Products.Where(product => product.IsActive).Select(product => new LookupRow { Id = product.Id, Code = product.Code, Name = product.Name }),
+            "variants" => dbContext.Products.Where(product => product.Id == parentId).SelectMany(product => product.Variants).Select(productVariant => new LookupRow { Id = productVariant.Id, Code = productVariant.Code, Name = productVariant.Name }),
+            "units" => dbContext.UnitsOfMeasure.Where(unitOfMeasure => unitOfMeasure.IsActive).Select(unitOfMeasure => new LookupRow { Id = unitOfMeasure.Id, Code = unitOfMeasure.Code, Name = unitOfMeasure.Name }),
             _ => throw new ValidationFailedException(nameof(kind), $"Unknown lookup '{kind}'."),
         };
-        return await q.OrderBy(x => x.Code).Take(1000).Select(x => new LookupDto(x.Id, x.Code, x.Name)).ToListAsync(ct);
+        return await lookupRowQuery.OrderBy(lookupRow => lookupRow.Code).Take(1000).Select(lookupRow => new LookupDto(lookupRow.Id, lookupRow.Code, lookupRow.Name)).ToListAsync(cancellationToken);
     }
 
     /// <summary>Projection target that EF can order by (a positional record constructor cannot be translated in ORDER BY).</summary>
@@ -186,59 +186,59 @@ internal sealed class ResourceService(IApplicationDbContext db, IAccessGuard gua
 
     // ---- helpers ----------------------------------------------------------------------------------
 
-    private async Task<bool> WorkCenterInPlantAsync(Guid workCenterId, Guid plantId, CancellationToken ct)
-        => await (from w in db.WorkCenters
-                  join l in db.ProductionLines on w.ProductionLineId equals l.Id
-                  join a in db.ProductionAreas on l.ProductionAreaId equals a.Id
-                  join f in db.Factories on a.FactoryId equals f.Id
-                  where w.Id == workCenterId && f.PlantId == plantId
-                  select w.Id).AnyAsync(ct);
+    private async Task<bool> WorkCenterInPlantAsync(Guid workCenterId, Guid plantId, CancellationToken cancellationToken)
+        => await (from workCenter in dbContext.WorkCenters
+                  join productionLine in dbContext.ProductionLines on workCenter.ProductionLineId equals productionLine.Id
+                  join productionArea in dbContext.ProductionAreas on productionLine.ProductionAreaId equals productionArea.Id
+                  join factory in dbContext.Factories on productionArea.FactoryId equals factory.Id
+                  where workCenter.Id == workCenterId && factory.PlantId == plantId
+                  select workCenter.Id).AnyAsync(cancellationToken);
 
-    private async Task<List<Guid>> AncestorsAsync(Guid id, CancellationToken ct)
+    private async Task<List<Guid>> AncestorsAsync(Guid id, CancellationToken cancellationToken)
     {
         var chain = new List<Guid> { id };
         Guid? current = id;
-        for (var i = 0; i < 50 && current is not null; i++)
+        for (var index = 0; index < 50 && current is not null; index++)
         {
-            current = await db.Equipment.AsNoTracking().Where(e => e.Id == current).Select(e => e.ParentEquipmentId).FirstOrDefaultAsync(ct);
-            if (current is { } c) { if (chain.Contains(c)) break; chain.Add(c); }
+            current = await dbContext.Equipment.AsNoTracking().Where(equipment => equipment.Id == current).Select(equipment => equipment.ParentEquipmentId).FirstOrDefaultAsync(cancellationToken);
+            if (current is { } currentId) { if (chain.Contains(currentId)) break; chain.Add(currentId); }
         }
         return chain;
     }
 
     private sealed record Names(Dictionary<Guid, string> Plants, Dictionary<Guid, string> WorkCenters, Dictionary<Guid, string> Machines, Dictionary<Guid, string> Equipment);
 
-    private async Task<Names> NamesAsync(IReadOnlyCollection<Equipment> rows, CancellationToken ct)
+    private async Task<Names> NamesAsync(IReadOnlyCollection<Equipment> rows, CancellationToken cancellationToken)
     {
-        var plantIds = rows.Select(r => r.PlantId).Distinct().ToList();
-        var wcIds = rows.Where(r => r.WorkCenterId != null).Select(r => r.WorkCenterId!.Value).Distinct().ToList();
-        var mIds = rows.Where(r => r.MachineId != null).Select(r => r.MachineId!.Value).Distinct().ToList();
-        var eIds = rows.Where(r => r.ParentEquipmentId != null).Select(r => r.ParentEquipmentId!.Value).Distinct().ToList();
+        var plantIds = rows.Select(equipment => equipment.PlantId).Distinct().ToList();
+        var workCenterIds = rows.Where(equipment => equipment.WorkCenterId != null).Select(equipment => equipment.WorkCenterId!.Value).Distinct().ToList();
+        var machineIds = rows.Where(equipment => equipment.MachineId != null).Select(equipment => equipment.MachineId!.Value).Distinct().ToList();
+        var equipmentIds = rows.Where(equipment => equipment.ParentEquipmentId != null).Select(equipment => equipment.ParentEquipmentId!.Value).Distinct().ToList();
         return new Names(
-            await db.Plants.AsNoTracking().Where(x => plantIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Code, ct),
-            await db.WorkCenters.AsNoTracking().Where(x => wcIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Code, ct),
-            await db.Machines.AsNoTracking().Where(x => mIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Code, ct),
-            await db.Equipment.AsNoTracking().Where(x => eIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Code, ct));
+            await dbContext.Plants.AsNoTracking().Where(plant => plantIds.Contains(plant.Id)).ToDictionaryAsync(plant => plant.Id, plant => plant.Code, cancellationToken),
+            await dbContext.WorkCenters.AsNoTracking().Where(workCenter => workCenterIds.Contains(workCenter.Id)).ToDictionaryAsync(workCenter => workCenter.Id, workCenter => workCenter.Code, cancellationToken),
+            await dbContext.Machines.AsNoTracking().Where(machine => machineIds.Contains(machine.Id)).ToDictionaryAsync(machine => machine.Id, machine => machine.Code, cancellationToken),
+            await dbContext.Equipment.AsNoTracking().Where(equipment => equipmentIds.Contains(equipment.Id)).ToDictionaryAsync(equipment => equipment.Id, equipment => equipment.Code, cancellationToken));
     }
 
-    private async Task<Names> ResourceNamesAsync(IReadOnlyCollection<ManufacturingResource> rows, CancellationToken ct)
+    private async Task<Names> ResourceNamesAsync(IReadOnlyCollection<ManufacturingResource> rows, CancellationToken cancellationToken)
     {
-        var plantIds = rows.Select(r => r.PlantId).Distinct().ToList();
-        var wcIds = rows.Where(r => r.WorkCenterId != null).Select(r => r.WorkCenterId!.Value).Distinct().ToList();
-        var eIds = rows.Where(r => r.EquipmentId != null).Select(r => r.EquipmentId!.Value).Distinct().ToList();
+        var plantIds = rows.Select(manufacturingResource => manufacturingResource.PlantId).Distinct().ToList();
+        var workCenterIds = rows.Where(manufacturingResource => manufacturingResource.WorkCenterId != null).Select(manufacturingResource => manufacturingResource.WorkCenterId!.Value).Distinct().ToList();
+        var equipmentIds = rows.Where(manufacturingResource => manufacturingResource.EquipmentId != null).Select(manufacturingResource => manufacturingResource.EquipmentId!.Value).Distinct().ToList();
         return new Names(
-            await db.Plants.AsNoTracking().Where(x => plantIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Code, ct),
-            await db.WorkCenters.AsNoTracking().Where(x => wcIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Code, ct),
+            await dbContext.Plants.AsNoTracking().Where(plant => plantIds.Contains(plant.Id)).ToDictionaryAsync(plant => plant.Id, plant => plant.Code, cancellationToken),
+            await dbContext.WorkCenters.AsNoTracking().Where(workCenter => workCenterIds.Contains(workCenter.Id)).ToDictionaryAsync(workCenter => workCenter.Id, workCenter => workCenter.Code, cancellationToken),
             [],
-            await db.Equipment.AsNoTracking().Where(x => eIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Code, ct));
+            await dbContext.Equipment.AsNoTracking().Where(equipment => equipmentIds.Contains(equipment.Id)).ToDictionaryAsync(equipment => equipment.Id, equipment => equipment.Code, cancellationToken));
     }
 
-    private static EquipmentDto Map(Equipment e, Names n) => new(e.Id, e.Code, e.Name, e.Description, e.Class, e.PlantId, n.Plants.GetValueOrDefault(e.PlantId),
-        e.ParentEquipmentId, e.ParentEquipmentId is { } p ? n.Equipment.GetValueOrDefault(p) : null, e.WorkCenterId, e.WorkCenterId is { } w ? n.WorkCenters.GetValueOrDefault(w) : null,
-        e.MachineId, e.MachineId is { } m ? n.Machines.GetValueOrDefault(m) : null, e.Manufacturer, e.Model, e.SerialNumber, e.AssetNumber, e.CommissionedOn, e.Status,
-        e.Properties.OrderBy(x => x.Name).Select(x => new EquipmentPropertyDto(x.Name, x.Value, x.Unit)).ToList(), e.Version);
+    private static EquipmentDto Map(Equipment equipment, Names names) => new(equipment.Id, equipment.Code, equipment.Name, equipment.Description, equipment.Class, equipment.PlantId, names.Plants.GetValueOrDefault(equipment.PlantId),
+        equipment.ParentEquipmentId, equipment.ParentEquipmentId is { } parentEquipmentId ? names.Equipment.GetValueOrDefault(parentEquipmentId) : null, equipment.WorkCenterId, equipment.WorkCenterId is { } workCenterId ? names.WorkCenters.GetValueOrDefault(workCenterId) : null,
+        equipment.MachineId, equipment.MachineId is { } machineId ? names.Machines.GetValueOrDefault(machineId) : null, equipment.Manufacturer, equipment.Model, equipment.SerialNumber, equipment.AssetNumber, equipment.CommissionedOn, equipment.Status,
+        equipment.Properties.OrderBy(equipmentProperty => equipmentProperty.Name).Select(equipmentProperty => new EquipmentPropertyDto(equipmentProperty.Name, equipmentProperty.Value, equipmentProperty.Unit)).ToList(), equipment.Version);
 
-    private static ResourceDto Map(ManufacturingResource r, Names n) => new(r.Id, r.Code, r.Name, r.Description, r.Type, r.PlantId, n.Plants.GetValueOrDefault(r.PlantId),
-        r.WorkCenterId, r.WorkCenterId is { } w ? n.WorkCenters.GetValueOrDefault(w) : null, r.EquipmentId, r.EquipmentId is { } e ? n.Equipment.GetValueOrDefault(e) : null,
-        r.Units, r.HoursPerDay, r.EfficiencyPercent, r.CapacityHoursPerDay, r.CostRatePerHour, r.CurrencyCode, r.IsActive, r.Version);
+    private static ResourceDto Map(ManufacturingResource manufacturingResource, Names names) => new(manufacturingResource.Id, manufacturingResource.Code, manufacturingResource.Name, manufacturingResource.Description, manufacturingResource.Type, manufacturingResource.PlantId, names.Plants.GetValueOrDefault(manufacturingResource.PlantId),
+        manufacturingResource.WorkCenterId, manufacturingResource.WorkCenterId is { } workCenterId ? names.WorkCenters.GetValueOrDefault(workCenterId) : null, manufacturingResource.EquipmentId, manufacturingResource.EquipmentId is { } equipmentId ? names.Equipment.GetValueOrDefault(equipmentId) : null,
+        manufacturingResource.Units, manufacturingResource.HoursPerDay, manufacturingResource.EfficiencyPercent, manufacturingResource.CapacityHoursPerDay, manufacturingResource.CostRatePerHour, manufacturingResource.CurrencyCode, manufacturingResource.IsActive, manufacturingResource.Version);
 }

@@ -62,10 +62,10 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
         if (_serverConnection is not null && _databaseName is not null)
         {
             NpgsqlConnection.ClearAllPools();
-            await using var conn = new NpgsqlConnection(_serverConnection);
-            await conn.OpenAsync();
-            await using var cmd = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{_databaseName}\" WITH (FORCE)", conn);
-            await cmd.ExecuteNonQueryAsync();
+            await using var connection = new NpgsqlConnection(_serverConnection);
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{_databaseName}\" WITH (FORCE)", connection);
+            await command.ExecuteNonQueryAsync();
         }
     }
 

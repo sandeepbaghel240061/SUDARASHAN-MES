@@ -9,20 +9,20 @@ using Microsoft.AspNetCore.Mvc;
 namespace MES.API.Infrastructure;
 
 /// <summary>Exposes the request principal to the application layer.</summary>
-internal sealed class HttpPrincipalAccessor(IHttpContextAccessor http) : PrincipalAccessor
+internal sealed class HttpPrincipalAccessor(IHttpContextAccessor httpContext) : PrincipalAccessor
 {
     private System.Security.Claims.ClaimsPrincipal? _explicit;
 
     public override System.Security.Claims.ClaimsPrincipal? Principal
     {
-        get => _explicit ?? http.HttpContext?.User;
+        get => _explicit ?? httpContext.HttpContext?.User;
         set => _explicit = value;
     }
 }
 
-internal sealed class HttpCorrelationIdAccessor(IHttpContextAccessor http) : ICorrelationIdAccessor
+internal sealed class HttpCorrelationIdAccessor(IHttpContextAccessor httpContext) : ICorrelationIdAccessor
 {
-    public string? CorrelationId => http.HttpContext?.TraceIdentifier;
+    public string? CorrelationId => httpContext.HttpContext?.TraceIdentifier;
 }
 
 /// <summary>Accepts or creates an X-Correlation-ID and echoes it, so logs, traces and audit rows line up.</summary>
@@ -44,7 +44,7 @@ internal sealed class CorrelationIdMiddleware(RequestDelegate next)
 /// <summary>Maps expected application errors to RFC 7807 problem details; hides internals of unexpected ones.</summary>
 internal sealed class ProblemExceptionHandler(IProblemDetailsService problems, ILogger<ProblemExceptionHandler> logger) : IExceptionHandler
 {
-    public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken ct)
+    public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
     {
         var (status, title) = exception switch
         {
@@ -67,7 +67,7 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problems, I
             Instance = context.Request.Path,
         };
         problem.Extensions["correlationId"] = context.TraceIdentifier;
-        if (exception is ValidationFailedException v) problem.Extensions["errors"] = v.Errors;
+        if (exception is ValidationFailedException otherException) problem.Extensions["errors"] = otherException.Errors;
 
         context.Response.StatusCode = status;
         return await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = context, ProblemDetails = problem, Exception = exception });

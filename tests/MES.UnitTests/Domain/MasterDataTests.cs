@@ -17,21 +17,21 @@ public class UomConverterTests
     [Fact]
     public void Direct_inverse_and_chained_conversions()
     {
-        var c = Converter();
-        c.Convert(2500m, G, Kg).ShouldBe(2.5m);
-        c.Convert(2.5m, Kg, G).ShouldBe(2500m);
-        c.Convert(2500m, Mg, Kg).ShouldBe(0.0025m);
-        c.Convert(1m, T, Mg).ShouldBe(1_000_000_000m);
-        c.FindFactor(Kg, Kg).ShouldBe(1m);
+        var uomConverter = Converter();
+        uomConverter.Convert(2500m, G, Kg).ShouldBe(2.5m);
+        uomConverter.Convert(2.5m, Kg, G).ShouldBe(2500m);
+        uomConverter.Convert(2500m, Mg, Kg).ShouldBe(0.0025m);
+        uomConverter.Convert(1m, T, Mg).ShouldBe(1_000_000_000m);
+        uomConverter.FindFactor(Kg, Kg).ShouldBe(1m);
     }
 
     [Fact]
     public void Rounding_and_unconnected_units()
     {
-        var c = Converter();
-        c.Convert(1234.5678m, G, Kg, 3).ShouldBe(1.235m);
-        c.FindFactor(Kg, Pc).ShouldBeNull();
-        Should.Throw<DomainException>(() => c.Convert(1, Kg, Pc));
+        var uomConverter = Converter();
+        uomConverter.Convert(1234.5678m, G, Kg, 3).ShouldBe(1.235m);
+        uomConverter.FindFactor(Kg, Pc).ShouldBeNull();
+        Should.Throw<DomainException>(() => uomConverter.Convert(1, Kg, Pc));
     }
 
     [Fact]
@@ -52,69 +52,69 @@ public class ProductRevisionTests
     [Fact]
     public void Full_lifecycle_with_supersede()
     {
-        var p = NewProduct();
-        var a = p.AddRevision("A", "Initial release", null);
-        a.Status.ShouldBe(RevisionStatus.Draft);
-        a.Submit("engineer", Now);
-        a.Status.ShouldBe(RevisionStatus.InReview);
-        p.ReleaseRevision(a.Id, "quality", Now, "ok");
-        a.Status.ShouldBe(RevisionStatus.Released);
-        a.EffectiveFrom.ShouldBe(Now);
-        p.ReleasedRevision.ShouldBe(a);
+        var product = NewProduct();
+        var productRevision = product.AddRevision("A", "Initial release", null);
+        productRevision.Status.ShouldBe(RevisionStatus.Draft);
+        productRevision.Submit("engineer", Now);
+        productRevision.Status.ShouldBe(RevisionStatus.InReview);
+        product.ReleaseRevision(productRevision.Id, "quality", Now, "ok");
+        productRevision.Status.ShouldBe(RevisionStatus.Released);
+        productRevision.EffectiveFrom.ShouldBe(Now);
+        product.ReleasedRevision.ShouldBe(productRevision);
 
-        var b = p.AddRevision("B", "New bore size", Now.AddDays(7));
-        b.Submit("engineer", Now);
-        p.ReleaseRevision(b.Id, "quality", Now.AddDays(1), null);
-        p.ReleasedRevision.ShouldBe(b);
-        a.Status.ShouldBe(RevisionStatus.Superseded);
-        a.EffectiveTo.ShouldBe(Now.AddDays(7));
+        var otherProductRevision = product.AddRevision("B", "New bore size", Now.AddDays(7));
+        otherProductRevision.Submit("engineer", Now);
+        product.ReleaseRevision(otherProductRevision.Id, "quality", Now.AddDays(1), null);
+        product.ReleasedRevision.ShouldBe(otherProductRevision);
+        productRevision.Status.ShouldBe(RevisionStatus.Superseded);
+        productRevision.EffectiveTo.ShouldBe(Now.AddDays(7));
 
-        b.MakeObsolete(Now.AddDays(30));
-        b.Status.ShouldBe(RevisionStatus.Obsolete);
+        otherProductRevision.MakeObsolete(Now.AddDays(30));
+        otherProductRevision.Status.ShouldBe(RevisionStatus.Obsolete);
     }
 
     [Fact]
     public void Submitter_cannot_approve_or_reject()
     {
-        var p = NewProduct();
-        var a = p.AddRevision("A", "Initial", null);
-        a.Submit("Engineer", Now);
-        Should.Throw<DomainException>(() => p.ReleaseRevision(a.Id, "engineer", Now, null)).Message.ShouldContain("Segregation of duties");
-        Should.Throw<DomainException>(() => a.Reject("ENGINEER", Now, "no")).Message.ShouldContain("Segregation of duties");
+        var product = NewProduct();
+        var productRevision = product.AddRevision("A", "Initial", null);
+        productRevision.Submit("Engineer", Now);
+        Should.Throw<DomainException>(() => product.ReleaseRevision(productRevision.Id, "engineer", Now, null)).Message.ShouldContain("Segregation of duties");
+        Should.Throw<DomainException>(() => productRevision.Reject("ENGINEER", Now, "no")).Message.ShouldContain("Segregation of duties");
     }
 
     [Fact]
     public void Only_one_open_revision_and_unique_codes()
     {
-        var p = NewProduct();
-        p.AddRevision("A", "x", null);
-        Should.Throw<DomainException>(() => p.AddRevision("B", "y", null));
-        var p2 = NewProduct();
-        var a = p2.AddRevision("A", "x", null);
-        a.Submit("e", Now);
-        a.Reject("q", Now, "Missing drawing");
-        Should.Throw<DomainException>(() => p2.AddRevision("a", "again", null));
-        p2.AddRevision("A2", "fixed", null).Status.ShouldBe(RevisionStatus.Draft);
+        var product = NewProduct();
+        product.AddRevision("A", "x", null);
+        Should.Throw<DomainException>(() => product.AddRevision("B", "y", null));
+        var secondProduct = NewProduct();
+        var productRevision = secondProduct.AddRevision("A", "x", null);
+        productRevision.Submit("e", Now);
+        productRevision.Reject("q", Now, "Missing drawing");
+        Should.Throw<DomainException>(() => secondProduct.AddRevision("a", "again", null));
+        secondProduct.AddRevision("A2", "fixed", null).Status.ShouldBe(RevisionStatus.Draft);
     }
 
     [Fact]
     public void Draft_needs_change_description_and_cannot_be_released_directly()
     {
-        var p = NewProduct();
-        var a = p.AddRevision("A", null, null);
-        Should.Throw<DomainException>(() => a.Submit("e", Now));
-        Should.Throw<DomainException>(() => p.ReleaseRevision(a.Id, "q", Now, null));
-        a.Edit("described", null);
-        a.Submit("e", Now);
-        Should.Throw<DomainException>(() => a.Edit("late edit", null));
+        var product = NewProduct();
+        var productRevision = product.AddRevision("A", null, null);
+        Should.Throw<DomainException>(() => productRevision.Submit("e", Now));
+        Should.Throw<DomainException>(() => product.ReleaseRevision(productRevision.Id, "q", Now, null));
+        productRevision.Edit("described", null);
+        productRevision.Submit("e", Now);
+        Should.Throw<DomainException>(() => productRevision.Edit("late edit", null));
     }
 
     [Fact]
     public void Variants_have_unique_codes()
     {
-        var p = NewProduct();
-        p.AddVariant("red", "Red", null, "Color=Red");
-        Should.Throw<DomainException>(() => p.AddVariant("RED", "Red again", null, null));
+        var product = NewProduct();
+        product.AddVariant("red", "Red", null, "Color=Red");
+        Should.Throw<DomainException>(() => product.AddVariant("RED", "Red again", null, null));
     }
 }
 
@@ -128,23 +128,23 @@ public class MaterialTests
     [InlineData(MaterialStatus.Blocked, false)]
     public void Transitions_from_draft(MaterialStatus target, bool allowed)
     {
-        var m = NewMaterial();
-        if (allowed) { m.ChangeStatus(target); m.Status.ShouldBe(target); }
-        else Should.Throw<DomainException>(() => m.ChangeStatus(target));
+        var material = NewMaterial();
+        if (allowed) { material.ChangeStatus(target); material.Status.ShouldBe(target); }
+        else Should.Throw<DomainException>(() => material.ChangeStatus(target));
     }
 
     [Fact]
     public void Obsolete_is_final_and_base_unit_locks_after_draft()
     {
-        var m = NewMaterial();
-        m.ChangeStatus(MaterialStatus.Active);
-        Should.Throw<DomainException>(() => m.Update("Steel", null, MaterialType.RawMaterial, Guid.NewGuid(), null, true, false, null, null))
+        var material = NewMaterial();
+        material.ChangeStatus(MaterialStatus.Active);
+        Should.Throw<DomainException>(() => material.Update("Steel", null, MaterialType.RawMaterial, Guid.NewGuid(), null, true, false, null, null))
             .Message.ShouldContain("base unit");
-        m.ChangeStatus(MaterialStatus.Blocked);
-        m.ChangeStatus(MaterialStatus.Active);
-        m.ChangeStatus(MaterialStatus.Obsolete);
-        Should.Throw<DomainException>(() => m.ChangeStatus(MaterialStatus.Active));
-        Should.Throw<DomainException>(() => m.Update("x", null, MaterialType.RawMaterial, m.BaseUomId, null, false, false, null, null));
+        material.ChangeStatus(MaterialStatus.Blocked);
+        material.ChangeStatus(MaterialStatus.Active);
+        material.ChangeStatus(MaterialStatus.Obsolete);
+        Should.Throw<DomainException>(() => material.ChangeStatus(MaterialStatus.Active));
+        Should.Throw<DomainException>(() => material.Update("x", null, MaterialType.RawMaterial, material.BaseUomId, null, false, false, null, null));
     }
 
     [Fact]

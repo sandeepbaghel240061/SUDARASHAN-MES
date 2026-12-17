@@ -7,7 +7,7 @@
 <MudPaper Class="pa-3">
     <div class="d-flex gap-3 flex-wrap align-end">
         <MudAutocomplete T="MaterialOptionDto" @bind-Value="_material" Label="Material" SearchFunc="SearchMaterials" Style="min-width:360px"
-                         ToStringFunc="@(m => m is null ? "" : $"{m.Code} · {m.Name}")" DebounceInterval="300" />
+                         ToStringFunc="@(materialOption => materialOption is null ? "" : $"{materialOption.Code} · {materialOption.Name}")" DebounceInterval="300" />
         <MudCheckBox T="bool" @bind-Value="_multi" Label="Multi-level" />
         <MudCheckBox T="bool" @bind-Value="_history" Label="Include superseded and obsolete revisions" />
         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Run" Disabled="_material is null">Search</MudButton>
@@ -20,8 +20,17 @@
     private bool _multi = true, _history;
     private IReadOnlyList<WhereUsedDto>? _rows;
 
-    private async Task<IEnumerable<MaterialOptionDto>> SearchMaterials(string? text, CancellationToken ct)
-        => await Backend.QueryAsync<IBomService, IReadOnlyList<MaterialOptionDto>>(s => s.SearchMaterialsAsync(text, 30, ct));
+    private async Task<IEnumerable<MaterialOptionDto>> SearchMaterials(
+        string? text,
+        CancellationToken cancellationToken)
+    {
+        return await Backend.QueryAsync<IBomService, IReadOnlyList<MaterialOptionDto>>(
+            bomService => bomService.SearchMaterialsAsync(text, 30, cancellationToken));
+    }
 
-    private async Task Run() => (_, _rows) = await Backend.TryAsync<IBomService, IReadOnlyList<WhereUsedDto>>(s => s.WhereUsedAsync(_material!.Id, _multi, _history));
+    private async Task Run()
+    {
+        (_, _rows) = await Backend.TryAsync<IBomService, IReadOnlyList<WhereUsedDto>>(
+            bomService => bomService.WhereUsedAsync(_material!.Id, _multi, _history));
+    }
 }

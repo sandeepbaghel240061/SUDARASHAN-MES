@@ -3,7 +3,10 @@
     <MudNumericField T="decimal" @bind-Value="Model.Quantity" Label="Quantity" Min="0" Style="max-width:140px" />
     <MudDatePicker @bind-Date="Model.At" Label="Effective date" DateFormat="yyyy-MM-dd" Clearable="true" HelperText="Blank = today" Style="max-width:180px" />
     <MudSelect T="Guid?" @bind-Value="Model.VariantId" Label="Variant" Clearable="true" Style="min-width:180px">
-        @foreach (var v in Variants) { <MudSelectItem T="Guid?" Value="v.Id">@v.Code · @v.Name</MudSelectItem> }
+        @foreach (var variant in Variants)
+        {
+            <MudSelectItem T="Guid?" Value="variant.Id">@variant.Code · @variant.Name</MudSelectItem>
+        }
     </MudSelect>
     <MudSelect T="AlternateMode" @bind-Value="Model.Alternates" Label="Alternates" Style="min-width:200px">
         <MudSelectItem T="AlternateMode" Value="AlternateMode.PrimaryOnly">Preferred only</MudSelectItem>

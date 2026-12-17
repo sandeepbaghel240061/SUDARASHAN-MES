@@ -21,11 +21,11 @@
     private readonly HashSet<string> _collapsed = [];
 
     public void ExpandAll() { _collapsed.Clear(); StateHasChanged(); }
-    public void CollapseAll() { foreach (var l in Lines.Where(l => l.HasChildren)) _collapsed.Add(l.Path); StateHasChanged(); }
+    public void CollapseAll() { foreach (var line in Lines.Where(line => line.HasChildren)) _collapsed.Add(line.Path); StateHasChanged(); }
 
     private RenderFragment RenderChildren(string? parentPath) => __builder =>
     {
-        var children = Lines.Where(l => l.ParentPath == parentPath).ToList();
+        var children = Lines.Where(line => line.ParentPath == parentPath).ToList();
         if (children.Count == 0) return;
         <ul>
             @foreach (var line in children)
@@ -69,8 +69,8 @@
 
     private void Toggle(string path) { if (!_collapsed.Remove(path)) _collapsed.Add(path); }
 
-    private static string NodeClass(ExplodedLineDto l) => "mes-bomnode" + (l.HasChildren ? " assembly" : "") + (l.Category == BomItemCategory.Phantom ? " phantom" : "") + (l.Warning is not null ? " warn" : "");
+    private static string NodeClass(ExplodedLineDto explodedLine) => "mes-bomnode" + (explodedLine.HasChildren ? " assembly" : "") + (explodedLine.Category == BomItemCategory.Phantom ? " phantom" : "") + (explodedLine.Warning is not null ? " warn" : "");
 
-    private static string IconFor(ExplodedLineDto l) => l.HasChildren ? Icons.Material.Filled.AccountTree
-        : l.Category == BomItemCategory.Phantom ? Icons.Material.Outlined.Layers : Icons.Material.Outlined.Category;
+    private static string IconFor(ExplodedLineDto explodedLine) => explodedLine.HasChildren ? Icons.Material.Filled.AccountTree
+        : explodedLine.Category == BomItemCategory.Phantom ? Icons.Material.Outlined.Layers : Icons.Material.Outlined.Category;
 }

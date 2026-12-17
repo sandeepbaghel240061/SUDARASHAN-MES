@@ -99,10 +99,10 @@ public class Bom : TenantEntity
 
     public BomRevision? EffectiveRevision(DateTimeOffset at) => RevisionRules.EffectiveAt(_revisions, at);
 
-    public BomRevision? OpenRevision => _revisions.FirstOrDefault(r => r.Status is RevisionStatus.Draft or RevisionStatus.InReview);
+    public BomRevision? OpenRevision => _revisions.FirstOrDefault(bomRevision => bomRevision.Status is RevisionStatus.Draft or RevisionStatus.InReview);
 
     public BomRevision GetRevision(Guid revisionId)
-        => _revisions.FirstOrDefault(r => r.Id == revisionId) ?? throw new DomainException("Revision not found on this BOM.");
+        => _revisions.FirstOrDefault(bomRevision => bomRevision.Id == revisionId) ?? throw new DomainException("Revision not found on this BOM.");
 
     /// <summary>Creates a Draft revision, optionally copying the lines of an existing revision.</summary>
     public BomRevision AddRevision(string revisionCode, string? changeDescription, DateTimeOffset? effectiveFrom, Guid? copyFromRevisionId)
@@ -145,13 +145,13 @@ public class BomRevision : ControlledRevision
     public Guid? SourceRevisionId { get; internal set; }
     public IReadOnlyCollection<BomItem> Items => _items;
 
-    public BomItem GetItem(Guid itemId) => _items.FirstOrDefault(i => i.Id == itemId) ?? throw new DomainException("Item not found on this revision.");
+    public BomItem GetItem(Guid itemId) => _items.FirstOrDefault(bomItem => bomItem.Id == itemId) ?? throw new DomainException("Item not found on this revision.");
 
     public BomItem AddItem(BomItemData data)
     {
         EnsureEditable();
-        var number = data.ItemNumber ?? (_items.Count == 0 ? 10 : _items.Max(i => i.ItemNumber) + 10);
-        if (_items.Any(i => i.ItemNumber == number)) throw new DomainException($"Item number {number} is already used on revision {RevisionCode}.");
+        var number = data.ItemNumber ?? (_items.Count == 0 ? 10 : _items.Max(bomItem => bomItem.ItemNumber) + 10);
+        if (_items.Any(bomItem => bomItem.ItemNumber == number)) throw new DomainException($"Item number {number} is already used on revision {RevisionCode}.");
         var item = new BomItem(Id, number, data);
         _items.Add(item);
         return item;
@@ -161,8 +161,8 @@ public class BomRevision : ControlledRevision
     {
         EnsureEditable();
         var item = GetItem(itemId);
-        if (data.ItemNumber is { } n && n != item.ItemNumber && _items.Any(i => i.ItemNumber == n))
-            throw new DomainException($"Item number {n} is already used on revision {RevisionCode}.");
+        if (data.ItemNumber is { } itemNumber && itemNumber != item.ItemNumber && _items.Any(bomItem => bomItem.ItemNumber == itemNumber))
+            throw new DomainException($"Item number {itemNumber} is already used on revision {RevisionCode}.");
         item.Apply(data);
     }
 
@@ -179,24 +179,24 @@ public class BomRevision : ControlledRevision
     public void BeginRenumbering()
     {
         EnsureEditable();
-        foreach (var i in _items) i.SetNumber(i.ItemNumber % 1_000_000 + 1_000_000);
+        foreach (var bomItem in _items) bomItem.SetNumber(bomItem.ItemNumber % 1_000_000 + 1_000_000);
     }
 
     /// <summary>Renumbers lines in the given order (drag-and-drop reordering): 10, 20, 30 …</summary>
     public void Reorder(IReadOnlyList<Guid> orderedItemIds)
     {
         EnsureEditable();
-        if (orderedItemIds.Count != _items.Count || orderedItemIds.Distinct().Count() != _items.Count || orderedItemIds.Any(id => _items.All(i => i.Id != id)))
+        if (orderedItemIds.Count != _items.Count || orderedItemIds.Distinct().Count() != _items.Count || orderedItemIds.Any(id => _items.All(bomItem => bomItem.Id != id)))
             throw new DomainException("The new order must list every item of the revision exactly once.");
-        for (var n = 0; n < orderedItemIds.Count; n++) GetItem(orderedItemIds[n]).SetNumber((n + 1) * 10);
+        for (var position = 0; position < orderedItemIds.Count; position++) GetItem(orderedItemIds[position]).SetNumber((position + 1) * 10);
     }
 
     internal void CopyItemsFrom(BomRevision source)
     {
-        foreach (var item in source.Items.OrderBy(i => i.ItemNumber))
+        foreach (var item in source.Items.OrderBy(bomItem => bomItem.ItemNumber))
         {
             var copy = new BomItem(Id, item.ItemNumber, item.ToData());
-            foreach (var s in item.Substitutes) copy.AddSubstitute(s.MaterialId, s.QuantityFactor, s.Priority, s.Reason, s.ValidFrom, s.ValidTo);
+            foreach (var bomItemSubstitute in item.Substitutes) copy.AddSubstitute(bomItemSubstitute.MaterialId, bomItemSubstitute.QuantityFactor, bomItemSubstitute.Priority, bomItemSubstitute.Reason, bomItemSubstitute.ValidFrom, bomItemSubstitute.ValidTo);
             _items.Add(copy);
         }
     }
@@ -276,32 +276,32 @@ public class BomItem : Entity
         ItemNumber = number;
     }
 
-    internal void Apply(BomItemData d)
+    internal void Apply(BomItemData bomItemData)
     {
-        if (d.ItemNumber is { } n) SetNumber(n);
-        if (d.MaterialId == Guid.Empty) throw new DomainException("Select a component material.");
-        MaterialId = d.MaterialId;
-        Quantity = Guard.Positive(d.Quantity, "Quantity");
-        UomId = d.UomId;
-        Category = d.Category;
-        if (d.ScrapPercent is < 0 or >= 100) throw new DomainException("Scrap must be at least 0 and below 100 percent.");
-        ScrapPercent = d.ScrapPercent;
-        IsFixedQuantity = d.IsFixedQuantity;
-        if (d.OperationNumber is <= 0) throw new DomainException("Operation number must be greater than zero.");
-        OperationNumber = d.OperationNumber;
-        AlternateGroup = string.IsNullOrWhiteSpace(d.AlternateGroup) ? null : Guard.Code(d.AlternateGroup, "Alternate group");
-        if (d.AlternatePriority is < 1 or > 99) throw new DomainException("Alternate priority must be between 1 and 99.");
-        AlternatePriority = d.AlternatePriority;
-        if (d.UsageProbabilityPercent is < 0 or > 100) throw new DomainException("Usage probability must be between 0 and 100 percent.");
-        UsageProbabilityPercent = d.UsageProbabilityPercent;
-        ReferenceDesignators = Guard.Optional(d.ReferenceDesignators, "Reference designators", 2000);
-        VariantCondition = VariantConditions.Normalize(d.VariantCondition);
-        if (d.ValidFrom is { } f && d.ValidTo is { } t && t <= f) throw new DomainException("Valid to must be after valid from.");
-        ValidFrom = d.ValidFrom;
-        ValidTo = d.ValidTo;
-        IsCritical = d.IsCritical;
-        IsBackflushed = d.IsBackflushed;
-        Notes = Guard.Optional(d.Notes, "Notes", 1000);
+        if (bomItemData.ItemNumber is { } itemNumber) SetNumber(itemNumber);
+        if (bomItemData.MaterialId == Guid.Empty) throw new DomainException("Select a component material.");
+        MaterialId = bomItemData.MaterialId;
+        Quantity = Guard.Positive(bomItemData.Quantity, "Quantity");
+        UomId = bomItemData.UomId;
+        Category = bomItemData.Category;
+        if (bomItemData.ScrapPercent is < 0 or >= 100) throw new DomainException("Scrap must be at least 0 and below 100 percent.");
+        ScrapPercent = bomItemData.ScrapPercent;
+        IsFixedQuantity = bomItemData.IsFixedQuantity;
+        if (bomItemData.OperationNumber is <= 0) throw new DomainException("Operation number must be greater than zero.");
+        OperationNumber = bomItemData.OperationNumber;
+        AlternateGroup = string.IsNullOrWhiteSpace(bomItemData.AlternateGroup) ? null : Guard.Code(bomItemData.AlternateGroup, "Alternate group");
+        if (bomItemData.AlternatePriority is < 1 or > 99) throw new DomainException("Alternate priority must be between 1 and 99.");
+        AlternatePriority = bomItemData.AlternatePriority;
+        if (bomItemData.UsageProbabilityPercent is < 0 or > 100) throw new DomainException("Usage probability must be between 0 and 100 percent.");
+        UsageProbabilityPercent = bomItemData.UsageProbabilityPercent;
+        ReferenceDesignators = Guard.Optional(bomItemData.ReferenceDesignators, "Reference designators", 2000);
+        VariantCondition = VariantConditions.Normalize(bomItemData.VariantCondition);
+        if (bomItemData.ValidFrom is { } validFrom && bomItemData.ValidTo is { } validTo && validTo <= validFrom) throw new DomainException("Valid to must be after valid from.");
+        ValidFrom = bomItemData.ValidFrom;
+        ValidTo = bomItemData.ValidTo;
+        IsCritical = bomItemData.IsCritical;
+        IsBackflushed = bomItemData.IsBackflushed;
+        Notes = Guard.Optional(bomItemData.Notes, "Notes", 1000);
     }
 
     public BomItemData ToData() => new(ItemNumber, MaterialId, Quantity, UomId, Category, ScrapPercent, IsFixedQuantity, OperationNumber, AlternateGroup,
@@ -315,14 +315,14 @@ public class BomItem : Entity
     public BomItemSubstitute AddSubstitute(Guid materialId, decimal quantityFactor, int priority, string? reason, DateTimeOffset? validFrom, DateTimeOffset? validTo)
     {
         if (materialId == MaterialId) throw new DomainException("A component cannot substitute itself.");
-        if (_substitutes.Any(s => s.MaterialId == materialId)) throw new DomainException("This substitute is already defined for the line.");
-        var s = new BomItemSubstitute(Id, materialId, quantityFactor, priority, reason, validFrom, validTo);
-        _substitutes.Add(s);
-        return s;
+        if (_substitutes.Any(bomItemSubstitute => bomItemSubstitute.MaterialId == materialId)) throw new DomainException("This substitute is already defined for the line.");
+        var otherBomItemSubstitute = new BomItemSubstitute(Id, materialId, quantityFactor, priority, reason, validFrom, validTo);
+        _substitutes.Add(otherBomItemSubstitute);
+        return otherBomItemSubstitute;
     }
 
     public void RemoveSubstitute(Guid substituteId)
-        => _substitutes.Remove(_substitutes.FirstOrDefault(s => s.Id == substituteId) ?? throw new DomainException("Substitute not found on this line."));
+        => _substitutes.Remove(_substitutes.FirstOrDefault(bomItemSubstitute => bomItemSubstitute.Id == substituteId) ?? throw new DomainException("Substitute not found on this line."));
 }
 
 /// <summary>
@@ -340,7 +340,7 @@ public class BomItemSubstitute : Entity
         QuantityFactor = Guard.Positive(quantityFactor, "Quantity factor");
         Priority = priority is >= 1 and <= 99 ? priority : throw new DomainException("Priority must be between 1 and 99.");
         Reason = Guard.Optional(reason, "Reason", 500);
-        if (validFrom is { } f && validTo is { } t && t <= f) throw new DomainException("Valid to must be after valid from.");
+        if (validFrom is { } validFromValue && validTo is { } validToValue && validToValue <= validFromValue) throw new DomainException("Valid to must be after valid from.");
         ValidFrom = validFrom;
         ValidTo = validTo;
     }
@@ -367,13 +367,13 @@ public static class VariantConditions
         if (string.IsNullOrWhiteSpace(text)) return result;
         foreach (var part in text.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            var eq = part.IndexOf('=');
-            if (eq <= 0 || eq == part.Length - 1)
+            var equipment = part.IndexOf('=');
+            if (equipment <= 0 || equipment == part.Length - 1)
             {
                 if (strict) throw new DomainException($"Condition '{part}' must have the form Key=Value.");
                 continue;
             }
-            result[part[..eq].Trim()] = part[(eq + 1)..].Trim();
+            result[part[..equipment].Trim()] = part[(equipment + 1)..].Trim();
         }
         return result;
     }
@@ -382,7 +382,7 @@ public static class VariantConditions
     {
         var parsed = Parse(text);
         if (parsed.Count == 0) return null;
-        var normalized = string.Join("; ", parsed.Select(kv => $"{kv.Key}={kv.Value}"));
+        var normalized = string.Join("; ", parsed.Select(entry => $"{entry.Key}={entry.Value}"));
         return normalized.Length > 500 ? throw new DomainException("Variant condition must be at most 500 characters.") : normalized;
     }
 
@@ -394,6 +394,6 @@ public static class VariantConditions
         if (required.Count == 0) return true;
         if (variantAttributes is null) return false;
         var actual = Parse(variantAttributes, strict: false);
-        return required.All(kv => actual.TryGetValue(kv.Key, out var v) && string.Equals(v, kv.Value, StringComparison.OrdinalIgnoreCase));
+        return required.All(entry => actual.TryGetValue(entry.Key, out var actualValue) && string.Equals(actualValue, entry.Value, StringComparison.OrdinalIgnoreCase));
     }
 }

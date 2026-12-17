@@ -40,7 +40,7 @@ public class ProductionCalendar : TenantEntity
 
     public CalendarException AddException(DateOnly date, CalendarDayType type, string? reason)
     {
-        if (_exceptions.Any(e => e.Date == date))
+        if (_exceptions.Any(calendarException => calendarException.Date == date))
             throw new DomainException($"{date:yyyy-MM-dd} already has a calendar exception.");
         var exception = new CalendarException(Id, date, type, reason);
         _exceptions.Add(exception);
@@ -49,7 +49,7 @@ public class ProductionCalendar : TenantEntity
 
     public void RemoveException(DateOnly date)
     {
-        var existing = _exceptions.FirstOrDefault(e => e.Date == date)
+        var existing = _exceptions.FirstOrDefault(calendarException => calendarException.Date == date)
             ?? throw new DomainException($"{date:yyyy-MM-dd} has no calendar exception.");
         _exceptions.Remove(existing);
     }
@@ -57,7 +57,7 @@ public class ProductionCalendar : TenantEntity
     /// <summary>Is the shift worked on this production date, considering calendar exceptions?</summary>
     public bool IsWorked(ShiftDefinition shift, DateOnly productionDate)
     {
-        var exception = _exceptions.FirstOrDefault(e => e.Date == productionDate);
+        var exception = _exceptions.FirstOrDefault(calendarException => calendarException.Date == productionDate);
         return exception?.Type switch
         {
             CalendarDayType.Holiday or CalendarDayType.Shutdown => false,

@@ -13,264 +13,264 @@ public enum PartnerKind { Supplier, Customer }
 /// <summary>Product families, suppliers, customers, operators, tools and operation definitions.</summary>
 public interface IReferenceDataService
 {
-    Task<PagedResult<ProductFamilyDto>> ListFamiliesAsync(PageRequest page, CancellationToken ct = default);
-    Task<ProductFamilyDto> SaveFamilyAsync(Guid? id, ProductFamilyRequest request, CancellationToken ct = default);
-    Task SetFamilyActiveAsync(Guid id, bool active, CancellationToken ct = default);
+    Task<PagedResult<ProductFamilyDto>> ListFamiliesAsync(PageRequest page, CancellationToken cancellationToken = default);
+    Task<ProductFamilyDto> SaveFamilyAsync(Guid? id, ProductFamilyRequest request, CancellationToken cancellationToken = default);
+    Task SetFamilyActiveAsync(Guid id, bool active, CancellationToken cancellationToken = default);
 
-    Task<PagedResult<PartnerDto>> ListPartnersAsync(PartnerKind kind, PageRequest page, CancellationToken ct = default);
-    Task<PartnerDto> SavePartnerAsync(PartnerKind kind, Guid? id, PartnerRequest request, CancellationToken ct = default);
-    Task SetPartnerActiveAsync(PartnerKind kind, Guid id, bool active, CancellationToken ct = default);
-    Task<PartnerDto> SetSupplierApprovalAsync(Guid id, SupplierApprovalStatus status, CancellationToken ct = default);
+    Task<PagedResult<PartnerDto>> ListPartnersAsync(PartnerKind kind, PageRequest page, CancellationToken cancellationToken = default);
+    Task<PartnerDto> SavePartnerAsync(PartnerKind kind, Guid? id, PartnerRequest request, CancellationToken cancellationToken = default);
+    Task SetPartnerActiveAsync(PartnerKind kind, Guid id, bool active, CancellationToken cancellationToken = default);
+    Task<PartnerDto> SetSupplierApprovalAsync(Guid id, SupplierApprovalStatus status, CancellationToken cancellationToken = default);
 
-    Task<PagedResult<OperatorDto>> ListOperatorsAsync(PageRequest page, CancellationToken ct = default);
-    Task<OperatorDto> SaveOperatorAsync(Guid? id, OperatorRequest request, CancellationToken ct = default);
-    Task SetOperatorActiveAsync(Guid id, bool active, CancellationToken ct = default);
+    Task<PagedResult<OperatorDto>> ListOperatorsAsync(PageRequest page, CancellationToken cancellationToken = default);
+    Task<OperatorDto> SaveOperatorAsync(Guid? id, OperatorRequest request, CancellationToken cancellationToken = default);
+    Task SetOperatorActiveAsync(Guid id, bool active, CancellationToken cancellationToken = default);
 
-    Task<PagedResult<ToolDto>> ListToolsAsync(PageRequest page, CancellationToken ct = default);
-    Task<ToolDto> SaveToolAsync(Guid? id, ToolRequest request, CancellationToken ct = default);
-    Task<ToolDto> SetToolStatusAsync(Guid id, ToolStatus status, CancellationToken ct = default);
+    Task<PagedResult<ToolDto>> ListToolsAsync(PageRequest page, CancellationToken cancellationToken = default);
+    Task<ToolDto> SaveToolAsync(Guid? id, ToolRequest request, CancellationToken cancellationToken = default);
+    Task<ToolDto> SetToolStatusAsync(Guid id, ToolStatus status, CancellationToken cancellationToken = default);
 
-    Task<PagedResult<OperationDto>> ListOperationsAsync(PageRequest page, CancellationToken ct = default);
-    Task<OperationDto> SaveOperationAsync(Guid? id, OperationRequest request, CancellationToken ct = default);
-    Task SetOperationActiveAsync(Guid id, bool active, CancellationToken ct = default);
+    Task<PagedResult<OperationDto>> ListOperationsAsync(PageRequest page, CancellationToken cancellationToken = default);
+    Task<OperationDto> SaveOperationAsync(Guid? id, OperationRequest request, CancellationToken cancellationToken = default);
+    Task SetOperationActiveAsync(Guid id, bool active, CancellationToken cancellationToken = default);
 }
 
-internal sealed class ReferenceDataService(IApplicationDbContext db, IAccessGuard guard, IClock clock) : IReferenceDataService
+internal sealed class ReferenceDataService(IApplicationDbContext dbContext, IAccessGuard guard, IClock clock) : IReferenceDataService
 {
     // ---- product families -----------------------------------------------------------------------
 
-    public async Task<PagedResult<ProductFamilyDto>> ListFamiliesAsync(PageRequest page, CancellationToken ct = default)
+    public async Task<PagedResult<ProductFamilyDto>> ListFamiliesAsync(PageRequest page, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Read, ct);
-        var q = db.ProductFamilies.AsNoTracking();
-        if (!page.IncludeInactive) q = q.Where(x => x.IsActive);
-        if (Search(page) is { } p) q = q.Where(x => EF.Functions.Like(x.Code, p, "\\") || EF.Functions.Like(x.Name.ToUpper(), p, "\\"));
-        return await q.OrderBy(x => x.Code).Select(x => new ProductFamilyDto(x.Id, x.Code, x.Name, x.Description, x.Industry, x.IsActive, x.Version)).ToPagedAsync(page, ct);
+        await guard.DemandAsync(Permissions.MasterData.Read, cancellationToken);
+        var productFamilyQuery = dbContext.ProductFamilies.AsNoTracking();
+        if (!page.IncludeInactive) productFamilyQuery = productFamilyQuery.Where(productFamily => productFamily.IsActive);
+        if (Search(page) is { } searchPattern) productFamilyQuery = productFamilyQuery.Where(productFamily => EF.Functions.Like(productFamily.Code, searchPattern, "\\") || EF.Functions.Like(productFamily.Name.ToUpper(), searchPattern, "\\"));
+        return await productFamilyQuery.OrderBy(productFamily => productFamily.Code).Select(productFamily => new ProductFamilyDto(productFamily.Id, productFamily.Code, productFamily.Name, productFamily.Description, productFamily.Industry, productFamily.IsActive, productFamily.Version)).ToPagedAsync(page, cancellationToken);
     }
 
-    public async Task<ProductFamilyDto> SaveFamilyAsync(Guid? id, ProductFamilyRequest r, CancellationToken ct = default)
+    public async Task<ProductFamilyDto> SaveFamilyAsync(Guid? id, ProductFamilyRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        ProductFamily f;
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        ProductFamily productFamily;
         if (id is null)
         {
-            f = new ProductFamily(r.Code, r.Name, r.Description, r.Industry);
-            if (await db.ProductFamilies.AnyAsync(x => x.Code == f.Code, ct)) throw new ConflictException($"Product family {f.Code} already exists.");
-            db.ProductFamilies.Add(f);
+            productFamily = new ProductFamily(request.Code, request.Name, request.Description, request.Industry);
+            if (await dbContext.ProductFamilies.AnyAsync(existingProductFamily => existingProductFamily.Code == productFamily.Code, cancellationToken)) throw new ConflictException($"Product family {productFamily.Code} already exists.");
+            dbContext.ProductFamilies.Add(productFamily);
         }
         else
         {
-            f = await db.ProductFamilies.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Product family", id);
-            if (r.Version is { } v) db.ExpectVersion(f, v);
-            f.Update(r.Name, r.Description, r.Industry);
+            productFamily = await dbContext.ProductFamilies.FirstOrDefaultAsync(existingProductFamily => existingProductFamily.Id == id, cancellationToken) ?? throw new NotFoundException("Product family", id);
+            if (request.Version is { } version) dbContext.ExpectVersion(productFamily, version);
+            productFamily.Update(request.Name, request.Description, request.Industry);
         }
-        await db.SaveChangesAsync(ct);
-        return new ProductFamilyDto(f.Id, f.Code, f.Name, f.Description, f.Industry, f.IsActive, f.Version);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return new ProductFamilyDto(productFamily.Id, productFamily.Code, productFamily.Name, productFamily.Description, productFamily.Industry, productFamily.IsActive, productFamily.Version);
     }
 
-    public async Task SetFamilyActiveAsync(Guid id, bool active, CancellationToken ct = default)
+    public async Task SetFamilyActiveAsync(Guid id, bool active, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        var f = await db.ProductFamilies.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Product family", id);
-        if (active) f.Activate(); else f.Deactivate();
-        await db.SaveChangesAsync(ct);
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        var productFamily = await dbContext.ProductFamilies.FirstOrDefaultAsync(existingProductFamily => existingProductFamily.Id == id, cancellationToken) ?? throw new NotFoundException("Product family", id);
+        if (active) productFamily.Activate(); else productFamily.Deactivate();
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     // ---- suppliers / customers ------------------------------------------------------------------
 
-    private IQueryable<BusinessPartner> Partners(PartnerKind kind) => kind == PartnerKind.Supplier ? db.Suppliers : db.Customers;
+    private IQueryable<BusinessPartner> Partners(PartnerKind kind) => kind == PartnerKind.Supplier ? dbContext.Suppliers : dbContext.Customers;
 
-    public async Task<PagedResult<PartnerDto>> ListPartnersAsync(PartnerKind kind, PageRequest page, CancellationToken ct = default)
+    public async Task<PagedResult<PartnerDto>> ListPartnersAsync(PartnerKind kind, PageRequest page, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Read, ct);
-        var q = Partners(kind).AsNoTracking();
-        if (!page.IncludeInactive) q = q.Where(x => x.IsActive);
-        if (Search(page) is { } p) q = q.Where(x => EF.Functions.Like(x.Code, p, "\\") || EF.Functions.Like(x.Name.ToUpper(), p, "\\"));
-        var result = await q.OrderBy(x => x.Code).ToPagedAsync(page, ct);
+        await guard.DemandAsync(Permissions.MasterData.Read, cancellationToken);
+        var businessPartnerQuery = Partners(kind).AsNoTracking();
+        if (!page.IncludeInactive) businessPartnerQuery = businessPartnerQuery.Where(businessPartner => businessPartner.IsActive);
+        if (Search(page) is { } searchPattern) businessPartnerQuery = businessPartnerQuery.Where(businessPartner => EF.Functions.Like(businessPartner.Code, searchPattern, "\\") || EF.Functions.Like(businessPartner.Name.ToUpper(), searchPattern, "\\"));
+        var result = await businessPartnerQuery.OrderBy(businessPartner => businessPartner.Code).ToPagedAsync(page, cancellationToken);
         return new PagedResult<PartnerDto>(result.Items.Select(Map).ToList(), result.TotalCount, result.Page, result.PageSize);
     }
 
-    public async Task<PartnerDto> SavePartnerAsync(PartnerKind kind, Guid? id, PartnerRequest r, CancellationToken ct = default)
+    public async Task<PartnerDto> SavePartnerAsync(PartnerKind kind, Guid? id, PartnerRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
         BusinessPartner partner;
         if (id is null)
         {
             if (kind == PartnerKind.Supplier)
             {
-                var s = new Supplier(r.Code, r.Name, r.ContactName, r.Email, r.Phone, r.CountryCode, r.ErpReference);
-                if (await db.Suppliers.AnyAsync(x => x.Code == s.Code, ct)) throw new ConflictException($"Supplier {s.Code} already exists.");
-                db.Suppliers.Add(s);
-                partner = s;
+                var supplier = new Supplier(request.Code, request.Name, request.ContactName, request.Email, request.Phone, request.CountryCode, request.ErpReference);
+                if (await dbContext.Suppliers.AnyAsync(existingSupplier => existingSupplier.Code == supplier.Code, cancellationToken)) throw new ConflictException($"Supplier {supplier.Code} already exists.");
+                dbContext.Suppliers.Add(supplier);
+                partner = supplier;
             }
             else
             {
-                var c = new Customer(r.Code, r.Name, r.ContactName, r.Email, r.Phone, r.CountryCode, r.ErpReference);
-                if (await db.Customers.AnyAsync(x => x.Code == c.Code, ct)) throw new ConflictException($"Customer {c.Code} already exists.");
-                db.Customers.Add(c);
-                partner = c;
+                var customer = new Customer(request.Code, request.Name, request.ContactName, request.Email, request.Phone, request.CountryCode, request.ErpReference);
+                if (await dbContext.Customers.AnyAsync(existingCustomer => existingCustomer.Code == customer.Code, cancellationToken)) throw new ConflictException($"Customer {customer.Code} already exists.");
+                dbContext.Customers.Add(customer);
+                partner = customer;
             }
         }
         else
         {
-            partner = await Partners(kind).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException(kind.ToString(), id);
-            if (r.Version is { } v) db.ExpectVersion(partner, v);
+            partner = await Partners(kind).FirstOrDefaultAsync(businessPartner => businessPartner.Id == id, cancellationToken) ?? throw new NotFoundException(kind.ToString(), id);
+            if (request.Version is { } version) dbContext.ExpectVersion(partner, version);
             switch (partner)
             {
-                case Supplier s: s.Update(r.Name, r.ContactName, r.Email, r.Phone, r.CountryCode, r.ErpReference); break;
-                case Customer c: c.Update(r.Name, r.ContactName, r.Email, r.Phone, r.CountryCode, r.ErpReference); break;
+                case Supplier supplier: supplier.Update(request.Name, request.ContactName, request.Email, request.Phone, request.CountryCode, request.ErpReference); break;
+                case Customer customer: customer.Update(request.Name, request.ContactName, request.Email, request.Phone, request.CountryCode, request.ErpReference); break;
             }
         }
-        await db.SaveChangesAsync(ct);
+        await dbContext.SaveChangesAsync(cancellationToken);
         return Map(partner);
     }
 
-    public async Task SetPartnerActiveAsync(PartnerKind kind, Guid id, bool active, CancellationToken ct = default)
+    public async Task SetPartnerActiveAsync(PartnerKind kind, Guid id, bool active, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        var partner = await Partners(kind).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException(kind.ToString(), id);
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        var partner = await Partners(kind).FirstOrDefaultAsync(businessPartner => businessPartner.Id == id, cancellationToken) ?? throw new NotFoundException(kind.ToString(), id);
         if (active) partner.Activate(); else partner.Deactivate();
-        await db.SaveChangesAsync(ct);
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<PartnerDto> SetSupplierApprovalAsync(Guid id, SupplierApprovalStatus status, CancellationToken ct = default)
+    public async Task<PartnerDto> SetSupplierApprovalAsync(Guid id, SupplierApprovalStatus status, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Approve, ct);
-        var s = await db.Suppliers.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Supplier", id);
-        s.SetApprovalStatus(status);
-        await db.SaveChangesAsync(ct);
-        return Map(s);
+        await guard.DemandAsync(Permissions.MasterData.Approve, cancellationToken);
+        var supplier = await dbContext.Suppliers.FirstOrDefaultAsync(existingSupplier => existingSupplier.Id == id, cancellationToken) ?? throw new NotFoundException("Supplier", id);
+        supplier.SetApprovalStatus(status);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Map(supplier);
     }
 
-    private static PartnerDto Map(BusinessPartner p) => new(p.Id, p.Code, p.Name, p.ContactName, p.Email, p.Phone, p.CountryCode, p.ErpReference, p.IsActive,
-        (p as Supplier)?.ApprovalStatus, p.Version);
+    private static PartnerDto Map(BusinessPartner businessPartner) => new(businessPartner.Id, businessPartner.Code, businessPartner.Name, businessPartner.ContactName, businessPartner.Email, businessPartner.Phone, businessPartner.CountryCode, businessPartner.ErpReference, businessPartner.IsActive,
+        (businessPartner as Supplier)?.ApprovalStatus, businessPartner.Version);
 
     // ---- operators ------------------------------------------------------------------------------
 
-    public async Task<PagedResult<OperatorDto>> ListOperatorsAsync(PageRequest page, CancellationToken ct = default)
+    public async Task<PagedResult<OperatorDto>> ListOperatorsAsync(PageRequest page, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Read, ct);
-        var q = db.Operators.AsNoTracking();
-        if (!page.IncludeInactive) q = q.Where(x => x.IsActive);
-        if (Search(page) is { } p) q = q.Where(x => EF.Functions.Like(x.EmployeeNumber, p, "\\") || EF.Functions.Like(x.LastName.ToUpper(), p, "\\") || EF.Functions.Like(x.FirstName.ToUpper(), p, "\\"));
-        return await q.OrderBy(x => x.EmployeeNumber)
-            .Select(x => new OperatorDto(x.Id, x.EmployeeNumber, x.FirstName, x.LastName, x.PlantId, x.BadgeId, x.UserId, x.IsActive, x.Version)).ToPagedAsync(page, ct);
+        await guard.DemandAsync(Permissions.MasterData.Read, cancellationToken);
+        var operatorQuery = dbContext.Operators.AsNoTracking();
+        if (!page.IncludeInactive) operatorQuery = operatorQuery.Where(@operator => @operator.IsActive);
+        if (Search(page) is { } searchPattern) operatorQuery = operatorQuery.Where(@operator => EF.Functions.Like(@operator.EmployeeNumber, searchPattern, "\\") || EF.Functions.Like(@operator.LastName.ToUpper(), searchPattern, "\\") || EF.Functions.Like(@operator.FirstName.ToUpper(), searchPattern, "\\"));
+        return await operatorQuery.OrderBy(@operator => @operator.EmployeeNumber)
+            .Select(@operator => new OperatorDto(@operator.Id, @operator.EmployeeNumber, @operator.FirstName, @operator.LastName, @operator.PlantId, @operator.BadgeId, @operator.UserId, @operator.IsActive, @operator.Version)).ToPagedAsync(page, cancellationToken);
     }
 
-    public async Task<OperatorDto> SaveOperatorAsync(Guid? id, OperatorRequest r, CancellationToken ct = default)
+    public async Task<OperatorDto> SaveOperatorAsync(Guid? id, OperatorRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        if (r.PlantId is { } plantId && !await db.Plants.AnyAsync(x => x.Id == plantId, ct)) throw new NotFoundException("Plant", plantId);
-        if (!string.IsNullOrWhiteSpace(r.BadgeId) && await db.Operators.AnyAsync(x => x.BadgeId == r.BadgeId.Trim() && x.Id != id, ct))
-            throw new ConflictException($"Badge {r.BadgeId} is already assigned to another operator.");
-        Operator o;
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        if (request.PlantId is { } plantId && !await dbContext.Plants.AnyAsync(plant => plant.Id == plantId, cancellationToken)) throw new NotFoundException("Plant", plantId);
+        if (!string.IsNullOrWhiteSpace(request.BadgeId) && await dbContext.Operators.AnyAsync(@operator => @operator.BadgeId == request.BadgeId.Trim() && @operator.Id != id, cancellationToken))
+            throw new ConflictException($"Badge {request.BadgeId} is already assigned to another operator.");
+        Operator otherOperator;
         if (id is null)
         {
-            o = new Operator(r.EmployeeNumber, r.FirstName, r.LastName, r.PlantId, r.BadgeId, r.UserId);
-            if (await db.Operators.AnyAsync(x => x.EmployeeNumber == o.EmployeeNumber, ct)) throw new ConflictException($"Operator {o.EmployeeNumber} already exists.");
-            db.Operators.Add(o);
+            otherOperator = new Operator(request.EmployeeNumber, request.FirstName, request.LastName, request.PlantId, request.BadgeId, request.UserId);
+            if (await dbContext.Operators.AnyAsync(@operator => @operator.EmployeeNumber == otherOperator.EmployeeNumber, cancellationToken)) throw new ConflictException($"Operator {otherOperator.EmployeeNumber} already exists.");
+            dbContext.Operators.Add(otherOperator);
         }
         else
         {
-            o = await db.Operators.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Operator", id);
-            if (r.Version is { } v) db.ExpectVersion(o, v);
-            o.Update(r.FirstName, r.LastName, r.PlantId, r.BadgeId, r.UserId);
+            otherOperator = await dbContext.Operators.FirstOrDefaultAsync(@operator => @operator.Id == id, cancellationToken) ?? throw new NotFoundException("Operator", id);
+            if (request.Version is { } version) dbContext.ExpectVersion(otherOperator, version);
+            otherOperator.Update(request.FirstName, request.LastName, request.PlantId, request.BadgeId, request.UserId);
         }
-        await db.SaveChangesAsync(ct);
-        return new OperatorDto(o.Id, o.EmployeeNumber, o.FirstName, o.LastName, o.PlantId, o.BadgeId, o.UserId, o.IsActive, o.Version);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return new OperatorDto(otherOperator.Id, otherOperator.EmployeeNumber, otherOperator.FirstName, otherOperator.LastName, otherOperator.PlantId, otherOperator.BadgeId, otherOperator.UserId, otherOperator.IsActive, otherOperator.Version);
     }
 
-    public async Task SetOperatorActiveAsync(Guid id, bool active, CancellationToken ct = default)
+    public async Task SetOperatorActiveAsync(Guid id, bool active, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        var o = await db.Operators.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Operator", id);
-        if (active) o.Activate(); else o.Deactivate();
-        await db.SaveChangesAsync(ct);
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        var @operator = await dbContext.Operators.FirstOrDefaultAsync(existingOperator => existingOperator.Id == id, cancellationToken) ?? throw new NotFoundException("Operator", id);
+        if (active) @operator.Activate(); else @operator.Deactivate();
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     // ---- tools ----------------------------------------------------------------------------------
 
-    public async Task<PagedResult<ToolDto>> ListToolsAsync(PageRequest page, CancellationToken ct = default)
+    public async Task<PagedResult<ToolDto>> ListToolsAsync(PageRequest page, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Read, ct);
-        var q = db.Tools.AsNoTracking();
-        if (!page.IncludeInactive) q = q.Where(x => x.Status != ToolStatus.Retired);
-        if (Search(page) is { } p) q = q.Where(x => EF.Functions.Like(x.Code, p, "\\") || EF.Functions.Like(x.Name.ToUpper(), p, "\\"));
-        var result = await q.OrderBy(x => x.Code).ToPagedAsync(page, ct);
+        await guard.DemandAsync(Permissions.MasterData.Read, cancellationToken);
+        var toolQuery = dbContext.Tools.AsNoTracking();
+        if (!page.IncludeInactive) toolQuery = toolQuery.Where(tool => tool.Status != ToolStatus.Retired);
+        if (Search(page) is { } searchPattern) toolQuery = toolQuery.Where(tool => EF.Functions.Like(tool.Code, searchPattern, "\\") || EF.Functions.Like(tool.Name.ToUpper(), searchPattern, "\\"));
+        var result = await toolQuery.OrderBy(tool => tool.Code).ToPagedAsync(page, cancellationToken);
         return new PagedResult<ToolDto>(result.Items.Select(Map).ToList(), result.TotalCount, result.Page, result.PageSize);
     }
 
-    public async Task<ToolDto> SaveToolAsync(Guid? id, ToolRequest r, CancellationToken ct = default)
+    public async Task<ToolDto> SaveToolAsync(Guid? id, ToolRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        Tool t;
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        Tool tool;
         if (id is null)
         {
-            t = new Tool(r.Code, r.Name, r.ToolType, r.SerialNumber, r.PlantId, r.CalibrationDueOn);
-            if (await db.Tools.AnyAsync(x => x.Code == t.Code, ct)) throw new ConflictException($"Tool {t.Code} already exists.");
-            db.Tools.Add(t);
+            tool = new Tool(request.Code, request.Name, request.ToolType, request.SerialNumber, request.PlantId, request.CalibrationDueOn);
+            if (await dbContext.Tools.AnyAsync(existingTool => existingTool.Code == tool.Code, cancellationToken)) throw new ConflictException($"Tool {tool.Code} already exists.");
+            dbContext.Tools.Add(tool);
         }
         else
         {
-            t = await db.Tools.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Tool", id);
-            if (r.Version is { } v) db.ExpectVersion(t, v);
-            t.Update(r.Name, r.ToolType, r.SerialNumber, r.PlantId, r.CalibrationDueOn);
+            tool = await dbContext.Tools.FirstOrDefaultAsync(existingTool => existingTool.Id == id, cancellationToken) ?? throw new NotFoundException("Tool", id);
+            if (request.Version is { } version) dbContext.ExpectVersion(tool, version);
+            tool.Update(request.Name, request.ToolType, request.SerialNumber, request.PlantId, request.CalibrationDueOn);
         }
-        await db.SaveChangesAsync(ct);
-        return Map(t);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Map(tool);
     }
 
-    public async Task<ToolDto> SetToolStatusAsync(Guid id, ToolStatus status, CancellationToken ct = default)
+    public async Task<ToolDto> SetToolStatusAsync(Guid id, ToolStatus status, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        var t = await db.Tools.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Tool", id);
-        t.ChangeStatus(status);
-        await db.SaveChangesAsync(ct);
-        return Map(t);
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        var tool = await dbContext.Tools.FirstOrDefaultAsync(existingTool => existingTool.Id == id, cancellationToken) ?? throw new NotFoundException("Tool", id);
+        tool.ChangeStatus(status);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Map(tool);
     }
 
-    private ToolDto Map(Tool t) => new(t.Id, t.Code, t.Name, t.ToolType, t.SerialNumber, t.PlantId, t.CalibrationDueOn, t.Status,
-        t.IsCalibrationOverdue(DateOnly.FromDateTime(clock.UtcNow.UtcDateTime)), t.Version);
+    private ToolDto Map(Tool tool) => new(tool.Id, tool.Code, tool.Name, tool.ToolType, tool.SerialNumber, tool.PlantId, tool.CalibrationDueOn, tool.Status,
+        tool.IsCalibrationOverdue(DateOnly.FromDateTime(clock.UtcNow.UtcDateTime)), tool.Version);
 
     // ---- operation definitions ------------------------------------------------------------------
 
-    public async Task<PagedResult<OperationDto>> ListOperationsAsync(PageRequest page, CancellationToken ct = default)
+    public async Task<PagedResult<OperationDto>> ListOperationsAsync(PageRequest page, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Read, ct);
-        var q = db.Operations.AsNoTracking();
-        if (!page.IncludeInactive) q = q.Where(x => x.IsActive);
-        if (Search(page) is { } p) q = q.Where(x => EF.Functions.Like(x.Code, p, "\\") || EF.Functions.Like(x.Name.ToUpper(), p, "\\"));
-        return await q.OrderBy(x => x.Code).Select(x => new OperationDto(x.Id, x.Code, x.Name, x.Description, x.Type, x.SetupTimeSeconds, x.CycleTimeSeconds,
-            x.DefaultWorkCenterId, x.RequiresQualityCheck, x.IsActive, x.Version)).ToPagedAsync(page, ct);
+        await guard.DemandAsync(Permissions.MasterData.Read, cancellationToken);
+        var operationDefinitionQuery = dbContext.Operations.AsNoTracking();
+        if (!page.IncludeInactive) operationDefinitionQuery = operationDefinitionQuery.Where(operationDefinition => operationDefinition.IsActive);
+        if (Search(page) is { } searchPattern) operationDefinitionQuery = operationDefinitionQuery.Where(operationDefinition => EF.Functions.Like(operationDefinition.Code, searchPattern, "\\") || EF.Functions.Like(operationDefinition.Name.ToUpper(), searchPattern, "\\"));
+        return await operationDefinitionQuery.OrderBy(operationDefinition => operationDefinition.Code).Select(operationDefinition => new OperationDto(operationDefinition.Id, operationDefinition.Code, operationDefinition.Name, operationDefinition.Description, operationDefinition.Type, operationDefinition.SetupTimeSeconds, operationDefinition.CycleTimeSeconds,
+            operationDefinition.DefaultWorkCenterId, operationDefinition.RequiresQualityCheck, operationDefinition.IsActive, operationDefinition.Version)).ToPagedAsync(page, cancellationToken);
     }
 
-    public async Task<OperationDto> SaveOperationAsync(Guid? id, OperationRequest r, CancellationToken ct = default)
+    public async Task<OperationDto> SaveOperationAsync(Guid? id, OperationRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        if (r.DefaultWorkCenterId is { } wc && !await db.WorkCenters.AnyAsync(x => x.Id == wc, ct)) throw new NotFoundException("Work center", wc);
-        OperationDefinition o;
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        if (request.DefaultWorkCenterId is { } workCenterId && !await dbContext.WorkCenters.AnyAsync(workCenter => workCenter.Id == workCenterId, cancellationToken)) throw new NotFoundException("Work center", workCenterId);
+        OperationDefinition operationDefinition;
         if (id is null)
         {
-            o = new OperationDefinition(r.Code, r.Name, r.Description, r.Type, r.SetupTimeSeconds, r.CycleTimeSeconds, r.DefaultWorkCenterId, r.RequiresQualityCheck);
-            if (await db.Operations.AnyAsync(x => x.Code == o.Code, ct)) throw new ConflictException($"Operation {o.Code} already exists.");
-            db.Operations.Add(o);
+            operationDefinition = new OperationDefinition(request.Code, request.Name, request.Description, request.Type, request.SetupTimeSeconds, request.CycleTimeSeconds, request.DefaultWorkCenterId, request.RequiresQualityCheck);
+            if (await dbContext.Operations.AnyAsync(existingOperationDefinition => existingOperationDefinition.Code == operationDefinition.Code, cancellationToken)) throw new ConflictException($"Operation {operationDefinition.Code} already exists.");
+            dbContext.Operations.Add(operationDefinition);
         }
         else
         {
-            o = await db.Operations.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Operation", id);
-            if (r.Version is { } v) db.ExpectVersion(o, v);
-            o.Update(r.Name, r.Description, r.Type, r.SetupTimeSeconds, r.CycleTimeSeconds, r.DefaultWorkCenterId, r.RequiresQualityCheck);
+            operationDefinition = await dbContext.Operations.FirstOrDefaultAsync(existingOperationDefinition => existingOperationDefinition.Id == id, cancellationToken) ?? throw new NotFoundException("Operation", id);
+            if (request.Version is { } version) dbContext.ExpectVersion(operationDefinition, version);
+            operationDefinition.Update(request.Name, request.Description, request.Type, request.SetupTimeSeconds, request.CycleTimeSeconds, request.DefaultWorkCenterId, request.RequiresQualityCheck);
         }
-        await db.SaveChangesAsync(ct);
-        return new OperationDto(o.Id, o.Code, o.Name, o.Description, o.Type, o.SetupTimeSeconds, o.CycleTimeSeconds, o.DefaultWorkCenterId, o.RequiresQualityCheck, o.IsActive, o.Version);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return new OperationDto(operationDefinition.Id, operationDefinition.Code, operationDefinition.Name, operationDefinition.Description, operationDefinition.Type, operationDefinition.SetupTimeSeconds, operationDefinition.CycleTimeSeconds, operationDefinition.DefaultWorkCenterId, operationDefinition.RequiresQualityCheck, operationDefinition.IsActive, operationDefinition.Version);
     }
 
-    public async Task SetOperationActiveAsync(Guid id, bool active, CancellationToken ct = default)
+    public async Task SetOperationActiveAsync(Guid id, bool active, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        var o = await db.Operations.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Operation", id);
-        if (active) o.Activate(); else o.Deactivate();
-        await db.SaveChangesAsync(ct);
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        var operationDefinition = await dbContext.Operations.FirstOrDefaultAsync(existingOperationDefinition => existingOperationDefinition.Id == id, cancellationToken) ?? throw new NotFoundException("Operation", id);
+        if (active) operationDefinition.Activate(); else operationDefinition.Deactivate();
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     private static string? Search(PageRequest page) => string.IsNullOrWhiteSpace(page.Search) ? null : QueryExtensions.LikePattern(page.Search);

@@ -11,176 +11,176 @@ namespace MES.Application.MasterData;
 
 public interface IProductService
 {
-    Task<PagedResult<ProductSummaryDto>> ListAsync(PageRequest page, Guid? familyId = null, CancellationToken ct = default);
-    Task<ProductDto> GetAsync(Guid id, CancellationToken ct = default);
-    Task<ProductDto> CreateAsync(ProductRequest request, CancellationToken ct = default);
-    Task<ProductDto> UpdateAsync(Guid id, ProductRequest request, CancellationToken ct = default);
-    Task<ProductDto> SetActiveAsync(Guid id, bool active, CancellationToken ct = default);
+    Task<PagedResult<ProductSummaryDto>> ListAsync(PageRequest page, Guid? familyId = null, CancellationToken cancellationToken = default);
+    Task<ProductDto> GetAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<ProductDto> CreateAsync(ProductRequest request, CancellationToken cancellationToken = default);
+    Task<ProductDto> UpdateAsync(Guid id, ProductRequest request, CancellationToken cancellationToken = default);
+    Task<ProductDto> SetActiveAsync(Guid id, bool active, CancellationToken cancellationToken = default);
 
-    Task<ProductDto> AddRevisionAsync(Guid productId, RevisionRequest request, CancellationToken ct = default);
-    Task<ProductDto> EditRevisionAsync(Guid productId, Guid revisionId, RevisionRequest request, CancellationToken ct = default);
-    Task<ProductDto> SubmitRevisionAsync(Guid productId, Guid revisionId, CancellationToken ct = default);
-    Task<ProductDto> ApproveRevisionAsync(Guid productId, Guid revisionId, ReviewRequest review, CancellationToken ct = default);
-    Task<ProductDto> RejectRevisionAsync(Guid productId, Guid revisionId, ReviewRequest review, CancellationToken ct = default);
-    Task<ProductDto> ObsoleteRevisionAsync(Guid productId, Guid revisionId, CancellationToken ct = default);
+    Task<ProductDto> AddRevisionAsync(Guid productId, RevisionRequest request, CancellationToken cancellationToken = default);
+    Task<ProductDto> EditRevisionAsync(Guid productId, Guid revisionId, RevisionRequest request, CancellationToken cancellationToken = default);
+    Task<ProductDto> SubmitRevisionAsync(Guid productId, Guid revisionId, CancellationToken cancellationToken = default);
+    Task<ProductDto> ApproveRevisionAsync(Guid productId, Guid revisionId, ReviewRequest review, CancellationToken cancellationToken = default);
+    Task<ProductDto> RejectRevisionAsync(Guid productId, Guid revisionId, ReviewRequest review, CancellationToken cancellationToken = default);
+    Task<ProductDto> ObsoleteRevisionAsync(Guid productId, Guid revisionId, CancellationToken cancellationToken = default);
 
-    Task<ProductDto> AddVariantAsync(Guid productId, VariantRequest request, CancellationToken ct = default);
-    Task<ProductDto> UpdateVariantAsync(Guid productId, Guid variantId, VariantRequest request, CancellationToken ct = default);
-    Task<ProductDto> RemoveVariantAsync(Guid productId, Guid variantId, CancellationToken ct = default);
+    Task<ProductDto> AddVariantAsync(Guid productId, VariantRequest request, CancellationToken cancellationToken = default);
+    Task<ProductDto> UpdateVariantAsync(Guid productId, Guid variantId, VariantRequest request, CancellationToken cancellationToken = default);
+    Task<ProductDto> RemoveVariantAsync(Guid productId, Guid variantId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
 /// Product master with controlled revisions. Approval requires the masterdata.approve permission and a
 /// different person than the submitter (segregation of duties); every lifecycle step is audited.
 /// </summary>
-internal sealed class ProductService(IApplicationDbContext db, IAccessGuard guard, IAuditTrail audit, IClock clock) : IProductService
+internal sealed class ProductService(IApplicationDbContext dbContext, IAccessGuard guard, IAuditTrail audit, IClock clock) : IProductService
 {
-    public async Task<PagedResult<ProductSummaryDto>> ListAsync(PageRequest page, Guid? familyId = null, CancellationToken ct = default)
+    public async Task<PagedResult<ProductSummaryDto>> ListAsync(PageRequest page, Guid? familyId = null, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Read, ct);
-        var q = db.Products.AsNoTracking();
-        if (familyId is { } f) q = q.Where(p => p.ProductFamilyId == f);
-        if (!page.IncludeInactive) q = q.Where(p => p.IsActive);
+        await guard.DemandAsync(Permissions.MasterData.Read, cancellationToken);
+        var productQuery = dbContext.Products.AsNoTracking();
+        if (familyId is { } familyIdValue) productQuery = productQuery.Where(product => product.ProductFamilyId == familyIdValue);
+        if (!page.IncludeInactive) productQuery = productQuery.Where(product => product.IsActive);
         if (!string.IsNullOrWhiteSpace(page.Search))
         {
             var pattern = QueryExtensions.LikePattern(page.Search);
-            q = q.Where(p => EF.Functions.Like(p.Code, pattern, "\\") || EF.Functions.Like(p.Name.ToUpper(), pattern, "\\"));
+            productQuery = productQuery.Where(product => EF.Functions.Like(product.Code, pattern, "\\") || EF.Functions.Like(product.Name.ToUpper(), pattern, "\\"));
         }
-        var projected = from p in q
-                        join fam in db.ProductFamilies on p.ProductFamilyId equals fam.Id into fams
-                        from fam in fams.DefaultIfEmpty()
-                        orderby p.Code
-                        select new ProductSummaryDto(p.Id, p.Code, p.Name, p.ProductFamilyId, fam != null ? fam.Code : null, p.Industry, p.IsActive,
-                            p.Revisions.Where(r => r.Status == RevisionStatus.Released).Select(r => r.RevisionCode).FirstOrDefault());
-        return await projected.ToPagedAsync(page, ct);
+        var projected = from product in productQuery
+                        join family in dbContext.ProductFamilies on product.ProductFamilyId equals family.Id into families
+                        from otherFamily in families.DefaultIfEmpty()
+                        orderby product.Code
+                        select new ProductSummaryDto(product.Id, product.Code, product.Name, product.ProductFamilyId, otherFamily != null ? otherFamily.Code : null, product.Industry, product.IsActive,
+                            product.Revisions.Where(productRevision => productRevision.Status == RevisionStatus.Released).Select(productRevision => productRevision.RevisionCode).FirstOrDefault());
+        return await projected.ToPagedAsync(page, cancellationToken);
     }
 
-    public async Task<ProductDto> GetAsync(Guid id, CancellationToken ct = default)
+    public async Task<ProductDto> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Read, ct);
-        var p = await db.Products.AsNoTracking().Include(x => x.Revisions).Include(x => x.Variants)
-            .FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Product", id);
-        return Map(p);
+        await guard.DemandAsync(Permissions.MasterData.Read, cancellationToken);
+        var product = await dbContext.Products.AsNoTracking().Include(existingProduct => existingProduct.Revisions).Include(existingProduct => existingProduct.Variants)
+            .FirstOrDefaultAsync(existingProduct => existingProduct.Id == id, cancellationToken) ?? throw new NotFoundException("Product", id);
+        return Map(product);
     }
 
-    public async Task<ProductDto> CreateAsync(ProductRequest r, CancellationToken ct = default)
+    public async Task<ProductDto> CreateAsync(ProductRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        await ValidateReferencesAsync(r, ct);
-        var p = new Product(r.Code, r.Name, r.Description, r.ProductFamilyId, r.BaseUomId, r.MaterialId, r.Industry);
-        if (await db.Products.AnyAsync(x => x.Code == p.Code, ct)) throw new ConflictException($"Product {p.Code} already exists.");
-        db.Products.Add(p);
-        await db.SaveChangesAsync(ct);
-        return Map(p);
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        await ValidateReferencesAsync(request, cancellationToken);
+        var product = new Product(request.Code, request.Name, request.Description, request.ProductFamilyId, request.BaseUomId, request.MaterialId, request.Industry);
+        if (await dbContext.Products.AnyAsync(existingProduct => existingProduct.Code == product.Code, cancellationToken)) throw new ConflictException($"Product {product.Code} already exists.");
+        dbContext.Products.Add(product);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Map(product);
     }
 
-    public async Task<ProductDto> UpdateAsync(Guid id, ProductRequest r, CancellationToken ct = default)
+    public async Task<ProductDto> UpdateAsync(Guid id, ProductRequest request, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        var p = await LoadAsync(id, ct);
-        if (r.Version is { } v) db.ExpectVersion(p, v);
-        await ValidateReferencesAsync(r, ct);
-        p.Update(r.Name, r.Description, r.ProductFamilyId, r.BaseUomId, r.MaterialId, r.Industry);
-        await db.SaveChangesAsync(ct);
-        return Map(p);
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        var product = await LoadAsync(id, cancellationToken);
+        if (request.Version is { } version) dbContext.ExpectVersion(product, version);
+        await ValidateReferencesAsync(request, cancellationToken);
+        product.Update(request.Name, request.Description, request.ProductFamilyId, request.BaseUomId, request.MaterialId, request.Industry);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Map(product);
     }
 
-    public async Task<ProductDto> SetActiveAsync(Guid id, bool active, CancellationToken ct = default)
+    public async Task<ProductDto> SetActiveAsync(Guid id, bool active, CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.MasterData.Manage, ct);
-        var p = await LoadAsync(id, ct);
-        if (active) p.Activate(); else p.Deactivate();
-        await db.SaveChangesAsync(ct);
-        return Map(p);
+        await guard.DemandAsync(Permissions.MasterData.Manage, cancellationToken);
+        var product = await LoadAsync(id, cancellationToken);
+        if (active) product.Activate(); else product.Deactivate();
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Map(product);
     }
 
-    public Task<ProductDto> AddRevisionAsync(Guid productId, RevisionRequest r, CancellationToken ct = default)
-        => MutateAsync(productId, Permissions.MasterData.Manage, p =>
+    public Task<ProductDto> AddRevisionAsync(Guid productId, RevisionRequest request, CancellationToken cancellationToken = default)
+        => MutateAsync(productId, Permissions.MasterData.Manage, product =>
         {
-            var rev = p.AddRevision(r.RevisionCode, r.ChangeDescription, r.EffectiveFrom);
-            return $"Revision {rev.RevisionCode} created";
-        }, ct);
+            var revision = product.AddRevision(request.RevisionCode, request.ChangeDescription, request.EffectiveFrom);
+            return $"Revision {revision.RevisionCode} created";
+        }, cancellationToken);
 
-    public Task<ProductDto> EditRevisionAsync(Guid productId, Guid revisionId, RevisionRequest r, CancellationToken ct = default)
-        => MutateAsync(productId, Permissions.MasterData.Manage, p =>
+    public Task<ProductDto> EditRevisionAsync(Guid productId, Guid revisionId, RevisionRequest request, CancellationToken cancellationToken = default)
+        => MutateAsync(productId, Permissions.MasterData.Manage, product =>
         {
-            var rev = p.GetRevision(revisionId);
-            rev.Edit(r.ChangeDescription, r.EffectiveFrom);
+            var revision = product.GetRevision(revisionId);
+            revision.Edit(request.ChangeDescription, request.EffectiveFrom);
             return null;
-        }, ct);
+        }, cancellationToken);
 
-    public Task<ProductDto> SubmitRevisionAsync(Guid productId, Guid revisionId, CancellationToken ct = default)
-        => MutateAsync(productId, Permissions.MasterData.Manage, p =>
+    public Task<ProductDto> SubmitRevisionAsync(Guid productId, Guid revisionId, CancellationToken cancellationToken = default)
+        => MutateAsync(productId, Permissions.MasterData.Manage, product =>
         {
-            var rev = p.GetRevision(revisionId);
-            rev.Submit(guard.ActorName, clock.UtcNow);
-            return $"Revision {rev.RevisionCode} submitted for review";
-        }, ct);
+            var revision = product.GetRevision(revisionId);
+            revision.Submit(guard.ActorName, clock.UtcNow);
+            return $"Revision {revision.RevisionCode} submitted for review";
+        }, cancellationToken);
 
-    public Task<ProductDto> ApproveRevisionAsync(Guid productId, Guid revisionId, ReviewRequest review, CancellationToken ct = default)
-        => MutateAsync(productId, Permissions.MasterData.Approve, p =>
+    public Task<ProductDto> ApproveRevisionAsync(Guid productId, Guid revisionId, ReviewRequest review, CancellationToken cancellationToken = default)
+        => MutateAsync(productId, Permissions.MasterData.Approve, product =>
         {
-            p.ReleaseRevision(revisionId, guard.ActorName, clock.UtcNow, review.Comment);
-            return $"Revision {p.GetRevision(revisionId).RevisionCode} approved and released";
-        }, ct);
+            product.ReleaseRevision(revisionId, guard.ActorName, clock.UtcNow, review.Comment);
+            return $"Revision {product.GetRevision(revisionId).RevisionCode} approved and released";
+        }, cancellationToken);
 
-    public Task<ProductDto> RejectRevisionAsync(Guid productId, Guid revisionId, ReviewRequest review, CancellationToken ct = default)
-        => MutateAsync(productId, Permissions.MasterData.Approve, p =>
+    public Task<ProductDto> RejectRevisionAsync(Guid productId, Guid revisionId, ReviewRequest review, CancellationToken cancellationToken = default)
+        => MutateAsync(productId, Permissions.MasterData.Approve, product =>
         {
-            var rev = p.GetRevision(revisionId);
-            rev.Reject(guard.ActorName, clock.UtcNow, review.Comment ?? "");
-            return $"Revision {rev.RevisionCode} rejected";
-        }, ct);
+            var revision = product.GetRevision(revisionId);
+            revision.Reject(guard.ActorName, clock.UtcNow, review.Comment ?? "");
+            return $"Revision {revision.RevisionCode} rejected";
+        }, cancellationToken);
 
-    public Task<ProductDto> ObsoleteRevisionAsync(Guid productId, Guid revisionId, CancellationToken ct = default)
-        => MutateAsync(productId, Permissions.MasterData.Approve, p =>
+    public Task<ProductDto> ObsoleteRevisionAsync(Guid productId, Guid revisionId, CancellationToken cancellationToken = default)
+        => MutateAsync(productId, Permissions.MasterData.Approve, product =>
         {
-            var rev = p.GetRevision(revisionId);
-            rev.MakeObsolete(clock.UtcNow);
-            return $"Revision {rev.RevisionCode} made obsolete";
-        }, ct);
+            var revision = product.GetRevision(revisionId);
+            revision.MakeObsolete(clock.UtcNow);
+            return $"Revision {revision.RevisionCode} made obsolete";
+        }, cancellationToken);
 
-    public Task<ProductDto> AddVariantAsync(Guid productId, VariantRequest r, CancellationToken ct = default)
-        => MutateAsync(productId, Permissions.MasterData.Manage, p => { p.AddVariant(r.Code, r.Name, r.Description, r.Attributes); return null; }, ct);
+    public Task<ProductDto> AddVariantAsync(Guid productId, VariantRequest request, CancellationToken cancellationToken = default)
+        => MutateAsync(productId, Permissions.MasterData.Manage, product => { product.AddVariant(request.Code, request.Name, request.Description, request.Attributes); return null; }, cancellationToken);
 
-    public Task<ProductDto> UpdateVariantAsync(Guid productId, Guid variantId, VariantRequest r, CancellationToken ct = default)
-        => MutateAsync(productId, Permissions.MasterData.Manage, p =>
+    public Task<ProductDto> UpdateVariantAsync(Guid productId, Guid variantId, VariantRequest request, CancellationToken cancellationToken = default)
+        => MutateAsync(productId, Permissions.MasterData.Manage, product =>
         {
-            var v = p.Variants.FirstOrDefault(x => x.Id == variantId) ?? throw new NotFoundException("Variant", variantId);
-            v.Update(r.Name, r.Description, r.Attributes);
+            var productVariant = product.Variants.FirstOrDefault(existingProductVariant => existingProductVariant.Id == variantId) ?? throw new NotFoundException("Variant", variantId);
+            productVariant.Update(request.Name, request.Description, request.Attributes);
             return null;
-        }, ct);
+        }, cancellationToken);
 
-    public Task<ProductDto> RemoveVariantAsync(Guid productId, Guid variantId, CancellationToken ct = default)
-        => MutateAsync(productId, Permissions.MasterData.Manage, p => { p.RemoveVariant(variantId); return null; }, ct);
+    public Task<ProductDto> RemoveVariantAsync(Guid productId, Guid variantId, CancellationToken cancellationToken = default)
+        => MutateAsync(productId, Permissions.MasterData.Manage, product => { product.RemoveVariant(variantId); return null; }, cancellationToken);
 
-    private async Task<ProductDto> MutateAsync(Guid productId, string permission, Func<Product, string?> action, CancellationToken ct)
+    private async Task<ProductDto> MutateAsync(Guid productId, string permission, Func<Product, string?> action, CancellationToken cancellationToken)
     {
-        await guard.DemandAsync(permission, ct);
-        var p = await LoadAsync(productId, ct);
-        var businessEvent = action(p);
-        if (businessEvent is not null) audit.Record(AuditAction.BusinessEvent, nameof(Product), p.Id.ToString(), $"{p.Code}: {businessEvent}");
-        await db.SaveChangesAsync(ct);
-        return Map(p);
+        await guard.DemandAsync(permission, cancellationToken);
+        var product = await LoadAsync(productId, cancellationToken);
+        var businessEvent = action(product);
+        if (businessEvent is not null) audit.Record(AuditAction.BusinessEvent, nameof(Product), product.Id.ToString(), $"{product.Code}: {businessEvent}");
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Map(product);
     }
 
-    private async Task<Product> LoadAsync(Guid id, CancellationToken ct)
-        => await db.Products.Include(x => x.Revisions).Include(x => x.Variants).FirstOrDefaultAsync(x => x.Id == id, ct)
+    private async Task<Product> LoadAsync(Guid id, CancellationToken cancellationToken)
+        => await dbContext.Products.Include(product => product.Revisions).Include(product => product.Variants).FirstOrDefaultAsync(product => product.Id == id, cancellationToken)
            ?? throw new NotFoundException("Product", id);
 
-    private async Task ValidateReferencesAsync(ProductRequest r, CancellationToken ct)
+    private async Task ValidateReferencesAsync(ProductRequest productRequest, CancellationToken cancellationToken)
     {
-        if (!await db.UnitsOfMeasure.AnyAsync(u => u.Id == r.BaseUomId && u.IsActive, ct))
-            throw new ValidationFailedException(nameof(r.BaseUomId), "Select an active unit of measure.");
-        if (r.ProductFamilyId is { } f && !await db.ProductFamilies.AnyAsync(x => x.Id == f, ct))
-            throw new ValidationFailedException(nameof(r.ProductFamilyId), "Product family not found.");
-        if (r.MaterialId is { } m && !await db.Materials.AnyAsync(x => x.Id == m, ct))
-            throw new ValidationFailedException(nameof(r.MaterialId), "Material not found.");
+        if (!await dbContext.UnitsOfMeasure.AnyAsync(unitOfMeasure => unitOfMeasure.Id == productRequest.BaseUomId && unitOfMeasure.IsActive, cancellationToken))
+            throw new ValidationFailedException(nameof(productRequest.BaseUomId), "Select an active unit of measure.");
+        if (productRequest.ProductFamilyId is { } productFamilyId && !await dbContext.ProductFamilies.AnyAsync(productFamily => productFamily.Id == productFamilyId, cancellationToken))
+            throw new ValidationFailedException(nameof(productRequest.ProductFamilyId), "Product family not found.");
+        if (productRequest.MaterialId is { } materialId && !await dbContext.Materials.AnyAsync(material => material.Id == materialId, cancellationToken))
+            throw new ValidationFailedException(nameof(productRequest.MaterialId), "Material not found.");
     }
 
-    private static ProductDto Map(Product p) => new(p.Id, p.Code, p.Name, p.Description, p.ProductFamilyId, p.BaseUomId, p.MaterialId, p.Industry, p.IsActive,
-        p.Revisions.OrderBy(r => r.CreatedAtUtc).ThenBy(r => r.RevisionCode).Select(r => new ProductRevisionDto(r.Id, r.RevisionCode, r.ChangeDescription, r.Status,
-            r.EffectiveFrom, r.EffectiveTo, r.SubmittedBy, r.SubmittedAtUtc, r.ApprovedBy, r.ApprovedAtUtc, r.ReviewComment, r.CreatedBy, r.CreatedAtUtc)).ToList(),
-        p.Variants.OrderBy(v => v.Code).Select(v => new ProductVariantDto(v.Id, v.Code, v.Name, v.Description, v.Attributes)).ToList(),
-        p.Version);
+    private static ProductDto Map(Product product) => new(product.Id, product.Code, product.Name, product.Description, product.ProductFamilyId, product.BaseUomId, product.MaterialId, product.Industry, product.IsActive,
+        product.Revisions.OrderBy(productRevision => productRevision.CreatedAtUtc).ThenBy(productRevision => productRevision.RevisionCode).Select(productRevision => new ProductRevisionDto(productRevision.Id, productRevision.RevisionCode, productRevision.ChangeDescription, productRevision.Status,
+            productRevision.EffectiveFrom, productRevision.EffectiveTo, productRevision.SubmittedBy, productRevision.SubmittedAtUtc, productRevision.ApprovedBy, productRevision.ApprovedAtUtc, productRevision.ReviewComment, productRevision.CreatedBy, productRevision.CreatedAtUtc)).ToList(),
+        product.Variants.OrderBy(productVariant => productVariant.Code).Select(productVariant => new ProductVariantDto(productVariant.Id, productVariant.Code, productVariant.Name, productVariant.Description, productVariant.Attributes)).ToList(),
+        product.Version);
 }

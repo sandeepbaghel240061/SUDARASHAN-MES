@@ -7,10 +7,16 @@
 <PageHeader Title="Operator terminal" Subtitle="Select your work center, pick the next job, start it and report good, scrap and rework.">
     <Actions>
         <MudSelect T="Guid?" Value="WorkCenterId" ValueChanged="WorkCenterChanged" Label="Work center" Style="min-width:260px" Variant="Variant.Outlined" Dense="true">
-            @foreach (var w in _workCenters) { <MudSelectItem T="Guid?" Value="w.Id">@w.Code · @w.Name (@w.PlantCode)</MudSelectItem> }
+            @foreach (var workCenter in _workCenters)
+            {
+                <MudSelectItem T="Guid?" Value="workCenter.Id">@workCenter.Code · @workCenter.Name (@workCenter.PlantCode)</MudSelectItem>
+            }
         </MudSelect>
         <MudSelect T="Guid?" @bind-Value="_operatorId" Label="Operator" Style="min-width:220px" Variant="Variant.Outlined" Dense="true" Clearable="true">
-            @foreach (var o in _operators) { <MudSelectItem T="Guid?" Value="o.Id">@o.EmployeeNumber · @o.Name</MudSelectItem> }
+            @foreach (var machineOperator in _operators)
+            {
+                <MudSelectItem T="Guid?" Value="machineOperator.Id">@machineOperator.EmployeeNumber · @machineOperator.Name</MudSelectItem>
+            }
         </MudSelect>
         <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Refresh" />
     </Actions>
@@ -26,19 +32,28 @@ else
         <MudItem xs="12" md="5">
             <MudPaper Class="pa-2">
                 <MudText Typo="Typo.subtitle1" Class="pa-2">Jobs at @Wc?.Code (@_jobs.Count)</MudText>
-                @if (_jobs.Count == 0) { <MudText Class="pa-2" Color="Color.Secondary">No released work for this work center.</MudText> }
+                @if (_jobs.Count == 0)
+                {
+                    <MudText Class="pa-2" Color="Color.Secondary">No released work for this work center.</MudText>
+                }
                 <MudList T="Guid" Dense="false">
-                    @foreach (var j in _jobs)
+                    @foreach (var job in _jobs)
                     {
-                        <MudListItem T="Guid" OnClick="() => Select(j.OperationId)" Style="@(j.OperationId == OperationId ? "background:var(--mud-palette-action-default-hover)" : "")">
+                        <MudListItem T="Guid" OnClick="() => Select(job.OperationId)" Style="@(job.OperationId == OperationId ? "background:var(--mud-palette-action-default-hover)" : "")">
                             <div class="d-flex align-center gap-2">
                                 <div class="flex-grow-1">
-                                    <MudText Typo="Typo.subtitle2">@j.OrderNumber · Op @j.OperationNumber @j.OperationName</MudText>
-                                    <MudText Typo="Typo.caption">@j.ProductCode · @j.GoodQuantity.ToString("0.###")/@j.InputQuantity.ToString("0.###") @j.UomCode · prio @j.Priority @(j.DispatchSequence is { } s ? $"· #{s}" : "")</MudText>
-                                    @if (j.IsLate) { <MudText Typo="Typo.caption" Color="Color.Error"> · late</MudText> }
-                                    @if (j.OrderOnHold) { <MudText Typo="Typo.caption" Color="Color.Warning"> · order on hold</MudText> }
+                                    <MudText Typo="Typo.subtitle2">@job.OrderNumber · Op @job.OperationNumber @job.OperationName</MudText>
+                                    <MudText Typo="Typo.caption">@job.ProductCode · @job.GoodQuantity.ToString("0.###")/@job.InputQuantity.ToString("0.###") @job.UomCode · prio @job.Priority @(job.DispatchSequence is { } dispatchSequence ? $"· #{dispatchSequence}" : "")</MudText>
+                                    @if (job.IsLate)
+                                    {
+                                        <MudText Typo="Typo.caption" Color="Color.Error"> · late</MudText>
+                                    }
+                                    @if (job.OrderOnHold)
+                                    {
+                                        <MudText Typo="Typo.caption" Color="Color.Warning"> · order on hold</MudText>
+                                    }
                                 </div>
-                                <OperationStatusChip Status="j.Status" />
+                                <OperationStatusChip Status="job.Status" />
                             </div>
                         </MudListItem>
                     }
@@ -64,10 +79,13 @@ else
                             <MudItem xs="4" sm="2"><MudText Typo="Typo.caption">@label</MudText><MudText Typo="Typo.h5">@value.ToString("0.###")</MudText></MudItem>
                         }
                     </MudGrid>
-                    @if (Wc is { Machines.Count: > 0 } w)
+                    @if (Wc is { Machines.Count: > 0 } workCenterOption)
                     {
                         <MudSelect T="Guid?" @bind-Value="_machineId" Label="Machine" Clearable="true" Class="mb-2" Style="max-width:320px">
-                            @foreach (var m in w.Machines) { <MudSelectItem T="Guid?" Value="m.Id">@m.Code · @m.Name</MudSelectItem> }
+                            @foreach (var machine in workCenterOption.Machines)
+                            {
+                                <MudSelectItem T="Guid?" Value="machine.Id">@machine.Code · @machine.Name</MudSelectItem>
+                            }
                         </MudSelect>
                     }
                     @if (!string.IsNullOrWhiteSpace(job.WorkInstructions))
@@ -101,7 +119,10 @@ else
                                 <MudItem xs="4"><MudNumericField T="decimal" @bind-Value="_good" Label="Good" Min="0" Variant="Variant.Outlined" /></MudItem>
                                 <MudItem xs="4"><MudNumericField T="decimal" @bind-Value="_scrap" Label="Scrap" Min="0" Variant="Variant.Outlined" /></MudItem>
                                 <MudItem xs="4"><MudNumericField T="decimal" @bind-Value="_rework" Label="Rework" Min="0" Variant="Variant.Outlined" /></MudItem>
-                                @if (_scrap > 0) { <MudItem xs="12" sm="6"><MudTextField @bind-Value="_scrapReason" Label="Scrap reason" Variant="Variant.Outlined" /></MudItem> }
+                                @if (_scrap > 0)
+                                {
+                                    <MudItem xs="12" sm="6"><MudTextField @bind-Value="_scrapReason" Label="Scrap reason" Variant="Variant.Outlined" /></MudItem>
+                                }
                                 <MudItem xs="6" sm="3"><MudNumericField T="decimal?" @bind-Value="_labor" Label="Labor minutes" Min="0" Variant="Variant.Outlined" /></MudItem>
                                 <MudItem xs="12" sm="@(_scrap > 0 ? 3 : 9)"><MudTextField @bind-Value="_comment" Label="Comment" Variant="Variant.Outlined" /></MudItem>
                                 <MudItem xs="12"><MudCheckBox T="bool" @bind-Value="_final" Label="Final report: the operation is finished" /></MudItem>
@@ -135,69 +156,141 @@ else
     private string? _scrapReason, _comment;
     private bool _final;
     private Timer? _timer;
-    private WorkCenterOptionDto? Wc => _workCenters.FirstOrDefault(w => w.Id == WorkCenterId);
+    private WorkCenterOptionDto? Wc => _workCenters.FirstOrDefault(workCenter => workCenter.Id == WorkCenterId);
 
     protected override async Task OnInitializedAsync()
     {
-        (_, _workCenters) = await Backend.TryAsync<IShopFloorService, IReadOnlyList<WorkCenterOptionDto>>(s => s.WorkCentersAsync(null));
-        (_, _operators) = await Backend.TryAsync<IShopFloorService, IReadOnlyList<OperatorOptionDto>>(s => s.OperatorsAsync(null));
+        (_, _workCenters) = await Backend.TryAsync<IShopFloorService, IReadOnlyList<WorkCenterOptionDto>>(
+            shopFloorService => shopFloorService.WorkCentersAsync(null));
+        (_, _operators) = await Backend.TryAsync<IShopFloorService, IReadOnlyList<OperatorOptionDto>>(
+            shopFloorService => shopFloorService.OperatorsAsync(null));
         _operators ??= [];
         _workCenters ??= [];
-        var (_, me) = await Backend.TryAsync<IShopFloorService, OperatorOptionDto?>(s => s.CurrentOperatorAsync());
-        _operatorId = me?.Id;
+        var (_, operatorOption) = await Backend.TryAsync<IShopFloorService, OperatorOptionDto?>(
+            shopFloorService => shopFloorService.CurrentOperatorAsync());
+        _operatorId = operatorOption?.Id;
         // Periodic refresh so the list follows other terminals and planners.
-        _timer = new Timer(_ => InvokeAsync(async () => { await LoadJobs(keepSelection: true); StateHasChanged(); }), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+        _timer = new Timer(_ => InvokeAsync(async () => {
+            await LoadJobs(keepSelection: true);
+            StateHasChanged();
+        }), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
     }
 
     protected override async Task OnParametersSetAsync()
     {
         await LoadJobs(keepSelection: false);
-        if (OperationId is { } id) await Select(id);
+        if (OperationId is { } id)
+        {
+            await Select(id);
+        }
     }
 
     private async Task LoadJobs(bool keepSelection)
     {
-        if (WorkCenterId is not { } wc) { _jobs = []; _job = null; return; }
-        var (_, jobs) = await Backend.TryAsync<IShopFloorService, IReadOnlyList<DispatchItemDto>>(s => s.DispatchListAsync(wc, false));
+        if (WorkCenterId is not { } workCenter)
+        {
+            _jobs = [];
+            _job = null;
+            return;
+        }
+        var (_, jobs) = await Backend.TryAsync<IShopFloorService, IReadOnlyList<DispatchItemDto>>(
+            shopFloorService => shopFloorService.DispatchListAsync(workCenter, false));
         _jobs = jobs ?? [];
-        if (keepSelection && _job is not null) _job = _jobs.FirstOrDefault(j => j.OperationId == _job.OperationId) ?? _job;
+        if (keepSelection && _job is not null)
+        {
+            _job = _jobs.FirstOrDefault(job => job.OperationId == _job.OperationId) ?? _job;
+        }
     }
 
     private Task Refresh() => LoadJobs(keepSelection: true);
 
-    private void WorkCenterChanged(Guid? id) => Nav.NavigateTo(id is null ? "/production/terminal" : $"/production/terminal?workCenterId={id}");
+    private void WorkCenterChanged(Guid? id)
+    {
+        Nav.NavigateTo(id is null ? "/production/terminal" : $"/production/terminal?workCenterId={id}");
+    }
 
     private async Task Select(Guid operationId)
     {
         OperationId = operationId;
-        var (ok, job) = await Backend.TryAsync<IShopFloorService, DispatchItemDto>(s => s.GetOperationAsync(operationId));
-        if (!ok) return;
+        var (succeeded, job) = await Backend.TryAsync<IShopFloorService, DispatchItemDto>(
+            shopFloorService => shopFloorService.GetOperationAsync(operationId));
+        if (!succeeded)
+        {
+            return;
+        }
         _job = job;
         _machineId = job!.AssignedMachineId;
-        if (job.AssignedOperatorId is { } o && _operatorId is null) _operatorId = o;
+        if (job.AssignedOperatorId is { } assignedOperatorId && _operatorId is null)
+        {
+            _operatorId = assignedOperatorId;
+        }
         ResetReport();
     }
 
-    private void ResetReport() { _good = _scrap = _rework = 0; _labor = null; _scrapReason = _comment = null; _final = false; }
+    private void ResetReport()
+    {
+        _good = _scrap = _rework = 0;
+        _labor = null;
+        _scrapReason = _comment = null;
+        _final = false;
+    }
 
     private async Task<bool> Act(Func<IShopFloorService, Task<DispatchItemDto>> call, string message)
     {
-        var (ok, job) = await Backend.TryAsync(call, message);
-        if (!ok) return false;
+        var (succeeded, job) = await Backend.TryAsync(call, message);
+        if (!succeeded)
+        {
+            return false;
+        }
         _job = job;
         await LoadJobs(keepSelection: true);
         return true;
     }
 
-    private Task<bool> Start() => Act(s => s.StartAsync(_job!.OperationId, new StartRequest(_machineId, _operatorId)), "Operation started.");
-    private Task<bool> Pause() => Act(s => s.PauseAsync(_job!.OperationId, null), "Operation paused.");
-    private Task<bool> Resume() => Act(s => s.ResumeAsync(_job!.OperationId), "Operation resumed.");
-    private Task<bool> Complete() => Act(s => s.CompleteOperationAsync(_job!.OperationId), "Operation completed.");
+    private Task<bool> Start()
+    {
+        return Act(
+            shopFloorService => shopFloorService.StartAsync(
+                _job!.OperationId,
+                new StartRequest(_machineId, _operatorId)),
+            "Operation started.");
+    }
+
+    private Task<bool> Pause()
+    {
+        return Act(shopFloorService => shopFloorService.PauseAsync(_job!.OperationId, null), "Operation paused.");
+    }
+
+    private Task<bool> Resume()
+    {
+        return Act(shopFloorService => shopFloorService.ResumeAsync(_job!.OperationId), "Operation resumed.");
+    }
+
+    private Task<bool> Complete()
+    {
+        return Act(
+            shopFloorService => shopFloorService.CompleteOperationAsync(_job!.OperationId),
+            "Operation completed.");
+    }
 
     private async Task Confirm()
     {
-        var req = new ConfirmRequest(_good, _scrap, _rework, _scrapReason, _operatorId, _machineId, _labor, _final, _comment);
-        if (await Act(s => s.ConfirmAsync(_job!.OperationId, req), "Production reported.")) ResetReport();
+        var request = new ConfirmRequest(
+            _good,
+            _scrap,
+            _rework,
+            _scrapReason,
+            _operatorId,
+            _machineId,
+            _labor,
+            _final,
+            _comment);
+        if (await Act(
+            shopFloorService => shopFloorService.ConfirmAsync(_job!.OperationId, request),
+            "Production reported."))
+        {
+            ResetReport();
+        }
     }
 
     public void Dispose() => _timer?.Dispose();

@@ -124,7 +124,7 @@ public class ChangeOrder : TenantEntity
     public ChangeOrderItem AddItem(ChangeObjectType type, Guid objectId, Guid revisionId, string label, string? description)
     {
         EnsureDraft();
-        if (_items.Any(i => i.RevisionId == revisionId)) throw new DomainException("This revision is already part of the change order.");
+        if (_items.Any(changeOrderItem => changeOrderItem.RevisionId == revisionId)) throw new DomainException("This revision is already part of the change order.");
         var item = new ChangeOrderItem(Id, type, objectId, revisionId, label, description);
         _items.Add(item);
         return item;
@@ -133,7 +133,7 @@ public class ChangeOrder : TenantEntity
     public ChangeOrderItem RemoveItem(Guid itemId)
     {
         EnsureDraft();
-        var item = _items.FirstOrDefault(i => i.Id == itemId) ?? throw new DomainException("Item not found on this change order.");
+        var item = _items.FirstOrDefault(changeOrderItem => changeOrderItem.Id == itemId) ?? throw new DomainException("Item not found on this change order.");
         _items.Remove(item);
         return item;
     }
@@ -142,9 +142,9 @@ public class ChangeOrder : TenantEntity
     {
         EnsureDraft();
         var name = Guard.Required(stepName, "Approval step", 100);
-        if (_approvals.Any(a => string.Equals(a.StepName, name, StringComparison.OrdinalIgnoreCase)))
+        if (_approvals.Any(changeOrderApproval => string.Equals(changeOrderApproval.StepName, name, StringComparison.OrdinalIgnoreCase)))
             throw new DomainException($"Approval step '{name}' already exists.");
-        var step = new ChangeOrderApproval(Id, _approvals.Count == 0 ? 1 : _approvals.Max(a => a.Sequence) + 1, name);
+        var step = new ChangeOrderApproval(Id, _approvals.Count == 0 ? 1 : _approvals.Max(changeOrderApproval => changeOrderApproval.Sequence) + 1, name);
         _approvals.Add(step);
         return step;
     }
@@ -152,10 +152,10 @@ public class ChangeOrder : TenantEntity
     public void RemoveApprovalStep(Guid stepId)
     {
         EnsureDraft();
-        var step = _approvals.FirstOrDefault(a => a.Id == stepId) ?? throw new DomainException("Approval step not found.");
+        var step = _approvals.FirstOrDefault(changeOrderApproval => changeOrderApproval.Id == stepId) ?? throw new DomainException("Approval step not found.");
         _approvals.Remove(step);
-        var n = 1;
-        foreach (var a in _approvals.OrderBy(a => a.Sequence)) a.Resequence(n++);
+        var nextItemNumber = 1;
+        foreach (var changeOrderApproval in _approvals.OrderBy(changeOrderApproval => changeOrderApproval.Sequence)) changeOrderApproval.Resequence(nextItemNumber++);
     }
 
     public void Submit(string submitter, DateTimeOffset now)
@@ -166,18 +166,18 @@ public class ChangeOrder : TenantEntity
         if (string.IsNullOrWhiteSpace(Description)) throw new DomainException("Describe the change before submitting.");
         SubmittedBy = Guard.Required(submitter, "Submitter");
         SubmittedAtUtc = now;
-        foreach (var a in _approvals) a.Reset();
+        foreach (var changeOrderApproval in _approvals) changeOrderApproval.Reset();
         Status = ChangeOrderStatus.InReview;
     }
 
     /// <summary>The next step waiting for a decision (steps are decided in sequence).</summary>
-    public ChangeOrderApproval? CurrentStep => _approvals.Where(a => a.Decision == ApprovalDecision.Pending).OrderBy(a => a.Sequence).FirstOrDefault();
+    public ChangeOrderApproval? CurrentStep => _approvals.Where(changeOrderApproval => changeOrderApproval.Decision == ApprovalDecision.Pending).OrderBy(changeOrderApproval => changeOrderApproval.Sequence).FirstOrDefault();
 
     /// <summary>Records approval of the current step. Returns true when the whole change order is now approved.</summary>
     public bool Approve(string approver, DateTimeOffset now, string? comment)
     {
         var step = DecisionStep(approver);
-        if (_approvals.Any(a => a.Decision == ApprovalDecision.Approved && string.Equals(a.DecidedBy, approver, StringComparison.OrdinalIgnoreCase)))
+        if (_approvals.Any(changeOrderApproval => changeOrderApproval.Decision == ApprovalDecision.Approved && string.Equals(changeOrderApproval.DecidedBy, approver, StringComparison.OrdinalIgnoreCase)))
             throw new DomainException("Segregation of duties: one person cannot approve two steps of the same change order.");
         step.Decide(ApprovalDecision.Approved, approver, now, comment);
         if (CurrentStep is not null) return false;

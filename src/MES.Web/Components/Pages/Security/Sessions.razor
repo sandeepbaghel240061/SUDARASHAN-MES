@@ -9,26 +9,88 @@
 
 <MudPaper Class="pa-3">
     <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-        <thead><tr><th>User</th><th>Client</th><th>Started</th><th>Last seen</th><th>Expires</th><th>IP address</th><th>Status</th><th></th></tr></thead>
+        <thead>
+            <tr>
+                <th>User</th>
+                <th>Client</th>
+                <th>Started</th>
+                <th>Last seen</th>
+                <th>Expires</th>
+                <th>IP address</th>
+                <th>Status</th>
+                <th></th>
+            </tr>
+        </thead>
         <tbody>
-            @foreach (var s in _page?.Items ?? [])
+            @foreach (var session in _page?.Items ?? [])
             {
-                <tr><td><b>@s.UserName</b></td><td>@s.Client</td><td>@Formatting.Local(s.CreatedAtUtc)</td><td>@Formatting.Local(s.LastSeenAtUtc)</td><td>@Formatting.Local(s.ExpiresAtUtc)</td><td>@s.IpAddress</td>
-                    <td>@if (s.IsActive) { <ActiveChip Active="true" /> } else if (s.RevokedAtUtc is not null) { <span>Revoked by @s.RevokedBy</span> } else { <span>Expired</span> }</td>
-                    <td>@if (s.IsActive) { <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => Revoke(s)">Revoke</MudButton> }</td></tr>
+                <tr>
+                    <td><b>@session.UserName</b></td>
+                    <td>@session.Client</td>
+                    <td>@Formatting.Local(session.CreatedAtUtc)</td>
+                    <td>@Formatting.Local(session.LastSeenAtUtc)</td>
+                    <td>@Formatting.Local(session.ExpiresAtUtc)</td>
+                    <td>@session.IpAddress</td>
+                    <td>
+                        @if (session.IsActive)
+                        {
+                            <ActiveChip Active="true" />
+                        }
+                        else if (session.RevokedAtUtc is not null)
+                        {
+                            <span>Revoked by @session.RevokedBy</span>
+                        }
+                        else
+                        {
+                            <span>Expired</span>
+                        }
+                    </td>
+                    <td>
+                        @if (session.IsActive)
+                        {
+                            <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => Revoke(session)">Revoke</MudButton>
+                        }
+                    </td></tr>
             }
         </tbody>
     </MudSimpleTable>
-    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="50" PageChanged="GoTo" />
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNumber" PageSize="50" PageChanged="GoTo" />
 </MudPaper>
 
 @code {
     private PagedResult<SessionDto>? _page;
     private bool _activeOnly = true;
-    private int _pageNo = 1;
+    private int _pageNumber = 1;
     protected override Task OnInitializedAsync() => Load();
-    private async Task Load() => (_, _page) = await Backend.TryAsync<IUserAdministrationService, PagedResult<SessionDto>>(s => s.GetSessionsAsync(null, _activeOnly, new PageRequest(_pageNo, 50)));
-    private async Task Toggle(bool v) { _activeOnly = v; _pageNo = 1; await Load(); }
-    private async Task GoTo(int p) { _pageNo = p; await Load(); }
-    private async Task Revoke(SessionDto s) { if (await Backend.TryAsync<IUserAdministrationService>(x => x.RevokeSessionAsync(s.Id, "Revoked by administrator"), "Session revoked.")) await Load(); }
+
+    private async Task Load()
+    {
+        (_, _page) = await Backend.TryAsync<IUserAdministrationService, PagedResult<SessionDto>>(
+            userAdministrationService => userAdministrationService.GetSessionsAsync(
+                null,
+                _activeOnly,
+                new PageRequest(_pageNumber, 50)));
+    }
+
+    private async Task Toggle(bool isChecked)
+    {
+        _activeOnly = isChecked;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task GoTo(int pageNumber)
+    {
+        _pageNumber = pageNumber;
+        await Load();
+    }
+
+    private async Task Revoke(SessionDto session) { if (await Backend.TryAsync<IUserAdministrationService>(
+        userAdministrationService => userAdministrationService.RevokeSessionAsync(
+            session.Id,
+            "Revoked by administrator"),
+        "Session revoked."))
+    {
+        await Load();
+    } }
 }

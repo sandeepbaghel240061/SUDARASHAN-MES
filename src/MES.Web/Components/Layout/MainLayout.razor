@@ -58,7 +58,8 @@
         var userId = Principal.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (Guid.TryParse(userId, out var id))
         {
-            var set = await Backend.QueryAsync<MES.Application.Abstractions.IPermissionService, IReadOnlySet<string>>(p => p.GetPermissionsAsync(id));
+            var set = await Backend.QueryAsync<MES.Application.Abstractions.IPermissionService, IReadOnlySet<string>>(
+                permissionService => permissionService.GetPermissionsAsync(id));
             _permissions = new PermissionSet(set);
         }
     }

@@ -142,14 +142,14 @@ public static class RevisionRules
 {
     /// <summary>Picks the revision effective at an instant; the most recent EffectiveFrom wins when windows overlap.</summary>
     public static T? EffectiveAt<T>(IEnumerable<T> revisions, DateTimeOffset at) where T : ControlledRevision
-        => revisions.Where(r => r.IsEffectiveAt(at)).OrderByDescending(r => r.EffectiveFrom ?? DateTimeOffset.MinValue).FirstOrDefault();
+        => revisions.Where(revision => revision.IsEffectiveAt(at)).OrderByDescending(revision => revision.EffectiveFrom ?? DateTimeOffset.MinValue).FirstOrDefault();
 
     public static void EnsureCanAdd<T>(IEnumerable<T> revisions, string revisionCode, string owner) where T : ControlledRevision
     {
         var list = revisions.ToList();
         var code = Guard.Code(revisionCode, "Revision");
-        if (list.Any(r => r.RevisionCode == code)) throw new DomainException($"{owner} already has revision {code}.");
-        if (list.Any(r => r.Status is RevisionStatus.Draft or RevisionStatus.InReview))
+        if (list.Any(item => item.RevisionCode == code)) throw new DomainException($"{owner} already has revision {code}.");
+        if (list.Any(item => item.Status is RevisionStatus.Draft or RevisionStatus.InReview))
             throw new DomainException($"{owner} already has a revision in Draft or In review. Finish it first.");
     }
 
@@ -160,7 +160,7 @@ public static class RevisionRules
     public static void Release<T>(IEnumerable<T> revisions, T revision, string approver, DateTimeOffset now, string? comment, bool viaChangeOrder, DateTimeOffset? effectiveFrom)
         where T : ControlledRevision
     {
-        var others = revisions.Where(r => r.Id != revision.Id && r.Status == RevisionStatus.Released).ToList();
+        var others = revisions.Where(existingRevision => existingRevision.Id != revision.Id && existingRevision.Status == RevisionStatus.Released).ToList();
         revision.Release(approver, now, comment, viaChangeOrder, effectiveFrom);
         var start = revision.EffectiveFrom!.Value;
         foreach (var previous in others)
@@ -173,7 +173,7 @@ public static class RevisionRules
 
     public static string NextCode(IEnumerable<string> existing)
     {
-        var letters = existing.Where(c => c.Length == 1 && char.IsAsciiLetterUpper(c[0])).Select(c => c[0]).ToList();
+        var letters = existing.Where(revisionCode => revisionCode.Length == 1 && char.IsAsciiLetterUpper(revisionCode[0])).Select(revisionCode => revisionCode[0]).ToList();
         if (letters.Count == 0) return "A";
         var max = letters.Max();
         return max == 'Z' ? "AA" : ((char)(max + 1)).ToString();

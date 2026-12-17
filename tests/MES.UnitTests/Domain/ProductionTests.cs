@@ -16,21 +16,21 @@ internal static class ProductionFixtures
     public static (Routing Routing, RoutingRevision Revision) Routing(RoutingType type = RoutingType.Standard, bool parallel = true)
     {
         var routing = new Routing(type == RoutingType.Rework ? "RW-1" : "R-1", Product, type, 1, "Test routing", null, new RoutingScope());
-        var rev = routing.AddRevision("A", "Initial", null, null);
-        rev.AddOperation(new RoutingOperationData(10, "Cut", OperationType.Machining, WorkCenterId: WcCut, SetupTimeSeconds: 600, CycleTimeSeconds: 60));
-        rev.AddOperation(new RoutingOperationData(20, "Weld", OperationType.Assembly, WorkCenterId: WcWeld, CycleTimeSeconds: 120));
+        var revision = routing.AddRevision("A", "Initial", null, null);
+        revision.AddOperation(new RoutingOperationData(10, "Cut", OperationType.Machining, WorkCenterId: WcCut, SetupTimeSeconds: 600, CycleTimeSeconds: 60));
+        revision.AddOperation(new RoutingOperationData(20, "Weld", OperationType.Assembly, WorkCenterId: WcWeld, CycleTimeSeconds: 120));
         if (parallel)
         {
-            rev.AddOperation(new RoutingOperationData(30, "Paint", OperationType.Processing, CycleTimeSeconds: 30));
-            rev.AddOperation(new RoutingOperationData(40, "Pack", OperationType.Packaging, CycleTimeSeconds: 10));
-            rev.AddLink(10, 20);
-            rev.AddLink(10, 30);
-            rev.AddLink(20, 40);
-            rev.AddLink(30, 40);
+            revision.AddOperation(new RoutingOperationData(30, "Paint", OperationType.Processing, CycleTimeSeconds: 30));
+            revision.AddOperation(new RoutingOperationData(40, "Pack", OperationType.Packaging, CycleTimeSeconds: 10));
+            revision.AddLink(10, 20);
+            revision.AddLink(10, 30);
+            revision.AddLink(20, 40);
+            revision.AddLink(30, 40);
         }
-        rev.Submit("engineer", Now.AddDays(-2));
-        routing.ReleaseRevision(rev.Id, "approver", Now.AddDays(-1), null);
-        return (routing, rev);
+        revision.Submit("engineer", Now.AddDays(-2));
+        routing.ReleaseRevision(revision.Id, "approver", Now.AddDays(-1), null);
+        return (routing, revision);
     }
 
     public static (Bom Bom, BomRevision Revision) Bom() => EngineeringFixtures.Released(Product, 1m, 100m,
@@ -39,15 +39,15 @@ internal static class ProductionFixtures
 
     public static ProductionOrder Order(decimal quantity = 10, ManufacturingMode mode = ManufacturingMode.Discrete, bool release = true, bool parallel = true, int priority = 5)
     {
-        var (routing, rev) = Routing(parallel: parallel);
-        var (bom, bomRev) = Bom();
+        var (routing, revision) = Routing(parallel: parallel);
+        var (bom, bomRevision) = Bom();
         var order = ProductionOrder.Create("PO-1", new ProductionOrderHeader(OrderType.Standard, mode, Product, null, Plant, null, quantity, Ea, priority),
-            routing, rev, bom, bomRev, Now, "planner");
+            routing, revision, bom, bomRevision, Now, "planner");
         if (release) order.Release(Now, "planner");
         return order;
     }
 
-    public static OrderOperation Op(this ProductionOrder o, int number) => o.Operations.Single(x => x.OperationNumber == number);
+    public static OrderOperation Op(this ProductionOrder productionOrder, int number) => productionOrder.Operations.Single(orderOperation => orderOperation.OperationNumber == number);
 }
 
 public class ProductionOrderTests
@@ -59,11 +59,11 @@ public class ProductionOrderTests
     {
         var order = ProductionFixtures.Order(release: false);
         order.Status.ShouldBe(OrderStatus.Created);
-        order.Operations.Select(o => o.OperationNumber).ShouldBe([10, 20, 30, 40]);
+        order.Operations.Select(orderOperation => orderOperation.OperationNumber).ShouldBe([10, 20, 30, 40]);
         order.Op(40).Predecessors.ShouldBe([20, 30]);
-        order.Components.Single(c => c.MaterialId == ProductionFixtures.Steel).RequiredQuantity.ShouldBe(20m);
-        order.Components.Single(c => c.MaterialId == ProductionFixtures.Bolt).OperationNumber.ShouldBe(20);
-        order.Operations.ShouldAllBe(o => o.Status == OperationStatus.Pending);
+        order.Components.Single(orderComponent => orderComponent.MaterialId == ProductionFixtures.Steel).RequiredQuantity.ShouldBe(20m);
+        order.Components.Single(orderComponent => orderComponent.MaterialId == ProductionFixtures.Bolt).OperationNumber.ShouldBe(20);
+        order.Operations.ShouldAllBe(orderOperation => orderOperation.Status == OperationStatus.Pending);
         order.Events.Single().Kind.ShouldBe(OrderEventKind.Created);
     }
 
@@ -71,13 +71,13 @@ public class ProductionOrderTests
     public void Draft_routing_and_rework_routing_cannot_be_used_for_standard_orders()
     {
         var routing = new Routing("R-X", ProductionFixtures.Product, RoutingType.Standard, 1, "Draft", null, new RoutingScope());
-        var rev = routing.AddRevision("A", "x", null, null);
-        rev.AddOperation(new RoutingOperationData(10, "Op", OperationType.Assembly));
+        var revision = routing.AddRevision("A", "x", null, null);
+        revision.AddOperation(new RoutingOperationData(10, "Op", OperationType.Assembly));
         var header = new ProductionOrderHeader(OrderType.Standard, ManufacturingMode.Discrete, ProductionFixtures.Product, null, ProductionFixtures.Plant, null, 1, ProductionFixtures.Ea);
-        Should.Throw<DomainException>(() => ProductionOrder.Create("PO-X", header, routing, rev, null, null, Now, "p")).Message.ShouldContain("Draft");
+        Should.Throw<DomainException>(() => ProductionOrder.Create("PO-X", header, routing, revision, null, null, Now, "p")).Message.ShouldContain("Draft");
 
-        var (rw, rwRev) = ProductionFixtures.Routing(RoutingType.Rework, parallel: false);
-        Should.Throw<DomainException>(() => ProductionOrder.Create("PO-Y", header, rw, rwRev, null, null, Now, "p")).Message.ShouldContain("rework");
+        var (reworkRouting, reworkRevision) = ProductionFixtures.Routing(RoutingType.Rework, parallel: false);
+        Should.Throw<DomainException>(() => ProductionOrder.Create("PO-Y", header, reworkRouting, reworkRevision, null, null, Now, "p")).Message.ShouldContain("rework");
     }
 
     [Fact]
@@ -137,9 +137,9 @@ public class ProductionOrderTests
         Should.Throw<DomainException>(() => order.Confirm(order.Op(10).Id, new ConfirmationData(3, ScrapQuantity: 1), Now, "op"));
         order.Confirm(order.Op(10).Id, new ConfirmationData(3, ScrapQuantity: 1, ScrapReason: "Burr"), Now, "op");
         // 2 steel per unit, consumed for good + scrap = 4 units
-        order.Components.Single(c => c.MaterialId == ProductionFixtures.Steel).ConsumedQuantity.ShouldBe(8m);
+        order.Components.Single(orderComponent => orderComponent.MaterialId == ProductionFixtures.Steel).ConsumedQuantity.ShouldBe(8m);
         // Bolts are not backflushed
-        order.Components.Single(c => c.MaterialId == ProductionFixtures.Bolt).ConsumedQuantity.ShouldBe(0m);
+        order.Components.Single(orderComponent => orderComponent.MaterialId == ProductionFixtures.Bolt).ConsumedQuantity.ShouldBe(0m);
         order.ScrapQuantity.ShouldBe(1m);
     }
 
@@ -147,12 +147,12 @@ public class ProductionOrderTests
     public void Full_run_completes_operations_and_order_automatically()
     {
         var order = ProductionFixtures.Order(5);
-        foreach (var n in new[] { 10, 20, 30, 40 })
+        foreach (var operationNumber in new[] { 10, 20, 30, 40 })
         {
-            order.StartOperation(order.Op(n).Id, null, null, Now, "op");
-            var scrap = n == 20 ? 1 : 0;
-            var input = order.InputQuantity(order.Op(n));
-            order.Confirm(order.Op(n).Id, new ConfirmationData(input - scrap, scrap, 0, scrap > 0 ? "Crack" : null, IsFinal: true), Now.AddHours(n), "op");
+            order.StartOperation(order.Op(operationNumber).Id, null, null, Now, "op");
+            var scrap = operationNumber == 20 ? 1 : 0;
+            var input = order.InputQuantity(order.Op(operationNumber));
+            order.Confirm(order.Op(operationNumber).Id, new ConfirmationData(input - scrap, scrap, 0, scrap > 0 ? "Crack" : null, IsFinal: true), Now.AddHours(operationNumber), "op");
         }
         order.Status.ShouldBe(OrderStatus.Completed);
         order.GoodQuantity.ShouldBe(4m);   // pack is limited by weld output (min of predecessors)
@@ -186,7 +186,7 @@ public class ProductionOrderTests
         var reversal = order.Reverse(second.Id, "double count", Now, "sup");
         reversal.GoodQuantity.ShouldBe(-2m);
         order.Op(10).GoodQuantity.ShouldBe(6m);
-        order.Components.Single(c => c.MaterialId == ProductionFixtures.Steel).ConsumedQuantity.ShouldBe(12m);
+        order.Components.Single(orderComponent => orderComponent.MaterialId == ProductionFixtures.Steel).ConsumedQuantity.ShouldBe(12m);
         Should.Throw<DomainException>(() => order.Reverse(second.Id, "again", Now, "sup"));
     }
 
@@ -229,28 +229,28 @@ public class ProductionOrderTests
         child.Quantity.ShouldBe(6m);
         child.Status.ShouldBe(OrderStatus.Created);
         child.ParentOrderId.ShouldBe(order.Id);
-        child.Components.Single(c => c.MaterialId == ProductionFixtures.Steel).RequiredQuantity.ShouldBe(12m);
-        order.Components.Single(c => c.MaterialId == ProductionFixtures.Steel).RequiredQuantity.ShouldBe(8m);
-        child.Operations.ShouldAllBe(o => o.GoodQuantity == 0 && o.Status == OperationStatus.Pending);
-        child.Operations.Select(o => o.Id).Intersect(order.Operations.Select(o => o.Id)).ShouldBeEmpty();
+        child.Components.Single(orderComponent => orderComponent.MaterialId == ProductionFixtures.Steel).RequiredQuantity.ShouldBe(12m);
+        order.Components.Single(orderComponent => orderComponent.MaterialId == ProductionFixtures.Steel).RequiredQuantity.ShouldBe(8m);
+        child.Operations.ShouldAllBe(orderOperation => orderOperation.GoodQuantity == 0 && orderOperation.Status == OperationStatus.Pending);
+        child.Operations.Select(orderOperation => orderOperation.Id).Intersect(order.Operations.Select(orderOperation => orderOperation.Id)).ShouldBeEmpty();
     }
 
     [Fact]
     public void Merge_combines_compatible_unstarted_orders()
     {
-        var (routing, rev) = ProductionFixtures.Routing();
-        var (bom, bomRev) = ProductionFixtures.Bom();
-        ProductionOrder Make(string n, decimal q, int prio) => ProductionOrder.Create(n, new ProductionOrderHeader(OrderType.Standard, ManufacturingMode.Discrete,
-            ProductionFixtures.Product, null, ProductionFixtures.Plant, null, q, ProductionFixtures.Ea, prio), routing, rev, bom, bomRev, Now, "planner");
-        var a = Make("PO-A", 5, 5);
-        var b = Make("PO-B", 3, 2);
-        a.Merge(b, Now, "planner");
-        a.Quantity.ShouldBe(8m);
-        a.Priority.ShouldBe(2);
-        b.Status.ShouldBe(OrderStatus.Cancelled);
-        b.MergedIntoOrderId.ShouldBe(a.Id);
-        a.Components.Single(c => c.MaterialId == ProductionFixtures.Steel).RequiredQuantity.ShouldBe(16m);
-        Should.Throw<DomainException>(() => a.Merge(b, Now, "planner"));
+        var (routing, revision) = ProductionFixtures.Routing();
+        var (bom, bomRevision) = ProductionFixtures.Bom();
+        ProductionOrder Make(string orderNumber, decimal quantity, int priority) => ProductionOrder.Create(orderNumber, new ProductionOrderHeader(OrderType.Standard, ManufacturingMode.Discrete,
+            ProductionFixtures.Product, null, ProductionFixtures.Plant, null, quantity, ProductionFixtures.Ea, priority), routing, revision, bom, bomRevision, Now, "planner");
+        var productionOrder = Make("PO-A", 5, 5);
+        var otherProductionOrder = Make("PO-B", 3, 2);
+        productionOrder.Merge(otherProductionOrder, Now, "planner");
+        productionOrder.Quantity.ShouldBe(8m);
+        productionOrder.Priority.ShouldBe(2);
+        otherProductionOrder.Status.ShouldBe(OrderStatus.Cancelled);
+        otherProductionOrder.MergedIntoOrderId.ShouldBe(productionOrder.Id);
+        productionOrder.Components.Single(orderComponent => orderComponent.MaterialId == ProductionFixtures.Steel).RequiredQuantity.ShouldBe(16m);
+        Should.Throw<DomainException>(() => productionOrder.Merge(otherProductionOrder, Now, "planner"));
     }
 
     [Fact]
@@ -259,9 +259,9 @@ public class ProductionOrderTests
         var order = ProductionFixtures.Order(5, parallel: false);
         order.StartOperation(order.Op(10).Id, null, null, Now, "op");
         order.Confirm(order.Op(10).Id, new ConfirmationData(3, 0, 2), Now, "op");
-        var (rw, rwRev) = ProductionFixtures.Routing(RoutingType.Rework, parallel: false);
-        Should.Throw<DomainException>(() => order.CreateReworkOrder("RW-1", 3, rw, rwRev, Now, "sup"));
-        var rework = order.CreateReworkOrder("RW-1", 2, rw, rwRev, Now, "sup");
+        var (reworkRouting, reworkRevision) = ProductionFixtures.Routing(RoutingType.Rework, parallel: false);
+        Should.Throw<DomainException>(() => order.CreateReworkOrder("RW-1", 3, reworkRouting, reworkRevision, Now, "sup"));
+        var rework = order.CreateReworkOrder("RW-1", 2, reworkRouting, reworkRevision, Now, "sup");
         rework.Type.ShouldBe(OrderType.Rework);
         rework.ReworkOfOrderId.ShouldBe(order.Id);
         rework.Components.ShouldBeEmpty();
@@ -281,15 +281,15 @@ public class ProductionSchedulerTests
     public void Infinite_capacity_runs_everything_in_parallel_and_finite_queues_by_priority()
     {
         var jobs = new[] { Job("A", P1, 5, 2), Job("B", P1, 1, 1) };
-        var caps = new Dictionary<Guid, WorkCenterCapacity> { [Wc] = new(Wc, 1, WorkingCalendar.AroundTheClock) };
+        var capacities = new Dictionary<Guid, WorkCenterCapacity> { [Wc] = new(Wc, 1, WorkingCalendar.AroundTheClock) };
 
-        var infinite = ProductionScheduler.Schedule(jobs, caps, new ScheduleOptions(SchedulingMode.Infinite, SequencingRule.Priority, Now));
-        infinite.Tasks.ShouldAllBe(t => t.Start == Now);
+        var infinite = ProductionScheduler.Schedule(jobs, capacities, new ScheduleOptions(SchedulingMode.Infinite, SequencingRule.Priority, Now));
+        infinite.Tasks.ShouldAllBe(scheduledTask => scheduledTask.Start == Now);
 
-        var finite = ProductionScheduler.Schedule(jobs, caps, new ScheduleOptions(SchedulingMode.Finite, SequencingRule.Priority, Now));
+        var finite = ProductionScheduler.Schedule(jobs, capacities, new ScheduleOptions(SchedulingMode.Finite, SequencingRule.Priority, Now));
         finite.Jobs[0].OrderNumber.ShouldBe("B");
-        finite.Jobs.Single(j => j.OrderNumber == "A").Start.ShouldBe(Now.AddHours(1));
-        finite.Jobs.Single(j => j.OrderNumber == "A").End.ShouldBe(Now.AddHours(3));
+        finite.Jobs.Single(scheduledJob => scheduledJob.OrderNumber == "A").Start.ShouldBe(Now.AddHours(1));
+        finite.Jobs.Single(scheduledJob => scheduledJob.OrderNumber == "A").End.ShouldBe(Now.AddHours(3));
         finite.Loads.Single().UtilizationPercent.ShouldBe(100m);
     }
 
@@ -297,49 +297,49 @@ public class ProductionSchedulerTests
     public void Two_capacity_units_run_two_jobs_at_once()
     {
         var jobs = new[] { Job("A", P1, 1, 2), Job("B", P2, 2, 2), Job("C", P1, 3, 1) };
-        var caps = new Dictionary<Guid, WorkCenterCapacity> { [Wc] = new(Wc, 2, WorkingCalendar.AroundTheClock) };
-        var r = ProductionScheduler.Schedule(jobs, caps, new ScheduleOptions(SchedulingMode.Finite, SequencingRule.Priority, Now, OptimizeChangeovers: false));
-        r.Jobs.Single(j => j.OrderNumber == "B").Start.ShouldBe(Now);
-        r.Jobs.Single(j => j.OrderNumber == "C").Start.ShouldBe(Now.AddHours(2));
+        var capacities = new Dictionary<Guid, WorkCenterCapacity> { [Wc] = new(Wc, 2, WorkingCalendar.AroundTheClock) };
+        var scheduleResult = ProductionScheduler.Schedule(jobs, capacities, new ScheduleOptions(SchedulingMode.Finite, SequencingRule.Priority, Now, OptimizeChangeovers: false));
+        scheduleResult.Jobs.Single(scheduledJob => scheduledJob.OrderNumber == "B").Start.ShouldBe(Now);
+        scheduleResult.Jobs.Single(scheduledJob => scheduledJob.OrderNumber == "C").Start.ShouldBe(Now.AddHours(2));
     }
 
     [Fact]
     public void Changeover_optimisation_saves_setup_for_the_same_product()
     {
         var jobs = new[] { Job("A", P1, 1, 1, setupHours: 1), Job("B", P1, 2, 1, setupHours: 1) };
-        var caps = new Dictionary<Guid, WorkCenterCapacity> { [Wc] = new(Wc, 1, WorkingCalendar.AroundTheClock) };
-        var plain = ProductionScheduler.Schedule(jobs, caps, new ScheduleOptions(SchedulingMode.Finite, SequencingRule.Priority, Now, OptimizeChangeovers: false));
-        var optimised = ProductionScheduler.Schedule(jobs, caps, new ScheduleOptions(SchedulingMode.Finite, SequencingRule.Priority, Now, OptimizeChangeovers: true));
-        plain.Jobs.Max(j => j.End).ShouldBe(Now.AddHours(4));
-        optimised.Jobs.Max(j => j.End).ShouldBe(Now.AddHours(3));
+        var capacities = new Dictionary<Guid, WorkCenterCapacity> { [Wc] = new(Wc, 1, WorkingCalendar.AroundTheClock) };
+        var plain = ProductionScheduler.Schedule(jobs, capacities, new ScheduleOptions(SchedulingMode.Finite, SequencingRule.Priority, Now, OptimizeChangeovers: false));
+        var optimised = ProductionScheduler.Schedule(jobs, capacities, new ScheduleOptions(SchedulingMode.Finite, SequencingRule.Priority, Now, OptimizeChangeovers: true));
+        plain.Jobs.Max(scheduledJob => scheduledJob.End).ShouldBe(Now.AddHours(4));
+        optimised.Jobs.Max(scheduledJob => scheduledJob.End).ShouldBe(Now.AddHours(3));
         optimised.SetupsSaved.ShouldBe(1);
     }
 
     [Fact]
     public void Precedence_and_due_date_lateness_are_respected()
     {
-        var wc2 = Guid.NewGuid();
+        var secondWorkCenter = Guid.NewGuid();
         var job = new ScheduleJob(Guid.NewGuid(), "A", P1, 1, null, Now.AddHours(2), Now,
         [
-            new ScheduleTask(Guid.NewGuid(), 20, [10], wc2, 0, 3600 * 2, false, false),
+            new ScheduleTask(Guid.NewGuid(), 20, [10], secondWorkCenter, 0, 3600 * 2, false, false),
             new ScheduleTask(Guid.NewGuid(), 10, [], Wc, 0, 3600, false, false),
         ]);
-        var r = ProductionScheduler.Schedule([job], new Dictionary<Guid, WorkCenterCapacity>(), new ScheduleOptions(SchedulingMode.Finite, SequencingRule.EarliestDueDate, Now));
-        r.Tasks.Single(t => t.OperationNumber == 20).Start.ShouldBe(Now.AddHours(1));
-        r.Jobs.Single().IsLate.ShouldBeTrue();
-        r.Warnings.ShouldContain(w => w.Contains("after its due date"));
+        var scheduleResult = ProductionScheduler.Schedule([job], new Dictionary<Guid, WorkCenterCapacity>(), new ScheduleOptions(SchedulingMode.Finite, SequencingRule.EarliestDueDate, Now));
+        scheduleResult.Tasks.Single(scheduledTask => scheduledTask.OperationNumber == 20).Start.ShouldBe(Now.AddHours(1));
+        scheduleResult.Jobs.Single().IsLate.ShouldBeTrue();
+        scheduleResult.Warnings.ShouldContain(warning => warning.Contains("after its due date"));
     }
 
     [Fact]
     public void Working_calendar_skips_non_working_time()
     {
         // One 8-hour window per day, 06:00–14:00 UTC
-        var windows = Enumerable.Range(0, 5).Select(d => (Now.Date.AddDays(d).AddHours(6), Now.Date.AddDays(d).AddHours(14)))
-            .Select(w => (new DateTimeOffset(w.Item1, TimeSpan.Zero), new DateTimeOffset(w.Item2, TimeSpan.Zero)));
-        var cal = new WorkingCalendar(windows);
-        cal.NextWorking(Now.AddHours(10)).ShouldBe(new DateTimeOffset(2026, 6, 2, 6, 0, 0, TimeSpan.Zero));
+        var windows = Enumerable.Range(0, 5).Select(dayOffset => (Now.Date.AddDays(dayOffset).AddHours(6), Now.Date.AddDays(dayOffset).AddHours(14)))
+            .Select(window => (new DateTimeOffset(window.Item1, TimeSpan.Zero), new DateTimeOffset(window.Item2, TimeSpan.Zero)));
+        var calendar = new WorkingCalendar(windows);
+        calendar.NextWorking(Now.AddHours(10)).ShouldBe(new DateTimeOffset(2026, 6, 2, 6, 0, 0, TimeSpan.Zero));
         // 10 hours of work from 08:00: 6 h on day 1, 4 h on day 2 → 10:00 next day
-        cal.Advance(Now, 10 * 3600, out var beyond).ShouldBe(new DateTimeOffset(2026, 6, 2, 10, 0, 0, TimeSpan.Zero));
+        calendar.Advance(Now, 10 * 3600, out var beyond).ShouldBe(new DateTimeOffset(2026, 6, 2, 10, 0, 0, TimeSpan.Zero));
         beyond.ShouldBeFalse();
     }
 
@@ -351,11 +351,11 @@ public class ProductionSchedulerTests
         var calendar = new ProductionCalendar(ProductionFixtures.Plant, "CAL", "Calendar", null);
         calendar.AddException(new DateOnly(2026, 6, 2), CalendarDayType.Holiday, "Holiday");
         // 2026-06-01 is a Monday.
-        var cal = ProductionScheduler.CalendarFromShifts([shift], calendar, TimeZoneInfo.Utc, new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero), 7);
-        var days = cal.Windows.Select(w => w.Start.Date).ToList();
+        var otherCalendar = ProductionScheduler.CalendarFromShifts([shift], calendar, TimeZoneInfo.Utc, new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero), 7);
+        var days = otherCalendar.Windows.Select(window => window.Start.Date).ToList();
         days.ShouldContain(new DateTime(2026, 6, 1));
         days.ShouldNotContain(new DateTime(2026, 6, 2)); // holiday
         days.ShouldNotContain(new DateTime(2026, 6, 6)); // Saturday
-        cal.Windows[0].End.ShouldBe(new DateTimeOffset(2026, 6, 1, 13, 30, 0, TimeSpan.Zero)); // 30 min break off the end
+        otherCalendar.Windows[0].End.ShouldBe(new DateTimeOffset(2026, 6, 1, 13, 30, 0, TimeSpan.Zero)); // 30 min break off the end
     }
 }

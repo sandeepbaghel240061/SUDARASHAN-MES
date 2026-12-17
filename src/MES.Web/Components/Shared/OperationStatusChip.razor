@@ -4,13 +4,16 @@
 @code {
     [Parameter, EditorRequired] public OperationStatus Status { get; set; }
 
-    public static Color ColorOf(OperationStatus s) => s switch
+    public static Color ColorOf(OperationStatus operationStatus)
     {
-        OperationStatus.Ready => Color.Info,
-        OperationStatus.Running => Color.Success,
-        OperationStatus.Paused => Color.Warning,
-        OperationStatus.Completed => Color.Primary,
-        OperationStatus.Skipped => Color.Dark,
-        _ => Color.Default,
-    };
+        return operationStatus switch
+        {
+            OperationStatus.Ready => Color.Info,
+            OperationStatus.Running => Color.Success,
+            OperationStatus.Paused => Color.Warning,
+            OperationStatus.Completed => Color.Primary,
+            OperationStatus.Skipped => Color.Dark,
+            _ => Color.Default,
+        };
+    }
 }

@@ -12,26 +12,29 @@ else if (_wip.Count == 0) { <MudAlert Severity="Severity.Info">No work in proces
 else
 {
     <MudGrid>
-        @foreach (var w in _wip)
+        @foreach (var wip in _wip)
         {
             <MudItem xs="12" md="6" lg="4">
                 <MudPaper Class="pa-3" Style="height:100%">
                     <div class="d-flex align-center">
-                        <MudText Typo="Typo.h6" Class="flex-grow-1"><MudLink Href="@($"/production/dispatch?workCenterId={w.WorkCenterId}")">@w.WorkCenterCode</MudLink> · @w.WorkCenterName</MudText>
-                        <MudChip T="string" Size="Size.Small" Color="Color.Success">@w.RunningOperations running</MudChip>
-                        <MudChip T="string" Size="Size.Small" Color="Color.Info">@w.QueuedOperations queued</MudChip>
+                        <MudText Typo="Typo.h6" Class="flex-grow-1"><MudLink Href="@($"/production/dispatch?workCenterId={wip.WorkCenterId}")">@wip.WorkCenterCode</MudLink> · @wip.WorkCenterName</MudText>
+                        <MudChip T="string" Size="Size.Small" Color="Color.Success">@wip.RunningOperations running</MudChip>
+                        <MudChip T="string" Size="Size.Small" Color="Color.Info">@wip.QueuedOperations queued</MudChip>
                     </div>
-                    <MudText Typo="Typo.body2">WIP quantity waiting: <b>@w.WipQuantity.ToString("0.###")</b></MudText>
+                    <MudText Typo="Typo.body2">WIP quantity waiting: <b>@wip.WipQuantity.ToString("0.###")</b></MudText>
                     <MudSimpleTable Dense="true" Elevation="0">
                         <tbody>
-                            @foreach (var i in w.Items.Take(8))
+                            @foreach (var item in wip.Items.Take(8))
                             {
-                                <tr><td><MudLink Href="@($"/production/orders/{i.OrderId}")">@i.OrderNumber</MudLink>/@i.OperationNumber</td><td>@i.ProductCode</td><td><OperationStatusChip Status="i.Status" /></td>
-                                    <td class="text-right">@i.WipQuantity.ToString("0.###") @i.UomCode</td></tr>
+                                <tr>
+                                    <td><MudLink Href="@($"/production/orders/{item.OrderId}")">@item.OrderNumber</MudLink>/@item.OperationNumber</td>
+                                    <td>@item.ProductCode</td>
+                                    <td><OperationStatusChip Status="item.Status" /></td>
+                                    <td class="text-right">@item.WipQuantity.ToString("0.###") @item.UomCode</td></tr>
                             }
                         </tbody>
                     </MudSimpleTable>
-                    @if (w.Items.Count > 8) { <MudText Typo="Typo.caption">and @(w.Items.Count - 8) more</MudText> }
+                    @if (wip.Items.Count > 8) { <MudText Typo="Typo.caption">and @(wip.Items.Count - 8) more</MudText> }
                 </MudPaper>
             </MudItem>
         }
@@ -45,9 +48,17 @@ else
     protected override async Task OnInitializedAsync()
     {
         await Load();
-        _timer = new Timer(_ => InvokeAsync(async () => { await Load(); StateHasChanged(); }), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+        _timer = new Timer(_ => InvokeAsync(async () => {
+            await Load();
+            StateHasChanged();
+        }), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
     }
 
-    private async Task Load() => (_, _wip) = await Backend.TryAsync<IProductionMonitoringService, IReadOnlyList<WipDto>>(s => s.WipAsync(null));
+    private async Task Load()
+    {
+        (_, _wip) = await Backend.TryAsync<IProductionMonitoringService, IReadOnlyList<WipDto>>(
+            productionMonitoringService => productionMonitoringService.WipAsync(null));
+    }
+
     public void Dispose() => _timer?.Dispose();
 }

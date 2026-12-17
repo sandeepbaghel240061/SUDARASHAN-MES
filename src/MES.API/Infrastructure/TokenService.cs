@@ -27,27 +27,27 @@ public sealed class JwtOptions
 
 public sealed record TokenResponse(string AccessToken, DateTimeOffset AccessTokenExpiresAtUtc, string RefreshToken, DateTimeOffset RefreshTokenExpiresAtUtc, bool MustChangePassword);
 
-internal sealed class TokenService(IOptions<JwtOptions> options, IMesAuthenticationService auth)
+internal sealed class TokenService(IOptions<JwtOptions> options, IMesAuthenticationService authenticationService)
 {
-    public async Task<TokenResponse> IssueAsync(AuthenticationOutcome outcome, CancellationToken ct)
+    public async Task<TokenResponse> IssueAsync(AuthenticationOutcome outcome, CancellationToken cancellationToken)
     {
-        var o = options.Value;
+        var jwtOptions = options.Value;
         var now = DateTimeOffset.UtcNow;
-        var accessExpires = now.AddMinutes(o.AccessTokenMinutes);
+        var accessExpires = now.AddMinutes(jwtOptions.AccessTokenMinutes);
         var principal = MesPrincipalFactory.Create(outcome.UserId!.Value, outcome.UserName!, outcome.DisplayName ?? outcome.UserName!, outcome.TenantId!.Value, outcome.SessionId!.Value, "jwt");
         var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
-            Issuer = o.Issuer,
-            Audience = o.Audience,
+            Issuer = jwtOptions.Issuer,
+            Audience = jwtOptions.Audience,
             Subject = (System.Security.Claims.ClaimsIdentity)principal.Identity!,
             NotBefore = now.UtcDateTime,
             IssuedAt = now.UtcDateTime,
             Expires = accessExpires.UtcDateTime,
-            SigningCredentials = new SigningCredentials(o.Key(), SecurityAlgorithms.HmacSha256),
+            SigningCredentials = new SigningCredentials(jwtOptions.Key(), SecurityAlgorithms.HmacSha256),
         });
         var refresh = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
-        var refreshExpires = now.AddDays(o.RefreshTokenDays);
-        await auth.SetRefreshTokenAsync(outcome.SessionId.Value, refresh, refreshExpires, ct);
+        var refreshExpires = now.AddDays(jwtOptions.RefreshTokenDays);
+        await authenticationService.SetRefreshTokenAsync(outcome.SessionId.Value, refresh, refreshExpires, cancellationToken);
         return new TokenResponse(token, accessExpires, refresh, refreshExpires, outcome.MustChangePassword);
     }
 }

@@ -99,7 +99,7 @@ public static class Permissions
         new(System.Read, "System", "View module status and system information"),
     ];
 
-    public static bool IsKnown(string permission) => All.Any(p => p.Name == permission);
+    public static bool IsKnown(string permission) => All.Any(permissionDescriptor => permissionDescriptor.Name == permission);
 }
 
 public sealed record PermissionDescriptor(string Name, string Group, string Description);

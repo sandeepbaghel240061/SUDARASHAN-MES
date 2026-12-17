@@ -28,25 +28,25 @@ builder.Services.AddScoped<CircuitHandler, PrincipalCircuitHandler>();
 builder.Services.AddScoped<Backend>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(o =>
+    .AddCookie(cookieAuthenticationOptions =>
     {
-        o.LoginPath = "/account/login";
-        o.AccessDeniedPath = "/account/access-denied";
-        o.Cookie.Name = "sudarashan.mes.auth";
-        o.Cookie.HttpOnly = true;
-        o.Cookie.SameSite = SameSiteMode.Strict;
-        o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
-        o.SlidingExpiration = true;
-        o.ExpireTimeSpan = AccountEndpoints.SessionLifetime;
-        o.Events.OnValidatePrincipal = async ctx =>
+        cookieAuthenticationOptions.LoginPath = "/account/login";
+        cookieAuthenticationOptions.AccessDeniedPath = "/account/access-denied";
+        cookieAuthenticationOptions.Cookie.Name = "sudarashan.mes.auth";
+        cookieAuthenticationOptions.Cookie.HttpOnly = true;
+        cookieAuthenticationOptions.Cookie.SameSite = SameSiteMode.Strict;
+        cookieAuthenticationOptions.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        cookieAuthenticationOptions.SlidingExpiration = true;
+        cookieAuthenticationOptions.ExpireTimeSpan = AccountEndpoints.SessionLifetime;
+        cookieAuthenticationOptions.Events.OnValidatePrincipal = async context =>
         {
             // The cookie is only valid while its server-side session is active.
-            var sid = ctx.Principal?.FindFirst(MesClaimTypes.SessionId)?.Value;
-            var auth = ctx.HttpContext.RequestServices.GetRequiredService<IMesAuthenticationService>();
-            if (!Guid.TryParse(sid, out var sessionId) || !await auth.IsSessionActiveAsync(sessionId))
+            var otherSessionId = context.Principal?.FindFirst(MesClaimTypes.SessionId)?.Value;
+            var authenticationService = context.HttpContext.RequestServices.GetRequiredService<IMesAuthenticationService>();
+            if (!Guid.TryParse(otherSessionId, out var sessionId) || !await authenticationService.IsSessionActiveAsync(sessionId))
             {
-                ctx.RejectPrincipal();
-                await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             }
         };
     });
@@ -54,11 +54,11 @@ builder.Services.AddAuthorization();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<AuthenticationStateProvider, SessionRevalidatingStateProvider>();
 
-builder.Services.AddRateLimiter(o =>
+builder.Services.AddRateLimiter(rateLimiterOptions =>
 {
-    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+    rateLimiterOptions.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    rateLimiterOptions.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("Security:LoginRateLimitPerMinute", 20), Window = TimeSpan.FromMinutes(1) }));
 });
 
