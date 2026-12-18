@@ -25,8 +25,25 @@ public static class AccountEndpoints
                     [FromForm] string? mfaCode,
                     [FromForm] string? returnUrl,
                     HttpContext httpContext,
+                    IAntiforgery antiforgery,
                     IMesAuthenticationService authenticationService) =>
         {
+            var safeReturn = !string.IsNullOrEmpty(returnUrl)
+                && returnUrl.StartsWith('/')
+                && !returnUrl.StartsWith("//")
+                ? returnUrl
+                : "/";
+
+            // The antiforgery token on the sign-in form is tied to whoever was signed in when the form was shown.
+            // If that changed before the form was posted (signed in or out in another tab, session expired, or the
+            // browser Back button showed an old copy of the page), the token no longer matches. We check it here
+            // ourselves so the person gets the sign-in page again with a clear message instead of an error page.
+            var antiforgeryTokenIsValid = await antiforgery.IsRequestValidAsync(httpContext);
+            if (!antiforgeryTokenIsValid)
+            {
+                return RedirectToLoginPage("expired", userName, safeReturn);
+            }
+
             var client = new ClientInfo(
                 ClientType.Web,
                 httpContext.Connection.RemoteIpAddress?.ToString(),
@@ -35,11 +52,7 @@ public static class AccountEndpoints
                 new LoginRequest(userName, password, mfaCode),
                 client,
                 SessionLifetime);
-            var safeReturn = !string.IsNullOrEmpty(returnUrl)
-                && returnUrl.StartsWith('/')
-                && !returnUrl.StartsWith("//")
-                ? returnUrl
-                : "/";
+
             if (!outcome.Succeeded)
             {
                 var error = outcome.Result switch
@@ -49,8 +62,7 @@ public static class AccountEndpoints
                     LoginResult.LockedOut => "locked",
                     _ => "invalid",
                 };
-                return Results.Redirect(
-                    $"/account/login?error={error}&user={Uri.EscapeDataString(userName ?? "")}&returnUrl={Uri.EscapeDataString(safeReturn)}");
+                return RedirectToLoginPage(error, userName, safeReturn);
             }
 
             var principal = MesPrincipalFactory.Create(
@@ -69,7 +81,9 @@ public static class AccountEndpoints
             return Results.Redirect(outcome.MustChangePassword ? "/account/profile?mustChange=true" : safeReturn);
         })
             .AllowAnonymous()
-            .RequireRateLimiting("login");
+            .RequireRateLimiting("login")
+            // Antiforgery is validated inside the handler (see above) so a stale token shows a friendly message.
+            .DisableAntiforgery();
 
         app
             .MapPost(
@@ -84,5 +98,13 @@ public static class AccountEndpoints
             return Results.Redirect("/account/login");
         })
             .WithMetadata(new RequireAntiforgeryTokenAttribute());
+    }
+
+    private static IResult RedirectToLoginPage(string errorCode, string? userName, string returnUrl)
+    {
+        var encodedUserName = Uri.EscapeDataString(userName ?? "");
+        var encodedReturnUrl = Uri.EscapeDataString(returnUrl);
+        var loginPageUrl = $"/account/login?error={errorCode}&user={encodedUserName}&returnUrl={encodedReturnUrl}";
+        return Results.Redirect(loginPageUrl);
     }
 }
