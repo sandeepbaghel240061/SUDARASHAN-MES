@@ -92,6 +92,7 @@ else
                     {
                         <MudAlert Severity="Severity.Normal" Variant="Variant.Outlined" Class="mb-3" Icon="@Icons.Material.Filled.MenuBook" Style="white-space:pre-wrap">@job.WorkInstructions</MudAlert>
                     }
+                    <OperationCheckpointPanel OrderOperationId="job.OperationId" CanRecord="CanRecordQuality" />
                     @if (CanExecute)
                     {
                         <div class="d-flex gap-3 flex-wrap mb-3">
@@ -145,6 +146,8 @@ else
     [SupplyParameterFromQuery] public Guid? OperationId { get; set; }
     [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
     private bool CanExecute => Permissions.Has(MES.Shared.Security.Permissions.Production.Execute);
+    private bool CanRecordQuality => Permissions.Has(MES.Shared.Security.Permissions.Quality.Inspect)
+        && _job?.Status is OperationStatus.Running or OperationStatus.Paused;
 
     private IReadOnlyList<WorkCenterOptionDto> _workCenters = [];
     private IReadOnlyList<OperatorOptionDto> _operators = [];

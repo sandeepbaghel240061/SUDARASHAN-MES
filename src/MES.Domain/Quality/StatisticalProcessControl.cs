@@ -40,6 +40,8 @@ public enum RunRule
 /// <param name="UpperControlLimit">Upper control limit at this point (they differ per point on a p-chart).</param>
 /// <param name="LowerControlLimit">Lower control limit at this point.</param>
 /// <param name="Size">Number of values in the subgroup (or units inspected on a p-chart).</param>
+/// <param name="TimestampUtc">When the (last) value of the point was recorded.</param>
+/// <param name="Label">Optional label, for example a serial number or order number.</param>
 public sealed record ChartPoint(
     int Index,
     double Value,
@@ -62,8 +64,15 @@ public sealed record ControlChart(
     IReadOnlyList<RuleViolation> Violations);
 
 /// <summary>Process capability against the specification limits.</summary>
+/// <param name="Mean">Average of all values.</param>
 /// <param name="WithinSigma">Short-term standard deviation estimated from the ranges or standard deviations of the subgroups.</param>
 /// <param name="OverallSigma">Long-term (sample) standard deviation of all values.</param>
+/// <param name="Cp">Potential capability (within sigma); null without both specification limits.</param>
+/// <param name="Cpk">Capability including centering (within sigma); null without a specification limit.</param>
+/// <param name="Pp">Potential performance (overall sigma); null without both specification limits.</param>
+/// <param name="Ppk">Performance including centering (overall sigma); null without a specification limit.</param>
+/// <param name="ValuesOutsideSpecification">Number of values outside the specification limits.</param>
+/// <param name="ValueCount">Number of values analysed.</param>
 public sealed record ProcessCapability(
     double Mean,
     double WithinSigma,

@@ -59,7 +59,7 @@ else
             </MudPaper>
         </MudItem>
         <MudItem xs="12" md="8">
-            <MudTabs Elevation="1" Rounded="true" PanelClass="pa-3">
+            <MudTabs Elevation="1" Rounded="true" TabPanelsClass="pa-3">
                 <MudTabPanel Text="@($"Stock ({_lot.Stock.Count})")">
                     <MudSimpleTable Dense="true" Elevation="0">
                         <thead><tr><th>Location</th><th class="text-right">Quantity</th><th>Usable</th></tr></thead>
@@ -90,6 +90,49 @@ else
                         </tbody>
                     </MudSimpleTable>
                 </MudTabPanel>
+                @if (_quality is not null)
+                {
+                    <MudTabPanel Text="@($"Quality ({_quality.InspectionLots.Count + _quality.Nonconformances.Count})")">
+                        <div class="d-flex align-center mb-1">
+                            <MudText Typo="Typo.subtitle2" Class="flex-grow-1">Inspection lots</MudText>
+                            @if (Permissions.Has(MES.Shared.Security.Permissions.Quality.Report))
+                            {
+                                <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.ReportProblem" Href="@($"/quality/nonconformances?lotId={lot.Id}")">Raise nonconformance</MudButton>
+                            }
+                        </div>
+                        <MudSimpleTable Dense="true" Elevation="0">
+                            <thead><tr><th>Inspection lot</th><th>Type</th><th>Status</th><th>Decision</th><th>Decided</th></tr></thead>
+                            <tbody>
+                                @foreach (var inspection in _quality.InspectionLots)
+                                {
+                                    <tr>
+                                        <td><MudLink Href="@($"/quality/inspections/{inspection.Id}")">@inspection.Number</MudLink></td>
+                                        <td>@inspection.InspectionType</td>
+                                        <td><QualityChip Value="inspection.Status" /></td>
+                                        <td><QualityChip Value="inspection.Decision" /></td>
+                                        <td>@inspection.DecidedBy @Formatting.Local(inspection.DecidedAtUtc)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                        <MudText Typo="Typo.subtitle2" Class="mt-3 mb-1">Nonconformances</MudText>
+                        <MudSimpleTable Dense="true" Elevation="0">
+                            <thead><tr><th>Number</th><th>Title</th><th>Severity</th><th>Status</th><th>Disposition</th></tr></thead>
+                            <tbody>
+                                @foreach (var nonconformance in _quality.Nonconformances)
+                                {
+                                    <tr>
+                                        <td><MudLink Href="@($"/quality/nonconformances/{nonconformance.Id}")">@nonconformance.Number</MudLink></td>
+                                        <td>@nonconformance.Title</td>
+                                        <td><QualityChip Value="nonconformance.Severity" /></td>
+                                        <td><QualityChip Value="nonconformance.Status" /></td>
+                                        <td>@nonconformance.Disposition</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                    </MudTabPanel>
+                }
                 <MudTabPanel Text="Movements">
                     <MovementTable Movements="_lot.RecentMovements" />
                 </MudTabPanel>
@@ -113,6 +156,7 @@ else
     private bool CanRelease => Permissions.Has(MES.Shared.Security.Permissions.Inventory.Release);
 
     private LotDetailDto? _lot;
+    private LotQualityDto? _quality;
     private bool _statusVisible;
     private bool _expiryVisible;
     private LotStatus _targetStatus;
@@ -124,10 +168,23 @@ else
         await Load();
     }
 
+    private async Task LoadQuality()
+    {
+        if (!Permissions.Has(MES.Shared.Security.Permissions.Quality.Read))
+        {
+            _quality = null;
+            return;
+        }
+        var (_, quality) = await Backend.TryAsync<IInspectionService, LotQualityDto>(
+            inspectionService => inspectionService.LotQualityAsync(LotId));
+        _quality = quality;
+    }
+
     private async Task Load()
     {
         var (_, lot) = await Backend.TryAsync<ILotService, LotDetailDto>(lotService => lotService.GetLotAsync(LotId));
         _lot = lot;
+        await LoadQuality();
     }
 
     private void OpenStatus(LotStatus status)

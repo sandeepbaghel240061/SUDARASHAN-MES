@@ -56,7 +56,7 @@
 }
 else if (_backward is not null && _forward is not null)
 {
-    <MudTabs Elevation="1" Rounded="true" PanelClass="pa-3">
+    <MudTabs Elevation="1" Rounded="true" TabPanelsClass="pa-3">
         <MudTabPanel Text="Backward (where from)">
             <MudText Typo="Typo.caption" Color="Color.Secondary">@_backward.NodeCount nodes @(_backward.IsTruncated ? "· cut at the size limit" : "")</MudText>
             <TraceTree Nodes="[_backward.Root]" />
