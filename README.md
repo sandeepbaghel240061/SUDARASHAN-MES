@@ -3,7 +3,7 @@
 An enterprise Manufacturing Execution System (MES / MOM) platform built on C# and .NET 10:
 ASP.NET Core, Blazor (Interactive Server) with MudBlazor, Entity Framework Core, and PostgreSQL or SQL Server.
 
-> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering), Phase 4 (Production execution), Phase 5 (Machine integration, Andon, notifications) Phase 6 (Material and traceability) and Phase 7 (Quality management) in development, not production-ready.**
+> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering), Phase 4 (Production execution), Phase 5 (Machine integration, Andon, notifications) Phase 6 (Material and traceability), Phase 7 (Quality management) and Phase 7b (Maintenance, calibration, tools, workforce) in development, not production-ready.**
 > The platform core, administration portal and REST API are working. Quality, traceability and the other shop-floor modules are
 > **planned and not implemented**. Their projects exist only as labelled placeholders. Do not use this
 > release to run a production line. The in-app page *Modules and roadmap* shows the live status of every module.
@@ -52,7 +52,7 @@ document attachments on BOMs and routings, and capacity planning against resourc
 | Tests | 97 unit tests and 18 API integration tests (2 new end-to-end production scenarios) against PostgreSQL. |
 
 Not in Phase 4 yet: material and tool availability checks and stock posting (Phases 6 and 7; consumption is recorded
-on the order only), operator qualification checks (Phase 7), automatic confirmation of non-reporting operations,
+on the order only), automatic confirmation of non-reporting operations,
 explosion of phantom components into orders, rate-based repetitive schedules, schedule optimisation beyond the forward
 heuristic (break times are taken off the end of each shift), ERP order synchronisation (Phase 9), and server push to
 terminals (screens refresh every 30 seconds). The SQL Server migration for Phase 4 is generated and compiles but has not
@@ -113,10 +113,31 @@ for Phase 6 are generated and compile but have not been run against a SQL Server
 | Security | New permissions `quality.read`, `quality.plan`, `quality.inspect`, `quality.decide`, `quality.report`, `quality.capa`; new role *QualityInspector*. Operators and team leaders record checks and report nonconformances; only quality managers decide on lots and release plans. |
 | Tests | 219 unit tests (44 new: SPC constants, limits, run rules, capability, sampling, plan release, inspection decisions, nonconformance and CAPA rules) and 23 API integration tests (2 new: incoming inspection with reject / accept, nonconformance, CAPA and SPC; checkpoint gate on the shop floor) against PostgreSQL. |
 
-Not in Phase 7 yet: maintenance, calibration, tool management and workforce qualification (Phase 7b), skip-lot and
+Not in Phase 7 yet: skip-lot and
 switching rules (tightened / reduced inspection), dynamic modification of sampling, certificates of analysis, customer
 complaints portal, quality cost, inspection results in the trace tree, and printable 8D / inspection reports. The SQL Server
 migrations for Phase 7 are generated and compile but have not been run against a SQL Server instance.
+
+## What Phase 7b adds (maintenance, calibration, tools and workforce, in development)
+
+| Area | Delivered |
+|---|---|
+| Maintenance plans | Preventive, predictive, inspection and calibration plans for an equipment item or a tool: every N days (with lead days), every N units of usage (meter readings; tool plans read the tool counter), or whichever comes first. Checklist with measured limits and spare parts per execution. The housekeeping job creates the work order when a plan is due and none is open. |
+| Work orders | Breakdown, corrective, preventive, predictive, inspection and calibration work orders. Open → Assigned → In progress (⇄ On hold) → Completed → Closed. Checklist results, labor, spare parts issued from stock (`IssueToMaintenance` movement), failure code / cause / remedy. Breakdowns record failure and restore times, take the equipment down (tool: in maintenance) and can be opened from an Andon call. The person who completed the work cannot close it. |
+| Calibration | Records with as-found / as-left points, result Pass / Pass after adjustment / Fail, certificate and reference standard, next due date. Due lists for equipment and tools. A failed or overdue device blocks production. Out-of-tolerance impact lists production orders made with the device since its last good calibration. |
+| Tool management | Life limit and warning, usage counted from production reports of operations that require the tool or of tools mounted on the machine, regrind / reset, torque tools with a range, calibration interval, mounting on machines and work centers, scan validation, usage history. |
+| Production checks | Starting an operation is refused when the machine's equipment is down, under maintenance or out of calibration, or a required tool is worn out, in maintenance or out of calibration. Starting and reporting are refused when the operator is not qualified for the operation's skill. |
+| Workforce | Skill catalog (certificate, validity), qualifications per operator (trainee / qualified / expert / trainer, validity, certificate, training reference, optional work-center scope), renew and revoke, skill matrix, labor report per operator. |
+| Reliability | MTBF, MTTR and availability per asset from breakdowns; asset history; asset retirement deactivates its plans. |
+| Data split | Plans, work orders, calibrations and qualifications stay in the live database (PDS). Tool usage records older than `Maintenance:LiveToolUsageDays` (180) move to the historical database (ODS). |
+| API and portal | `/api/v1/maintenance/...` and `/api/v1/workforce/...`; portal menus **Maintenance** and **Workforce**. |
+| Security | New permissions `maintenance.read`, `.plan`, `.request`, `.execute`, `.supervise`, `.calibrate`, `.tools`, `workforce.read`, `workforce.manage`; new roles *MaintenanceManager* and *TrainingCoordinator*. |
+| Tests | 249 unit tests (30 new: plan due logic, work order life cycle and segregation, calibration evaluation, tool life and calibration blocking, MTBF / MTTR, qualifications) and 26 API integration tests (3 new: plan and breakdown work orders with reliability; calibration blocking a torque tool; qualification check on operation start) against PostgreSQL. |
+
+Not in Phase 7b yet: condition-based maintenance from live machine signals, spare-part reservations and purchasing,
+maintenance costs, a mobile technician app, calibration certificate attachments, training courses, attendance and time
+clock, skill-based shift allocation and labor cost. The SQL Server migrations for Phase 7b are generated and compile but
+have not been run against a SQL Server instance.
 
 Known gaps in Phase 1 (tracked for later phases): SSO / OpenID Connect / Active Directory, attribute-based access control,
 Redis caching, Dapper read models, reporting views and table partitioning, notification and integration settings.
