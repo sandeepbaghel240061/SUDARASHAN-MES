@@ -63,6 +63,23 @@ public static class Permissions
         public const string Configure = "andon.configure";
     }
 
+    public static class Inventory
+    {
+        public const string Read = "inventory.read";
+        /// <summary>Goods receipts, transfers, issues to and returns from production orders, production output receipts.</summary>
+        public const string Move = "inventory.move";
+        /// <summary>Stock count corrections and scrap.</summary>
+        public const string Adjust = "inventory.adjust";
+        /// <summary>Quality decisions on lots and serial numbers: release, block, reject, change expiry dates.</summary>
+        public const string Release = "inventory.release";
+    }
+
+    public static class Traceability
+    {
+        /// <summary>Backward and forward genealogy, order genealogy and recall analysis.</summary>
+        public const string Read = "traceability.read";
+    }
+
     public static class Configuration
     {
         public const string Read = "configuration.read";
@@ -136,6 +153,17 @@ public static class Permissions
         new(Andon.Raise, "Andon", "Raise Andon calls"),
         new(Andon.Respond, "Andon", "Acknowledge and resolve Andon calls"),
         new(Andon.Configure, "Andon", "Change Andon escalation rules"),
+        new(Inventory.Read, "Inventory", "View stock, lots, serial numbers, material availability and stock movements"),
+        new(
+            Inventory.Move,
+            "Inventory",
+            "Receive goods, transfer stock, issue material to and return it from orders, receive production output"),
+        new(Inventory.Adjust, "Inventory", "Correct stock after a count and scrap stock"),
+        new(
+            Inventory.Release,
+            "Inventory",
+            "Release, block and reject lots and serial numbers and change expiry dates"),
+        new(Traceability.Read, "Traceability", "View genealogy (backward and forward traces) and run recall analyses"),
         new(Configuration.Read, "Configuration", "View parameters, shifts and calendars"),
         new(Configuration.Manage, "Configuration", "Change parameters, shifts and calendars"),
         new(Users.Read, "Users", "View users and login history"),

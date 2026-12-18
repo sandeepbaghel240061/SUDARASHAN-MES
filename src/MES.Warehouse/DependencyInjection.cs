@@ -1,0 +1,35 @@
+using MES.Application.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace MES.Warehouse;
+
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Registers the inventory module: stock, lots, serial numbers, the movement ledger, order material and
+    /// backflush stock posting. Configure <see cref="InventoryOptions"/> in the host.
+    /// </summary>
+    public static IServiceCollection AddMesWarehouse(this IServiceCollection services)
+    {
+        services.AddScoped<InventoryData>();
+        services.AddScoped<StockLedger>();
+        services.AddScoped<MovementReader>();
+        services.AddScoped<IInventoryService, InventoryService>();
+        services.AddScoped<ILotService, LotService>();
+        services.AddScoped<IOrderMaterialService, OrderMaterialService>();
+        services.AddScoped<IInventoryHousekeeping, InventoryHousekeeping>();
+        services.Replace(ServiceDescriptor.Scoped<IOrderMaterialPosting, BackflushStockPosting>());
+        return services;
+    }
+
+    /// <summary>Runs the inventory housekeeping (lot expiry, archiving of old movements) in this host.</summary>
+    public static IServiceCollection AddMesWarehouseHousekeeping(this IServiceCollection services, bool runHousekeeping)
+    {
+        if (runHousekeeping)
+        {
+            services.AddHostedService<InventoryHousekeepingService>();
+        }
+        return services;
+    }
+}

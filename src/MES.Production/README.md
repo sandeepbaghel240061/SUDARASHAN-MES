@@ -22,8 +22,11 @@ Manufacturing modes: Discrete and Repetitive (whole units), Batch, Process and H
 
 Permissions: `production.read`, `production.plan`, `production.execute`, `production.supervise`.
 
-Known limits (not yet built): material availability and stock posting (Phase 6: consumption is recorded on the
-order only); tool availability and operator qualification checks (Phase 7); milestone (reporting-point)
+Stock (Phase 6): when the inventory module is registered, backflushed consumption can post stock from line-side
+locations (plant parameter `inventory.backflush.mode` = `PostStock`; default `RecordOnly` records it on the order only),
+and a confirmation is refused when line-side stock is short. Issues, returns and output receipts are in MES.Warehouse.
+
+Known limits (not yet built): tool availability and operator qualification checks (Phase 7); milestone (reporting-point)
 auto-confirmation of preceding operations; phantom components are not exploded into the order; repetitive
 production is reported per order, not per period/rate schedule; the scheduler is a constructive forward
 heuristic (no optimisation, no backward scheduling, breaks taken off the end of each shift); ERP order

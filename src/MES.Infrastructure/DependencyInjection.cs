@@ -52,6 +52,7 @@ public static class DependencyInjection
         if (string.IsNullOrWhiteSpace(archiveConnectionString))
         {
             services.AddScoped<IMachineHistoryArchive, NoMachineHistoryArchive>();
+            services.AddScoped<IInventoryHistoryArchive, NoInventoryHistoryArchive>();
         }
         else
         {
@@ -60,6 +61,7 @@ public static class DependencyInjection
                 dbOptions.Provider,
                 archiveConnectionString));
             services.AddScoped<IMachineHistoryArchive, MachineHistoryArchive>();
+            services.AddScoped<IInventoryHistoryArchive, InventoryHistoryArchive>();
         }
 
         services.AddMemoryCache();

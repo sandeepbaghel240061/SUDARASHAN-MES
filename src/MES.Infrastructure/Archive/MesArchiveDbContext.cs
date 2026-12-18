@@ -58,6 +58,30 @@ public class MachineAlarmRecord
     public DateTimeOffset ArchivedAtUtc { get; set; }
 }
 
+/// <summary>Archived stock movement (historical database).</summary>
+public class InventoryMovementRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public string Type { get; set; } = "";
+    public Guid PlantId { get; set; }
+    public Guid MaterialId { get; set; }
+    public Guid? LotId { get; set; }
+    public Guid? SerialUnitId { get; set; }
+    public Guid? FromLocationId { get; set; }
+    public Guid? ToLocationId { get; set; }
+    public decimal Quantity { get; set; }
+    public Guid UomId { get; set; }
+    public Guid? ProductionOrderId { get; set; }
+    public Guid? OrderComponentId { get; set; }
+    public int? OperationNumber { get; set; }
+    public string? Reason { get; set; }
+    public string? Reference { get; set; }
+    public DateTimeOffset PostedAtUtc { get; set; }
+    public string PostedBy { get; set; } = "";
+    public DateTimeOffset ArchivedAtUtc { get; set; }
+}
+
 /// <summary>
 /// The historical database (ODS). It holds only archived history, written by the archiving job and read by history
 /// queries; it is never the system of record for live data. Rows keep the ids they had in the production database.
@@ -70,6 +94,7 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
     public DbSet<StateHistoryRecord> StateHistory => Set<StateHistoryRecord>();
     public DbSet<MachineEventRecord> MachineEvents => Set<MachineEventRecord>();
     public DbSet<MachineAlarmRecord> MachineAlarms => Set<MachineAlarmRecord>();
+    public DbSet<InventoryMovementRecord> InventoryMovements => Set<InventoryMovementRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -113,6 +138,21 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
             entity.Property(record => record.TriggerValue).HasMaxLength(100).IsRequired();
             entity.Property(record => record.AcknowledgedBy).HasMaxLength(256);
             entity.HasIndex(record => new { record.MachineId, record.RaisedAtUtc });
+        });
+
+        modelBuilder.Entity<InventoryMovementRecord>(entity =>
+        {
+            entity.ToTable("InventoryMovements");
+            entity.Property(record => record.Id).ValueGeneratedNever();
+            entity.Property(record => record.Type).HasMaxLength(50).IsRequired();
+            entity.Property(record => record.Quantity).HasPrecision(18, 6);
+            entity.Property(record => record.Reason).HasMaxLength(500);
+            entity.Property(record => record.Reference).HasMaxLength(100);
+            entity.Property(record => record.PostedBy).HasMaxLength(256).IsRequired();
+            entity.HasIndex(record => new { record.TenantId, record.PostedAtUtc });
+            entity.HasIndex(record => new { record.MaterialId, record.PostedAtUtc });
+            entity.HasIndex(record => record.LotId);
+            entity.HasIndex(record => record.ProductionOrderId);
         });
     }
 }
@@ -269,6 +309,141 @@ internal sealed class MachineHistoryArchive(MesArchiveDbContext archiveDbContext
                 record.TimestampUtc));
         }
         return samples;
+    }
+}
+
+/// <summary>Stock movement archive over <see cref="MesArchiveDbContext"/> when the "MesArchive" connection string is set.</summary>
+internal sealed class InventoryHistoryArchive(MesArchiveDbContext archiveDbContext) : IInventoryHistoryArchive
+{
+    public bool IsConfigured => true;
+
+    public async Task ArchiveAsync(
+        IReadOnlyList<ArchivedInventoryMovement> movements,
+        CancellationToken cancellationToken = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var movementIds = movements.Select(movement => movement.Id).ToList();
+        var alreadyArchivedIds = (await archiveDbContext.InventoryMovements
+            .Where(record => movementIds.Contains(record.Id))
+            .Select(record => record.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        foreach (var movement in movements)
+        {
+            if (alreadyArchivedIds.Contains(movement.Id))
+            {
+                continue;
+            }
+            archiveDbContext.InventoryMovements.Add(new InventoryMovementRecord
+            {
+                Id = movement.Id,
+                TenantId = movement.TenantId,
+                Type = movement.Type,
+                PlantId = movement.PlantId,
+                MaterialId = movement.MaterialId,
+                LotId = movement.LotId,
+                SerialUnitId = movement.SerialUnitId,
+                FromLocationId = movement.FromLocationId,
+                ToLocationId = movement.ToLocationId,
+                Quantity = movement.Quantity,
+                UomId = movement.UomId,
+                ProductionOrderId = movement.ProductionOrderId,
+                OrderComponentId = movement.OrderComponentId,
+                OperationNumber = movement.OperationNumber,
+                Reason = movement.Reason,
+                Reference = movement.Reference,
+                PostedAtUtc = movement.PostedAtUtc,
+                PostedBy = movement.PostedBy,
+                ArchivedAtUtc = now,
+            });
+        }
+        await archiveDbContext.SaveChangesAsync(cancellationToken);
+        archiveDbContext.ChangeTracker.Clear();
+    }
+
+    public async Task<IReadOnlyList<ArchivedInventoryMovement>> MovementsAsync(
+        InventoryMovementQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var records = archiveDbContext.InventoryMovements
+            .AsNoTracking()
+            .Where(record => record.TenantId == query.TenantId);
+        if (query.MaterialId is { } materialId)
+        {
+            records = records.Where(record => record.MaterialId == materialId);
+        }
+        if (query.LotId is { } lotId)
+        {
+            records = records.Where(record => record.LotId == lotId);
+        }
+        if (query.SerialUnitId is { } serialUnitId)
+        {
+            records = records.Where(record => record.SerialUnitId == serialUnitId);
+        }
+        if (query.StorageLocationId is { } storageLocationId)
+        {
+            records = records.Where(record => record.FromLocationId == storageLocationId
+                || record.ToLocationId == storageLocationId);
+        }
+        if (query.ProductionOrderId is { } productionOrderId)
+        {
+            records = records.Where(record => record.ProductionOrderId == productionOrderId);
+        }
+        if (query.FromUtc is { } fromUtc)
+        {
+            records = records.Where(record => record.PostedAtUtc >= fromUtc);
+        }
+        if (query.ToUtc is { } toUtc)
+        {
+            records = records.Where(record => record.PostedAtUtc <= toUtc);
+        }
+        var page = await records
+            .OrderByDescending(record => record.PostedAtUtc)
+            .Take(query.MaximumRows)
+            .ToListAsync(cancellationToken);
+        var movements = new List<ArchivedInventoryMovement>();
+        foreach (var record in page)
+        {
+            movements.Add(new ArchivedInventoryMovement(
+                record.Id,
+                record.TenantId,
+                record.Type,
+                record.PlantId,
+                record.MaterialId,
+                record.LotId,
+                record.SerialUnitId,
+                record.FromLocationId,
+                record.ToLocationId,
+                record.Quantity,
+                record.UomId,
+                record.ProductionOrderId,
+                record.OrderComponentId,
+                record.OperationNumber,
+                record.Reason,
+                record.Reference,
+                record.PostedAtUtc,
+                record.PostedBy));
+        }
+        return movements;
+    }
+}
+
+/// <summary>Used when no historical database is configured: the live database keeps every stock movement.</summary>
+internal sealed class NoInventoryHistoryArchive : IInventoryHistoryArchive
+{
+    public bool IsConfigured => false;
+
+    public Task ArchiveAsync(
+        IReadOnlyList<ArchivedInventoryMovement> movements,
+        CancellationToken cancellationToken = default)
+    {
+        throw new InvalidOperationException("No historical database is configured (connection string MesArchive).");
+    }
+
+    public Task<IReadOnlyList<ArchivedInventoryMovement>> MovementsAsync(
+        InventoryMovementQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<IReadOnlyList<ArchivedInventoryMovement>>([]);
     }
 }
 

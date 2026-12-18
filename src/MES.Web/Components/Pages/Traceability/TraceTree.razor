@@ -1,0 +1,62 @@
+@* Recursive genealogy tree. *@
+<ul style="list-style:none; padding-left:@(Depth == 0 ? "0" : "20px"); margin:0; border-left:@(Depth == 0 ? "none" : "1px dashed var(--mud-palette-lines-default)")">
+    @foreach (var node in Nodes)
+    {
+        <li class="py-1">
+            <MudIcon Icon="@IconOf(node.Kind)" Size="Size.Small" Style="vertical-align:middle" />
+            @if (node.Kind is TraceNodeKind.Lot)
+            {
+                <MudLink Href="@($"/inventory/lots/{node.Id}")"><b>@node.Title</b></MudLink>
+            }
+            else if (node.Kind is TraceNodeKind.Order)
+            {
+                <MudLink Href="@($"/production/orders/{node.Id}")"><b>@node.Title</b></MudLink>
+            }
+            else
+            {
+                <b>@node.Title</b>
+            }
+            <span> @node.Subtitle</span>
+            @if (node.Status is not null)
+            {
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@node.Status</MudChip>
+            }
+            @if (node.Quantity is { } quantity)
+            {
+                <span> · @quantity.ToString("0.######") @node.UomCode</span>
+            }
+            @if (node.IsRepeated)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Inline="true"> (shown above)</MudText>
+            }
+            @if (node.IsTruncated)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Warning" Inline="true"> (tree cut here: too deep or too large)</MudText>
+            }
+            @if (node.Children.Count > 0)
+            {
+                <TraceTree Nodes="node.Children" Depth="Depth + 1" />
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter] public IReadOnlyList<TraceNodeDto> Nodes { get; set; } = [];
+    [Parameter] public int Depth { get; set; }
+
+    private static string IconOf(TraceNodeKind kind)
+    {
+        switch (kind)
+        {
+            case TraceNodeKind.Lot:
+                return Icons.Material.Filled.Inventory;
+            case TraceNodeKind.Serial:
+                return Icons.Material.Filled.QrCode;
+            case TraceNodeKind.Order:
+                return Icons.Material.Filled.PrecisionManufacturing;
+            default:
+                return Icons.Material.Filled.Category;
+        }
+    }
+}
