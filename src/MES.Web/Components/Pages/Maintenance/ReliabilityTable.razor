@@ -1,0 +1,25 @@
+@* MTBF, MTTR and availability per asset. *@
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Equipment</th><th>Failures</th><th>Downtime</th><th>MTBF</th><th>MTTR</th><th>Availability</th></tr></thead>
+    <tbody>
+        @foreach (var row in Rows)
+        {
+            <tr>
+                <td><MudLink Href="@($"/maintenance/equipment/{row.EquipmentId}")">@row.EquipmentCode</MudLink> @row.EquipmentName</td>
+                <td>@row.FailureCount</td>
+                <td>@MaintenanceLookups.Hours(row.DowntimeHours)</td>
+                <td>@MaintenanceLookups.Hours(row.MeanTimeBetweenFailuresHours)</td>
+                <td>@MaintenanceLookups.Hours(row.MeanTimeToRepairHours)</td>
+                <td>@row.AvailabilityPercent.ToString("0.0") %</td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (Rows.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No breakdowns in the period.</MudText>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<ReliabilityRowDto> Rows { get; set; } = [];
+}

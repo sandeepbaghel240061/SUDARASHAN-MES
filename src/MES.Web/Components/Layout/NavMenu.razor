@@ -77,6 +77,28 @@
         </MudNavGroup>
     }
 
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Maintenance.Read))
+    {
+        <MudNavGroup Title="Maintenance" Icon="@Icons.Material.Filled.Build" Expanded="false">
+            <MudNavLink Href="/maintenance" Match="NavLinkMatch.All">Maintenance dashboard</MudNavLink>
+            <MudNavLink Href="/maintenance/work-orders">Work orders</MudNavLink>
+            <MudNavLink Href="/maintenance/plans">Maintenance plans</MudNavLink>
+            <MudNavLink Href="/maintenance/calibrations">Calibration</MudNavLink>
+            <MudNavLink Href="/maintenance/tools">Tool management</MudNavLink>
+            <MudNavLink Href="/maintenance/equipment">Assets and reliability</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Workforce.Read))
+    {
+        <MudNavGroup Title="Workforce" Icon="@Icons.Material.Filled.Groups" Expanded="false">
+            <MudNavLink Href="/workforce" Match="NavLinkMatch.All">Skill matrix</MudNavLink>
+            <MudNavLink Href="/workforce/qualifications">Qualifications</MudNavLink>
+            <MudNavLink Href="/workforce/skills">Skills</MudNavLink>
+            <MudNavLink Href="/workforce/labor">Labor report</MudNavLink>
+        </MudNavGroup>
+    }
+
     @if (Permissions.Has(MES.Shared.Security.Permissions.Traceability.Read))
     {
         <MudNavLink Href="/traceability" Icon="@Icons.Material.Filled.AccountTree">Traceability</MudNavLink>

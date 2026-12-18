@@ -1,0 +1,122 @@
+@page "/maintenance"
+@inject Backend Backend
+
+<PageTitle>Maintenance · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Maintenance dashboard" Subtitle="Breakdowns, due maintenance, calibrations, tool life and equipment reliability (last 90 days).">
+    <Actions>
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+    </Actions>
+</PageHeader>
+
+@if (_dashboard is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <MudGrid Class="mb-3">
+        @foreach (var tile in Tiles())
+        {
+            <MudItem xs="6" sm="4" md="2">
+                <MudPaper Class="pa-3" Style="height:100%">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@tile.Label</MudText>
+                    <MudText Typo="Typo.h5" Color="@(tile.Value > 0 ? tile.Color : Color.Default)">@tile.Value</MudText>
+                    @if (tile.Link is not null)
+                    {
+                        <MudLink Href="@tile.Link" Typo="Typo.caption">Show</MudLink>
+                    }
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+
+    <MudGrid>
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-3 mb-3">
+                <MudText Typo="Typo.subtitle1" Class="mb-2">Open breakdowns</MudText>
+                <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                    <thead><tr><th>Number</th><th>Asset</th><th>Title</th><th>Priority</th><th>Status</th><th>Reported</th></tr></thead>
+                    <tbody>
+                        @foreach (var workOrder in _dashboard.OpenBreakdownList)
+                        {
+                            <tr>
+                                <td><MudLink Href="@($"/maintenance/work-orders/{workOrder.Id}")">@workOrder.Number</MudLink></td>
+                                <td>@workOrder.Target.Code</td>
+                                <td>@workOrder.Title</td>
+                                <td><MaintenanceChip Value="workOrder.Priority" /></td>
+                                <td><MaintenanceChip Value="workOrder.Status" /></td>
+                                <td>@Formatting.Local(workOrder.ReportedAtUtc)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @if (_dashboard.OpenBreakdownList.Count == 0)
+                {
+                    <MudText Color="Color.Secondary" Class="pa-2">No open breakdowns.</MudText>
+                }
+            </MudPaper>
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.subtitle1" Class="mb-2">Lowest availability</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>Equipment</th><th>Failures</th><th>Downtime</th><th>MTBF</th><th>MTTR</th><th>Availability</th></tr></thead>
+                    <tbody>
+                        @foreach (var row in _dashboard.WorstReliability)
+                        {
+                            <tr>
+                                <td><MudLink Href="@($"/maintenance/equipment/{row.EquipmentId}")">@row.EquipmentCode</MudLink> @row.EquipmentName</td>
+                                <td>@row.FailureCount</td>
+                                <td>@MaintenanceLookups.Hours(row.DowntimeHours)</td>
+                                <td>@MaintenanceLookups.Hours(row.MeanTimeBetweenFailuresHours)</td>
+                                <td>@MaintenanceLookups.Hours(row.MeanTimeToRepairHours)</td>
+                                <td>@row.AvailabilityPercent.ToString("0.0") %</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @if (_dashboard.WorstReliability.Count == 0)
+                {
+                    <MudText Color="Color.Secondary" Class="pa-2">No breakdowns in the last 90 days.</MudText>
+                }
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.subtitle1" Class="mb-2">Calibration due (next 30 days, overdue and failed)</MudText>
+                <CalibrationDueTable Rows="_dashboard.CalibrationDueList" />
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    private MaintenanceDashboardDto? _dashboard;
+
+    private sealed record Tile(string Label, int Value, Color Color, string? Link);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, dashboard) = await Backend.TryAsync<IEquipmentMaintenanceService, MaintenanceDashboardDto>(
+            equipmentService => equipmentService.DashboardAsync(null));
+        _dashboard = dashboard;
+    }
+
+    private IEnumerable<Tile> Tiles()
+    {
+        var dashboard = _dashboard!;
+        yield return new Tile("Equipment down", dashboard.EquipmentDown, Color.Error, "/maintenance/equipment");
+        yield return new Tile("Open breakdowns", dashboard.OpenBreakdowns, Color.Error, "/maintenance/work-orders");
+        yield return new Tile("Open work orders", dashboard.OpenWorkOrders, Color.Info, "/maintenance/work-orders");
+        yield return new Tile("Overdue work orders", dashboard.OverdueWorkOrders, Color.Warning, "/maintenance/work-orders");
+        yield return new Tile("Plans due", dashboard.DuePlans, Color.Info, "/maintenance/plans");
+        yield return new Tile("Plans overdue", dashboard.OverduePlans, Color.Warning, "/maintenance/plans");
+        yield return new Tile("Calibrations due soon", dashboard.CalibrationsDueSoon, Color.Info, "/maintenance/calibrations");
+        yield return new Tile("Calibrations overdue or failed", dashboard.CalibrationsOverdue, Color.Error, "/maintenance/calibrations");
+        yield return new Tile("Tools blocked", dashboard.ToolsWithProblems, Color.Error, "/maintenance/tools");
+        yield return new Tile("Tools near life limit", dashboard.ToolsNearLifeLimit, Color.Warning, "/maintenance/tools");
+    }
+}

@@ -1,0 +1,147 @@
+@page "/workforce"
+@inject Backend Backend
+
+<PageTitle>Skill matrix · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Skill matrix" Subtitle="Who may do what. Operations that need a skill can only be started and reported by qualified operators.">
+    <Actions>
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => _grantDialog.Open(null, null))">Grant qualification</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3" Style="overflow-x:auto">
+    @if (_matrix is null)
+    {
+        <MudProgressLinear Indeterminate="true" />
+    }
+    else if (_matrix.Skills.Count == 0)
+    {
+        <MudText Color="Color.Secondary">No skills defined yet. Add them under Workforce › Skills.</MudText>
+    }
+    else
+    {
+        <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+            <thead>
+                <tr>
+                    <th>Operator</th>
+                    @foreach (var skill in _matrix.Skills)
+                    {
+                        <th title="@skill.Name">@skill.Code</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _matrix.Rows)
+                {
+                    <tr>
+                        <td style="white-space:nowrap">@row.EmployeeNumber · @row.OperatorName</td>
+                        @foreach (var cell in row.Cells)
+                        {
+                            <td style="@(CanManage ? "cursor:pointer" : "")" @onclick="@(() => CellClicked(row.OperatorId, cell.SkillId))">
+                                @if (cell.Level is { } level)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="@CellColor(cell)" title="@CellTitle(cell)">
+                                        @LevelLetter(level)@(cell.IsLimitedToWorkCenter ? "*" : "")
+                                    </MudChip>
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">
+            T trainee, Q qualified, E expert, TR trainer. Green valid, orange expires within 30 days, red expired or revoked. * limited to one work center.
+            @if (CanManage)
+            {
+                <span>Click a cell to grant or renew.</span>
+            }
+        </MudText>
+    }
+</MudPaper>
+
+<GrantQualificationDialog @ref="_grantDialog" OnGranted="Granted" />
+
+@code {
+    private const int ExpiryWarningDays = 30;
+
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Workforce.Manage);
+
+    private SkillMatrixDto? _matrix;
+    private GrantQualificationDialog _grantDialog = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, matrix) = await Backend.TryAsync<IWorkforceService, SkillMatrixDto>(
+            workforceService => workforceService.SkillMatrixAsync(null));
+        _matrix = matrix;
+    }
+
+    private static string LevelLetter(QualificationLevel level)
+    {
+        switch (level)
+        {
+            case QualificationLevel.Trainee:
+                return "T";
+            case QualificationLevel.Qualified:
+                return "Q";
+            case QualificationLevel.Expert:
+                return "E";
+            default:
+                return "TR";
+        }
+    }
+
+    private static Color CellColor(SkillMatrixCellDto cell)
+    {
+        if (cell.IsRevoked || cell.IsExpired)
+        {
+            return Color.Error;
+        }
+        if (cell.ValidUntil is { } validUntil && validUntil <= DateOnly.FromDateTime(DateTime.Today).AddDays(ExpiryWarningDays))
+        {
+            return Color.Warning;
+        }
+        if (cell.Level == QualificationLevel.Trainee)
+        {
+            return Color.Info;
+        }
+        return Color.Success;
+    }
+
+    private static string CellTitle(SkillMatrixCellDto cell)
+    {
+        if (cell.IsRevoked)
+        {
+            return "Revoked";
+        }
+        if (cell.ValidUntil is { } validUntil)
+        {
+            return $"Valid until {validUntil:yyyy-MM-dd}";
+        }
+        return "No expiry";
+    }
+
+    private async Task CellClicked(Guid operatorId, Guid skillId)
+    {
+        if (!CanManage)
+        {
+            return;
+        }
+        await _grantDialog.Open(operatorId, skillId);
+    }
+
+    private async Task Granted(QualificationDto qualification)
+    {
+        await Load();
+    }
+}

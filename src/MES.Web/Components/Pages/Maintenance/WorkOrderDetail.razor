@@ -1,0 +1,536 @@
+@page "/maintenance/work-orders/{WorkOrderId:guid}"
+@inject Backend Backend
+
+<PageTitle>Work order @_detail?.WorkOrder.Number · SUDARASHAN-MES</PageTitle>
+@if (_detail is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    var workOrder = _detail.WorkOrder;
+    var status = workOrder.Status;
+    var isOpen = status is MaintenanceWorkOrderStatus.Open or MaintenanceWorkOrderStatus.Assigned or MaintenanceWorkOrderStatus.InProgress or MaintenanceWorkOrderStatus.OnHold;
+    var isInProgress = status == MaintenanceWorkOrderStatus.InProgress;
+    <PageHeader Title="@($"Work order {workOrder.Number}")" Subtitle="@workOrder.Title">
+        <Actions>
+            <MudButton Variant="Variant.Text" Href="/maintenance/work-orders" StartIcon="@Icons.Material.Filled.ArrowBack">Work orders</MudButton>
+            @if (isOpen && CanSupervise)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="OpenAssign">Assign</MudButton>
+            }
+            @if (status is MaintenanceWorkOrderStatus.Open or MaintenanceWorkOrderStatus.Assigned && CanExecute)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Start">Start work</MudButton>
+            }
+            @if (isInProgress && CanExecute)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="OpenHold">Put on hold</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="OpenComplete">Complete</MudButton>
+            }
+            @if (status == MaintenanceWorkOrderStatus.OnHold && CanExecute)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Resume">Resume</MudButton>
+            }
+            @if (status == MaintenanceWorkOrderStatus.Completed && CanSupervise)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="Close">Close (checked)</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="OpenReopen">Reopen</MudButton>
+            }
+            @if (isOpen && CanSupervise)
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="OpenCancel">Cancel</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    @if (workOrder.Type == MaintenanceType.Calibration && isInProgress)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+            Record the calibration (<MudLink Href="@CalibrationLink(workOrder)">record calibration</MudLink>) before completing this work order.
+        </MudAlert>
+    }
+    @if (_detail.HoldReason is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">@_detail.HoldReason</MudAlert>
+    }
+
+    <MudGrid>
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-3 mb-3">
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        <tr><td>Status</td><td><MaintenanceChip Value="workOrder.Status" /></td></tr>
+                        <tr><td>Type</td><td><MaintenanceChip Value="workOrder.Type" /> <MaintenanceChip Value="workOrder.Priority" /></td></tr>
+                        <tr>
+                            <td>@workOrder.Target.Kind</td>
+                            <td>
+                                @if (workOrder.Target.EquipmentId is { } equipmentId)
+                                {
+                                    <MudLink Href="@($"/maintenance/equipment/{equipmentId}")">@workOrder.Target.Code</MudLink>
+                                }
+                                else if (workOrder.Target.ToolId is { } toolId)
+                                {
+                                    <MudLink Href="@($"/maintenance/tools/{toolId}")">@workOrder.Target.Code</MudLink>
+                                }
+                                @workOrder.Target.Name
+                            </td>
+                        </tr>
+                        @if (_detail.MaintenancePlanId is { } planId)
+                        {
+                            <tr><td>Plan</td><td><MudLink Href="@($"/maintenance/plans/{planId}")">@workOrder.PlanCode</MudLink></td></tr>
+                        }
+                        @if (_detail.AndonCallNumber is not null)
+                        {
+                            <tr><td>Andon call</td><td>@_detail.AndonCallNumber</td></tr>
+                        }
+                        <tr><td>Reported</td><td>@workOrder.ReportedBy, @Formatting.Local(workOrder.ReportedAtUtc)</td></tr>
+                        <tr><td>Due</td><td>@workOrder.DueOn?.ToString("yyyy-MM-dd")</td></tr>
+                        <tr><td>Technician</td><td>@workOrder.AssignedTechnician</td></tr>
+                        <tr><td>Description</td><td style="white-space:pre-wrap">@_detail.Description</td></tr>
+                        @if (_detail.FailureStartedAtUtc is not null)
+                        {
+                            <tr><td>Failure started</td><td>@Formatting.Local(_detail.FailureStartedAtUtc)</td></tr>
+                        }
+                        <tr><td>Work started</td><td>@Formatting.Local(_detail.StartedAtUtc)</td></tr>
+                        @if (_detail.RestoredAtUtc is not null)
+                        {
+                            <tr><td>Back in service</td><td>@Formatting.Local(_detail.RestoredAtUtc) (downtime @MaintenanceLookups.Minutes(workOrder.DowntimeMinutes))</td></tr>
+                        }
+                        @if (_detail.CompletedBy is not null)
+                        {
+                            <tr><td>Completed</td><td>@_detail.CompletedBy, @Formatting.Local(workOrder.CompletedAtUtc)</td></tr>
+                            <tr><td>Failure code</td><td>@_detail.FailureCode</td></tr>
+                            <tr><td>Cause</td><td style="white-space:pre-wrap">@_detail.Cause</td></tr>
+                            <tr><td>Remedy</td><td style="white-space:pre-wrap">@_detail.Remedy</td></tr>
+                            <tr><td>Notes</td><td style="white-space:pre-wrap">@_detail.CompletionNotes</td></tr>
+                        }
+                        @if (_detail.ClosedBy is not null)
+                        {
+                            <tr><td>@(status == MaintenanceWorkOrderStatus.Cancelled ? "Cancelled" : "Closed")</td><td>@_detail.ClosedBy, @Formatting.Local(_detail.ClosedAtUtc) @_detail.CancelReason</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+            <MudPaper Class="pa-3 mb-3">
+                <div class="d-flex align-center mb-1">
+                    <MudText Typo="Typo.subtitle1">Labor (@MaintenanceLookups.Minutes(_detail.LaborMinutes))</MudText>
+                    <MudSpacer />
+                    @if (status is MaintenanceWorkOrderStatus.InProgress or MaintenanceWorkOrderStatus.OnHold or MaintenanceWorkOrderStatus.Completed && CanExecute)
+                    {
+                        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenLabor">Book labor</MudButton>
+                    }
+                </div>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>Day</th><th>Technician</th><th>Minutes</th><th>Note</th></tr></thead>
+                    <tbody>
+                        @foreach (var laborEntry in _detail.Labor)
+                        {
+                            <tr><td>@laborEntry.WorkedOn.ToString("yyyy-MM-dd")</td><td>@laborEntry.Technician</td><td>@laborEntry.Minutes</td><td>@laborEntry.Note</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-3 mb-3">
+                <div class="d-flex align-center mb-1">
+                    <MudText Typo="Typo.subtitle1">Checklist</MudText>
+                    <MudSpacer />
+                    @if (isOpen && CanExecute)
+                    {
+                        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenAddTask">Add task</MudButton>
+                    }
+                </div>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>#</th><th>Task</th><th>Limits</th><th>Result</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var task in _detail.Tasks)
+                        {
+                            <tr>
+                                <td>@task.Sequence</td>
+                                <td>@task.Description</td>
+                                <td>@Limits(task)</td>
+                                <td>
+                                    @if (task.IsDone)
+                                    {
+                                        <MudIcon Icon="@(task.IsWithinLimits == false ? Icons.Material.Filled.Warning : Icons.Material.Filled.CheckCircle)" Color="@(task.IsWithinLimits == false ? Color.Warning : Color.Success)" Size="Size.Small" />
+                                        @if (task.MeasuredValue is { } measuredValue)
+                                        {
+                                            <span> @QualityLookups.Number(measuredValue) @task.Unit</span>
+                                        }
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">@task.DoneBy @task.Remark</MudText>
+                                    }
+                                </td>
+                                <td>
+                                    @if (isInProgress && CanExecute && !task.IsDone)
+                                    {
+                                        <MudButton Size="Size.Small" OnClick="@(() => OpenRecordTask(task))">Record</MudButton>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @if (_detail.Tasks.Count == 0)
+                {
+                    <MudText Color="Color.Secondary" Class="pa-2">No checklist.</MudText>
+                }
+            </MudPaper>
+            <MudPaper Class="pa-3">
+                <div class="d-flex align-center mb-1">
+                    <MudText Typo="Typo.subtitle1">Spare parts</MudText>
+                    <MudSpacer />
+                    @if (isInProgress && CanExecute)
+                    {
+                        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => OpenUseSparePart(null))">Use spare part</MudButton>
+                    }
+                </div>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>Material</th><th>Planned</th><th>Used</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var sparePart in _detail.SpareParts)
+                        {
+                            <tr>
+                                <td>@sparePart.MaterialCode @sparePart.MaterialName</td>
+                                <td>@QualityLookups.Number(sparePart.PlannedQuantity) @sparePart.UnitOfMeasure</td>
+                                <td>@QualityLookups.Number(sparePart.UsedQuantity) @sparePart.UnitOfMeasure</td>
+                                <td>
+                                    @if (isInProgress && CanExecute)
+                                    {
+                                        <MudButton Size="Size.Small" OnClick="@(() => OpenUseSparePart(sparePart))">Use</MudButton>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @if (!_detail.SparePartsPostStock)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">The inventory module is not installed: spare part use is recorded on the work order only.</MudText>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+<FormDialog @bind-Visible="_reasonVisible" Title="@_reasonTitle" SaveText="@_reasonSaveText" OnSave="SaveReason">
+    <MudTextField @bind-Value="_reason" Label="@_reasonLabel" Lines="2" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_assignVisible" Title="Assign technician" SaveText="Assign" OnSave="Assign">
+    <MudTextField @bind-Value="_technician" Label="Technician (user name)" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_taskVisible" Title="Add task" SaveText="Add" OnSave="AddTask">
+    <MudTextField @bind-Value="_taskDescription" Label="Task" />
+    <MudCheckBox T="bool" @bind-Value="_taskRequiresMeasurement" Label="Needs a measured value" />
+    @if (_taskRequiresMeasurement)
+    {
+        <MudTextField @bind-Value="_taskUnit" Label="Unit" />
+        <MudNumericField T="decimal?" @bind-Value="_taskLowerLimit" Label="Lower limit" />
+        <MudNumericField T="decimal?" @bind-Value="_taskUpperLimit" Label="Upper limit" />
+    }
+</FormDialog>
+
+<FormDialog @bind-Visible="_recordVisible" Title="@($"Record: {_recordTask?.Description}")" SaveText="Done" OnSave="RecordTask">
+    @if (_recordTask?.RequiresMeasurement == true)
+    {
+        <MudNumericField T="decimal?" @bind-Value="_measuredValue" Label="@($"Measured value {_recordTask.Unit}")" HelperText="@Limits(_recordTask)" />
+    }
+    <MudTextField @bind-Value="_remark" Label="Remark (required when outside the limits)" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_sparePartVisible" Title="Use spare part" SaveText="Record" OnSave="UseSparePart">
+    <MudAutocomplete T="MaterialOptionDto" @bind-Value="_sparePartMaterial" SearchFunc="SearchMaterials" ToStringFunc="@(material => material is null ? "" : $"{material.Code} · {material.Name}")" Label="Material" ResetValueOnEmptyText="true" />
+    <MudNumericField T="decimal" @bind-Value="_sparePartQuantity" Label="Quantity" Min="0" />
+    @if (_detail?.SparePartsPostStock == true)
+    {
+        <MudSelect T="Guid?" @bind-Value="_sparePartLocationId" Label="Issue from storage location (empty: record only)" Clearable="true">
+            @foreach (var location in _locations)
+            {
+                <MudSelectItem T="Guid?" Value="location.Id">@location.Code · @location.Name</MudSelectItem>
+            }
+        </MudSelect>
+    }
+</FormDialog>
+
+<FormDialog @bind-Visible="_laborVisible" Title="Book labor" SaveText="Book" OnSave="AddLabor">
+    <MudNumericField T="int" @bind-Value="_laborMinutes" Label="Minutes" Min="1" />
+    <MudDatePicker @bind-Date="_laborDate" Label="Day" />
+    <MudTextField @bind-Value="_laborTechnician" Label="Technician (empty: you)" />
+    <MudTextField @bind-Value="_laborNote" Label="Note" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_completeVisible" Title="Complete work order" SaveText="Complete" OnSave="Complete">
+    <MudTextField @bind-Value="_failureCode" Label="Failure code" />
+    <MudTextField @bind-Value="_cause" Label="@(_detail?.WorkOrder.Type == MaintenanceType.Breakdown ? "Cause (required)" : "Cause")" Lines="2" />
+    <MudTextField @bind-Value="_remedy" Label="Remedy" Lines="2" />
+    <MudTextField @bind-Value="_completionNotes" Label="Notes" Lines="2" />
+    <MudNumericField T="decimal?" @bind-Value="_meterReading" Label="Meter reading (usage-based plans)" />
+</FormDialog>
+
+@code {
+    [Parameter] public Guid WorkOrderId { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private WorkOrderDetailDto? _detail;
+    private IReadOnlyList<LocationOptionDto> _locations = [];
+
+    private bool CanExecute => Permissions.Has(MES.Shared.Security.Permissions.Maintenance.Execute);
+    private bool CanSupervise => Permissions.Has(MES.Shared.Security.Permissions.Maintenance.Supervise);
+
+    private bool _reasonVisible;
+    private string _reasonTitle = "";
+    private string _reasonSaveText = "";
+    private string _reasonLabel = "Reason";
+    private string? _reason;
+    private Func<string?, Task<bool>>? _reasonAction;
+
+    private bool _assignVisible;
+    private string _technician = "";
+
+    private bool _taskVisible;
+    private string _taskDescription = "";
+    private bool _taskRequiresMeasurement;
+    private string? _taskUnit;
+    private decimal? _taskLowerLimit;
+    private decimal? _taskUpperLimit;
+
+    private bool _recordVisible;
+    private WorkOrderTaskDto? _recordTask;
+    private decimal? _measuredValue;
+    private string? _remark;
+
+    private bool _sparePartVisible;
+    private MaterialOptionDto? _sparePartMaterial;
+    private decimal _sparePartQuantity = 1;
+    private Guid? _sparePartLocationId;
+
+    private bool _laborVisible;
+    private int _laborMinutes = 30;
+    private DateTime? _laborDate = DateTime.Today;
+    private string? _laborTechnician;
+    private string? _laborNote;
+
+    private bool _completeVisible;
+    private string? _failureCode;
+    private string? _cause;
+    private string? _remedy;
+    private string? _completionNotes;
+    private decimal? _meterReading;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, detail) = await Backend.TryAsync<IMaintenanceWorkOrderService, WorkOrderDetailDto>(
+            workOrderService => workOrderService.GetAsync(WorkOrderId));
+        _detail = detail;
+    }
+
+    private static string Limits(WorkOrderTaskDto task)
+    {
+        if (!task.RequiresMeasurement)
+        {
+            return "";
+        }
+        var lower = task.LowerLimit is { } lowerLimit ? QualityLookups.Number(lowerLimit) : "–";
+        var upper = task.UpperLimit is { } upperLimit ? QualityLookups.Number(upperLimit) : "–";
+        return $"{lower} … {upper} {task.Unit}";
+    }
+
+    private static string CalibrationLink(WorkOrderSummaryDto workOrder)
+    {
+        var query = workOrder.Target.ToolId is { } toolId ? $"toolId={toolId}" : $"equipmentId={workOrder.Target.EquipmentId}";
+        return $"/maintenance/calibrations?{query}&workOrderId={workOrder.Id}";
+    }
+
+    private async Task<bool> Run(Func<IMaintenanceWorkOrderService, Task<WorkOrderDetailDto>> call, string message)
+    {
+        var (succeeded, detail) = await Backend.TryAsync(call, message);
+        if (succeeded && detail is not null)
+        {
+            _detail = detail;
+        }
+        return succeeded;
+    }
+
+    private async Task Start()
+    {
+        await Run(workOrderService => workOrderService.StartAsync(WorkOrderId), "Work started.");
+    }
+
+    private async Task Resume()
+    {
+        await Run(workOrderService => workOrderService.ResumeAsync(WorkOrderId), "Work resumed.");
+    }
+
+    private async Task Close()
+    {
+        await Run(workOrderService => workOrderService.CloseAsync(WorkOrderId), "Work order closed.");
+    }
+
+    private void OpenReasonDialog(string title, string saveText, Func<string?, Task<bool>> action)
+    {
+        _reasonTitle = title;
+        _reasonSaveText = saveText;
+        _reason = null;
+        _reasonAction = action;
+        _reasonVisible = true;
+    }
+
+    private void OpenHold()
+    {
+        OpenReasonDialog("Put on hold", "Hold", reason => Run(
+            workOrderService => workOrderService.HoldAsync(WorkOrderId, new WorkOrderReasonRequest(reason)),
+            "Work order on hold."));
+    }
+
+    private void OpenReopen()
+    {
+        OpenReasonDialog("Reopen work order", "Reopen", reason => Run(
+            workOrderService => workOrderService.ReopenAsync(WorkOrderId, new WorkOrderReasonRequest(reason)),
+            "Work order reopened."));
+    }
+
+    private void OpenCancel()
+    {
+        OpenReasonDialog("Cancel work order", "Cancel work order", reason => Run(
+            workOrderService => workOrderService.CancelAsync(WorkOrderId, new WorkOrderReasonRequest(reason)),
+            "Work order cancelled."));
+    }
+
+    private async Task SaveReason(FormDialogResult dialogResult)
+    {
+        if (_reasonAction is not null)
+        {
+            dialogResult.Saved = await _reasonAction(_reason);
+        }
+    }
+
+    private void OpenAssign()
+    {
+        _technician = _detail?.WorkOrder.AssignedTechnician ?? "";
+        _assignVisible = true;
+    }
+
+    private async Task Assign(FormDialogResult dialogResult)
+    {
+        dialogResult.Saved = await Run(
+            workOrderService => workOrderService.AssignAsync(WorkOrderId, new AssignWorkOrderRequest(_technician)),
+            "Technician assigned.");
+    }
+
+    private void OpenAddTask()
+    {
+        _taskDescription = "";
+        _taskRequiresMeasurement = false;
+        _taskUnit = null;
+        _taskLowerLimit = null;
+        _taskUpperLimit = null;
+        _taskVisible = true;
+    }
+
+    private async Task AddTask(FormDialogResult dialogResult)
+    {
+        var request = new MaintenanceTaskRequest(_taskDescription, _taskRequiresMeasurement, _taskUnit, _taskLowerLimit, _taskUpperLimit);
+        dialogResult.Saved = await Run(
+            workOrderService => workOrderService.AddTaskAsync(WorkOrderId, request),
+            "Task added.");
+    }
+
+    private void OpenRecordTask(WorkOrderTaskDto task)
+    {
+        _recordTask = task;
+        _measuredValue = null;
+        _remark = null;
+        _recordVisible = true;
+    }
+
+    private async Task RecordTask(FormDialogResult dialogResult)
+    {
+        if (_recordTask is null)
+        {
+            return;
+        }
+        var taskId = _recordTask.Id;
+        var request = new RecordTaskRequest(_measuredValue, _remark);
+        dialogResult.Saved = await Run(
+            workOrderService => workOrderService.RecordTaskAsync(WorkOrderId, taskId, request),
+            "Task recorded.");
+    }
+
+    private Task<IEnumerable<MaterialOptionDto>> SearchMaterials(string text, CancellationToken cancellationToken)
+    {
+        return Backend.SearchMaterialsAsync(text, cancellationToken);
+    }
+
+    private async Task OpenUseSparePart(WorkOrderSparePartDto? sparePart)
+    {
+        if (_detail?.SparePartsPostStock == true && _locations.Count == 0)
+        {
+            _locations = await Backend.LocationsAsync(_detail.PlantId);
+        }
+        _sparePartMaterial = null;
+        if (sparePart is not null)
+        {
+            var matches = await Backend.SearchMaterialsAsync(sparePart.MaterialCode, CancellationToken.None);
+            _sparePartMaterial = matches.FirstOrDefault(material => material.Id == sparePart.MaterialId);
+        }
+        _sparePartQuantity = 1;
+        _sparePartLocationId = null;
+        _sparePartVisible = true;
+    }
+
+    private async Task UseSparePart(FormDialogResult dialogResult)
+    {
+        if (_sparePartMaterial is null)
+        {
+            Backend.Warn("Choose the material.");
+            return;
+        }
+        var request = new UseSparePartRequest(_sparePartMaterial.Id, _sparePartQuantity, _sparePartLocationId, null);
+        dialogResult.Saved = await Run(
+            workOrderService => workOrderService.UseSparePartAsync(WorkOrderId, request),
+            "Spare part recorded.");
+    }
+
+    private void OpenLabor()
+    {
+        _laborMinutes = 30;
+        _laborDate = DateTime.Today;
+        _laborTechnician = null;
+        _laborNote = null;
+        _laborVisible = true;
+    }
+
+    private async Task AddLabor(FormDialogResult dialogResult)
+    {
+        var request = new LaborRequest(_laborMinutes, MaintenanceLookups.ToDateOnly(_laborDate), _laborTechnician, _laborNote);
+        dialogResult.Saved = await Run(
+            workOrderService => workOrderService.AddLaborAsync(WorkOrderId, request),
+            "Labor booked.");
+    }
+
+    private void OpenComplete()
+    {
+        _failureCode = null;
+        _cause = null;
+        _remedy = null;
+        _completionNotes = null;
+        _meterReading = null;
+        _completeVisible = true;
+    }
+
+    private async Task Complete(FormDialogResult dialogResult)
+    {
+        var request = new CompleteWorkOrderRequest(_failureCode, _cause, _remedy, _completionNotes, null, _meterReading);
+        dialogResult.Saved = await Run(
+            workOrderService => workOrderService.CompleteAsync(WorkOrderId, request),
+            "Work order completed; the asset is back in service.");
+    }
+}

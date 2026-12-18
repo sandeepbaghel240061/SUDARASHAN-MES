@@ -9,11 +9,11 @@ public sealed record ReliabilityFigures(
     decimal PeriodHours,
     decimal DowntimeHours,
     decimal UptimeHours,
-    /// <summary>Mean time between failures: uptime divided by the number of failures. Null without failures.</summary>
+    // Mean time between failures: uptime divided by the number of failures. Null without failures.
     decimal? MeanTimeBetweenFailuresHours,
-    /// <summary>Mean time to repair: downtime of the repaired failures divided by their number. Null without repairs.</summary>
+    // Mean time to repair: downtime of the repaired failures divided by their number. Null without repairs.
     decimal? MeanTimeToRepairHours,
-    /// <summary>Share of the period the asset was not down, in percent.</summary>
+    // Share of the period the asset was not down, in percent.
     decimal AvailabilityPercent);
 
 /// <summary>

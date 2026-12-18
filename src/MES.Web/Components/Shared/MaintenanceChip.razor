@@ -1,0 +1,47 @@
+@* Coloured chip for maintenance, calibration, tool and qualification states. *@
+@if (Value is not null)
+{
+    <MudChip T="string" Size="Size.Small" Color="@ColorOf(Value)">@Formatting.Humanize(Value)</MudChip>
+}
+
+@code {
+    [Parameter] public Enum? Value { get; set; }
+
+    private static Color ColorOf(Enum value)
+    {
+        switch (value.ToString())
+        {
+            case "Pass":
+            case "Closed":
+            case "Available":
+            case "Active":
+            case "Qualified":
+            case "Expert":
+            case "Trainer":
+                return Color.Success;
+            case "Open":
+            case "Assigned":
+            case "InProgress":
+            case "InUse":
+            case "Trainee":
+                return Color.Info;
+            case "Completed":
+                return Color.Primary;
+            case "OnHold":
+            case "PassAfterAdjustment":
+            case "UnderMaintenance":
+            case "InMaintenance":
+            case "InCalibration":
+            case "High":
+                return Color.Warning;
+            case "Fail":
+            case "Down":
+            case "Breakdown":
+            case "Emergency":
+            case "Revoked":
+                return Color.Error;
+            default:
+                return Color.Default;
+        }
+    }
+}
