@@ -3,7 +3,7 @@
 An enterprise Manufacturing Execution System (MES / MOM) platform built on C# and .NET 10:
 ASP.NET Core, Blazor (Interactive Server) with MudBlazor, Entity Framework Core, and PostgreSQL or SQL Server.
 
-> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering), Phase 4 (Production execution), Phase 5 (Machine integration, Andon, notifications) and Phase 6 (Material and traceability) in development, not production-ready.**
+> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering), Phase 4 (Production execution), Phase 5 (Machine integration, Andon, notifications) Phase 6 (Material and traceability) and Phase 7 (Quality management) in development, not production-ready.**
 > The platform core, administration portal and REST API are working. Quality, traceability and the other shop-floor modules are
 > **planned and not implemented**. Their projects exist only as labelled placeholders. Do not use this
 > release to run a production line. The in-app page *Modules and roadmap* shows the live status of every module.
@@ -97,6 +97,27 @@ and barcode scanning, serial-to-serial assembly genealogy (genealogy is per orde
 returns and counts), quality inspection in the trace (Phase 7) and ERP stock sync (Phase 9). The SQL Server migrations
 for Phase 6 are generated and compile but have not been run against a SQL Server instance.
 
+## What Phase 7 adds (quality management, in development)
+
+| Area | Delivered |
+|---|---|
+| Quality planning | Defect code catalog (category, default severity). Sampling plans: full inspection, fixed sample, percentage, or a lot-size table (for example ISO 2859-1 / ANSI Z1.4 rows) with acceptance numbers. Versioned inspection plans per material (incoming, in-process, final; incoming plans optionally per supplier) with measured, attribute and visual characteristics, limits, severity, mandatory and SPC flags. A plan is released by someone other than its last editor. |
+| Inspection lots | Goods received into quarantine (and produced lots in quarantine) automatically get an inspection lot when a released plan exists; manual inspection lots too. Sample size per characteristic from the sampling plan (critical characteristics accept zero defects). Measured values or defective counts, reset with a reason, verdict per characteristic and lot. Usage decision: accept (releases the lot), accept with deviation (releases and records a use-as-is nonconformance) or reject (rejects the lot and opens a nonconformance). A lot under inspection cannot be released from inventory. |
+| In-process checks | The routing quality checkpoints (Phase 2) are recorded on the operator terminal. A mandatory, blocking checkpoint that is missing or failed stops the final report and the completion of the operation; a failed mandatory check opens a nonconformance. |
+| Nonconformances | Report with source, severity, defect code, lot, order, supplier, quantity and containment; optional lot block. Disposition (use as is, rework, repair, scrap, return to supplier, regrade) drives the lot status. Critical and major reports need a CAPA before they close. |
+| CAPA (8D) | Corrective and preventive actions: team, problem, containment, root causes (5 why, Ishikawa 6M), actions with owners and due dates, effectiveness check by someone other than the owner; not effective sends the CAPA back. Overdue flags. |
+| SPC | I-MR, X̄-R (n 2–10), X̄-S (n > 10) and p-charts, the eight Western Electric / Nelson run rules, Cp, Cpk, Pp, Ppk. Charts combine all versions of a plan characteristic or routing checkpoint and read archived values from the ODS. |
+| Dashboard | Open and waiting inspections, acceptance rate, open and critical nonconformances, open and overdue CAPA, defect Pareto, supplier quality, production good rate. |
+| Data split | Inspection lots, results, nonconformances and CAPA stay in the live database (PDS). Individual measurements older than `Quality:LiveMeasurementDays` (180) move to the historical database (ODS) once their inspection lot is decided. |
+| API and portal | `/api/v1/quality/...` and `/api/v1/production/operations/{id}/checkpoints`; portal menu **Quality**, a checkpoint panel on the operator terminal and a quality tab on the lot page. |
+| Security | New permissions `quality.read`, `quality.plan`, `quality.inspect`, `quality.decide`, `quality.report`, `quality.capa`; new role *QualityInspector*. Operators and team leaders record checks and report nonconformances; only quality managers decide on lots and release plans. |
+| Tests | 219 unit tests (44 new: SPC constants, limits, run rules, capability, sampling, plan release, inspection decisions, nonconformance and CAPA rules) and 23 API integration tests (2 new: incoming inspection with reject / accept, nonconformance, CAPA and SPC; checkpoint gate on the shop floor) against PostgreSQL. |
+
+Not in Phase 7 yet: maintenance, calibration, tool management and workforce qualification (Phase 7b), skip-lot and
+switching rules (tightened / reduced inspection), dynamic modification of sampling, certificates of analysis, customer
+complaints portal, quality cost, inspection results in the trace tree, and printable 8D / inspection reports. The SQL Server
+migrations for Phase 7 are generated and compile but have not been run against a SQL Server instance.
+
 Known gaps in Phase 1 (tracked for later phases): SSO / OpenID Connect / Active Directory, attribute-based access control,
 Redis caching, Dapper read models, reporting views and table partitioning, notification and integration settings.
 The SQL Server migrations (Phase 1 and Phase 2) are generated and compile, but they have not yet been run against a SQL Server instance.
@@ -138,7 +159,8 @@ You are asked to change it on first sign-in. Development mode also seeds clearly
 
 Set `ConnectionStrings:MesArchive` (user secrets or environment variable `ConnectionStrings__MesArchive`) to the
 historical database, for example `SudarshanODS` on SQL Server. The API creates the `archive` schema there on start-up
-and moves machine history older than `MachineIntegration:LiveHistoryDays` into it.
+and moves machine history older than `MachineIntegration:LiveHistoryDays`, stock movements older than
+`Inventory:LiveMovementDays` and quality measurements older than `Quality:LiveMeasurementDays` into it.
 
 ### With Docker
 

@@ -39,7 +39,7 @@ Rules:
 | 4 | Production execution: work orders, dispatch, operator terminal | Partial (in development) |
 | 5 | Machine integration (OPC UA, Modbus, MQTT), edge gateway, notifications and Andon | Partial (in development) |
 | 6 | Material, warehouse and traceability / genealogy | Partial (in development) |
-| 7 | Quality, maintenance, workforce | Planned |
+| 7 | Quality, maintenance, workforce | Partial: quality management (QMS, inspection, SPC, nonconformance, CAPA) in development; maintenance, calibration, tools and workforce planned (7b) |
 | 8 | Industry packages: automotive, pharmaceutical, electronics | Planned |
 | 9 | ERP / PLM / external integration | Planned |
 | 10 | Reporting, analytics, AI and digital twin | Planned |

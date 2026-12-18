@@ -59,6 +59,25 @@ or **Rejects** it with a reason. The submitter can never approve their own revis
   schedule* stores the scheduled times on every order and operation. Work centers follow the plant's shifts and calendar.
 - **Work in process** and **Production history** show the current queue at every work center and every production report.
 
+## Quality (Phase 7, in development)
+
+- **Defect codes and sampling**: maintain the defect catalog and the sampling plans. *Try* shows the sample size and
+  acceptance number a plan gives for a lot quantity.
+- **Inspection plans**: create a plan for a material and inspection type, add characteristics (measured with limits, or
+  pass / fail), then ask a quality manager to *Release* it; the person who last changed a draft cannot release it. Change a
+  released plan with *New version*.
+- **Inspections**: goods received into quarantine appear here automatically when a released plan exists. Open the
+  inspection lot, *Record* each characteristic (one measured value per line, optionally `value;serial number`), then a
+  quality manager takes the *Usage decision*: accept releases the lot, reject rejects it and opens a nonconformance.
+- **Operator terminal**: when the operation has routing checkpoints, record each value or *Pass* / *Fail* in the
+  *Quality checkpoints* panel. Mandatory checks must pass before the final report.
+- **Nonconformances**: *Raise nonconformance* (also from a lot's *Quality* tab), record the *Disposition*, link or open a
+  *Corrective action*, then *Close*.
+- **Corrective actions (CAPA)**: fill in the 8D report, add root causes and confirm one, *Start actions*, complete the
+  actions, *Request verification*; someone other than the owner records whether the actions were effective.
+- **SPC charts**: choose a characteristic and a subgroup size. Red points break a run rule; Cpk below 1.0 shows red,
+  1.0 to 1.33 orange.
+
 ## What is not available yet
-Machine connections, quality inspections, traceability, maintenance and reports are planned
+Maintenance, calibration, tool management, workforce qualification and reports are planned
 for later phases and are not available yet.

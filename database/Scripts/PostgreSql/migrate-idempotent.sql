@@ -4100,3 +4100,746 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'quality') THEN
+            CREATE SCHEMA quality;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE TABLE quality."CorrectiveActions" (
+        "Id" uuid NOT NULL,
+        "Number" character varying(50) NOT NULL,
+        "Type" character varying(50) NOT NULL,
+        "Title" character varying(200) NOT NULL,
+        "Source" character varying(500),
+        "PlantId" uuid,
+        "Owner" character varying(256) NOT NULL,
+        "DueDate" date,
+        "Status" character varying(50) NOT NULL,
+        "OpenedAtUtc" timestamp with time zone NOT NULL,
+        "OpenedBy" character varying(256) NOT NULL,
+        "TeamMembers" character varying(1000),
+        "ProblemStatement" character varying(4000),
+        "ContainmentSummary" character varying(2000),
+        "RootCauseSummary" character varying(2000),
+        "PreventRecurrence" character varying(2000),
+        "EffectivenessEvidence" character varying(4000),
+        "VerifiedBy" character varying(256),
+        "VerifiedAtUtc" timestamp with time zone,
+        "ClosedAtUtc" timestamp with time zone,
+        "CancelReason" character varying(1000),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_CorrectiveActions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_CorrectiveActions_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE TABLE quality."DefectCodes" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Category" character varying(100),
+        "DefaultSeverity" character varying(50) NOT NULL,
+        "Description" character varying(1000),
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_DefectCodes" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE TABLE quality."InspectionPlans" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "PlanVersion" integer NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "InspectionType" character varying(50) NOT NULL,
+        "MaterialId" uuid NOT NULL,
+        "SupplierId" uuid,
+        "PlantId" uuid,
+        "Description" character varying(2000),
+        "Status" character varying(50) NOT NULL,
+        "LastEditedBy" character varying(256) NOT NULL,
+        "ReleasedBy" character varying(256),
+        "ReleasedAtUtc" timestamp with time zone,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_InspectionPlans" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_InspectionPlans_Materials_MaterialId" FOREIGN KEY ("MaterialId") REFERENCES masterdata."Materials" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_InspectionPlans_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_InspectionPlans_Suppliers_SupplierId" FOREIGN KEY ("SupplierId") REFERENCES masterdata."Suppliers" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE TABLE quality."Measurements" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Source" character varying(50) NOT NULL,
+        "MaterialId" uuid,
+        "PlantId" uuid,
+        "InspectionLotId" uuid,
+        "InspectionResultId" uuid,
+        "InspectionCharacteristicId" uuid,
+        "ProductionOrderId" uuid,
+        "OrderOperationId" uuid,
+        "QualityCheckpointId" uuid,
+        "MachineId" uuid,
+        "CharacteristicName" character varying(200) NOT NULL,
+        "LowerLimit" numeric(18,6),
+        "UpperLimit" numeric(18,6),
+        "SampleNumber" integer NOT NULL,
+        "Value" numeric(18,6),
+        "IsConforming" boolean NOT NULL,
+        "SerialNumber" character varying(50),
+        "DefectCodeId" uuid,
+        "Comment" character varying(500),
+        "IsValid" boolean NOT NULL,
+        "RecordedAtUtc" timestamp with time zone NOT NULL,
+        "RecordedBy" character varying(256) NOT NULL,
+        CONSTRAINT "PK_Measurements" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE TABLE quality."SamplingPlans" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Method" character varying(50) NOT NULL,
+        "FixedSampleSize" integer,
+        "SamplePercent" numeric(7,3),
+        "AcceptanceNumber" integer NOT NULL,
+        "Description" character varying(1000),
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_SamplingPlans" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE TABLE quality."CapaActions" (
+        "Id" uuid NOT NULL,
+        "CorrectiveActionId" uuid NOT NULL,
+        "Type" character varying(50) NOT NULL,
+        "Description" character varying(1000) NOT NULL,
+        "Responsible" character varying(256) NOT NULL,
+        "DueDate" date,
+        "Status" character varying(50) NOT NULL,
+        "Result" character varying(1000),
+        "CompletedBy" character varying(256),
+        "CompletedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_CapaActions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_CapaActions_CorrectiveActions_CorrectiveActionId" FOREIGN KEY ("CorrectiveActionId") REFERENCES quality."CorrectiveActions" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE TABLE quality."RootCauses" (
+        "Id" uuid NOT NULL,
+        "CorrectiveActionId" uuid NOT NULL,
+        "Method" character varying(50) NOT NULL,
+        "Category" character varying(50),
+        "Description" character varying(1000) NOT NULL,
+        "WhyChain" character varying(2000),
+        "IsConfirmed" boolean NOT NULL,
+        CONSTRAINT "PK_RootCauses" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_RootCauses_CorrectiveActions_CorrectiveActionId" FOREIGN KEY ("CorrectiveActionId") REFERENCES quality."CorrectiveActions" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE TABLE quality."InspectionLots" (
+        "Id" uuid NOT NULL,
+        "Number" character varying(50) NOT NULL,
+        "InspectionType" character varying(50) NOT NULL,
+        "MaterialId" uuid NOT NULL,
+        "PlantId" uuid,
+        "MaterialLotId" uuid,
+        "ProductionOrderId" uuid,
+        "SupplierId" uuid,
+        "LotQuantity" numeric(18,6) NOT NULL,
+        "UomId" uuid,
+        "Reference" character varying(100),
+        "InspectionPlanId" uuid,
+        "PlanCode" character varying(50),
+        "PlanVersion" integer,
+        "Status" character varying(50) NOT NULL,
+        "CreatedOnUtc" timestamp with time zone NOT NULL,
+        "CreatedByName" character varying(256) NOT NULL,
+        "Verdict" character varying(50),
+        "Decision" character varying(50),
+        "DecisionReason" character varying(1000),
+        "DecidedBy" character varying(256),
+        "DecidedAtUtc" timestamp with time zone,
+        "NonconformanceId" uuid,
+        "CancelReason" character varying(500),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_InspectionLots" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_InspectionLots_InspectionPlans_InspectionPlanId" FOREIGN KEY ("InspectionPlanId") REFERENCES quality."InspectionPlans" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_InspectionLots_Lots_MaterialLotId" FOREIGN KEY ("MaterialLotId") REFERENCES material."Lots" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_InspectionLots_Materials_MaterialId" FOREIGN KEY ("MaterialId") REFERENCES masterdata."Materials" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_InspectionLots_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_InspectionLots_ProductionOrders_ProductionOrderId" FOREIGN KEY ("ProductionOrderId") REFERENCES production."ProductionOrders" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_InspectionLots_Suppliers_SupplierId" FOREIGN KEY ("SupplierId") REFERENCES masterdata."Suppliers" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_InspectionLots_UnitsOfMeasure_UomId" FOREIGN KEY ("UomId") REFERENCES masterdata."UnitsOfMeasure" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE TABLE quality."InspectionCharacteristics" (
+        "Id" uuid NOT NULL,
+        "InspectionPlanId" uuid NOT NULL,
+        "Sequence" integer NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Type" character varying(50) NOT NULL,
+        "NominalValue" numeric(18,6),
+        "LowerLimit" numeric(18,6),
+        "UpperLimit" numeric(18,6),
+        "UomId" uuid,
+        "SamplingPlanId" uuid,
+        "Severity" character varying(50) NOT NULL,
+        "IsMandatory" boolean NOT NULL,
+        "IsSpcRelevant" boolean NOT NULL,
+        "InspectionMethod" character varying(200),
+        "Instructions" character varying(2000),
+        CONSTRAINT "PK_InspectionCharacteristics" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_InspectionCharacteristics_InspectionPlans_InspectionPlanId" FOREIGN KEY ("InspectionPlanId") REFERENCES quality."InspectionPlans" ("Id") ON DELETE CASCADE,
+        CONSTRAINT "FK_InspectionCharacteristics_SamplingPlans_SamplingPlanId" FOREIGN KEY ("SamplingPlanId") REFERENCES quality."SamplingPlans" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_InspectionCharacteristics_UnitsOfMeasure_UomId" FOREIGN KEY ("UomId") REFERENCES masterdata."UnitsOfMeasure" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE TABLE quality."SamplingPlanRows" (
+        "Id" uuid NOT NULL,
+        "SamplingPlanId" uuid NOT NULL,
+        "FromLotSize" integer NOT NULL,
+        "ToLotSize" integer,
+        "SampleSize" integer NOT NULL,
+        "AcceptanceNumber" integer NOT NULL,
+        CONSTRAINT "PK_SamplingPlanRows" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_SamplingPlanRows_SamplingPlans_SamplingPlanId" FOREIGN KEY ("SamplingPlanId") REFERENCES quality."SamplingPlans" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE TABLE quality."InspectionResults" (
+        "Id" uuid NOT NULL,
+        "InspectionLotId" uuid NOT NULL,
+        "InspectionCharacteristicId" uuid,
+        "Sequence" integer NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Type" character varying(50) NOT NULL,
+        "NominalValue" numeric(18,6),
+        "LowerLimit" numeric(18,6),
+        "UpperLimit" numeric(18,6),
+        "UomId" uuid,
+        "Severity" character varying(50) NOT NULL,
+        "IsMandatory" boolean NOT NULL,
+        "IsSpcRelevant" boolean NOT NULL,
+        "InspectionMethod" character varying(200),
+        "Instructions" character varying(2000),
+        "SampleSize" integer NOT NULL,
+        "AcceptanceNumber" integer NOT NULL,
+        "InspectedCount" integer NOT NULL,
+        "DefectiveCount" integer NOT NULL,
+        "MeanValue" numeric(18,6),
+        "MinimumValue" numeric(18,6),
+        "MaximumValue" numeric(18,6),
+        "Verdict" character varying(50),
+        "DefectCodeId" uuid,
+        "Comment" character varying(1000),
+        "RecordedBy" character varying(256),
+        "RecordedAtUtc" timestamp with time zone,
+        "ResetCount" integer NOT NULL,
+        "LastResetReason" character varying(800),
+        CONSTRAINT "PK_InspectionResults" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_InspectionResults_DefectCodes_DefectCodeId" FOREIGN KEY ("DefectCodeId") REFERENCES quality."DefectCodes" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_InspectionResults_InspectionLots_InspectionLotId" FOREIGN KEY ("InspectionLotId") REFERENCES quality."InspectionLots" ("Id") ON DELETE CASCADE,
+        CONSTRAINT "FK_InspectionResults_UnitsOfMeasure_UomId" FOREIGN KEY ("UomId") REFERENCES masterdata."UnitsOfMeasure" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE TABLE quality."Nonconformances" (
+        "Id" uuid NOT NULL,
+        "Number" character varying(50) NOT NULL,
+        "Title" character varying(200) NOT NULL,
+        "Description" character varying(4000),
+        "Source" character varying(50) NOT NULL,
+        "Severity" character varying(50) NOT NULL,
+        "DefectCodeId" uuid,
+        "PlantId" uuid,
+        "MaterialId" uuid,
+        "MaterialLotId" uuid,
+        "SerialUnitId" uuid,
+        "ProductionOrderId" uuid,
+        "OrderOperationId" uuid,
+        "InspectionLotId" uuid,
+        "QualityCheckpointId" uuid,
+        "SupplierId" uuid,
+        "CustomerId" uuid,
+        "AffectedQuantity" numeric(18,6),
+        "ContainmentAction" character varying(2000),
+        "Status" character varying(50) NOT NULL,
+        "ReportedAtUtc" timestamp with time zone NOT NULL,
+        "ReportedBy" character varying(256) NOT NULL,
+        "Disposition" character varying(50),
+        "DispositionReason" character varying(1000),
+        "DispositionedBy" character varying(256),
+        "DispositionedAtUtc" timestamp with time zone,
+        "ClosingComment" character varying(1000),
+        "ClosedBy" character varying(256),
+        "ClosedAtUtc" timestamp with time zone,
+        "CorrectiveActionId" uuid,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Nonconformances" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Nonconformances_CorrectiveActions_CorrectiveActionId" FOREIGN KEY ("CorrectiveActionId") REFERENCES quality."CorrectiveActions" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Nonconformances_Customers_CustomerId" FOREIGN KEY ("CustomerId") REFERENCES masterdata."Customers" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Nonconformances_DefectCodes_DefectCodeId" FOREIGN KEY ("DefectCodeId") REFERENCES quality."DefectCodes" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Nonconformances_InspectionLots_InspectionLotId" FOREIGN KEY ("InspectionLotId") REFERENCES quality."InspectionLots" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Nonconformances_Lots_MaterialLotId" FOREIGN KEY ("MaterialLotId") REFERENCES material."Lots" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Nonconformances_Materials_MaterialId" FOREIGN KEY ("MaterialId") REFERENCES masterdata."Materials" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Nonconformances_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Nonconformances_ProductionOrders_ProductionOrderId" FOREIGN KEY ("ProductionOrderId") REFERENCES production."ProductionOrders" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Nonconformances_SerialNumbers_SerialUnitId" FOREIGN KEY ("SerialUnitId") REFERENCES material."SerialNumbers" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Nonconformances_Suppliers_SupplierId" FOREIGN KEY ("SupplierId") REFERENCES masterdata."Suppliers" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_CapaActions_CorrectiveActionId" ON quality."CapaActions" ("CorrectiveActionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_CorrectiveActions_PlantId" ON quality."CorrectiveActions" ("PlantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE UNIQUE INDEX "IX_CorrectiveActions_TenantId_Number" ON quality."CorrectiveActions" ("TenantId", "Number") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_CorrectiveActions_TenantId_Status_DueDate" ON quality."CorrectiveActions" ("TenantId", "Status", "DueDate");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE UNIQUE INDEX "IX_DefectCodes_TenantId_Code" ON quality."DefectCodes" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE UNIQUE INDEX "IX_InspectionCharacteristics_InspectionPlanId_Sequence" ON quality."InspectionCharacteristics" ("InspectionPlanId", "Sequence");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionCharacteristics_SamplingPlanId" ON quality."InspectionCharacteristics" ("SamplingPlanId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionCharacteristics_UomId" ON quality."InspectionCharacteristics" ("UomId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionLots_InspectionPlanId" ON quality."InspectionLots" ("InspectionPlanId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionLots_MaterialId" ON quality."InspectionLots" ("MaterialId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionLots_MaterialLotId" ON quality."InspectionLots" ("MaterialLotId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionLots_PlantId" ON quality."InspectionLots" ("PlantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionLots_ProductionOrderId" ON quality."InspectionLots" ("ProductionOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionLots_SupplierId" ON quality."InspectionLots" ("SupplierId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE UNIQUE INDEX "IX_InspectionLots_TenantId_Number" ON quality."InspectionLots" ("TenantId", "Number") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionLots_TenantId_Status_InspectionType" ON quality."InspectionLots" ("TenantId", "Status", "InspectionType");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionLots_TenantId_SupplierId_CreatedOnUtc" ON quality."InspectionLots" ("TenantId", "SupplierId", "CreatedOnUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionLots_UomId" ON quality."InspectionLots" ("UomId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionPlans_MaterialId" ON quality."InspectionPlans" ("MaterialId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionPlans_PlantId" ON quality."InspectionPlans" ("PlantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionPlans_SupplierId" ON quality."InspectionPlans" ("SupplierId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE UNIQUE INDEX "IX_InspectionPlans_TenantId_Code_PlanVersion" ON quality."InspectionPlans" ("TenantId", "Code", "PlanVersion") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionPlans_TenantId_MaterialId_InspectionType_Status" ON quality."InspectionPlans" ("TenantId", "MaterialId", "InspectionType", "Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionResults_DefectCodeId" ON quality."InspectionResults" ("DefectCodeId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionResults_InspectionCharacteristicId" ON quality."InspectionResults" ("InspectionCharacteristicId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE UNIQUE INDEX "IX_InspectionResults_InspectionLotId_Sequence" ON quality."InspectionResults" ("InspectionLotId", "Sequence");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_InspectionResults_UomId" ON quality."InspectionResults" ("UomId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_Measurements_InspectionCharacteristicId_RecordedAtUtc" ON quality."Measurements" ("InspectionCharacteristicId", "RecordedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_Measurements_InspectionResultId" ON quality."Measurements" ("InspectionResultId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_Measurements_OrderOperationId_QualityCheckpointId" ON quality."Measurements" ("OrderOperationId", "QualityCheckpointId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_Measurements_QualityCheckpointId_RecordedAtUtc" ON quality."Measurements" ("QualityCheckpointId", "RecordedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_Measurements_TenantId_RecordedAtUtc" ON quality."Measurements" ("TenantId", "RecordedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_Nonconformances_CorrectiveActionId" ON quality."Nonconformances" ("CorrectiveActionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_Nonconformances_CustomerId" ON quality."Nonconformances" ("CustomerId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_Nonconformances_DefectCodeId" ON quality."Nonconformances" ("DefectCodeId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_Nonconformances_InspectionLotId" ON quality."Nonconformances" ("InspectionLotId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_Nonconformances_MaterialId" ON quality."Nonconformances" ("MaterialId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_Nonconformances_MaterialLotId" ON quality."Nonconformances" ("MaterialLotId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_Nonconformances_PlantId" ON quality."Nonconformances" ("PlantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_Nonconformances_ProductionOrderId" ON quality."Nonconformances" ("ProductionOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_Nonconformances_SerialUnitId" ON quality."Nonconformances" ("SerialUnitId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_Nonconformances_SupplierId" ON quality."Nonconformances" ("SupplierId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE UNIQUE INDEX "IX_Nonconformances_TenantId_Number" ON quality."Nonconformances" ("TenantId", "Number") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_Nonconformances_TenantId_Status_Severity" ON quality."Nonconformances" ("TenantId", "Status", "Severity");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_Nonconformances_TenantId_SupplierId_ReportedAtUtc" ON quality."Nonconformances" ("TenantId", "SupplierId", "ReportedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE INDEX "IX_RootCauses_CorrectiveActionId" ON quality."RootCauses" ("CorrectiveActionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE UNIQUE INDEX "IX_SamplingPlanRows_SamplingPlanId_FromLotSize" ON quality."SamplingPlanRows" ("SamplingPlanId", "FromLotSize");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    CREATE UNIQUE INDEX "IX_SamplingPlans_TenantId_Code" ON quality."SamplingPlans" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218120049_QualityManagement') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261218120049_QualityManagement', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

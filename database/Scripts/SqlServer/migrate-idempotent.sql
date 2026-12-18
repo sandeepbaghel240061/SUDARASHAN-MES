@@ -4369,3 +4369,807 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    IF SCHEMA_ID(N'quality') IS NULL EXEC(N'CREATE SCHEMA [quality];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE TABLE [quality].[CorrectiveActions] (
+        [Id] uniqueidentifier NOT NULL,
+        [Number] nvarchar(50) NOT NULL,
+        [Type] nvarchar(50) NOT NULL,
+        [Title] nvarchar(200) NOT NULL,
+        [Source] nvarchar(500) NULL,
+        [PlantId] uniqueidentifier NULL,
+        [Owner] nvarchar(256) NOT NULL,
+        [DueDate] date NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [OpenedAtUtc] datetimeoffset NOT NULL,
+        [OpenedBy] nvarchar(256) NOT NULL,
+        [TeamMembers] nvarchar(1000) NULL,
+        [ProblemStatement] nvarchar(4000) NULL,
+        [ContainmentSummary] nvarchar(2000) NULL,
+        [RootCauseSummary] nvarchar(2000) NULL,
+        [PreventRecurrence] nvarchar(2000) NULL,
+        [EffectivenessEvidence] nvarchar(4000) NULL,
+        [VerifiedBy] nvarchar(256) NULL,
+        [VerifiedAtUtc] datetimeoffset NULL,
+        [ClosedAtUtc] datetimeoffset NULL,
+        [CancelReason] nvarchar(1000) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_CorrectiveActions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_CorrectiveActions_Plants_PlantId] FOREIGN KEY ([PlantId]) REFERENCES [organization].[Plants] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE TABLE [quality].[DefectCodes] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Category] nvarchar(100) NULL,
+        [DefaultSeverity] nvarchar(50) NOT NULL,
+        [Description] nvarchar(1000) NULL,
+        [IsActive] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_DefectCodes] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE TABLE [quality].[InspectionPlans] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [PlanVersion] int NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [InspectionType] nvarchar(50) NOT NULL,
+        [MaterialId] uniqueidentifier NOT NULL,
+        [SupplierId] uniqueidentifier NULL,
+        [PlantId] uniqueidentifier NULL,
+        [Description] nvarchar(2000) NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [LastEditedBy] nvarchar(256) NOT NULL,
+        [ReleasedBy] nvarchar(256) NULL,
+        [ReleasedAtUtc] datetimeoffset NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_InspectionPlans] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_InspectionPlans_Materials_MaterialId] FOREIGN KEY ([MaterialId]) REFERENCES [masterdata].[Materials] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_InspectionPlans_Plants_PlantId] FOREIGN KEY ([PlantId]) REFERENCES [organization].[Plants] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_InspectionPlans_Suppliers_SupplierId] FOREIGN KEY ([SupplierId]) REFERENCES [masterdata].[Suppliers] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE TABLE [quality].[Measurements] (
+        [Id] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        [Source] nvarchar(50) NOT NULL,
+        [MaterialId] uniqueidentifier NULL,
+        [PlantId] uniqueidentifier NULL,
+        [InspectionLotId] uniqueidentifier NULL,
+        [InspectionResultId] uniqueidentifier NULL,
+        [InspectionCharacteristicId] uniqueidentifier NULL,
+        [ProductionOrderId] uniqueidentifier NULL,
+        [OrderOperationId] uniqueidentifier NULL,
+        [QualityCheckpointId] uniqueidentifier NULL,
+        [MachineId] uniqueidentifier NULL,
+        [CharacteristicName] nvarchar(200) NOT NULL,
+        [LowerLimit] decimal(18,6) NULL,
+        [UpperLimit] decimal(18,6) NULL,
+        [SampleNumber] int NOT NULL,
+        [Value] decimal(18,6) NULL,
+        [IsConforming] bit NOT NULL,
+        [SerialNumber] nvarchar(50) NULL,
+        [DefectCodeId] uniqueidentifier NULL,
+        [Comment] nvarchar(500) NULL,
+        [IsValid] bit NOT NULL,
+        [RecordedAtUtc] datetimeoffset NOT NULL,
+        [RecordedBy] nvarchar(256) NOT NULL,
+        CONSTRAINT [PK_Measurements] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE TABLE [quality].[SamplingPlans] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Method] nvarchar(50) NOT NULL,
+        [FixedSampleSize] int NULL,
+        [SamplePercent] decimal(7,3) NULL,
+        [AcceptanceNumber] int NOT NULL,
+        [Description] nvarchar(1000) NULL,
+        [IsActive] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_SamplingPlans] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE TABLE [quality].[CapaActions] (
+        [Id] uniqueidentifier NOT NULL,
+        [CorrectiveActionId] uniqueidentifier NOT NULL,
+        [Type] nvarchar(50) NOT NULL,
+        [Description] nvarchar(1000) NOT NULL,
+        [Responsible] nvarchar(256) NOT NULL,
+        [DueDate] date NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [Result] nvarchar(1000) NULL,
+        [CompletedBy] nvarchar(256) NULL,
+        [CompletedAtUtc] datetimeoffset NULL,
+        CONSTRAINT [PK_CapaActions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_CapaActions_CorrectiveActions_CorrectiveActionId] FOREIGN KEY ([CorrectiveActionId]) REFERENCES [quality].[CorrectiveActions] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE TABLE [quality].[RootCauses] (
+        [Id] uniqueidentifier NOT NULL,
+        [CorrectiveActionId] uniqueidentifier NOT NULL,
+        [Method] nvarchar(50) NOT NULL,
+        [Category] nvarchar(50) NULL,
+        [Description] nvarchar(1000) NOT NULL,
+        [WhyChain] nvarchar(2000) NULL,
+        [IsConfirmed] bit NOT NULL,
+        CONSTRAINT [PK_RootCauses] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_RootCauses_CorrectiveActions_CorrectiveActionId] FOREIGN KEY ([CorrectiveActionId]) REFERENCES [quality].[CorrectiveActions] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE TABLE [quality].[InspectionLots] (
+        [Id] uniqueidentifier NOT NULL,
+        [Number] nvarchar(50) NOT NULL,
+        [InspectionType] nvarchar(50) NOT NULL,
+        [MaterialId] uniqueidentifier NOT NULL,
+        [PlantId] uniqueidentifier NULL,
+        [MaterialLotId] uniqueidentifier NULL,
+        [ProductionOrderId] uniqueidentifier NULL,
+        [SupplierId] uniqueidentifier NULL,
+        [LotQuantity] decimal(18,6) NOT NULL,
+        [UomId] uniqueidentifier NULL,
+        [Reference] nvarchar(100) NULL,
+        [InspectionPlanId] uniqueidentifier NULL,
+        [PlanCode] nvarchar(50) NULL,
+        [PlanVersion] int NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [CreatedOnUtc] datetimeoffset NOT NULL,
+        [CreatedByName] nvarchar(256) NOT NULL,
+        [Verdict] nvarchar(50) NULL,
+        [Decision] nvarchar(50) NULL,
+        [DecisionReason] nvarchar(1000) NULL,
+        [DecidedBy] nvarchar(256) NULL,
+        [DecidedAtUtc] datetimeoffset NULL,
+        [NonconformanceId] uniqueidentifier NULL,
+        [CancelReason] nvarchar(500) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_InspectionLots] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_InspectionLots_InspectionPlans_InspectionPlanId] FOREIGN KEY ([InspectionPlanId]) REFERENCES [quality].[InspectionPlans] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_InspectionLots_Lots_MaterialLotId] FOREIGN KEY ([MaterialLotId]) REFERENCES [material].[Lots] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_InspectionLots_Materials_MaterialId] FOREIGN KEY ([MaterialId]) REFERENCES [masterdata].[Materials] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_InspectionLots_Plants_PlantId] FOREIGN KEY ([PlantId]) REFERENCES [organization].[Plants] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_InspectionLots_ProductionOrders_ProductionOrderId] FOREIGN KEY ([ProductionOrderId]) REFERENCES [production].[ProductionOrders] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_InspectionLots_Suppliers_SupplierId] FOREIGN KEY ([SupplierId]) REFERENCES [masterdata].[Suppliers] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_InspectionLots_UnitsOfMeasure_UomId] FOREIGN KEY ([UomId]) REFERENCES [masterdata].[UnitsOfMeasure] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE TABLE [quality].[InspectionCharacteristics] (
+        [Id] uniqueidentifier NOT NULL,
+        [InspectionPlanId] uniqueidentifier NOT NULL,
+        [Sequence] int NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Type] nvarchar(50) NOT NULL,
+        [NominalValue] decimal(18,6) NULL,
+        [LowerLimit] decimal(18,6) NULL,
+        [UpperLimit] decimal(18,6) NULL,
+        [UomId] uniqueidentifier NULL,
+        [SamplingPlanId] uniqueidentifier NULL,
+        [Severity] nvarchar(50) NOT NULL,
+        [IsMandatory] bit NOT NULL,
+        [IsSpcRelevant] bit NOT NULL,
+        [InspectionMethod] nvarchar(200) NULL,
+        [Instructions] nvarchar(2000) NULL,
+        CONSTRAINT [PK_InspectionCharacteristics] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_InspectionCharacteristics_InspectionPlans_InspectionPlanId] FOREIGN KEY ([InspectionPlanId]) REFERENCES [quality].[InspectionPlans] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_InspectionCharacteristics_SamplingPlans_SamplingPlanId] FOREIGN KEY ([SamplingPlanId]) REFERENCES [quality].[SamplingPlans] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_InspectionCharacteristics_UnitsOfMeasure_UomId] FOREIGN KEY ([UomId]) REFERENCES [masterdata].[UnitsOfMeasure] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE TABLE [quality].[SamplingPlanRows] (
+        [Id] uniqueidentifier NOT NULL,
+        [SamplingPlanId] uniqueidentifier NOT NULL,
+        [FromLotSize] int NOT NULL,
+        [ToLotSize] int NULL,
+        [SampleSize] int NOT NULL,
+        [AcceptanceNumber] int NOT NULL,
+        CONSTRAINT [PK_SamplingPlanRows] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_SamplingPlanRows_SamplingPlans_SamplingPlanId] FOREIGN KEY ([SamplingPlanId]) REFERENCES [quality].[SamplingPlans] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE TABLE [quality].[InspectionResults] (
+        [Id] uniqueidentifier NOT NULL,
+        [InspectionLotId] uniqueidentifier NOT NULL,
+        [InspectionCharacteristicId] uniqueidentifier NULL,
+        [Sequence] int NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Type] nvarchar(50) NOT NULL,
+        [NominalValue] decimal(18,6) NULL,
+        [LowerLimit] decimal(18,6) NULL,
+        [UpperLimit] decimal(18,6) NULL,
+        [UomId] uniqueidentifier NULL,
+        [Severity] nvarchar(50) NOT NULL,
+        [IsMandatory] bit NOT NULL,
+        [IsSpcRelevant] bit NOT NULL,
+        [InspectionMethod] nvarchar(200) NULL,
+        [Instructions] nvarchar(2000) NULL,
+        [SampleSize] int NOT NULL,
+        [AcceptanceNumber] int NOT NULL,
+        [InspectedCount] int NOT NULL,
+        [DefectiveCount] int NOT NULL,
+        [MeanValue] decimal(18,6) NULL,
+        [MinimumValue] decimal(18,6) NULL,
+        [MaximumValue] decimal(18,6) NULL,
+        [Verdict] nvarchar(50) NULL,
+        [DefectCodeId] uniqueidentifier NULL,
+        [Comment] nvarchar(1000) NULL,
+        [RecordedBy] nvarchar(256) NULL,
+        [RecordedAtUtc] datetimeoffset NULL,
+        [ResetCount] int NOT NULL,
+        [LastResetReason] nvarchar(800) NULL,
+        CONSTRAINT [PK_InspectionResults] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_InspectionResults_DefectCodes_DefectCodeId] FOREIGN KEY ([DefectCodeId]) REFERENCES [quality].[DefectCodes] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_InspectionResults_InspectionLots_InspectionLotId] FOREIGN KEY ([InspectionLotId]) REFERENCES [quality].[InspectionLots] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_InspectionResults_UnitsOfMeasure_UomId] FOREIGN KEY ([UomId]) REFERENCES [masterdata].[UnitsOfMeasure] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE TABLE [quality].[Nonconformances] (
+        [Id] uniqueidentifier NOT NULL,
+        [Number] nvarchar(50) NOT NULL,
+        [Title] nvarchar(200) NOT NULL,
+        [Description] nvarchar(4000) NULL,
+        [Source] nvarchar(50) NOT NULL,
+        [Severity] nvarchar(50) NOT NULL,
+        [DefectCodeId] uniqueidentifier NULL,
+        [PlantId] uniqueidentifier NULL,
+        [MaterialId] uniqueidentifier NULL,
+        [MaterialLotId] uniqueidentifier NULL,
+        [SerialUnitId] uniqueidentifier NULL,
+        [ProductionOrderId] uniqueidentifier NULL,
+        [OrderOperationId] uniqueidentifier NULL,
+        [InspectionLotId] uniqueidentifier NULL,
+        [QualityCheckpointId] uniqueidentifier NULL,
+        [SupplierId] uniqueidentifier NULL,
+        [CustomerId] uniqueidentifier NULL,
+        [AffectedQuantity] decimal(18,6) NULL,
+        [ContainmentAction] nvarchar(2000) NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [ReportedAtUtc] datetimeoffset NOT NULL,
+        [ReportedBy] nvarchar(256) NOT NULL,
+        [Disposition] nvarchar(50) NULL,
+        [DispositionReason] nvarchar(1000) NULL,
+        [DispositionedBy] nvarchar(256) NULL,
+        [DispositionedAtUtc] datetimeoffset NULL,
+        [ClosingComment] nvarchar(1000) NULL,
+        [ClosedBy] nvarchar(256) NULL,
+        [ClosedAtUtc] datetimeoffset NULL,
+        [CorrectiveActionId] uniqueidentifier NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Nonconformances] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Nonconformances_CorrectiveActions_CorrectiveActionId] FOREIGN KEY ([CorrectiveActionId]) REFERENCES [quality].[CorrectiveActions] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Nonconformances_Customers_CustomerId] FOREIGN KEY ([CustomerId]) REFERENCES [masterdata].[Customers] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Nonconformances_DefectCodes_DefectCodeId] FOREIGN KEY ([DefectCodeId]) REFERENCES [quality].[DefectCodes] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Nonconformances_InspectionLots_InspectionLotId] FOREIGN KEY ([InspectionLotId]) REFERENCES [quality].[InspectionLots] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Nonconformances_Lots_MaterialLotId] FOREIGN KEY ([MaterialLotId]) REFERENCES [material].[Lots] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Nonconformances_Materials_MaterialId] FOREIGN KEY ([MaterialId]) REFERENCES [masterdata].[Materials] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Nonconformances_Plants_PlantId] FOREIGN KEY ([PlantId]) REFERENCES [organization].[Plants] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Nonconformances_ProductionOrders_ProductionOrderId] FOREIGN KEY ([ProductionOrderId]) REFERENCES [production].[ProductionOrders] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Nonconformances_SerialNumbers_SerialUnitId] FOREIGN KEY ([SerialUnitId]) REFERENCES [material].[SerialNumbers] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Nonconformances_Suppliers_SupplierId] FOREIGN KEY ([SupplierId]) REFERENCES [masterdata].[Suppliers] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_CapaActions_CorrectiveActionId] ON [quality].[CapaActions] ([CorrectiveActionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_CorrectiveActions_PlantId] ON [quality].[CorrectiveActions] ([PlantId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_CorrectiveActions_TenantId_Number] ON [quality].[CorrectiveActions] ([TenantId], [Number]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_CorrectiveActions_TenantId_Status_DueDate] ON [quality].[CorrectiveActions] ([TenantId], [Status], [DueDate]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_DefectCodes_TenantId_Code] ON [quality].[DefectCodes] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_InspectionCharacteristics_InspectionPlanId_Sequence] ON [quality].[InspectionCharacteristics] ([InspectionPlanId], [Sequence]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionCharacteristics_SamplingPlanId] ON [quality].[InspectionCharacteristics] ([SamplingPlanId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionCharacteristics_UomId] ON [quality].[InspectionCharacteristics] ([UomId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionLots_InspectionPlanId] ON [quality].[InspectionLots] ([InspectionPlanId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionLots_MaterialId] ON [quality].[InspectionLots] ([MaterialId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionLots_MaterialLotId] ON [quality].[InspectionLots] ([MaterialLotId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionLots_PlantId] ON [quality].[InspectionLots] ([PlantId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionLots_ProductionOrderId] ON [quality].[InspectionLots] ([ProductionOrderId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionLots_SupplierId] ON [quality].[InspectionLots] ([SupplierId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_InspectionLots_TenantId_Number] ON [quality].[InspectionLots] ([TenantId], [Number]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionLots_TenantId_Status_InspectionType] ON [quality].[InspectionLots] ([TenantId], [Status], [InspectionType]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionLots_TenantId_SupplierId_CreatedOnUtc] ON [quality].[InspectionLots] ([TenantId], [SupplierId], [CreatedOnUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionLots_UomId] ON [quality].[InspectionLots] ([UomId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionPlans_MaterialId] ON [quality].[InspectionPlans] ([MaterialId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionPlans_PlantId] ON [quality].[InspectionPlans] ([PlantId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionPlans_SupplierId] ON [quality].[InspectionPlans] ([SupplierId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_InspectionPlans_TenantId_Code_PlanVersion] ON [quality].[InspectionPlans] ([TenantId], [Code], [PlanVersion]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionPlans_TenantId_MaterialId_InspectionType_Status] ON [quality].[InspectionPlans] ([TenantId], [MaterialId], [InspectionType], [Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionResults_DefectCodeId] ON [quality].[InspectionResults] ([DefectCodeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionResults_InspectionCharacteristicId] ON [quality].[InspectionResults] ([InspectionCharacteristicId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_InspectionResults_InspectionLotId_Sequence] ON [quality].[InspectionResults] ([InspectionLotId], [Sequence]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InspectionResults_UomId] ON [quality].[InspectionResults] ([UomId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_Measurements_InspectionCharacteristicId_RecordedAtUtc] ON [quality].[Measurements] ([InspectionCharacteristicId], [RecordedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_Measurements_InspectionResultId] ON [quality].[Measurements] ([InspectionResultId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_Measurements_OrderOperationId_QualityCheckpointId] ON [quality].[Measurements] ([OrderOperationId], [QualityCheckpointId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_Measurements_QualityCheckpointId_RecordedAtUtc] ON [quality].[Measurements] ([QualityCheckpointId], [RecordedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_Measurements_TenantId_RecordedAtUtc] ON [quality].[Measurements] ([TenantId], [RecordedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_Nonconformances_CorrectiveActionId] ON [quality].[Nonconformances] ([CorrectiveActionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_Nonconformances_CustomerId] ON [quality].[Nonconformances] ([CustomerId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_Nonconformances_DefectCodeId] ON [quality].[Nonconformances] ([DefectCodeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_Nonconformances_InspectionLotId] ON [quality].[Nonconformances] ([InspectionLotId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_Nonconformances_MaterialId] ON [quality].[Nonconformances] ([MaterialId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_Nonconformances_MaterialLotId] ON [quality].[Nonconformances] ([MaterialLotId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_Nonconformances_PlantId] ON [quality].[Nonconformances] ([PlantId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_Nonconformances_ProductionOrderId] ON [quality].[Nonconformances] ([ProductionOrderId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_Nonconformances_SerialUnitId] ON [quality].[Nonconformances] ([SerialUnitId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_Nonconformances_SupplierId] ON [quality].[Nonconformances] ([SupplierId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Nonconformances_TenantId_Number] ON [quality].[Nonconformances] ([TenantId], [Number]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_Nonconformances_TenantId_Status_Severity] ON [quality].[Nonconformances] ([TenantId], [Status], [Severity]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_Nonconformances_TenantId_SupplierId_ReportedAtUtc] ON [quality].[Nonconformances] ([TenantId], [SupplierId], [ReportedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE INDEX [IX_RootCauses_CorrectiveActionId] ON [quality].[RootCauses] ([CorrectiveActionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_SamplingPlanRows_SamplingPlanId_FromLotSize] ON [quality].[SamplingPlanRows] ([SamplingPlanId], [FromLotSize]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_SamplingPlans_TenantId_Code] ON [quality].[SamplingPlans] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218120106_QualityManagement'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261218120106_QualityManagement', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

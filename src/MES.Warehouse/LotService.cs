@@ -1,6 +1,7 @@
 using MES.Application.Abstractions;
 using MES.Application.Common;
 using MES.Domain.Audit;
+using MES.Domain.Common;
 using MES.Domain.Inventory;
 using MES.Shared.Paging;
 using MES.Shared.Security;
@@ -130,8 +131,7 @@ internal sealed class LotService(
                 .FirstOrDefaultAsync(cancellationToken);
             if (openInspectionNumber is not null)
             {
-                throw new ValidationFailedException(
-                    "status",
+                throw new DomainException(
                     $"Lot {lot.LotNumber} is being inspected in inspection lot {openInspectionNumber}; release it with the usage decision there.");
             }
         }
