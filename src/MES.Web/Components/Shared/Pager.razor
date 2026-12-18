@@ -1,0 +1,16 @@
+@* Simple pager for server-paged lists. *@
+<div class="d-flex align-center justify-space-between mt-2">
+    <MudText Typo="Typo.caption">@Total item(s)</MudText>
+    @if (Pages > 1)
+    {
+        <MudPagination Count="Pages" Selected="Page" SelectedChanged="PageChanged" Size="Size.Small" />
+    }
+</div>
+
+@code {
+    [Parameter] public int Total { get; set; }
+    [Parameter] public int Page { get; set; } = 1;
+    [Parameter] public int PageSize { get; set; } = 25;
+    [Parameter] public EventCallback<int> PageChanged { get; set; }
+    private int Pages => PageSize == 0 ? 0 : (int)Math.Ceiling(Total / (double)PageSize);
+}

@@ -1,0 +1,215 @@
+@page "/master-data/materials"
+@using MES.Application.MasterData
+@using MES.Domain.MasterData
+@inject Backend Backend
+@inject IJSRuntime JS
+
+<PageTitle>Materials · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Material master" Subtitle="Raw materials, components, semi-finished and finished goods. Lifecycle: Draft → Active → Blocked / Obsolete.">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Download" OnClick="Export">Export CSV</MudButton>
+        @if (Permissions.Has(MES.Shared.Security.Permissions.MasterData.Import))
+        {
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Upload" OnClick="() => _importDialog = true">Import CSV</MudButton>
+        }
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New material</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <div class="d-flex gap-3 mb-2 flex-wrap">
+        <MudTextField T="string" Value="_search" ValueChanged="Search" Placeholder="Search number or name" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="300" Immediate="true" Style="max-width:320px" />
+        <MudSelect T="MaterialType?" Value="_type" ValueChanged="FilterType" Label="Type" Clearable="true" Style="max-width:220px">
+            @foreach (var t in Enum.GetValues<MaterialType>()) { <MudSelectItem T="MaterialType?" Value="t">@Formatting.Humanize(t)</MudSelectItem> }
+        </MudSelect>
+        <MudSelect T="MaterialStatus?" Value="_status" ValueChanged="FilterStatus" Label="Status" Clearable="true" Style="max-width:200px">
+            @foreach (var s in Enum.GetValues<MaterialStatus>()) { <MudSelectItem T="MaterialStatus?" Value="s">@s</MudSelectItem> }
+        </MudSelect>
+    </div>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Material</th><th>Name</th><th>Type</th><th>UoM</th><th>Lot</th><th>Serial</th><th>Shelf life</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var m in _page?.Items ?? [])
+            {
+                <tr>
+                    <td><b>@m.Code</b></td><td>@m.Name</td><td>@Formatting.Humanize(m.Type)</td><td>@m.BaseUomCode</td>
+                    <td>@(m.IsLotControlled ? "Yes" : "")</td><td>@(m.IsSerialControlled ? "Yes" : "")</td><td>@(m.ShelfLifeDays is null ? "" : $"{m.ShelfLifeDays} d")</td>
+                    <td><MudChip T="string" Size="Size.Small" Color="StatusColor(m.Status)">@m.Status</MudChip></td>
+                    <td class="text-right" style="white-space:nowrap">
+                        @if (CanManage && m.Status != MaterialStatus.Obsolete)
+                        {
+                            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => Edit(m)" />
+                        }
+                        <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true">
+                            @foreach (var target in Targets(m.Status))
+                            {
+                                var t = target;
+                                <MudMenuItem OnClick="() => ChangeStatus(m, t)">Set @t</MudMenuItem>
+                            }
+                        </MudMenu>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="25" PageChanged="GoTo" />
+</MudPaper>
+
+<FormDialog @bind-Visible="_dialog" Title="@(_editId is null ? "New material" : $"Edit material {_form.Code}")" OnSave="Save">
+    <MudGrid Spacing="2">
+        <MudItem xs="12" sm="4"><MudTextField @bind-Value="_form.Code" Label="Material number" Disabled="_editId is not null" /></MudItem>
+        <MudItem xs="12" sm="8"><MudTextField @bind-Value="_form.Name" Label="Name" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_form.Description" Label="Description" Lines="2" /></MudItem>
+        <MudItem xs="12" sm="6">
+            <MudSelect T="MaterialType" @bind-Value="_form.Type" Label="Type">
+                @foreach (var t in Enum.GetValues<MaterialType>()) { <MudSelectItem T="MaterialType" Value="t">@Formatting.Humanize(t)</MudSelectItem> }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <MudSelect T="Guid" @bind-Value="_form.BaseUomId" Label="Base unit">
+                @foreach (var u in _units) { <MudSelectItem T="Guid" Value="u.Id">@u.Code · @u.Name</MudSelectItem> }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <MudSelect T="Guid?" @bind-Value="_form.ProductFamilyId" Label="Product family" Clearable="true">
+                @foreach (var f in _families) { <MudSelectItem T="Guid?" Value="f.Id">@f.Code · @f.Name</MudSelectItem> }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6"><MudNumericField T="int?" @bind-Value="_form.ShelfLifeDays" Label="Shelf life (days)" Min="1" /></MudItem>
+        <MudItem xs="6" sm="3"><MudCheckBox T="bool" @bind-Value="_form.IsLotControlled" Label="Lot controlled" /></MudItem>
+        <MudItem xs="6" sm="3"><MudCheckBox T="bool" @bind-Value="_form.IsSerialControlled" Label="Serial controlled" /></MudItem>
+        <MudItem xs="12" sm="6"><MudTextField @bind-Value="_form.ErpReference" Label="ERP reference" /></MudItem>
+    </MudGrid>
+</FormDialog>
+
+<FormDialog @bind-Visible="_importDialog" Title="Import materials from CSV" SaveText="Import" OnSave="Import">
+    <MudText Typo="Typo.body2" Class="mb-2">
+        Required columns: Code, Name, Type, BaseUom. Optional: Description, ProductFamily, LotControlled, SerialControlled, ShelfLifeDays, ErpReference.
+        Existing material numbers are updated, new ones are created as Draft. If any row is invalid, nothing is imported.
+    </MudText>
+    <InputFile OnChange="FileSelected" accept=".csv,text/csv" />
+    @if (_importResult is not null)
+    {
+        @if (_importResult.Succeeded)
+        {
+            <MudAlert Severity="Severity.Success" Class="mt-2">@_importResult.Created created, @_importResult.Updated updated.</MudAlert>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-2">
+                Nothing was imported. Fix these rows and try again:
+                <ul>@foreach (var e in _importResult.Errors.Take(50)) { <li>Line @e.Line: @e.Message</li> }</ul>
+            </MudAlert>
+        }
+    }
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.MasterData.Manage);
+
+    private PagedResult<MaterialDto>? _page;
+    private string? _search;
+    private MaterialType? _type;
+    private MaterialStatus? _status;
+    private int _pageNo = 1;
+    private IReadOnlyList<UomDto> _units = [];
+    private IReadOnlyList<ProductFamilyDto> _families = [];
+
+    private bool _dialog, _importDialog;
+    private Guid? _editId;
+    private Model _form = new();
+    private string? _csv;
+    private ImportResult? _importResult;
+
+    private sealed class Model
+    {
+        public string? Code, Name, Description, ErpReference;
+        public MaterialType Type = MaterialType.RawMaterial;
+        public Guid BaseUomId;
+        public Guid? ProductFamilyId;
+        public int? ShelfLifeDays;
+        public bool IsLotControlled, IsSerialControlled;
+        public Guid? Version;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        _units = (await Backend.QueryAsync<IUomService, PagedResult<UomDto>>(s => s.ListAsync(new PageRequest(1, 500, null, false)))).Items;
+        _families = (await Backend.QueryAsync<IReferenceDataService, PagedResult<ProductFamilyDto>>(s => s.ListFamiliesAsync(new PageRequest(1, 500, null, false)))).Items;
+    }
+
+    private async Task Load() => (_, _page) = await Backend.TryAsync<IMaterialService, PagedResult<MaterialDto>>(s => s.ListAsync(new PageRequest(_pageNo, 25, _search), _type, _status));
+    private async Task Search(string? v) { _search = v; _pageNo = 1; await Load(); }
+    private async Task FilterType(MaterialType? v) { _type = v; _pageNo = 1; await Load(); }
+    private async Task FilterStatus(MaterialStatus? v) { _status = v; _pageNo = 1; await Load(); }
+    private async Task GoTo(int p) { _pageNo = p; await Load(); }
+
+    private static Color StatusColor(MaterialStatus s) => s switch
+    {
+        MaterialStatus.Active => Color.Success,
+        MaterialStatus.Blocked => Color.Warning,
+        MaterialStatus.Obsolete => Color.Default,
+        _ => Color.Info,
+    };
+
+    private static IEnumerable<MaterialStatus> Targets(MaterialStatus s) => s switch
+    {
+        MaterialStatus.Draft => [MaterialStatus.Active, MaterialStatus.Obsolete],
+        MaterialStatus.Active => [MaterialStatus.Blocked, MaterialStatus.Obsolete],
+        MaterialStatus.Blocked => [MaterialStatus.Active, MaterialStatus.Obsolete],
+        _ => [],
+    };
+
+    private void New() { _editId = null; _form = new Model { BaseUomId = _units.FirstOrDefault()?.Id ?? Guid.Empty }; _dialog = true; }
+
+    private void Edit(MaterialDto m)
+    {
+        _editId = m.Id;
+        _form = new Model
+        {
+            Code = m.Code, Name = m.Name, Description = m.Description, ErpReference = m.ErpReference, Type = m.Type, BaseUomId = m.BaseUomId,
+            ProductFamilyId = m.ProductFamilyId, ShelfLifeDays = m.ShelfLifeDays, IsLotControlled = m.IsLotControlled, IsSerialControlled = m.IsSerialControlled, Version = m.Version,
+        };
+        _dialog = true;
+    }
+
+    private async Task Save(FormDialogResult result)
+    {
+        var f = _form;
+        var r = new MaterialRequest(f.Code ?? "", f.Name ?? "", f.Description, f.Type, f.BaseUomId, f.ProductFamilyId, f.IsLotControlled, f.IsSerialControlled, f.ShelfLifeDays, f.ErpReference, f.Version);
+        var ok = _editId is { } id
+            ? await Backend.TryAsync<IMaterialService>(s => s.UpdateAsync(id, r), "Material saved.")
+            : await Backend.TryAsync<IMaterialService>(s => s.CreateAsync(r), "Material created as Draft.");
+        if (ok) { result.Saved = true; await Load(); }
+    }
+
+    private async Task ChangeStatus(MaterialDto m, MaterialStatus target)
+    {
+        if (await Backend.TryAsync<IMaterialService>(s => s.ChangeStatusAsync(m.Id, target), $"{m.Code} is now {target}.")) await Load();
+    }
+
+    private async Task Export()
+    {
+        var (ok, csv) = await Backend.TryAsync<IMaterialService, string>(s => s.ExportCsvAsync());
+        if (ok) await JS.InvokeVoidAsync("mesDownload", $"materials-{DateTime.Now:yyyyMMdd}.csv", "text/csv", csv);
+    }
+
+    private async Task FileSelected(InputFileChangeEventArgs e)
+    {
+        _importResult = null;
+        using var reader = new StreamReader(e.File.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024));
+        _csv = await reader.ReadToEndAsync();
+    }
+
+    private async Task Import(FormDialogResult result)
+    {
+        if (string.IsNullOrEmpty(_csv)) { Backend.Report(new MES.Domain.Common.DomainException("Choose a CSV file first.")); return; }
+        (_, _importResult) = await Backend.TryAsync<IMaterialService, ImportResult>(s => s.ImportCsvAsync(_csv));
+        if (_importResult?.Succeeded == true) await Load();
+    }
+}

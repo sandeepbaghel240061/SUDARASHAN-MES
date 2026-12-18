@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\MES.Domain\MES.Domain.csproj" />
+    <ProjectReference Include="..\MES.Shared\MES.Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="MES.UnitTests" /></ItemGroup>
+</Project>

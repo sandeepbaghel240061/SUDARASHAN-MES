@@ -1,0 +1,78 @@
+namespace MES.Shared.Security;
+
+/// <summary>
+/// Catalog of fine-grained permissions. Permissions are granted to roles and checked
+/// both at the API/UI edge (authorization policies) and inside application services.
+/// Permission strings are stable identifiers; never rename one without a data migration.
+/// </summary>
+public static class Permissions
+{
+    public const string ClaimType = "mes:permission";
+
+    public static class Organization
+    {
+        public const string Read = "organization.read";
+        public const string Manage = "organization.manage";
+    }
+
+    public static class MasterData
+    {
+        public const string Read = "masterdata.read";
+        public const string Manage = "masterdata.manage";
+        public const string Approve = "masterdata.approve";
+        public const string Import = "masterdata.import";
+    }
+
+    public static class Configuration
+    {
+        public const string Read = "configuration.read";
+        public const string Manage = "configuration.manage";
+    }
+
+    public static class Users
+    {
+        public const string Read = "users.read";
+        public const string Manage = "users.manage";
+        public const string ManageSessions = "users.sessions.manage";
+    }
+
+    public static class Roles
+    {
+        public const string Read = "roles.read";
+        public const string Manage = "roles.manage";
+    }
+
+    public static class Audit
+    {
+        public const string Read = "audit.read";
+    }
+
+    public static class System
+    {
+        public const string Read = "system.read";
+    }
+
+    /// <summary>All permissions, grouped for the role/permission matrix.</summary>
+    public static IReadOnlyList<PermissionDescriptor> All { get; } =
+    [
+        new(Organization.Read, "Organization", "View company, plant, line and machine hierarchy"),
+        new(Organization.Manage, "Organization", "Create, change, activate and deactivate organization units"),
+        new(MasterData.Read, "Master data", "View master data"),
+        new(MasterData.Manage, "Master data", "Create and change master data"),
+        new(MasterData.Approve, "Master data", "Approve and release product revisions"),
+        new(MasterData.Import, "Master data", "Bulk import master data from CSV"),
+        new(Configuration.Read, "Configuration", "View parameters, shifts and calendars"),
+        new(Configuration.Manage, "Configuration", "Change parameters, shifts and calendars"),
+        new(Users.Read, "Users", "View users and login history"),
+        new(Users.Manage, "Users", "Create users, reset passwords, assign roles, activate and deactivate"),
+        new(Users.ManageSessions, "Users", "View and revoke active sessions"),
+        new(Roles.Read, "Roles", "View roles and their permissions"),
+        new(Roles.Manage, "Roles", "Create roles and change role permissions"),
+        new(Audit.Read, "Audit", "View the audit trail"),
+        new(System.Read, "System", "View module status and system information"),
+    ];
+
+    public static bool IsKnown(string permission) => All.Any(p => p.Name == permission);
+}
+
+public sealed record PermissionDescriptor(string Name, string Group, string Description);

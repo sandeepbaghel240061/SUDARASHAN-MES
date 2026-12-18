@@ -1,0 +1,54 @@
+using MES.Domain.Audit;
+using MES.Domain.Common;
+using MES.Domain.Configuration;
+using MES.Domain.MasterData;
+using MES.Domain.Organization;
+using MES.Domain.Security;
+using Microsoft.EntityFrameworkCore;
+
+namespace MES.Application.Abstractions;
+
+/// <summary>
+/// Unit of work over the MES database. Query filters for tenant and soft delete are applied
+/// automatically. Saving stamps audit fields and writes the audit trail in the same transaction.
+/// </summary>
+public interface IApplicationDbContext
+{
+    DbSet<Tenant> Tenants { get; }
+    DbSet<Company> Companies { get; }
+    DbSet<BusinessUnit> BusinessUnits { get; }
+    DbSet<Plant> Plants { get; }
+    DbSet<Factory> Factories { get; }
+    DbSet<Department> Departments { get; }
+    DbSet<ProductionArea> ProductionAreas { get; }
+    DbSet<ProductionLine> ProductionLines { get; }
+    DbSet<WorkCenter> WorkCenters { get; }
+    DbSet<Workstation> Workstations { get; }
+    DbSet<Machine> Machines { get; }
+    DbSet<Warehouse> Warehouses { get; }
+    DbSet<StorageLocation> StorageLocations { get; }
+
+    DbSet<ConfigurationParameter> ConfigurationParameters { get; }
+    DbSet<ShiftDefinition> Shifts { get; }
+    DbSet<ProductionCalendar> Calendars { get; }
+
+    DbSet<UnitOfMeasure> UnitsOfMeasure { get; }
+    DbSet<UomConversion> UomConversions { get; }
+    DbSet<ProductFamily> ProductFamilies { get; }
+    DbSet<Material> Materials { get; }
+    DbSet<Product> Products { get; }
+    DbSet<Supplier> Suppliers { get; }
+    DbSet<Customer> Customers { get; }
+    DbSet<Operator> Operators { get; }
+    DbSet<Tool> Tools { get; }
+    DbSet<OperationDefinition> Operations { get; }
+
+    DbSet<LoginAttempt> LoginAttempts { get; }
+    DbSet<UserSession> UserSessions { get; }
+    DbSet<AuditEntry> AuditEntries { get; }
+
+    /// <summary>Applies the client's expected row version for optimistic concurrency.</summary>
+    void ExpectVersion(IVersioned entity, Guid expectedVersion);
+
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+}

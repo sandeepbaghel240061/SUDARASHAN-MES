@@ -1,0 +1,52 @@
+namespace MES.Shared.Modules;
+
+public enum ModuleStatus
+{
+    /// <summary>Backed by real services, persistence and tests. Not a production-readiness claim.</summary>
+    Implemented,
+    /// <summary>Some capabilities are implemented; the rest are planned.</summary>
+    Partial,
+    /// <summary>Project exists as a labelled placeholder; no functionality yet.</summary>
+    Planned,
+}
+
+public sealed record ModuleInfo(string Project, string Name, int Phase, ModuleStatus Status, string Notes);
+
+/// <summary>
+/// Honest status of every module in the solution. The UI's System page and the
+/// /api/v1/system/modules endpoint read from here. Update it when a phase lands.
+/// Nothing in SUDARASHAN-MES is declared production-ready until Phase 11 validation.
+/// </summary>
+public static class ModuleCatalog
+{
+    public static IReadOnlyList<ModuleInfo> Modules { get; } =
+    [
+        new("MES.Domain / Application / Infrastructure", "Core platform", 1, ModuleStatus.Implemented, "Clean-architecture core, EF Core, PostgreSQL and SQL Server migrations, audit trail, multi-tenant filters."),
+        new("MES.API", "REST API", 1, ModuleStatus.Implemented, "Versioned REST API (/api/v1), JWT auth, OpenAPI document and Swagger UI."),
+        new("MES.Web", "Administration portal", 1, ModuleStatus.Implemented, "Blazor Server portal for organization, master data, configuration, users, roles and audit."),
+        new("Security", "Authentication and RBAC", 1, ModuleStatus.Partial, "Identity, RBAC permissions, lockout, TOTP MFA, login history and session revocation are implemented. SSO, OIDC, Active Directory and ABAC are planned."),
+        new("Organization", "Organization hierarchy", 1, ModuleStatus.Implemented, "Company to machine, departments, warehouses and storage locations."),
+        new("MasterData", "Core master data", 1, ModuleStatus.Partial, "UoM and conversions, product families, products with revisions and approval, variants, materials, suppliers, customers, operators, tools and operations. Equipment and resource masters move to Phase 2."),
+        new("Configuration", "Configuration management", 1, ModuleStatus.Partial, "Hierarchical parameters, shifts and calendars are implemented. Notification and integration configuration are planned for Phases 5 and 9."),
+        new("MES.Engineering", "Product engineering (BOM, routing, ECO)", 2, ModuleStatus.Planned, "Placeholder project."),
+        new("MES.ProcessBuilder", "Visual Process Builder", 3, ModuleStatus.Planned, "Placeholder project."),
+        new("MES.ProcessEngine", "Workflow engine", 3, ModuleStatus.Planned, "Placeholder project."),
+        new("MES.RuleEngine", "Business rule engine", 3, ModuleStatus.Planned, "Placeholder project."),
+        new("MES.Production", "Production execution", 4, ModuleStatus.Planned, "Placeholder project."),
+        new("MES.MachineIntegration", "Machine integration engine", 5, ModuleStatus.Planned, "Placeholder project."),
+        new("MES.EdgeGateway", "Edge gateway worker", 5, ModuleStatus.Planned, "Worker host only; it performs no machine communication yet."),
+        new("MES.Notification", "Notifications and Andon escalation", 5, ModuleStatus.Planned, "Placeholder project."),
+        new("MES.Warehouse", "Material and warehouse management", 6, ModuleStatus.Planned, "Warehouse and storage-location masters exist in Organization; transactions are planned."),
+        new("MES.Traceability", "Traceability and genealogy", 6, ModuleStatus.Planned, "Placeholder project."),
+        new("MES.Quality", "Quality management", 7, ModuleStatus.Planned, "Placeholder project."),
+        new("MES.Maintenance", "Maintenance and assets", 7, ModuleStatus.Planned, "Placeholder project."),
+        new("MES.Workforce", "Workforce and labor", 7, ModuleStatus.Planned, "Operator master exists in MasterData; skills and qualifications are planned."),
+        new("MES.Automotive", "Automotive industry package", 8, ModuleStatus.Planned, "Placeholder project."),
+        new("MES.Pharmaceutical", "Pharmaceutical industry package", 8, ModuleStatus.Planned, "Placeholder project."),
+        new("MES.Electronics", "Electronics industry package", 8, ModuleStatus.Planned, "Placeholder project."),
+        new("MES.Integration", "ERP, PLM and external integration", 9, ModuleStatus.Planned, "Placeholder project."),
+        new("MES.Reporting", "Reporting engine", 10, ModuleStatus.Planned, "Placeholder project."),
+        new("MES.Analytics", "Analytics, AI and digital twin", 10, ModuleStatus.Planned, "Placeholder project."),
+        new("MES.PerformanceTests", "Performance test suite", 11, ModuleStatus.Planned, "Placeholder project."),
+    ];
+}

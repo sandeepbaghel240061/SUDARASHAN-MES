@@ -1,0 +1,1690 @@
+﻿DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'configuration') THEN
+        CREATE SCHEMA configuration;
+    END IF;
+END $EF$;
+CREATE TABLE IF NOT EXISTS configuration."__EFMigrationsHistory" (
+    "MigrationId" character varying(150) NOT NULL,
+    "ProductVersion" character varying(32) NOT NULL,
+    CONSTRAINT "PK___EFMigrationsHistory" PRIMARY KEY ("MigrationId")
+);
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'audit') THEN
+            CREATE SCHEMA audit;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'organization') THEN
+            CREATE SCHEMA organization;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'configuration') THEN
+            CREATE SCHEMA configuration;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'masterdata') THEN
+            CREATE SCHEMA masterdata;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'security') THEN
+            CREATE SCHEMA security;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE audit."AuditEntries" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid,
+        "UserId" character varying(64),
+        "UserName" character varying(256),
+        "Action" character varying(50) NOT NULL,
+        "EntityType" character varying(100) NOT NULL,
+        "EntityId" character varying(200) NOT NULL,
+        "Changes" text,
+        "Reason" character varying(1000),
+        "CorrelationId" character varying(100),
+        "OccurredAtUtc" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_AuditEntries" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE masterdata."Customers" (
+        "Id" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "ContactName" character varying(150),
+        "Email" character varying(256),
+        "Phone" character varying(50),
+        "CountryCode" character varying(2),
+        "ErpReference" character varying(50),
+        "IsActive" boolean NOT NULL,
+        CONSTRAINT "PK_Customers" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE security."LoginAttempts" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid,
+        "UserId" uuid,
+        "UserName" character varying(256) NOT NULL,
+        "Result" character varying(50) NOT NULL,
+        "Client" character varying(50) NOT NULL,
+        "IpAddress" character varying(64),
+        "UserAgent" character varying(512),
+        "OccurredAtUtc" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_LoginAttempts" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE configuration."Parameters" (
+        "Id" uuid NOT NULL,
+        "Key" character varying(150) NOT NULL,
+        "Scope" character varying(50) NOT NULL,
+        "ScopeId" uuid,
+        "DataType" character varying(50) NOT NULL,
+        "Value" character varying(4000) NOT NULL,
+        "Description" character varying(500),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Parameters" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE masterdata."ProductFamilies" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "Industry" character varying(50) NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_ProductFamilies" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE security."Roles" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Description" character varying(500),
+        "IsSystemRole" boolean NOT NULL,
+        "Name" character varying(256),
+        "NormalizedName" character varying(256),
+        "ConcurrencyStamp" text,
+        CONSTRAINT "PK_Roles" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE masterdata."Suppliers" (
+        "Id" uuid NOT NULL,
+        "ApprovalStatus" character varying(50) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "ContactName" character varying(150),
+        "Email" character varying(256),
+        "Phone" character varying(50),
+        "CountryCode" character varying(2),
+        "ErpReference" character varying(50),
+        "IsActive" boolean NOT NULL,
+        CONSTRAINT "PK_Suppliers" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE organization."Tenants" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        CONSTRAINT "PK_Tenants" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE masterdata."UnitsOfMeasure" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(100) NOT NULL,
+        "Category" character varying(50) NOT NULL,
+        "DecimalPlaces" integer NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_UnitsOfMeasure" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE security."Users" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "DisplayName" character varying(150) NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "MustChangePassword" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "LastLoginAtUtc" timestamp with time zone,
+        "PasswordChangedAtUtc" timestamp with time zone,
+        "UserName" character varying(256),
+        "NormalizedUserName" character varying(256),
+        "Email" character varying(256),
+        "NormalizedEmail" character varying(256),
+        "EmailConfirmed" boolean NOT NULL,
+        "PasswordHash" text,
+        "SecurityStamp" text,
+        "ConcurrencyStamp" text,
+        "PhoneNumber" text,
+        "PhoneNumberConfirmed" boolean NOT NULL,
+        "TwoFactorEnabled" boolean NOT NULL,
+        "LockoutEnd" timestamp with time zone,
+        "LockoutEnabled" boolean NOT NULL,
+        "AccessFailedCount" integer NOT NULL,
+        CONSTRAINT "PK_Users" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE security."UserSessions" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "UserId" uuid NOT NULL,
+        "Client" character varying(50) NOT NULL,
+        "IpAddress" character varying(64),
+        "UserAgent" character varying(512),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "LastSeenAtUtc" timestamp with time zone NOT NULL,
+        "ExpiresAtUtc" timestamp with time zone NOT NULL,
+        "RevokedAtUtc" timestamp with time zone,
+        "RevokedBy" character varying(256),
+        "RevocationReason" character varying(200),
+        "RefreshTokenHash" character varying(128),
+        CONSTRAINT "PK_UserSessions" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE security."RoleClaims" (
+        "Id" integer GENERATED BY DEFAULT AS IDENTITY,
+        "RoleId" uuid NOT NULL,
+        "ClaimType" text,
+        "ClaimValue" text,
+        CONSTRAINT "PK_RoleClaims" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_RoleClaims_Roles_RoleId" FOREIGN KEY ("RoleId") REFERENCES security."Roles" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE organization."Companies" (
+        "Id" uuid NOT NULL,
+        "LegalName" character varying(200) NOT NULL,
+        "CountryCode" character varying(2) NOT NULL,
+        "CurrencyCode" character varying(3) NOT NULL,
+        "TimeZoneId" character varying(64) NOT NULL,
+        "DefaultCulture" character varying(10) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "IsActive" boolean NOT NULL,
+        CONSTRAINT "PK_Companies" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Companies_Tenants_TenantId" FOREIGN KEY ("TenantId") REFERENCES organization."Tenants" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE masterdata."Materials" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "Type" character varying(50) NOT NULL,
+        "BaseUomId" uuid NOT NULL,
+        "ProductFamilyId" uuid,
+        "IsLotControlled" boolean NOT NULL,
+        "IsSerialControlled" boolean NOT NULL,
+        "ShelfLifeDays" integer,
+        "ErpReference" character varying(50),
+        "Status" character varying(50) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Materials" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Materials_ProductFamilies_ProductFamilyId" FOREIGN KEY ("ProductFamilyId") REFERENCES masterdata."ProductFamilies" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Materials_UnitsOfMeasure_BaseUomId" FOREIGN KEY ("BaseUomId") REFERENCES masterdata."UnitsOfMeasure" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE masterdata."UomConversions" (
+        "Id" uuid NOT NULL,
+        "FromUomId" uuid NOT NULL,
+        "ToUomId" uuid NOT NULL,
+        "Factor" numeric(28,10) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_UomConversions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_UomConversions_UnitsOfMeasure_FromUomId" FOREIGN KEY ("FromUomId") REFERENCES masterdata."UnitsOfMeasure" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_UomConversions_UnitsOfMeasure_ToUomId" FOREIGN KEY ("ToUomId") REFERENCES masterdata."UnitsOfMeasure" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE security."UserClaims" (
+        "Id" integer GENERATED BY DEFAULT AS IDENTITY,
+        "UserId" uuid NOT NULL,
+        "ClaimType" text,
+        "ClaimValue" text,
+        CONSTRAINT "PK_UserClaims" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_UserClaims_Users_UserId" FOREIGN KEY ("UserId") REFERENCES security."Users" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE security."UserLogins" (
+        "LoginProvider" text NOT NULL,
+        "ProviderKey" text NOT NULL,
+        "ProviderDisplayName" text,
+        "UserId" uuid NOT NULL,
+        CONSTRAINT "PK_UserLogins" PRIMARY KEY ("LoginProvider", "ProviderKey"),
+        CONSTRAINT "FK_UserLogins_Users_UserId" FOREIGN KEY ("UserId") REFERENCES security."Users" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE security."UserRoles" (
+        "UserId" uuid NOT NULL,
+        "RoleId" uuid NOT NULL,
+        CONSTRAINT "PK_UserRoles" PRIMARY KEY ("UserId", "RoleId"),
+        CONSTRAINT "FK_UserRoles_Roles_RoleId" FOREIGN KEY ("RoleId") REFERENCES security."Roles" ("Id") ON DELETE CASCADE,
+        CONSTRAINT "FK_UserRoles_Users_UserId" FOREIGN KEY ("UserId") REFERENCES security."Users" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE security."UserTokens" (
+        "UserId" uuid NOT NULL,
+        "LoginProvider" text NOT NULL,
+        "Name" text NOT NULL,
+        "Value" text,
+        CONSTRAINT "PK_UserTokens" PRIMARY KEY ("UserId", "LoginProvider", "Name"),
+        CONSTRAINT "FK_UserTokens_Users_UserId" FOREIGN KEY ("UserId") REFERENCES security."Users" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE organization."BusinessUnits" (
+        "Id" uuid NOT NULL,
+        "CompanyId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "IsActive" boolean NOT NULL,
+        CONSTRAINT "PK_BusinessUnits" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_BusinessUnits_Companies_CompanyId" FOREIGN KEY ("CompanyId") REFERENCES organization."Companies" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE masterdata."Products" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "ProductFamilyId" uuid,
+        "BaseUomId" uuid NOT NULL,
+        "MaterialId" uuid,
+        "Industry" character varying(50) NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Products" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Products_Materials_MaterialId" FOREIGN KEY ("MaterialId") REFERENCES masterdata."Materials" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Products_ProductFamilies_ProductFamilyId" FOREIGN KEY ("ProductFamilyId") REFERENCES masterdata."ProductFamilies" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Products_UnitsOfMeasure_BaseUomId" FOREIGN KEY ("BaseUomId") REFERENCES masterdata."UnitsOfMeasure" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE organization."Plants" (
+        "Id" uuid NOT NULL,
+        "CompanyId" uuid NOT NULL,
+        "BusinessUnitId" uuid,
+        "TimeZoneId" character varying(64) NOT NULL,
+        "CurrencyCode" character varying(3),
+        "Address" character varying(300),
+        "City" character varying(100),
+        "CountryCode" character varying(2) NOT NULL,
+        "Industry" character varying(50) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "IsActive" boolean NOT NULL,
+        CONSTRAINT "PK_Plants" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Plants_BusinessUnits_BusinessUnitId" FOREIGN KEY ("BusinessUnitId") REFERENCES organization."BusinessUnits" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Plants_Companies_CompanyId" FOREIGN KEY ("CompanyId") REFERENCES organization."Companies" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE masterdata."ProductRevisions" (
+        "Id" uuid NOT NULL,
+        "ProductId" uuid NOT NULL,
+        "RevisionCode" character varying(50) NOT NULL,
+        "ChangeDescription" character varying(1000),
+        "Status" character varying(50) NOT NULL,
+        "EffectiveFrom" timestamp with time zone,
+        "EffectiveTo" timestamp with time zone,
+        "SubmittedBy" character varying(256),
+        "SubmittedAtUtc" timestamp with time zone,
+        "ApprovedBy" character varying(256),
+        "ApprovedAtUtc" timestamp with time zone,
+        "ReviewComment" character varying(1000),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        CONSTRAINT "PK_ProductRevisions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ProductRevisions_Products_ProductId" FOREIGN KEY ("ProductId") REFERENCES masterdata."Products" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE masterdata."ProductVariants" (
+        "Id" uuid NOT NULL,
+        "ProductId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "Attributes" character varying(1000),
+        CONSTRAINT "PK_ProductVariants" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ProductVariants_Products_ProductId" FOREIGN KEY ("ProductId") REFERENCES masterdata."Products" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE configuration."Calendars" (
+        "Id" uuid NOT NULL,
+        "PlantId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(100) NOT NULL,
+        "Description" character varying(500),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Calendars" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Calendars_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE organization."Departments" (
+        "Id" uuid NOT NULL,
+        "PlantId" uuid NOT NULL,
+        "CostCenter" character varying(50),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "IsActive" boolean NOT NULL,
+        CONSTRAINT "PK_Departments" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Departments_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE organization."Factories" (
+        "Id" uuid NOT NULL,
+        "PlantId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "IsActive" boolean NOT NULL,
+        CONSTRAINT "PK_Factories" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Factories_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE masterdata."Operators" (
+        "Id" uuid NOT NULL,
+        "EmployeeNumber" character varying(50) NOT NULL,
+        "FirstName" character varying(100) NOT NULL,
+        "LastName" character varying(100) NOT NULL,
+        "PlantId" uuid,
+        "BadgeId" character varying(50),
+        "UserId" uuid,
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Operators" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Operators_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE configuration."Shifts" (
+        "Id" uuid NOT NULL,
+        "PlantId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(100) NOT NULL,
+        "StartTime" time without time zone NOT NULL,
+        "EndTime" time without time zone NOT NULL,
+        "BreakMinutes" integer NOT NULL,
+        "WorkDays" integer NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Shifts" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Shifts_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE masterdata."Tools" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "ToolType" character varying(100),
+        "SerialNumber" character varying(100),
+        "PlantId" uuid,
+        "CalibrationDueOn" date,
+        "Status" character varying(50) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Tools" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Tools_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE organization."Warehouses" (
+        "Id" uuid NOT NULL,
+        "PlantId" uuid NOT NULL,
+        "Type" character varying(50) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "IsActive" boolean NOT NULL,
+        CONSTRAINT "PK_Warehouses" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Warehouses_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE configuration."CalendarExceptions" (
+        "Id" uuid NOT NULL,
+        "CalendarId" uuid NOT NULL,
+        "Date" date NOT NULL,
+        "Type" character varying(50) NOT NULL,
+        "Reason" character varying(200),
+        CONSTRAINT "PK_CalendarExceptions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_CalendarExceptions_Calendars_CalendarId" FOREIGN KEY ("CalendarId") REFERENCES configuration."Calendars" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE organization."ProductionAreas" (
+        "Id" uuid NOT NULL,
+        "FactoryId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "IsActive" boolean NOT NULL,
+        CONSTRAINT "PK_ProductionAreas" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ProductionAreas_Factories_FactoryId" FOREIGN KEY ("FactoryId") REFERENCES organization."Factories" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE organization."StorageLocations" (
+        "Id" uuid NOT NULL,
+        "WarehouseId" uuid NOT NULL,
+        "ParentLocationId" uuid,
+        "Type" character varying(50) NOT NULL,
+        "IsBlocked" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "IsActive" boolean NOT NULL,
+        CONSTRAINT "PK_StorageLocations" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_StorageLocations_StorageLocations_ParentLocationId" FOREIGN KEY ("ParentLocationId") REFERENCES organization."StorageLocations" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_StorageLocations_Warehouses_WarehouseId" FOREIGN KEY ("WarehouseId") REFERENCES organization."Warehouses" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE organization."ProductionLines" (
+        "Id" uuid NOT NULL,
+        "ProductionAreaId" uuid NOT NULL,
+        "Mode" character varying(50) NOT NULL,
+        "TaktTimeSeconds" numeric(12,3),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "IsActive" boolean NOT NULL,
+        CONSTRAINT "PK_ProductionLines" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ProductionLines_ProductionAreas_ProductionAreaId" FOREIGN KEY ("ProductionAreaId") REFERENCES organization."ProductionAreas" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE organization."WorkCenters" (
+        "Id" uuid NOT NULL,
+        "ProductionLineId" uuid NOT NULL,
+        "CapacityPerHour" numeric(12,3),
+        "CostCenter" character varying(50),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "IsActive" boolean NOT NULL,
+        CONSTRAINT "PK_WorkCenters" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_WorkCenters_ProductionLines_ProductionLineId" FOREIGN KEY ("ProductionLineId") REFERENCES organization."ProductionLines" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE masterdata."Operations" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "Type" character varying(50) NOT NULL,
+        "SetupTimeSeconds" numeric(12,3) NOT NULL,
+        "CycleTimeSeconds" numeric(12,3) NOT NULL,
+        "DefaultWorkCenterId" uuid,
+        "RequiresQualityCheck" boolean NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Operations" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Operations_WorkCenters_DefaultWorkCenterId" FOREIGN KEY ("DefaultWorkCenterId") REFERENCES organization."WorkCenters" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE organization."Workstations" (
+        "Id" uuid NOT NULL,
+        "WorkCenterId" uuid NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "IsActive" boolean NOT NULL,
+        CONSTRAINT "PK_Workstations" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Workstations_WorkCenters_WorkCenterId" FOREIGN KEY ("WorkCenterId") REFERENCES organization."WorkCenters" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE TABLE organization."Machines" (
+        "Id" uuid NOT NULL,
+        "WorkCenterId" uuid NOT NULL,
+        "WorkstationId" uuid,
+        "MachineType" character varying(100),
+        "Manufacturer" character varying(100),
+        "Model" character varying(100),
+        "SerialNumber" character varying(100),
+        "CommissionedOn" date,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "IsActive" boolean NOT NULL,
+        CONSTRAINT "PK_Machines" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Machines_WorkCenters_WorkCenterId" FOREIGN KEY ("WorkCenterId") REFERENCES organization."WorkCenters" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Machines_Workstations_WorkstationId" FOREIGN KEY ("WorkstationId") REFERENCES organization."Workstations" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_AuditEntries_EntityType_EntityId" ON audit."AuditEntries" ("EntityType", "EntityId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_AuditEntries_TenantId_OccurredAtUtc" ON audit."AuditEntries" ("TenantId", "OccurredAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_BusinessUnits_CompanyId_Code" ON organization."BusinessUnits" ("CompanyId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_BusinessUnits_TenantId" ON organization."BusinessUnits" ("TenantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_CalendarExceptions_CalendarId_Date" ON configuration."CalendarExceptions" ("CalendarId", "Date");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Calendars_PlantId_Code" ON configuration."Calendars" ("PlantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Companies_TenantId" ON organization."Companies" ("TenantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Companies_TenantId_Code" ON organization."Companies" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Customers_TenantId_Code" ON masterdata."Customers" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Departments_PlantId_Code" ON organization."Departments" ("PlantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Departments_TenantId" ON organization."Departments" ("TenantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Factories_PlantId_Code" ON organization."Factories" ("PlantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Factories_TenantId" ON organization."Factories" ("TenantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_LoginAttempts_TenantId_OccurredAtUtc" ON security."LoginAttempts" ("TenantId", "OccurredAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_LoginAttempts_UserId" ON security."LoginAttempts" ("UserId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Machines_TenantId" ON organization."Machines" ("TenantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Machines_TenantId_Code" ON organization."Machines" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Machines_WorkCenterId" ON organization."Machines" ("WorkCenterId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Machines_WorkstationId" ON organization."Machines" ("WorkstationId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Materials_BaseUomId" ON masterdata."Materials" ("BaseUomId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Materials_ProductFamilyId" ON masterdata."Materials" ("ProductFamilyId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Materials_TenantId_Code" ON masterdata."Materials" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Materials_TenantId_Type_Status" ON masterdata."Materials" ("TenantId", "Type", "Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Operations_DefaultWorkCenterId" ON masterdata."Operations" ("DefaultWorkCenterId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Operations_TenantId_Code" ON masterdata."Operations" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Operators_PlantId" ON masterdata."Operators" ("PlantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Operators_TenantId_BadgeId" ON masterdata."Operators" ("TenantId", "BadgeId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Operators_TenantId_EmployeeNumber" ON masterdata."Operators" ("TenantId", "EmployeeNumber") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Parameters_TenantId_Key_Scope_ScopeId" ON configuration."Parameters" ("TenantId", "Key", "Scope", "ScopeId") NULLS NOT DISTINCT WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Plants_BusinessUnitId" ON organization."Plants" ("BusinessUnitId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Plants_CompanyId_Code" ON organization."Plants" ("CompanyId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Plants_TenantId" ON organization."Plants" ("TenantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_ProductFamilies_TenantId_Code" ON masterdata."ProductFamilies" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_ProductionAreas_FactoryId_Code" ON organization."ProductionAreas" ("FactoryId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_ProductionAreas_TenantId" ON organization."ProductionAreas" ("TenantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_ProductionLines_ProductionAreaId_Code" ON organization."ProductionLines" ("ProductionAreaId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_ProductionLines_TenantId" ON organization."ProductionLines" ("TenantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_ProductRevisions_ProductId_RevisionCode" ON masterdata."ProductRevisions" ("ProductId", "RevisionCode");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Products_BaseUomId" ON masterdata."Products" ("BaseUomId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Products_MaterialId" ON masterdata."Products" ("MaterialId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Products_ProductFamilyId" ON masterdata."Products" ("ProductFamilyId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Products_TenantId_Code" ON masterdata."Products" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_ProductVariants_ProductId_Code" ON masterdata."ProductVariants" ("ProductId", "Code");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_RoleClaims_RoleId" ON security."RoleClaims" ("RoleId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Roles_TenantId_NormalizedName" ON security."Roles" ("TenantId", "NormalizedName");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "RoleNameIndex" ON security."Roles" ("NormalizedName");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Shifts_PlantId_Code" ON configuration."Shifts" ("PlantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_StorageLocations_ParentLocationId" ON organization."StorageLocations" ("ParentLocationId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_StorageLocations_TenantId" ON organization."StorageLocations" ("TenantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_StorageLocations_WarehouseId_Code" ON organization."StorageLocations" ("WarehouseId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Suppliers_TenantId_Code" ON masterdata."Suppliers" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Tenants_Code" ON organization."Tenants" ("Code");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Tools_PlantId" ON masterdata."Tools" ("PlantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Tools_TenantId_Code" ON masterdata."Tools" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_UnitsOfMeasure_TenantId_Code" ON masterdata."UnitsOfMeasure" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_UomConversions_FromUomId_ToUomId" ON masterdata."UomConversions" ("FromUomId", "ToUomId") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_UomConversions_ToUomId" ON masterdata."UomConversions" ("ToUomId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_UserClaims_UserId" ON security."UserClaims" ("UserId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_UserLogins_UserId" ON security."UserLogins" ("UserId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_UserRoles_RoleId" ON security."UserRoles" ("RoleId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "EmailIndex" ON security."Users" ("NormalizedEmail");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Users_TenantId" ON security."Users" ("TenantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "UserNameIndex" ON security."Users" ("NormalizedUserName");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_UserSessions_RefreshTokenHash" ON security."UserSessions" ("RefreshTokenHash");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_UserSessions_TenantId_ExpiresAtUtc" ON security."UserSessions" ("TenantId", "ExpiresAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_UserSessions_UserId" ON security."UserSessions" ("UserId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Warehouses_PlantId_Code" ON organization."Warehouses" ("PlantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Warehouses_TenantId" ON organization."Warehouses" ("TenantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_WorkCenters_ProductionLineId_Code" ON organization."WorkCenters" ("ProductionLineId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_WorkCenters_TenantId" ON organization."WorkCenters" ("TenantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE INDEX "IX_Workstations_TenantId" ON organization."Workstations" ("TenantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    CREATE UNIQUE INDEX "IX_Workstations_WorkCenterId_Code" ON organization."Workstations" ("WorkCenterId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131508_InitialFoundation') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261216131508_InitialFoundation', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'engineering') THEN
+            CREATE SCHEMA engineering;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'bom') THEN
+            CREATE SCHEMA bom;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'routing') THEN
+            CREATE SCHEMA routing;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'processengine') THEN
+            CREATE SCHEMA processengine;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'production') THEN
+            CREATE SCHEMA production;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'machine') THEN
+            CREATE SCHEMA machine;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'automation') THEN
+            CREATE SCHEMA automation;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'automotive') THEN
+            CREATE SCHEMA automotive;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'pharmaceutical') THEN
+            CREATE SCHEMA pharmaceutical;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'electronics') THEN
+            CREATE SCHEMA electronics;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'quality') THEN
+            CREATE SCHEMA quality;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'maintenance') THEN
+            CREATE SCHEMA maintenance;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'warehouse') THEN
+            CREATE SCHEMA warehouse;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'material') THEN
+            CREATE SCHEMA material;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'workforce') THEN
+            CREATE SCHEMA workforce;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'traceability') THEN
+            CREATE SCHEMA traceability;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'integration') THEN
+            CREATE SCHEMA integration;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'reporting') THEN
+            CREATE SCHEMA reporting;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'notification') THEN
+            CREATE SCHEMA notification;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261216131537_ReserveModuleSchemas') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261216131537_ReserveModuleSchemas', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

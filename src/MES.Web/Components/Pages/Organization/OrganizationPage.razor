@@ -1,0 +1,238 @@
+@page "/organization"
+@using MES.Application.Organization
+@using MES.Domain.Organization
+@inject Backend Backend
+
+<PageTitle>Organization · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Organization hierarchy" Subtitle="Company → plant → factory → area → line → work center → workstation / machine, plus departments, warehouses and storage locations.">
+    <Actions>
+        <MudSwitch T="bool" Value="_includeInactive" ValueChanged="ToggleInactive" Label="Show inactive" Color="Color.Primary" />
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => StartCreate(OrganizationLevel.Company, null)">New company</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudGrid>
+    <MudItem xs="12" md="5" lg="4">
+        <MudPaper Class="pa-3" Style="max-height: calc(100vh - 200px); overflow:auto">
+            @if (_tree is null)
+            {
+                <MudProgressLinear Indeterminate="true" />
+            }
+            else if (_tree.Count == 0)
+            {
+                <MudText Color="Color.Secondary">No companies yet. Create the first company to start building the hierarchy.</MudText>
+            }
+            else
+            {
+                <div class="mes-tree">
+                    <ul>
+                        @foreach (var node in _tree)
+                        {
+                            @RenderNode(node)
+                        }
+                    </ul>
+                </div>
+            }
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="7" lg="8">
+        @if (_selected is null)
+        {
+            <MudPaper Class="pa-6"><MudText Color="Color.Secondary">Select a unit in the tree to see and edit its details.</MudText></MudPaper>
+        }
+        else
+        {
+            <MudPaper Class="pa-4">
+                <div class="d-flex align-center gap-2 mb-2">
+                    <MudText Typo="Typo.h6">@OrganizationLevels.DisplayName(_selected.Level): @_selected.Code</MudText>
+                    <ActiveChip Active="_selected.IsActive" />
+                    <MudSpacer />
+                    @if (CanManage)
+                    {
+                        <MudMenu Label="Add" StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Outlined" Size="Size.Small" Disabled="!_selected.IsActive">
+                            @foreach (var child in OrganizationLevels.ChildrenOf(_selected.Level))
+                            {
+                                var c = child;
+                                <MudMenuItem OnClick="() => StartCreate(c, _selected.Id)">@OrganizationLevels.DisplayName(c)</MudMenuItem>
+                            }
+                        </MudMenu>
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="StartEdit">Edit</MudButton>
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="ToggleActive">@(_selected.IsActive ? "Deactivate" : "Activate")</MudButton>
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="Delete">Delete</MudButton>
+                    }
+                </div>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        @foreach (var (label, value) in Details(_selected))
+                        {
+                            <tr><td style="width:220px"><MudText Typo="Typo.body2" Color="Color.Secondary">@label</MudText></td><td>@value</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        }
+    </MudItem>
+</MudGrid>
+
+<FormDialog @bind-Visible="_dialog" Title="@_dialogTitle" OnSave="Save">
+    <OrganizationForm Model="_form" IsNew="_isNew" Plants="_plantsForBu" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Organization.Manage);
+
+    private IReadOnlyList<OrganizationNode>? _tree;
+    private OrganizationUnitDto? _selected;
+    private bool _includeInactive = true;
+    private bool _dialog, _isNew;
+    private string _dialogTitle = "";
+    private OrganizationForm.FormModel _form = new();
+    private IReadOnlyList<OrganizationUnitDto> _plantsForBu = [];
+
+    protected override Task OnInitializedAsync() => LoadTree();
+
+    private async Task LoadTree()
+    {
+        var (ok, tree) = await Backend.TryAsync<IOrganizationService, IReadOnlyList<OrganizationNode>>(s => s.GetTreeAsync(_includeInactive));
+        _tree = ok ? tree : [];
+    }
+
+    private async Task ToggleInactive(bool value)
+    {
+        _includeInactive = value;
+        await LoadTree();
+    }
+
+    private RenderFragment RenderNode(OrganizationNode node) => __builder =>
+    {
+        <li>
+            <div class="node @(_selected?.Id == node.Id ? "selected" : "") @(node.IsActive ? "" : "inactive")" @onclick="() => Select(node)">
+                <MudIcon Icon="@IconFor(node.Level)" Size="Size.Small" Color="Color.Primary" />
+                <span><b>@node.Code</b> · @node.Name</span>
+            </div>
+            @if (node.Children.Count > 0)
+            {
+                <ul>
+                    @foreach (var child in node.Children)
+                    {
+                        @RenderNode(child)
+                    }
+                </ul>
+            }
+        </li>
+    };
+
+    private static string IconFor(OrganizationLevel level) => level switch
+    {
+        OrganizationLevel.Company => Icons.Material.Filled.Business,
+        OrganizationLevel.BusinessUnit => Icons.Material.Filled.Workspaces,
+        OrganizationLevel.Plant => Icons.Material.Filled.Factory,
+        OrganizationLevel.Factory => Icons.Material.Filled.Domain,
+        OrganizationLevel.Department => Icons.Material.Filled.Groups,
+        OrganizationLevel.ProductionArea => Icons.Material.Filled.GridView,
+        OrganizationLevel.ProductionLine => Icons.Material.Filled.LinearScale,
+        OrganizationLevel.WorkCenter => Icons.Material.Filled.Hub,
+        OrganizationLevel.Workstation => Icons.Material.Filled.Desk,
+        OrganizationLevel.Machine => Icons.Material.Filled.PrecisionManufacturing,
+        OrganizationLevel.Warehouse => Icons.Material.Filled.Warehouse,
+        _ => Icons.Material.Filled.Inventory2,
+    };
+
+    private async Task Select(OrganizationNode node)
+    {
+        var (ok, unit) = await Backend.TryAsync<IOrganizationService, OrganizationUnitDto>(s => s.GetAsync(node.Level, node.Id));
+        if (ok) _selected = unit;
+    }
+
+    private async Task StartCreate(OrganizationLevel level, Guid? parentId)
+    {
+        _isNew = true;
+        _form = new OrganizationForm.FormModel { Level = level, ParentId = parentId };
+        if (level == OrganizationLevel.Company)
+        {
+            _form.TimeZoneId = TimeZoneInfo.Local.Id;
+            _form.DefaultCulture = "en-US";
+        }
+        await LoadBusinessUnits(level == OrganizationLevel.Plant ? parentId : null);
+        _dialogTitle = $"New {OrganizationLevels.DisplayName(level).ToLowerInvariant()}";
+        _dialog = true;
+    }
+
+    private async Task StartEdit()
+    {
+        if (_selected is null) return;
+        _isNew = false;
+        _form = OrganizationForm.FormModel.From(_selected);
+        if (_selected.Level == OrganizationLevel.Plant) await LoadBusinessUnits(_selected.ParentId);
+        _dialogTitle = $"Edit {OrganizationLevels.DisplayName(_selected.Level).ToLowerInvariant()} {_selected.Code}";
+        _dialog = true;
+    }
+
+    private async Task LoadBusinessUnits(Guid? companyId)
+    {
+        _plantsForBu = [];
+        if (companyId is null) return;
+        var (ok, page) = await Backend.TryAsync<IOrganizationService, PagedResult<OrganizationUnitDto>>(s => s.ListAsync(OrganizationLevel.BusinessUnit, companyId, new PageRequest(1, 500)));
+        if (ok) _plantsForBu = page!.Items;
+    }
+
+    private async Task Save(FormDialogResult result)
+    {
+        var request = _form.ToRequest();
+        var (ok, saved) = _isNew
+            ? await Backend.TryAsync<IOrganizationService, OrganizationUnitDto>(s => s.CreateAsync(request), $"{OrganizationLevels.DisplayName(request.Level)} created.")
+            : await Backend.TryAsync<IOrganizationService, OrganizationUnitDto>(s => s.UpdateAsync(_selected!.Level, _selected.Id, request), "Changes saved.");
+        if (!ok) return;
+        result.Saved = true;
+        _selected = saved;
+        await LoadTree();
+    }
+
+    private async Task ToggleActive()
+    {
+        if (_selected is null) return;
+        var target = !_selected.IsActive;
+        var (ok, unit) = await Backend.TryAsync<IOrganizationService, OrganizationUnitDto>(s => s.SetActiveAsync(_selected.Level, _selected.Id, target), target ? "Activated." : "Deactivated.");
+        if (ok) { _selected = unit; await LoadTree(); }
+    }
+
+    private async Task Delete()
+    {
+        if (_selected is null) return;
+        if (await Backend.TryAsync<IOrganizationService>(s => s.DeleteAsync(_selected.Level, _selected.Id), $"{_selected.Code} deleted."))
+        {
+            _selected = null;
+            await LoadTree();
+        }
+    }
+
+    private static IEnumerable<(string, string?)> Details(OrganizationUnitDto u)
+    {
+        yield return ("Code", u.Code);
+        yield return ("Name", u.Name);
+        yield return ("Description", u.Description);
+        if (u.LegalName is not null) yield return ("Legal name", u.LegalName);
+        if (u.CountryCode is not null) yield return ("Country", u.CountryCode);
+        if (u.CurrencyCode is not null) yield return ("Currency", u.CurrencyCode);
+        if (u.TimeZoneId is not null) yield return ("Time zone", u.TimeZoneId);
+        if (u.DefaultCulture is not null) yield return ("Default culture", u.DefaultCulture);
+        if (u.Industry is not null) yield return ("Industry", u.Industry.ToString());
+        if (u.Address is not null || u.City is not null) yield return ("Address", $"{u.Address} {u.City}".Trim());
+        if (u.CostCenter is not null) yield return ("Cost center", u.CostCenter);
+        if (u.Mode is not null) yield return ("Manufacturing mode", u.Mode.ToString());
+        if (u.TaktTimeSeconds is not null) yield return ("Takt time (s)", u.TaktTimeSeconds.ToString());
+        if (u.CapacityPerHour is not null) yield return ("Capacity per hour", u.CapacityPerHour.ToString());
+        if (u.MachineType is not null) yield return ("Machine type", u.MachineType);
+        if (u.Manufacturer is not null) yield return ("Manufacturer / model", $"{u.Manufacturer} {u.Model}".Trim());
+        if (u.SerialNumber is not null) yield return ("Serial number", u.SerialNumber);
+        if (u.CommissionedOn is not null) yield return ("Commissioned on", u.CommissionedOn.Value.ToString("yyyy-MM-dd"));
+        if (u.WarehouseType is not null) yield return ("Warehouse type", u.WarehouseType.ToString());
+        if (u.StorageLocationType is not null) yield return ("Location type", u.StorageLocationType.ToString());
+        if (u.IsBlocked is not null) yield return ("Blocked", u.IsBlocked.Value ? "Yes" : "No");
+        yield return ("Id", u.Id.ToString());
+    }
+}

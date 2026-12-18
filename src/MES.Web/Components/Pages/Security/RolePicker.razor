@@ -1,0 +1,22 @@
+@using MES.Application.Security
+<MudText Typo="Typo.body2" Class="mb-1">Roles</MudText>
+<div class="d-flex flex-wrap gap-2">
+    @foreach (var r in Roles)
+    {
+        var name = r.Name;
+        <MudCheckBox T="bool" Value="Selected.Contains(name)" ValueChanged="v => Toggle(name, v)" Label="@name" />
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<RoleDto> Roles { get; set; } = [];
+    [Parameter] public IReadOnlyCollection<string> Selected { get; set; } = [];
+    [Parameter] public EventCallback<IReadOnlyCollection<string>> SelectedChanged { get; set; }
+
+    private Task Toggle(string name, bool on)
+    {
+        var set = Selected.ToHashSet();
+        if (on) set.Add(name); else set.Remove(name);
+        return SelectedChanged.InvokeAsync(set);
+    }
+}

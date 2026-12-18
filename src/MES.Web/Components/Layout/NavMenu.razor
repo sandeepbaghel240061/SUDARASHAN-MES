@@ -1,0 +1,63 @@
+<MudNavMenu Class="pt-2">
+    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">Dashboard</MudNavLink>
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Organization.Read))
+    {
+        <MudNavLink Href="/organization" Icon="@Icons.Material.Filled.AccountTree">Organization</MudNavLink>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Configuration.Read))
+    {
+        <MudNavGroup Title="Configuration" Icon="@Icons.Material.Filled.Tune" Expanded="false">
+            <MudNavLink Href="/configuration/parameters">Parameters</MudNavLink>
+            <MudNavLink Href="/configuration/shifts">Shifts and calendars</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.MasterData.Read))
+    {
+        <MudNavGroup Title="Master data" Icon="@Icons.Material.Filled.Inventory2" Expanded="true">
+            <MudNavLink Href="/master-data/products">Products</MudNavLink>
+            <MudNavLink Href="/master-data/materials">Materials</MudNavLink>
+            <MudNavLink Href="/master-data/product-families">Product families</MudNavLink>
+            <MudNavLink Href="/master-data/units">Units of measure</MudNavLink>
+            <MudNavLink Href="/master-data/operations">Operations</MudNavLink>
+            <MudNavLink Href="/master-data/operators">Operators</MudNavLink>
+            <MudNavLink Href="/master-data/tools">Tools</MudNavLink>
+            <MudNavLink Href="/master-data/suppliers">Suppliers</MudNavLink>
+            <MudNavLink Href="/master-data/customers">Customers</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Any(MES.Shared.Security.Permissions.Users.Read, MES.Shared.Security.Permissions.Roles.Read, MES.Shared.Security.Permissions.Users.ManageSessions))
+    {
+        <MudNavGroup Title="Security" Icon="@Icons.Material.Filled.Security" Expanded="false">
+            @if (Permissions.Has(MES.Shared.Security.Permissions.Users.Read))
+            {
+                <MudNavLink Href="/security/users">Users</MudNavLink>
+                <MudNavLink Href="/security/login-history">Login history</MudNavLink>
+            }
+            @if (Permissions.Has(MES.Shared.Security.Permissions.Roles.Read))
+            {
+                <MudNavLink Href="/security/roles">Roles and permissions</MudNavLink>
+            }
+            @if (Permissions.Has(MES.Shared.Security.Permissions.Users.ManageSessions))
+            {
+                <MudNavLink Href="/security/sessions">Active sessions</MudNavLink>
+            }
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Audit.Read))
+    {
+        <MudNavLink Href="/audit" Icon="@Icons.Material.Filled.History">Audit trail</MudNavLink>
+    }
+    @if (Permissions.Has(MES.Shared.Security.Permissions.System.Read))
+    {
+        <MudNavLink Href="/system/modules" Icon="@Icons.Material.Filled.ViewModule">Modules and roadmap</MudNavLink>
+    }
+</MudNavMenu>
+
+@code {
+    [Parameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+}

@@ -1,0 +1,14 @@
+@* IANA/Windows time-zone picker backed by the server's time-zone database. *@
+<MudAutocomplete T="string" Value="Value" ValueChanged="ValueChanged" Label="Time zone" SearchFunc="Search" Clearable="true"
+                 HelperText="@HelperText" ResetValueOnEmptyText="true" MaxItems="50" />
+
+@code {
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+    [Parameter] public string? HelperText { get; set; }
+
+    private static readonly string[] Zones = TimeZoneInfo.GetSystemTimeZones().Select(z => z.Id).Order().ToArray();
+
+    private Task<IEnumerable<string>> Search(string? text, CancellationToken _)
+        => Task.FromResult(string.IsNullOrWhiteSpace(text) ? Zones.AsEnumerable() : Zones.Where(z => z.Contains(text, StringComparison.OrdinalIgnoreCase)));
+}
