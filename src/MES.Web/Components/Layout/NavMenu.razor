@@ -54,6 +54,34 @@
         </MudNavGroup>
     }
 
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Inventory.Read))
+    {
+        <MudNavGroup Title="Inventory" Icon="@Icons.Material.Filled.Warehouse" Expanded="false">
+            <MudNavLink Href="/inventory/stock">Stock</MudNavLink>
+            <MudNavLink Href="/inventory/lots">Lots</MudNavLink>
+            <MudNavLink Href="/inventory/serial-numbers">Serial numbers</MudNavLink>
+            <MudNavLink Href="/inventory/movements">Stock movements</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Quality.Read))
+    {
+        <MudNavGroup Title="Quality" Icon="@Icons.Material.Filled.VerifiedUser" Expanded="false">
+            <MudNavLink Href="/quality" Match="NavLinkMatch.All">Quality dashboard</MudNavLink>
+            <MudNavLink Href="/quality/inspections">Inspections</MudNavLink>
+            <MudNavLink Href="/quality/nonconformances">Nonconformances</MudNavLink>
+            <MudNavLink Href="/quality/capa">Corrective actions (CAPA)</MudNavLink>
+            <MudNavLink Href="/quality/spc">SPC charts</MudNavLink>
+            <MudNavLink Href="/quality/plans">Inspection plans</MudNavLink>
+            <MudNavLink Href="/quality/setup">Defect codes and sampling</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Traceability.Read))
+    {
+        <MudNavLink Href="/traceability" Icon="@Icons.Material.Filled.AccountTree">Traceability</MudNavLink>
+    }
+
     @if (Permissions.Has(MES.Shared.Security.Permissions.Machines.Read))
     {
         <MudNavGroup Title="Machines" Icon="@Icons.Material.Filled.Sensors" Expanded="false">

@@ -1,0 +1,122 @@
+@page "/inventory/lots"
+@inject Backend Backend
+
+<PageTitle>Lots · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Lots" Subtitle="Lots (batches) received from suppliers or produced by orders, with their quality status and stock on hand." />
+
+<MudPaper Class="pa-3">
+    <div class="d-flex flex-wrap gap-3 align-center mb-2">
+        <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" Label="Lot, supplier lot or material" DebounceInterval="400" Style="max-width:280px" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+        <MudSelect T="LotStatus?" Value="_status" ValueChanged="StatusChanged" Label="Status" Clearable="true" Style="max-width:180px">
+            @foreach (var status in Enum.GetValues<LotStatus>())
+            {
+                <MudSelectItem T="LotStatus?" Value="status">@status</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="int?" Value="_expiringWithinDays" ValueChanged="ExpiringChanged" Label="Expiring" Clearable="true" Style="max-width:180px">
+            <MudSelectItem T="int?" Value="7">within 7 days</MudSelectItem>
+            <MudSelectItem T="int?" Value="30">within 30 days</MudSelectItem>
+            <MudSelectItem T="int?" Value="90">within 90 days</MudSelectItem>
+        </MudSelect>
+        <MudCheckBox T="bool" Value="_onlyWithStock" ValueChanged="OnlyWithStockChanged" Label="With stock only" />
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+    </div>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr>
+                <th>Lot</th>
+                <th>Material</th>
+                <th>Status</th>
+                <th>Origin</th>
+                <th>Supplier / order</th>
+                <th>Manufactured</th>
+                <th>Expires</th>
+                <th class="text-right">On hand</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var lot in _lots)
+            {
+                <tr>
+                    <td><MudLink Href="@($"/inventory/lots/{lot.Id}")">@lot.LotNumber</MudLink></td>
+                    <td>@lot.MaterialCode · @lot.MaterialName</td>
+                    <td><LotStatusChip Status="lot.Status" /></td>
+                    <td>@lot.Origin</td>
+                    <td>@(lot.OrderNumber ?? lot.SupplierName) @(lot.SupplierLotNumber is null ? "" : $"({lot.SupplierLotNumber})")</td>
+                    <td>@lot.ManufacturedOn?.ToString("yyyy-MM-dd")</td>
+                    <td>@lot.ExpiresOn?.ToString("yyyy-MM-dd")</td>
+                    <td class="text-right">@lot.QuantityOnHand.ToString("0.######") @lot.UomCode</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_lots.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No lots.</MudText>
+    }
+    <Pager Total="_total" Page="_page" PageSize="PageSize" PageChanged="PageChanged" />
+</MudPaper>
+
+@code {
+    private const int PageSize = 50;
+
+    private IReadOnlyList<LotSummaryDto> _lots = [];
+    private int _total;
+    private int _page = 1;
+    private string _search = "";
+    private LotStatus? _status;
+    private int? _expiringWithinDays;
+    private bool _onlyWithStock;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var pageRequest = new PageRequest(_page, PageSize, _search);
+        var filter = new LotFilter(null, _status, _onlyWithStock, _expiringWithinDays);
+        var (_, result) = await Backend.TryAsync<ILotService, PagedResult<LotSummaryDto>>(
+            lotService => lotService.ListLotsAsync(pageRequest, filter));
+        if (result is not null)
+        {
+            _lots = result.Items;
+            _total = result.TotalCount;
+        }
+    }
+
+    private async Task SearchChanged(string search)
+    {
+        _search = search;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task StatusChanged(LotStatus? status)
+    {
+        _status = status;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task ExpiringChanged(int? days)
+    {
+        _expiringWithinDays = days;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task OnlyWithStockChanged(bool onlyWithStock)
+    {
+        _onlyWithStock = onlyWithStock;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task PageChanged(int page)
+    {
+        _page = page;
+        await Load();
+    }
+}

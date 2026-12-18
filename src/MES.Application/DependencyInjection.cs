@@ -5,6 +5,7 @@ using MES.Application.MasterData;
 using MES.Application.Organization;
 using MES.Application.SystemInfo;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace MES.Application;
 
@@ -21,6 +22,11 @@ public static class DependencyInjection
         services.AddScoped<IProductService, ProductService>();
         services.AddScoped<IAuditQueryService, AuditQueryService>();
         services.AddScoped<ISystemService, SystemService>();
+        // Replaced by the inventory module (MES.Warehouse) when it is registered.
+        services.TryAddScoped<IOrderMaterialPosting, NoOrderMaterialPosting>();
+        // Replaced by the quality module (MES.Quality) when it is registered.
+        services.TryAddScoped<IQualityInspectionRequests, NoQualityInspectionRequests>();
+        services.TryAddScoped<IOperationQualityGate, NoOperationQualityGate>();
         return services;
     }
 }

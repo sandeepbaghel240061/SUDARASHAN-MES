@@ -74,7 +74,9 @@ internal sealed class ShopFloorService(
     IAccessGuard guard,
     IAuditTrail audit,
     IClock clock,
-    ICurrentUser user) : IShopFloorService
+    ICurrentUser user,
+    IOrderMaterialPosting materialPosting,
+    IOperationQualityGate qualityGate) : IShopFloorService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -307,6 +309,12 @@ internal sealed class ShopFloorService(
         var order = await LoadByOperationAsync(operationId, cancellationToken);
         var operation = order.GetOperation(operationId);
         await ValidateAllocationAsync(order, operation, request.MachineId, request.OperatorId, cancellationToken);
+        if (request.IsFinal)
+        {
+            // Blocking quality checkpoints must have passed before the operation can be finished.
+            await qualityGate.EnsureOperationCanFinishAsync(order, operation, cancellationToken);
+        }
+        var consumptionBefore = BackflushedConsumption(order);
         order.Confirm(
             operationId,
             new ConfirmationData(
@@ -321,6 +329,7 @@ internal sealed class ShopFloorService(
                 request.Comment),
             clock.UtcNow,
             guard.ActorName);
+        await PostBackflushedStockAsync(order, operation.OperationNumber, consumptionBefore, cancellationToken);
         return await SaveAsync(
             order,
             operationId,
@@ -337,6 +346,7 @@ internal sealed class ShopFloorService(
         await guard.DemandAsync(Permissions.Production.Execute, cancellationToken);
         var order = await LoadByOperationAsync(operationId, cancellationToken);
         var operation = order.GetOperation(operationId);
+        await qualityGate.EnsureOperationCanFinishAsync(order, operation, cancellationToken);
         order.CompleteOperation(operationId, clock.UtcNow, guard.ActorName);
         return await SaveAsync(
             order,
@@ -353,7 +363,9 @@ internal sealed class ShopFloorService(
     {
         await guard.DemandAsync(Permissions.Production.Supervise, cancellationToken);
         var order = await data.LoadAsync(orderId, cancellationToken);
+        var consumptionBefore = BackflushedConsumption(order);
         var reversal = order.Reverse(confirmationId, reason ?? "", clock.UtcNow, guard.ActorName);
+        await PostBackflushedStockAsync(order, reversal.OperationNumber, consumptionBefore, cancellationToken);
         audit.Record(AuditAction.BusinessEvent, nameof(ProductionOrder), order.Id.ToString(),
             $"Production order {order.Number}: confirmation at operation {reversal.OperationNumber} reversed ({reason})");
         await Db.SaveChangesAsync(cancellationToken);
@@ -371,6 +383,46 @@ internal sealed class ShopFloorService(
         order.RecordConsumption(componentId, quantity, clock.UtcNow, guard.ActorName);
         await Db.SaveChangesAsync(cancellationToken);
         return await mapper.OrderAsync(order, cancellationToken);
+    }
+
+    /// <summary>Consumed quantity of every backflushed component, to find what a report or reversal changed.</summary>
+    private static Dictionary<Guid, decimal> BackflushedConsumption(ProductionOrder order)
+    {
+        var consumedQuantityByComponent = new Dictionary<Guid, decimal>();
+        foreach (var component in order.Components)
+        {
+            if (component.IsBackflushed)
+            {
+                consumedQuantityByComponent[component.Id] = component.ConsumedQuantity;
+            }
+        }
+        return consumedQuantityByComponent;
+    }
+
+    /// <summary>Hands the backflush changes to the inventory module, which posts stock and genealogy when it is used.</summary>
+    private async Task PostBackflushedStockAsync(
+        ProductionOrder order,
+        int operationNumber,
+        Dictionary<Guid, decimal> consumptionBefore,
+        CancellationToken cancellationToken)
+    {
+        var changes = new List<ComponentConsumptionChange>();
+        foreach (var component in order.Components)
+        {
+            if (!consumptionBefore.TryGetValue(component.Id, out var quantityBefore))
+            {
+                continue;
+            }
+            var quantityChange = component.ConsumedQuantity - quantityBefore;
+            if (quantityChange != 0)
+            {
+                changes.Add(new ComponentConsumptionChange(component.Id, quantityChange));
+            }
+        }
+        if (changes.Count > 0)
+        {
+            await materialPosting.PostBackflushAsync(order, operationNumber, changes, cancellationToken);
+        }
     }
 
     private async Task<ProductionOrder> LoadByOperationAsync(Guid operationId, CancellationToken cancellationToken)

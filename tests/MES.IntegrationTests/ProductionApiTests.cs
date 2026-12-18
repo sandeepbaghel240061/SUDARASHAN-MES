@@ -229,11 +229,13 @@ public class ProductionApiTests(MesApiFactory factory)
     internal static async Task<(Guid Product, Guid Steel, Guid Plant, Guid WorkCenter)> SetUpProductAsync(
         HttpClient admin,
         HttpClient approver,
-        string prefix)
+        string prefix,
+        bool isLotControlled = false,
+        bool withCheckpointOnFirstOperation = false)
     {
         var eachUnitId = await Unit(admin, "EA");
-        var finishedGood = await Material(admin, $"{prefix}-FG", "FinishedGood", eachUnitId);
-        var steel = await Material(admin, $"{prefix}-STEEL", "RawMaterial", eachUnitId);
+        var finishedGood = await Material(admin, $"{prefix}-FG", "FinishedGood", eachUnitId, isLotControlled);
+        var steel = await Material(admin, $"{prefix}-STEEL", "RawMaterial", eachUnitId, isLotControlled);
         var product = (await Ok(admin.PostJsonAsync(
             "/api/v1/master-data/products",
             new
@@ -287,7 +289,7 @@ public class ProductionApiTests(MesApiFactory factory)
         var routingId = routing.GetProperty("id").GetGuid();
         var revisionId = routing.GetProperty("revisions")[0].GetProperty("id").GetGuid();
         var operationsUrl = $"{Eng}/routings/{routingId}/revisions/{revisionId}/operations";
-        await Ok(admin.PostJsonAsync(
+        var revisionWithFirstOperation = await Ok(admin.PostJsonAsync(
             operationsUrl,
             new
             {
@@ -298,6 +300,14 @@ public class ProductionApiTests(MesApiFactory factory)
                 setupTimeSeconds = 600,
                 cycleTimeSeconds = 60
             }));
+        if (withCheckpointOnFirstOperation)
+        {
+            // A mandatory measured check that blocks the completion of operation 10 (Phase 7 quality gate).
+            var firstRoutingOperationId = OperationId(revisionWithFirstOperation, 10);
+            await Ok(admin.PostJsonAsync(
+                $"{operationsUrl}/{firstRoutingOperationId}/checkpoints",
+                new { characteristic = "Cut length", type = "Variable", nominalValue = 100, lowerLimit = 99.5, upperLimit = 100.5 }));
+        }
         await Ok(admin.PostJsonAsync(
             operationsUrl,
             new
@@ -339,7 +349,7 @@ public class ProductionApiTests(MesApiFactory factory)
         return response.StatusCode == HttpStatusCode.NoContent ? default : await response.JsonAsync();
     }
 
-    private static async Task<Guid> Unit(HttpClient client, string code)
+    internal static async Task<Guid> Unit(HttpClient client, string code)
     {
         var units = await Ok(client.GetAsync($"/api/v1/master-data/units?search={code}&pageSize=100"));
         return units
@@ -350,7 +360,12 @@ public class ProductionApiTests(MesApiFactory factory)
             .GetGuid();
     }
 
-    private static async Task<Guid> Material(HttpClient client, string code, string type, Guid unitOfMeasureId)
+    internal static async Task<Guid> Material(
+        HttpClient client,
+        string code,
+        string type,
+        Guid unitOfMeasureId,
+        bool isLotControlled)
     {
         return (await Ok(client.PostJsonAsync("/api/v1/master-data/materials",
                 new
@@ -359,7 +374,7 @@ public class ProductionApiTests(MesApiFactory factory)
                     name = code,
                     type,
                     baseUomId = unitOfMeasureId,
-                    isLotControlled = false,
+                    isLotControlled,
                     isSerialControlled = false
                 }))).GetProperty("id").GetGuid();
     }

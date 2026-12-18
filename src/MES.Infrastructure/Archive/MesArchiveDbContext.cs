@@ -58,6 +58,60 @@ public class MachineAlarmRecord
     public DateTimeOffset ArchivedAtUtc { get; set; }
 }
 
+/// <summary>Archived stock movement (historical database).</summary>
+public class InventoryMovementRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public string Type { get; set; } = "";
+    public Guid PlantId { get; set; }
+    public Guid MaterialId { get; set; }
+    public Guid? LotId { get; set; }
+    public Guid? SerialUnitId { get; set; }
+    public Guid? FromLocationId { get; set; }
+    public Guid? ToLocationId { get; set; }
+    public decimal Quantity { get; set; }
+    public Guid UomId { get; set; }
+    public Guid? ProductionOrderId { get; set; }
+    public Guid? OrderComponentId { get; set; }
+    public int? OperationNumber { get; set; }
+    public string? Reason { get; set; }
+    public string? Reference { get; set; }
+    public DateTimeOffset PostedAtUtc { get; set; }
+    public string PostedBy { get; set; } = "";
+    public DateTimeOffset ArchivedAtUtc { get; set; }
+}
+
+/// <summary>Archived quality measurement (historical database), the raw data of SPC history.</summary>
+public class QualityMeasurementRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public string Source { get; set; } = "";
+    public Guid? MaterialId { get; set; }
+    public Guid? PlantId { get; set; }
+    public Guid? InspectionLotId { get; set; }
+    public Guid? InspectionResultId { get; set; }
+    public Guid? InspectionCharacteristicId { get; set; }
+    public Guid? ProductionOrderId { get; set; }
+    public Guid? OrderOperationId { get; set; }
+    public Guid? QualityCheckpointId { get; set; }
+    public Guid? MachineId { get; set; }
+    public string CharacteristicName { get; set; } = "";
+    public decimal? LowerLimit { get; set; }
+    public decimal? UpperLimit { get; set; }
+    public int SampleNumber { get; set; }
+    public decimal? Value { get; set; }
+    public bool IsConforming { get; set; }
+    public string? SerialNumber { get; set; }
+    public Guid? DefectCodeId { get; set; }
+    public string? Comment { get; set; }
+    public bool IsValid { get; set; }
+    public DateTimeOffset RecordedAtUtc { get; set; }
+    public string RecordedBy { get; set; } = "";
+    public DateTimeOffset ArchivedAtUtc { get; set; }
+}
+
 /// <summary>
 /// The historical database (ODS). It holds only archived history, written by the archiving job and read by history
 /// queries; it is never the system of record for live data. Rows keep the ids they had in the production database.
@@ -70,6 +124,8 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
     public DbSet<StateHistoryRecord> StateHistory => Set<StateHistoryRecord>();
     public DbSet<MachineEventRecord> MachineEvents => Set<MachineEventRecord>();
     public DbSet<MachineAlarmRecord> MachineAlarms => Set<MachineAlarmRecord>();
+    public DbSet<InventoryMovementRecord> InventoryMovements => Set<InventoryMovementRecord>();
+    public DbSet<QualityMeasurementRecord> QualityMeasurements => Set<QualityMeasurementRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -113,6 +169,40 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
             entity.Property(record => record.TriggerValue).HasMaxLength(100).IsRequired();
             entity.Property(record => record.AcknowledgedBy).HasMaxLength(256);
             entity.HasIndex(record => new { record.MachineId, record.RaisedAtUtc });
+        });
+
+        modelBuilder.Entity<InventoryMovementRecord>(entity =>
+        {
+            entity.ToTable("InventoryMovements");
+            entity.Property(record => record.Id).ValueGeneratedNever();
+            entity.Property(record => record.Type).HasMaxLength(50).IsRequired();
+            entity.Property(record => record.Quantity).HasPrecision(18, 6);
+            entity.Property(record => record.Reason).HasMaxLength(500);
+            entity.Property(record => record.Reference).HasMaxLength(100);
+            entity.Property(record => record.PostedBy).HasMaxLength(256).IsRequired();
+            entity.HasIndex(record => new { record.TenantId, record.PostedAtUtc });
+            entity.HasIndex(record => new { record.MaterialId, record.PostedAtUtc });
+            entity.HasIndex(record => record.LotId);
+            entity.HasIndex(record => record.ProductionOrderId);
+        });
+
+        modelBuilder.Entity<QualityMeasurementRecord>(entity =>
+        {
+            entity.ToTable("QualityMeasurements");
+            entity.Property(record => record.Id).ValueGeneratedNever();
+            entity.Property(record => record.Source).HasMaxLength(50).IsRequired();
+            entity.Property(record => record.CharacteristicName).HasMaxLength(200).IsRequired();
+            entity.Property(record => record.LowerLimit).HasPrecision(18, 6);
+            entity.Property(record => record.UpperLimit).HasPrecision(18, 6);
+            entity.Property(record => record.Value).HasPrecision(18, 6);
+            entity.Property(record => record.SerialNumber).HasMaxLength(50);
+            entity.Property(record => record.Comment).HasMaxLength(500);
+            entity.Property(record => record.RecordedBy).HasMaxLength(256).IsRequired();
+            entity.HasIndex(record => new { record.TenantId, record.RecordedAtUtc });
+            entity.HasIndex(record => new { record.InspectionCharacteristicId, record.RecordedAtUtc });
+            entity.HasIndex(record => new { record.QualityCheckpointId, record.RecordedAtUtc });
+            entity.HasIndex(record => record.InspectionLotId);
+            entity.HasIndex(record => record.OrderOperationId);
         });
     }
 }
@@ -272,6 +362,141 @@ internal sealed class MachineHistoryArchive(MesArchiveDbContext archiveDbContext
     }
 }
 
+/// <summary>Stock movement archive over <see cref="MesArchiveDbContext"/> when the "MesArchive" connection string is set.</summary>
+internal sealed class InventoryHistoryArchive(MesArchiveDbContext archiveDbContext) : IInventoryHistoryArchive
+{
+    public bool IsConfigured => true;
+
+    public async Task ArchiveAsync(
+        IReadOnlyList<ArchivedInventoryMovement> movements,
+        CancellationToken cancellationToken = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var movementIds = movements.Select(movement => movement.Id).ToList();
+        var alreadyArchivedIds = (await archiveDbContext.InventoryMovements
+            .Where(record => movementIds.Contains(record.Id))
+            .Select(record => record.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        foreach (var movement in movements)
+        {
+            if (alreadyArchivedIds.Contains(movement.Id))
+            {
+                continue;
+            }
+            archiveDbContext.InventoryMovements.Add(new InventoryMovementRecord
+            {
+                Id = movement.Id,
+                TenantId = movement.TenantId,
+                Type = movement.Type,
+                PlantId = movement.PlantId,
+                MaterialId = movement.MaterialId,
+                LotId = movement.LotId,
+                SerialUnitId = movement.SerialUnitId,
+                FromLocationId = movement.FromLocationId,
+                ToLocationId = movement.ToLocationId,
+                Quantity = movement.Quantity,
+                UomId = movement.UomId,
+                ProductionOrderId = movement.ProductionOrderId,
+                OrderComponentId = movement.OrderComponentId,
+                OperationNumber = movement.OperationNumber,
+                Reason = movement.Reason,
+                Reference = movement.Reference,
+                PostedAtUtc = movement.PostedAtUtc,
+                PostedBy = movement.PostedBy,
+                ArchivedAtUtc = now,
+            });
+        }
+        await archiveDbContext.SaveChangesAsync(cancellationToken);
+        archiveDbContext.ChangeTracker.Clear();
+    }
+
+    public async Task<IReadOnlyList<ArchivedInventoryMovement>> MovementsAsync(
+        InventoryMovementQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var records = archiveDbContext.InventoryMovements
+            .AsNoTracking()
+            .Where(record => record.TenantId == query.TenantId);
+        if (query.MaterialId is { } materialId)
+        {
+            records = records.Where(record => record.MaterialId == materialId);
+        }
+        if (query.LotId is { } lotId)
+        {
+            records = records.Where(record => record.LotId == lotId);
+        }
+        if (query.SerialUnitId is { } serialUnitId)
+        {
+            records = records.Where(record => record.SerialUnitId == serialUnitId);
+        }
+        if (query.StorageLocationId is { } storageLocationId)
+        {
+            records = records.Where(record => record.FromLocationId == storageLocationId
+                || record.ToLocationId == storageLocationId);
+        }
+        if (query.ProductionOrderId is { } productionOrderId)
+        {
+            records = records.Where(record => record.ProductionOrderId == productionOrderId);
+        }
+        if (query.FromUtc is { } fromUtc)
+        {
+            records = records.Where(record => record.PostedAtUtc >= fromUtc);
+        }
+        if (query.ToUtc is { } toUtc)
+        {
+            records = records.Where(record => record.PostedAtUtc <= toUtc);
+        }
+        var page = await records
+            .OrderByDescending(record => record.PostedAtUtc)
+            .Take(query.MaximumRows)
+            .ToListAsync(cancellationToken);
+        var movements = new List<ArchivedInventoryMovement>();
+        foreach (var record in page)
+        {
+            movements.Add(new ArchivedInventoryMovement(
+                record.Id,
+                record.TenantId,
+                record.Type,
+                record.PlantId,
+                record.MaterialId,
+                record.LotId,
+                record.SerialUnitId,
+                record.FromLocationId,
+                record.ToLocationId,
+                record.Quantity,
+                record.UomId,
+                record.ProductionOrderId,
+                record.OrderComponentId,
+                record.OperationNumber,
+                record.Reason,
+                record.Reference,
+                record.PostedAtUtc,
+                record.PostedBy));
+        }
+        return movements;
+    }
+}
+
+/// <summary>Used when no historical database is configured: the live database keeps every stock movement.</summary>
+internal sealed class NoInventoryHistoryArchive : IInventoryHistoryArchive
+{
+    public bool IsConfigured => false;
+
+    public Task ArchiveAsync(
+        IReadOnlyList<ArchivedInventoryMovement> movements,
+        CancellationToken cancellationToken = default)
+    {
+        throw new InvalidOperationException("No historical database is configured (connection string MesArchive).");
+    }
+
+    public Task<IReadOnlyList<ArchivedInventoryMovement>> MovementsAsync(
+        InventoryMovementQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<IReadOnlyList<ArchivedInventoryMovement>>([]);
+    }
+}
+
 /// <summary>Used when no historical database is configured.</summary>
 internal sealed class NoMachineHistoryArchive : IMachineHistoryArchive
 {
@@ -296,5 +521,151 @@ internal sealed class NoMachineHistoryArchive : IMachineHistoryArchive
         CancellationToken cancellationToken = default)
     {
         return Task.FromResult<IReadOnlyList<ArchivedTagSample>>([]);
+    }
+}
+
+/// <summary>Quality measurement archive over <see cref="MesArchiveDbContext"/> when the "MesArchive" connection string is set.</summary>
+internal sealed class QualityHistoryArchive(MesArchiveDbContext archiveDbContext) : IQualityHistoryArchive
+{
+    public bool IsConfigured => true;
+
+    public async Task ArchiveAsync(
+        IReadOnlyList<ArchivedQualityMeasurement> measurements,
+        CancellationToken cancellationToken = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var measurementIds = measurements.Select(measurement => measurement.Id).ToList();
+        var alreadyArchivedIds = (await archiveDbContext.QualityMeasurements
+            .Where(record => measurementIds.Contains(record.Id))
+            .Select(record => record.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        foreach (var measurement in measurements)
+        {
+            if (alreadyArchivedIds.Contains(measurement.Id))
+            {
+                continue;
+            }
+            archiveDbContext.QualityMeasurements.Add(new QualityMeasurementRecord
+            {
+                Id = measurement.Id,
+                TenantId = measurement.TenantId,
+                Source = measurement.Source,
+                MaterialId = measurement.MaterialId,
+                PlantId = measurement.PlantId,
+                InspectionLotId = measurement.InspectionLotId,
+                InspectionResultId = measurement.InspectionResultId,
+                InspectionCharacteristicId = measurement.InspectionCharacteristicId,
+                ProductionOrderId = measurement.ProductionOrderId,
+                OrderOperationId = measurement.OrderOperationId,
+                QualityCheckpointId = measurement.QualityCheckpointId,
+                MachineId = measurement.MachineId,
+                CharacteristicName = measurement.CharacteristicName,
+                LowerLimit = measurement.LowerLimit,
+                UpperLimit = measurement.UpperLimit,
+                SampleNumber = measurement.SampleNumber,
+                Value = measurement.Value,
+                IsConforming = measurement.IsConforming,
+                SerialNumber = measurement.SerialNumber,
+                DefectCodeId = measurement.DefectCodeId,
+                Comment = measurement.Comment,
+                IsValid = measurement.IsValid,
+                RecordedAtUtc = measurement.RecordedAtUtc,
+                RecordedBy = measurement.RecordedBy,
+                ArchivedAtUtc = now,
+            });
+        }
+        await archiveDbContext.SaveChangesAsync(cancellationToken);
+        archiveDbContext.ChangeTracker.Clear();
+    }
+
+    public async Task<IReadOnlyList<ArchivedQualityMeasurement>> MeasurementsAsync(
+        QualityMeasurementQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var records = archiveDbContext.QualityMeasurements
+            .AsNoTracking()
+            .Where(record => record.TenantId == query.TenantId);
+        if (query.InspectionCharacteristicId is { } inspectionCharacteristicId)
+        {
+            records = records.Where(record => record.InspectionCharacteristicId == inspectionCharacteristicId);
+        }
+        if (query.QualityCheckpointId is { } qualityCheckpointId)
+        {
+            records = records.Where(record => record.QualityCheckpointId == qualityCheckpointId);
+        }
+        if (query.InspectionLotId is { } inspectionLotId)
+        {
+            records = records.Where(record => record.InspectionLotId == inspectionLotId);
+        }
+        if (query.OrderOperationId is { } orderOperationId)
+        {
+            records = records.Where(record => record.OrderOperationId == orderOperationId);
+        }
+        if (query.FromUtc is { } fromUtc)
+        {
+            records = records.Where(record => record.RecordedAtUtc >= fromUtc);
+        }
+        if (query.ToUtc is { } toUtc)
+        {
+            records = records.Where(record => record.RecordedAtUtc <= toUtc);
+        }
+        if (query.ValidOnly)
+        {
+            records = records.Where(record => record.IsValid);
+        }
+        var page = await records
+            .OrderByDescending(record => record.RecordedAtUtc)
+            .Take(query.MaximumRows)
+            .ToListAsync(cancellationToken);
+        var measurements = new List<ArchivedQualityMeasurement>();
+        foreach (var record in page)
+        {
+            measurements.Add(new ArchivedQualityMeasurement(
+                record.Id,
+                record.TenantId,
+                record.Source,
+                record.MaterialId,
+                record.PlantId,
+                record.InspectionLotId,
+                record.InspectionResultId,
+                record.InspectionCharacteristicId,
+                record.ProductionOrderId,
+                record.OrderOperationId,
+                record.QualityCheckpointId,
+                record.MachineId,
+                record.CharacteristicName,
+                record.LowerLimit,
+                record.UpperLimit,
+                record.SampleNumber,
+                record.Value,
+                record.IsConforming,
+                record.SerialNumber,
+                record.DefectCodeId,
+                record.Comment,
+                record.IsValid,
+                record.RecordedAtUtc,
+                record.RecordedBy));
+        }
+        return measurements;
+    }
+}
+
+/// <summary>Used when no historical database is configured: the live database keeps every quality measurement.</summary>
+internal sealed class NoQualityHistoryArchive : IQualityHistoryArchive
+{
+    public bool IsConfigured => false;
+
+    public Task ArchiveAsync(
+        IReadOnlyList<ArchivedQualityMeasurement> measurements,
+        CancellationToken cancellationToken = default)
+    {
+        throw new InvalidOperationException("No historical database is configured (connection string MesArchive).");
+    }
+
+    public Task<IReadOnlyList<ArchivedQualityMeasurement>> MeasurementsAsync(
+        QualityMeasurementQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<IReadOnlyList<ArchivedQualityMeasurement>>([]);
     }
 }

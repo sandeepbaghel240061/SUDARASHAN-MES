@@ -19,9 +19,16 @@ All 24 schemas from spec section 30 are created by the migrations. Phases 1, 2 a
 | routing (Phase 2) | Routings, RoutingRevisions, Operations, OperationLinks, OperationTools, QualityCheckpoints |
 | engineering (Phase 2) | ChangeOrders, ChangeOrderItems, ChangeOrderApprovals |
 | production (Phase 4) | ProductionOrders, OrderOperations, OrderComponents, Confirmations (append-only; reversals are new rows), OrderEvents (order history, not duplicated into the audit trail) |
+| material (Phase 6) | Lots, SerialNumbers |
+| warehouse (Phase 6) | StockBalances (one row per material, lot and location), Movements (immutable ledger; older than 90 days moved to the ODS) |
+| traceability (Phase 6) | GenealogyLinks (consumed lot / serial → order → produced lot / serial) |
+| quality (Phase 7) | DefectCodes, SamplingPlans, SamplingPlanRows, InspectionPlans, InspectionCharacteristics, InspectionLots, InspectionResults, Measurements (individual values; older than 180 days moved to the ODS), Nonconformances, CorrectiveActions, CapaActions, RootCauses |
+
+Historical database (ODS, connection string `MesArchive`, schema `archive`): machine history (Phase 5) and
+InventoryMovements (Phase 6), QualityMeasurements (Phase 7). Its migrations are under `ArchiveMigrations/` in each provider project.
 
 Reserved for later phases (empty): processengine, machine, automation,
-automotive, pharmaceutical, electronics, quality, maintenance, warehouse, material, workforce, traceability,
+automotive, pharmaceutical, electronics, quality, maintenance, workforce,
 integration, reporting, notification.
 
 ## Conventions

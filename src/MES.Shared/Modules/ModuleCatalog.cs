@@ -77,7 +77,7 @@ public static class ModuleCatalog
             "Production execution",
             4,
             ModuleStatus.Partial,
-            "In development, not production-ready: production, batch and rework orders from released routings and BOMs; release, hold, split, merge, cancel, complete short, close; dispatch lists with machine/operator allocation and sequencing; operator terminal (start, pause, partial/final good, scrap, rework, reversal); backflush and manual consumption recording; WIP and production history; finite/infinite scheduling over shift calendars with changeover optimisation. Not yet: material/tool availability and stock posting (Phase 6/7), operator qualification checks (Phase 7), ERP order sync (Phase 9), schedule optimisation."),
+            "In development, not production-ready: production, batch and rework orders from released routings and BOMs; release, hold, split, merge, cancel, complete short, close; dispatch lists with machine/operator allocation and sequencing; operator terminal (start, pause, partial/final good, scrap, rework, reversal); backflush and manual consumption recording; WIP and production history; finite/infinite scheduling over shift calendars with changeover optimisation. Material availability, stock posting and output receipt come from MES.Warehouse (Phase 6). Not yet: tool availability (Phase 7), operator qualification checks (Phase 7), ERP order sync (Phase 9), schedule optimisation."),
         new(
             "MES.MachineIntegration",
             "Machine integration engine",
@@ -100,10 +100,20 @@ public static class ModuleCatalog
             "MES.Warehouse",
             "Material and warehouse management",
             6,
-            ModuleStatus.Planned,
-            "Warehouse and storage-location masters exist in Organization; transactions are planned."),
-        new("MES.Traceability", "Traceability and genealogy", 6, ModuleStatus.Planned, "Placeholder project."),
-        new("MES.Quality", "Quality management", 7, ModuleStatus.Planned, "Placeholder project."),
+            ModuleStatus.Partial,
+            "In development, not production-ready: lots (quarantine, release, block, expiry, reject) and serial numbers; stock per material, lot and location; goods receipt, transfer, stock count, scrap; immutable movement ledger with history moved to the historical database (ODS) after 90 days; issue and return to production orders; strict backflush from line-side stock (earliest expiry first, per plant parameter inventory.backflush.mode); production output receipt into produced lots and serial numbers. Not yet: reservations and picking lists, cross-plant transfers, shipping, label printing and barcode scanning, ERP stock sync (Phase 9)."),
+        new(
+            "MES.Traceability",
+            "Traceability and genealogy",
+            6,
+            ModuleStatus.Partial,
+            "In development, not production-ready: genealogy links from order consumption to produced lots and serial numbers; backward and forward trace trees; order genealogy; recall analysis with stock on hand; block every affected lot and serial number in one step. Not yet: serial-to-serial assembly genealogy (links are per order), customer shipment trace, quality inspection results in the trace (Phase 7)."),
+        new(
+            "MES.Quality",
+            "Quality management",
+            7,
+            ModuleStatus.Partial,
+            "In development, not production-ready: defect catalog, sampling plans (fixed, percentage, 100 %, lot-size tables such as ISO 2859-1), versioned inspection plans with segregation of duties, incoming / in-process / final inspection lots created automatically for lots received into quarantine, usage decisions that release or reject the lot, routing checkpoint results with a completion gate in production, nonconformance reports with material review disposition, CAPA with 8D steps and an independent effectiveness check, SPC (I-MR, X̄-R, X̄-S, p-charts, Western Electric / Nelson rules, Cp/Cpk/Pp/Ppk), quality dashboard with defect Pareto and supplier scores. Measurements older than 180 days move to the historical database (ODS). Not yet: calibration and gauge management (Phase 7 maintenance), APQP / PPAP / FMEA / MSA, electronic signatures, defect images, pharmaceutical batch review (Phase 8)."),
         new("MES.Maintenance", "Maintenance and assets", 7, ModuleStatus.Planned, "Placeholder project."),
         new(
             "MES.Workforce",

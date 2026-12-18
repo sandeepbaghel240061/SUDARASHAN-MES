@@ -8,6 +8,9 @@
     <ProjectReference Include="..\..\src\MES.Infrastructure\MES.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\MES.Engineering\MES.Engineering.csproj" />
     <ProjectReference Include="..\..\src\MES.Production\MES.Production.csproj" />
+    <ProjectReference Include="..\..\src\MES.Warehouse\MES.Warehouse.csproj" />
+    <ProjectReference Include="..\..\src\MES.Traceability\MES.Traceability.csproj" />
+    <ProjectReference Include="..\..\src\MES.Quality\MES.Quality.csproj" />
     <ProjectReference Include="..\..\src\MES.MachineIntegration\MES.MachineIntegration.csproj" />
     <ProjectReference Include="..\..\src\MES.EdgeGateway\MES.EdgeGateway.csproj" />
   </ItemGroup>

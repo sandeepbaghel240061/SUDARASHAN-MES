@@ -1,0 +1,201 @@
+@page "/quality/plans"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Inspection plans · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Inspection plans" Subtitle="What to inspect for a material: characteristics, specification limits, sampling and severity. A plan is versioned and must be released by a second person.">
+    <Actions>
+        @if (Permissions.Has(MES.Shared.Security.Permissions.Quality.Plan))
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreate">New plan</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <div class="d-flex flex-wrap gap-3 align-center mb-2">
+        <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" Label="Code, name or material" DebounceInterval="400" Style="max-width:280px" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+        <MudSelect T="InspectionType?" Value="_inspectionType" ValueChanged="InspectionTypeChanged" Label="Type" Clearable="true" Style="max-width:180px">
+            @foreach (var inspectionType in Enum.GetValues<InspectionType>())
+            {
+                <MudSelectItem T="InspectionType?" Value="inspectionType">@Formatting.Humanize(inspectionType)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="InspectionPlanStatus?" Value="_status" ValueChanged="StatusChanged" Label="Status" Clearable="true" Style="max-width:180px">
+            @foreach (var status in Enum.GetValues<InspectionPlanStatus>())
+            {
+                <MudSelectItem T="InspectionPlanStatus?" Value="status">@status</MudSelectItem>
+            }
+        </MudSelect>
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+    </div>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr>
+                <th>Plan</th>
+                <th>Version</th>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Material</th>
+                <th>Supplier</th>
+                <th>Characteristics</th>
+                <th>Status</th>
+                <th>Released</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var plan in _plans)
+            {
+                <tr>
+                    <td><MudLink Href="@($"/quality/plans/{plan.Id}")">@plan.Code</MudLink></td>
+                    <td>@plan.PlanVersion</td>
+                    <td>@plan.Name</td>
+                    <td>@Formatting.Humanize(plan.InspectionType)</td>
+                    <td>@plan.MaterialCode · @plan.MaterialName</td>
+                    <td>@plan.SupplierName</td>
+                    <td>@plan.CharacteristicCount</td>
+                    <td><QualityChip Value="plan.Status" /></td>
+                    <td>@plan.ReleasedBy @Formatting.Local(plan.ReleasedAtUtc)</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_plans.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No inspection plans.</MudText>
+    }
+    <Pager Total="_total" Page="_page" PageSize="PageSize" PageChanged="PageChanged" />
+</MudPaper>
+
+<FormDialog @bind-Visible="_createVisible" Title="New inspection plan" SaveText="Create" OnSave="Create">
+    <MudTextField @bind-Value="_newCode" Label="Code" />
+    <MudTextField @bind-Value="_newName" Label="Name" />
+    <MudSelect T="InspectionType" @bind-Value="_newInspectionType" Label="Inspection type">
+        @foreach (var inspectionType in Enum.GetValues<InspectionType>())
+        {
+            <MudSelectItem T="InspectionType" Value="inspectionType">@Formatting.Humanize(inspectionType)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudAutocomplete T="MaterialOptionDto" @bind-Value="_newMaterial" SearchFunc="SearchMaterials" ToStringFunc="@(material => material is null ? "" : $"{material.Code} · {material.Name}")" Label="Material" ResetValueOnEmptyText="true" />
+    @if (_newInspectionType == InspectionType.Incoming)
+    {
+        <MudAutocomplete T="PartnerDto" @bind-Value="_newSupplier" SearchFunc="SearchSuppliers" ToStringFunc="@(supplier => supplier is null ? "" : $"{supplier.Code} · {supplier.Name}")" Label="Supplier (empty = all suppliers)" Clearable="true" ResetValueOnEmptyText="true" />
+    }
+    <MudTextField @bind-Value="_newDescription" Label="Description" Lines="2" />
+</FormDialog>
+
+@code {
+    private const int PageSize = 50;
+
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<InspectionPlanSummaryDto> _plans = [];
+    private int _total;
+    private int _page = 1;
+    private string _search = "";
+    private InspectionType? _inspectionType;
+    private InspectionPlanStatus? _status;
+
+    private bool _createVisible;
+    private string _newCode = "";
+    private string _newName = "";
+    private InspectionType _newInspectionType = InspectionType.Incoming;
+    private MaterialOptionDto? _newMaterial;
+    private PartnerDto? _newSupplier;
+    private string? _newDescription;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var pageRequest = new PageRequest(_page, PageSize, _search);
+        var filter = new InspectionPlanFilter(null, _inspectionType, _status);
+        var (_, result) = await Backend.TryAsync<IInspectionPlanService, PagedResult<InspectionPlanSummaryDto>>(
+            planService => planService.ListAsync(pageRequest, filter));
+        if (result is not null)
+        {
+            _plans = result.Items;
+            _total = result.TotalCount;
+        }
+    }
+
+    private async Task SearchChanged(string search)
+    {
+        _search = search;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task InspectionTypeChanged(InspectionType? inspectionType)
+    {
+        _inspectionType = inspectionType;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task StatusChanged(InspectionPlanStatus? status)
+    {
+        _status = status;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task PageChanged(int page)
+    {
+        _page = page;
+        await Load();
+    }
+
+    private Task<IEnumerable<MaterialOptionDto>> SearchMaterials(string text, CancellationToken cancellationToken)
+    {
+        return Backend.SearchMaterialsAsync(text, cancellationToken);
+    }
+
+    private Task<IEnumerable<PartnerDto>> SearchSuppliers(string text, CancellationToken cancellationToken)
+    {
+        return Backend.SearchSuppliersAsync(text, cancellationToken);
+    }
+
+    private void OpenCreate()
+    {
+        _newCode = "";
+        _newName = "";
+        _newMaterial = null;
+        _newSupplier = null;
+        _newDescription = null;
+        _createVisible = true;
+    }
+
+    private async Task Create(FormDialogResult dialogResult)
+    {
+        if (_newMaterial is null)
+        {
+            Backend.Warn("Choose a material.");
+            return;
+        }
+        Guid? supplierId = null;
+        if (_newInspectionType == InspectionType.Incoming)
+        {
+            supplierId = _newSupplier?.Id;
+        }
+        var request = new InspectionPlanRequest(
+            _newCode,
+            _newName,
+            _newInspectionType,
+            _newMaterial.Id,
+            supplierId,
+            null,
+            _newDescription);
+        var (succeeded, plan) = await Backend.TryAsync<IInspectionPlanService, InspectionPlanDetailDto>(
+            planService => planService.CreateAsync(request),
+            "Inspection plan created.");
+        if (succeeded && plan is not null)
+        {
+            dialogResult.Saved = true;
+            Navigation.NavigateTo($"/quality/plans/{plan.Plan.Id}");
+        }
+    }
+}
