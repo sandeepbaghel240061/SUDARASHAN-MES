@@ -130,6 +130,46 @@ public class ToolUsageHistoryRecord
     public DateTimeOffset ArchivedAtUtc { get; set; }
 }
 
+public class ProcessStepHistoryRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid ProcessInstanceId { get; set; }
+    public string InstanceNumber { get; set; } = "";
+    public string ProcessCode { get; set; } = "";
+    public int Sequence { get; set; }
+    public string NodeId { get; set; } = "";
+    public string NodeName { get; set; } = "";
+    public string ActivityType { get; set; } = "";
+    public string Outcome { get; set; } = "";
+    public string? OutcomeName { get; set; }
+    public string? Message { get; set; }
+    public int Attempt { get; set; }
+    public DateTimeOffset StartedAtUtc { get; set; }
+    public DateTimeOffset FinishedAtUtc { get; set; }
+    public string Actor { get; set; } = "";
+    public DateTimeOffset ArchivedAtUtc { get; set; }
+}
+
+public class RuleEvaluationHistoryRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid BusinessRuleId { get; set; }
+    public string RuleCode { get; set; } = "";
+    public int RuleRevision { get; set; }
+    public string TriggerPoint { get; set; } = "";
+    public string Action { get; set; } = "";
+    public string? EntityType { get; set; }
+    public string? EntityReference { get; set; }
+    public string Message { get; set; } = "";
+    public string FactsJson { get; set; } = "";
+    public string? Result { get; set; }
+    public DateTimeOffset EvaluatedAtUtc { get; set; }
+    public string Actor { get; set; } = "";
+    public DateTimeOffset ArchivedAtUtc { get; set; }
+}
+
 /// <summary>
 /// The historical database (ODS). It holds only archived history, written by the archiving job and read by history
 /// queries; it is never the system of record for live data. Rows keep the ids they had in the production database.
@@ -145,6 +185,8 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
     public DbSet<InventoryMovementRecord> InventoryMovements => Set<InventoryMovementRecord>();
     public DbSet<QualityMeasurementRecord> QualityMeasurements => Set<QualityMeasurementRecord>();
     public DbSet<ToolUsageHistoryRecord> ToolUsage => Set<ToolUsageHistoryRecord>();
+    public DbSet<ProcessStepHistoryRecord> ProcessSteps => Set<ProcessStepHistoryRecord>();
+    public DbSet<RuleEvaluationHistoryRecord> RuleEvaluations => Set<RuleEvaluationHistoryRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -234,6 +276,40 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
             entity.Property(record => record.RecordedBy).HasMaxLength(256).IsRequired();
             entity.HasIndex(record => new { record.TenantId, record.ToolId, record.RecordedAtUtc });
             entity.HasIndex(record => record.ProductionOrderId);
+        });
+
+        modelBuilder.Entity<ProcessStepHistoryRecord>(entity =>
+        {
+            entity.ToTable("ProcessSteps");
+            entity.Property(record => record.Id).ValueGeneratedNever();
+            entity.Property(record => record.InstanceNumber).HasMaxLength(50).IsRequired();
+            entity.Property(record => record.ProcessCode).HasMaxLength(50).IsRequired();
+            entity.Property(record => record.NodeId).HasMaxLength(50).IsRequired();
+            entity.Property(record => record.NodeName).HasMaxLength(200).IsRequired();
+            entity.Property(record => record.ActivityType).HasMaxLength(100).IsRequired();
+            entity.Property(record => record.Outcome).HasMaxLength(20).IsRequired();
+            entity.Property(record => record.OutcomeName).HasMaxLength(100);
+            entity.Property(record => record.Message).HasMaxLength(2000);
+            entity.Property(record => record.Actor).HasMaxLength(256).IsRequired();
+            entity.HasIndex(record => new { record.TenantId, record.ProcessInstanceId, record.Sequence });
+            entity.HasIndex(record => new { record.TenantId, record.ProcessCode, record.FinishedAtUtc });
+        });
+
+        modelBuilder.Entity<RuleEvaluationHistoryRecord>(entity =>
+        {
+            entity.ToTable("RuleEvaluations");
+            entity.Property(record => record.Id).ValueGeneratedNever();
+            entity.Property(record => record.RuleCode).HasMaxLength(50).IsRequired();
+            entity.Property(record => record.TriggerPoint).HasMaxLength(100).IsRequired();
+            entity.Property(record => record.Action).HasMaxLength(50).IsRequired();
+            entity.Property(record => record.EntityType).HasMaxLength(100);
+            entity.Property(record => record.EntityReference).HasMaxLength(200);
+            entity.Property(record => record.Message).HasMaxLength(1000).IsRequired();
+            entity.Property(record => record.FactsJson).HasMaxLength(8000).IsRequired();
+            entity.Property(record => record.Result).HasMaxLength(500);
+            entity.Property(record => record.Actor).HasMaxLength(256).IsRequired();
+            entity.HasIndex(record => new { record.TenantId, record.EvaluatedAtUtc });
+            entity.HasIndex(record => new { record.TenantId, record.RuleCode, record.EvaluatedAtUtc });
         });
     }
 }
@@ -796,5 +872,203 @@ internal sealed class NoToolUsageArchive : IToolUsageArchive
         CancellationToken cancellationToken = default)
     {
         return Task.FromResult<IReadOnlyList<ArchivedToolUsage>>([]);
+    }
+}
+
+/// <summary>Process step history and rule evaluations in the historical database (ODS).</summary>
+internal sealed class ProcessHistoryArchive(MesArchiveDbContext archiveDbContext) : IProcessHistoryArchive
+{
+    public bool IsConfigured => true;
+
+    public async Task ArchiveStepsAsync(IReadOnlyList<ArchivedProcessStep> steps, CancellationToken cancellationToken = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var stepIds = steps.Select(step => step.Id).ToList();
+        var alreadyArchivedIds = (await archiveDbContext.ProcessSteps
+            .Where(record => stepIds.Contains(record.Id))
+            .Select(record => record.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        foreach (var step in steps)
+        {
+            if (alreadyArchivedIds.Contains(step.Id))
+            {
+                continue;
+            }
+            archiveDbContext.ProcessSteps.Add(new ProcessStepHistoryRecord
+            {
+                Id = step.Id,
+                TenantId = step.TenantId,
+                ProcessInstanceId = step.ProcessInstanceId,
+                InstanceNumber = step.InstanceNumber,
+                ProcessCode = step.ProcessCode,
+                Sequence = step.Sequence,
+                NodeId = step.NodeId,
+                NodeName = step.NodeName,
+                ActivityType = step.ActivityType,
+                Outcome = step.Outcome,
+                OutcomeName = step.OutcomeName,
+                Message = step.Message,
+                Attempt = step.Attempt,
+                StartedAtUtc = step.StartedAtUtc,
+                FinishedAtUtc = step.FinishedAtUtc,
+                Actor = step.Actor,
+                ArchivedAtUtc = now,
+            });
+        }
+        await archiveDbContext.SaveChangesAsync(cancellationToken);
+        archiveDbContext.ChangeTracker.Clear();
+    }
+
+    public async Task ArchiveRuleEvaluationsAsync(
+        IReadOnlyList<ArchivedRuleEvaluation> evaluations,
+        CancellationToken cancellationToken = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var evaluationIds = evaluations.Select(evaluation => evaluation.Id).ToList();
+        var alreadyArchivedIds = (await archiveDbContext.RuleEvaluations
+            .Where(record => evaluationIds.Contains(record.Id))
+            .Select(record => record.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        foreach (var evaluation in evaluations)
+        {
+            if (alreadyArchivedIds.Contains(evaluation.Id))
+            {
+                continue;
+            }
+            archiveDbContext.RuleEvaluations.Add(new RuleEvaluationHistoryRecord
+            {
+                Id = evaluation.Id,
+                TenantId = evaluation.TenantId,
+                BusinessRuleId = evaluation.BusinessRuleId,
+                RuleCode = evaluation.RuleCode,
+                RuleRevision = evaluation.RuleRevision,
+                TriggerPoint = evaluation.TriggerPoint,
+                Action = evaluation.Action,
+                EntityType = evaluation.EntityType,
+                EntityReference = evaluation.EntityReference,
+                Message = evaluation.Message,
+                FactsJson = evaluation.FactsJson,
+                Result = evaluation.Result,
+                EvaluatedAtUtc = evaluation.EvaluatedAtUtc,
+                Actor = evaluation.Actor,
+                ArchivedAtUtc = now,
+            });
+        }
+        await archiveDbContext.SaveChangesAsync(cancellationToken);
+        archiveDbContext.ChangeTracker.Clear();
+    }
+
+    public async Task<IReadOnlyList<ArchivedProcessStep>> StepsAsync(
+        Guid tenantId,
+        Guid processInstanceId,
+        CancellationToken cancellationToken = default)
+    {
+        var records = await archiveDbContext.ProcessSteps
+            .AsNoTracking()
+            .Where(record => record.TenantId == tenantId && record.ProcessInstanceId == processInstanceId)
+            .OrderBy(record => record.Sequence)
+            .ToListAsync(cancellationToken);
+        var steps = new List<ArchivedProcessStep>();
+        foreach (var record in records)
+        {
+            steps.Add(new ArchivedProcessStep(
+                record.Id,
+                record.TenantId,
+                record.ProcessInstanceId,
+                record.InstanceNumber,
+                record.ProcessCode,
+                record.Sequence,
+                record.NodeId,
+                record.NodeName,
+                record.ActivityType,
+                record.Outcome,
+                record.OutcomeName,
+                record.Message,
+                record.Attempt,
+                record.StartedAtUtc,
+                record.FinishedAtUtc,
+                record.Actor));
+        }
+        return steps;
+    }
+
+    public async Task<IReadOnlyList<ArchivedRuleEvaluation>> RuleEvaluationsAsync(
+        Guid tenantId,
+        string? ruleCode,
+        DateTimeOffset? fromUtc,
+        int maximumRows,
+        CancellationToken cancellationToken = default)
+    {
+        var query = archiveDbContext.RuleEvaluations
+            .AsNoTracking()
+            .Where(record => record.TenantId == tenantId);
+        if (!string.IsNullOrWhiteSpace(ruleCode))
+        {
+            query = query.Where(record => record.RuleCode == ruleCode);
+        }
+        if (fromUtc is { } from)
+        {
+            query = query.Where(record => record.EvaluatedAtUtc >= from);
+        }
+        var records = await query
+            .OrderByDescending(record => record.EvaluatedAtUtc)
+            .Take(maximumRows)
+            .ToListAsync(cancellationToken);
+        var evaluations = new List<ArchivedRuleEvaluation>();
+        foreach (var record in records)
+        {
+            evaluations.Add(new ArchivedRuleEvaluation(
+                record.Id,
+                record.TenantId,
+                record.BusinessRuleId,
+                record.RuleCode,
+                record.RuleRevision,
+                record.TriggerPoint,
+                record.Action,
+                record.EntityType,
+                record.EntityReference,
+                record.Message,
+                record.FactsJson,
+                record.Result,
+                record.EvaluatedAtUtc,
+                record.Actor));
+        }
+        return evaluations;
+    }
+}
+
+/// <summary>Used when no historical database is configured: the live database keeps all process and rule history.</summary>
+internal sealed class NoProcessHistoryArchive : IProcessHistoryArchive
+{
+    public bool IsConfigured => false;
+
+    public Task ArchiveStepsAsync(IReadOnlyList<ArchivedProcessStep> steps, CancellationToken cancellationToken = default)
+    {
+        throw new InvalidOperationException("No historical database is configured (connection string MesArchive).");
+    }
+
+    public Task ArchiveRuleEvaluationsAsync(
+        IReadOnlyList<ArchivedRuleEvaluation> evaluations,
+        CancellationToken cancellationToken = default)
+    {
+        throw new InvalidOperationException("No historical database is configured (connection string MesArchive).");
+    }
+
+    public Task<IReadOnlyList<ArchivedProcessStep>> StepsAsync(
+        Guid tenantId,
+        Guid processInstanceId,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<IReadOnlyList<ArchivedProcessStep>>([]);
+    }
+
+    public Task<IReadOnlyList<ArchivedRuleEvaluation>> RuleEvaluationsAsync(
+        Guid tenantId,
+        string? ruleCode,
+        DateTimeOffset? fromUtc,
+        int maximumRows,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<IReadOnlyList<ArchivedRuleEvaluation>>([]);
     }
 }

@@ -122,6 +122,29 @@ public static class Permissions
         public const string Manage = "workforce.manage";
     }
 
+    public static class Process
+    {
+        /// <summary>View process designs, instances, tasks and the activity library.</summary>
+        public const string Read = "process.read";
+        /// <summary>Design processes and triggers; simulate and debug.</summary>
+        public const string Design = "process.design";
+        /// <summary>Release (deploy), roll back and retire process versions.</summary>
+        public const string Release = "process.release";
+        /// <summary>Start processes, complete tasks assigned to one's role and publish events.</summary>
+        public const string Execute = "process.execute";
+        /// <summary>Cancel, suspend, resume and retry instances; complete tasks of other roles.</summary>
+        public const string Supervise = "process.supervise";
+    }
+
+    public static class Rules
+    {
+        public const string Read = "rules.read";
+        /// <summary>Create and change business rules (a changed rule goes back to draft).</summary>
+        public const string Manage = "rules.manage";
+        /// <summary>Activate and deactivate rules (not the person who last changed the rule).</summary>
+        public const string Activate = "rules.activate";
+    }
+
     public static class Configuration
     {
         public const string Read = "configuration.read";
@@ -233,6 +256,14 @@ public static class Permissions
         new(Maintenance.Tools, "Maintenance", "Mount and unmount tools and reset tool life after regrinding"),
         new(Workforce.Read, "Workforce", "View skills, the skill matrix, qualifications and labor reports"),
         new(Workforce.Manage, "Workforce", "Maintain skills and grant, renew and revoke operator qualifications"),
+        new(Process.Read, "Process engine", "View process designs, instances, tasks and the activity library"),
+        new(Process.Design, "Process engine", "Design processes and triggers; simulate and debug processes"),
+        new(Process.Release, "Process engine", "Release (deploy), roll back and retire process versions"),
+        new(Process.Execute, "Process engine", "Start processes, complete tasks assigned to one's role and publish events"),
+        new(Process.Supervise, "Process engine", "Cancel, suspend, resume and retry process instances; complete tasks of any role"),
+        new(Rules.Read, "Process engine", "View business rules and rule evaluations"),
+        new(Rules.Manage, "Process engine", "Create and change business rules"),
+        new(Rules.Activate, "Process engine", "Activate and deactivate business rules"),
         new(Configuration.Read, "Configuration", "View parameters, shifts and calendars"),
         new(Configuration.Manage, "Configuration", "Change parameters, shifts and calendars"),
         new(Users.Read, "Users", "View users and login history"),

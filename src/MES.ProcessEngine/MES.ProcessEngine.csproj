@@ -1,3 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup><ProjectReference Include="..\MES.Shared\MES.Shared.csproj" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MES.Application\MES.Application.csproj" />
+    <ProjectReference Include="..\MES.Notification\MES.Notification.csproj" />
+    <ProjectReference Include="..\MES.Warehouse\MES.Warehouse.csproj" />
+    <ProjectReference Include="..\MES.MachineIntegration\MES.MachineIntegration.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+  </ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="MES.UnitTests" /></ItemGroup>
 </Project>

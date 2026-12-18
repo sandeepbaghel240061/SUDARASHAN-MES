@@ -103,6 +103,8 @@ public sealed class DatabaseInitializer(IServiceProvider services, ILogger<Datab
         "quality.",
         "maintenance.",
         "workforce.",
+        "process.",
+        "rules.",
     ];
 
     private static async Task SeedRolesAsync(MesDbContext dbContext, Guid tenantId, CancellationToken cancellationToken)

@@ -9,6 +9,7 @@ using MES.Domain.Machines;
 using MES.Domain.MasterData;
 using MES.Domain.Notifications;
 using MES.Domain.Organization;
+using MES.Domain.ProcessEngine;
 using MES.Domain.Production;
 using MES.Domain.Quality;
 using MES.Domain.Security;
@@ -80,6 +81,14 @@ public interface IApplicationDbContext
 
     DbSet<Skill> Skills { get; }
     DbSet<OperatorQualification> OperatorQualifications { get; }
+
+    DbSet<ProcessDefinition> ProcessDefinitions { get; }
+    DbSet<ProcessTrigger> ProcessTriggers { get; }
+    DbSet<ProcessInstance> ProcessInstances { get; }
+    DbSet<ProcessStepRecord> ProcessStepRecords { get; }
+    DbSet<ProcessTask> ProcessTasks { get; }
+    DbSet<BusinessRule> BusinessRules { get; }
+    DbSet<RuleEvaluationRecord> RuleEvaluationRecords { get; }
 
     DbSet<EdgeGateway> EdgeGateways { get; }
     DbSet<EdgeGatewayStatus> EdgeGatewayStatuses { get; }
