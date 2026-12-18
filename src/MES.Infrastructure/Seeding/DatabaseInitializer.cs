@@ -1,5 +1,7 @@
 using System.Text.Json;
 using MES.Domain.Configuration;
+using MES.Infrastructure.Archive;
+using MES.Domain.Machines;
 using MES.Domain.MasterData;
 using MES.Domain.Organization;
 using MES.Infrastructure.Identity;
@@ -59,6 +61,13 @@ public sealed class DatabaseInitializer(IServiceProvider services, ILogger<Datab
         {
             logger.LogInformation("Applying {Provider} migrations", dbOptions.Provider);
             await dbContext.Database.MigrateAsync(cancellationToken);
+
+            var archiveDbContext = serviceProvider.GetService<MesArchiveDbContext>();
+            if (archiveDbContext is not null)
+            {
+                logger.LogInformation("Applying {Provider} migrations to the historical database", dbOptions.Provider);
+                await archiveDbContext.Database.MigrateAsync(cancellationToken);
+            }
         }
 
         var tenant = await dbContext.Tenants.FirstOrDefaultAsync(
@@ -76,11 +85,15 @@ public sealed class DatabaseInitializer(IServiceProvider services, ILogger<Datab
         await SeedRolesAsync(dbContext, tenant.Id, cancellationToken);
         await SeedAdministratorAsync(serviceProvider, dbContext, tenant.Id, seed, cancellationToken);
         await SeedUnitsAsync(dbContext, cancellationToken);
+        await SeedAndonEscalationRulesAsync(dbContext, cancellationToken);
         if (seed.DemoData)
         {
             await SeedDemoAsync(dbContext, cancellationToken);
         }
     }
+
+    /// <summary>Permission name prefixes added after Phase 1, granted once to existing system roles.</summary>
+    private static readonly string[] LaterPermissionGroups = ["production.", "machines.", "andon."];
 
     private static async Task SeedRolesAsync(MesDbContext dbContext, Guid tenantId, CancellationToken cancellationToken)
     {
@@ -129,19 +142,26 @@ public sealed class DatabaseInitializer(IServiceProvider services, ILogger<Datab
             }
             else
             {
-                // Production permissions arrived with Phase 4. Other system roles created by an earlier release get
-                // their default production permissions once: only while the role holds none of them, so an
-                // administrator's later removal of some of them is respected.
+                // Permission groups introduced by a later release (production in Phase 4, machines and Andon in
+                // Phase 5). A system role created by an earlier release gets its default permissions of such a
+                // group once: only while it holds none of that group, so an administrator's later removal of some
+                // of them is respected.
                 var have = await dbContext.RoleClaims
                     .Where(roleClaim => roleClaim.RoleId == role.Id && roleClaim.ClaimType == Permissions.ClaimType)
                     .Select(roleClaim => roleClaim.ClaimValue)
                     .ToListAsync(cancellationToken);
-                if (!have.Any(claimValue => claimValue != null
-                    && claimValue.StartsWith("production.", StringComparison.Ordinal)))
+                foreach (var groupPrefix in LaterPermissionGroups)
                 {
-                    foreach (var permission in permissions.Where(permission => permission.StartsWith(
-                        "production.",
-                        StringComparison.Ordinal)))
+                    var roleHoldsGroup = have.Any(claimValue => claimValue != null
+                        && claimValue.StartsWith(groupPrefix, StringComparison.Ordinal));
+                    if (roleHoldsGroup)
+                    {
+                        continue;
+                    }
+                    var defaultsOfGroup = permissions.Where(permission => permission.StartsWith(
+                        groupPrefix,
+                        StringComparison.Ordinal));
+                    foreach (var permission in defaultsOfGroup)
                     {
                         dbContext.RoleClaims.Add(new IdentityRoleClaim<Guid>
                         {
@@ -195,6 +215,43 @@ public sealed class DatabaseInitializer(IServiceProvider services, ILogger<Datab
         logger.LogInformation(
             "Created administrator {User}; the password must be changed at first sign-in.",
             admin.UserName);
+    }
+
+    /// <summary>
+    /// Default Andon escalation when a tenant has no rules yet: the first responder for the category at once, the
+    /// production supervisor after 5 minutes and the plant manager after 15 minutes without acknowledgement.
+    /// Administrators change the rules under Andon, Escalation rules.
+    /// </summary>
+    private static async Task SeedAndonEscalationRulesAsync(MesDbContext dbContext, CancellationToken cancellationToken)
+    {
+        var tenantHasRules = await dbContext.AndonEscalationRules.AnyAsync(cancellationToken);
+        if (tenantHasRules)
+        {
+            return;
+        }
+        foreach (var category in Enum.GetValues<AndonCategory>())
+        {
+            string firstResponderRole;
+            switch (category)
+            {
+                case AndonCategory.Maintenance:
+                    firstResponderRole = SystemRoles.MaintenanceTechnician;
+                    break;
+                case AndonCategory.Quality:
+                    firstResponderRole = SystemRoles.QualityManager;
+                    break;
+                default:
+                    firstResponderRole = SystemRoles.TeamLeader;
+                    break;
+            }
+            dbContext.AndonEscalationRules.Add(
+                new AndonEscalationRule(null, category, 1, 0, firstResponderRole, false));
+            dbContext.AndonEscalationRules.Add(
+                new AndonEscalationRule(null, category, 2, 5, SystemRoles.ProductionSupervisor, false));
+            dbContext.AndonEscalationRules.Add(
+                new AndonEscalationRule(null, category, 3, 15, SystemRoles.PlantManager, true));
+        }
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     private sealed record SeedFile(List<SeedUnit> Units, List<SeedConversion> Conversions);

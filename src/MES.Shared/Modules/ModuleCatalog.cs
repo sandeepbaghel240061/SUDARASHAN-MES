@@ -62,7 +62,7 @@ public static class ModuleCatalog
             "Configuration management",
             1,
             ModuleStatus.Partial,
-            "Hierarchical parameters, shifts and calendars are implemented. Notification and integration configuration are planned for Phases 5 and 9."),
+            "Hierarchical parameters, shifts and calendars are implemented. Notification settings (SMTP, Andon escalation rules) arrived in Phase 5; integration configuration is planned for Phase 9."),
         new(
             "MES.Engineering",
             "Product engineering (BOM, routing, ECO)",
@@ -78,14 +78,24 @@ public static class ModuleCatalog
             4,
             ModuleStatus.Partial,
             "In development, not production-ready: production, batch and rework orders from released routings and BOMs; release, hold, split, merge, cancel, complete short, close; dispatch lists with machine/operator allocation and sequencing; operator terminal (start, pause, partial/final good, scrap, rework, reversal); backflush and manual consumption recording; WIP and production history; finite/infinite scheduling over shift calendars with changeover optimisation. Not yet: material/tool availability and stock posting (Phase 6/7), operator qualification checks (Phase 7), ERP order sync (Phase 9), schedule optimisation."),
-        new("MES.MachineIntegration", "Machine integration engine", 5, ModuleStatus.Planned, "Placeholder project."),
+        new(
+            "MES.MachineIntegration",
+            "Machine integration engine",
+            5,
+            ModuleStatus.Partial,
+            "In development, not production-ready: edge gateways with keys and remote configuration; machine connections over OPC UA, MQTT, Modbus TCP/RTU and REST (simulator only in development and test); tags with scaling, deadband, signal roles and history; machine state from signals; alarm rules; handshakes; production counting on the running operation; supervised writes; live monitor; history moved to the historical database (ODS). Not yet: Siemens S7, EtherNet/IP, PROFINET, IPC-CFX, Hermes, SECS/GEM, WebSockets."),
         new(
             "MES.EdgeGateway",
             "Edge gateway worker",
             5,
-            ModuleStatus.Planned,
-            "Worker host only; it performs no machine communication yet."),
-        new("MES.Notification", "Notifications and Andon escalation", 5, ModuleStatus.Planned, "Placeholder project."),
+            ModuleStatus.Partial,
+            "In development, not production-ready: independent .NET worker with protocol drivers, automatic reconnect, change detection, store-and-forward buffer on disk (SQLite), cached remote configuration, idempotent batches and write commands, health reporting."),
+        new(
+            "MES.Notification",
+            "Notifications and Andon escalation",
+            5,
+            ModuleStatus.Partial,
+            "In development, not production-ready: in-app notifications per role, e-mail outbox over SMTP with retries, Andon calls (operator and machine alarm) with escalation operator, team leader, supervisor, maintenance, quality and production manager, Andon board with target/actual, rejects, downtime, cycle and takt time and OEE. Not yet: mobile push notifications, SMS."),
         new(
             "MES.Warehouse",
             "Material and warehouse management",

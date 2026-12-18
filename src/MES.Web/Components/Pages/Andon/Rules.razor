@@ -1,0 +1,150 @@
+@page "/andon/rules"
+@inject Backend Backend
+
+<PageTitle>Andon escalation · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Andon escalation rules" Subtitle="Who is notified, and when, while a call is not acknowledged. Level 1 is notified at once; higher levels after the given minutes.">
+    <Actions>
+        @if (CanConfigure)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="Create">New rule</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr>
+                <th>Category</th>
+                <th>Plant</th>
+                <th>Level</th>
+                <th>After</th>
+                <th>Notify role</th>
+                <th>E-mail</th>
+                <th>Active</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var rule in _rules)
+            {
+                <tr>
+                    <td>@rule.Category</td>
+                    <td>@(rule.PlantCode ?? "all plants")</td>
+                    <td>@rule.Level</td>
+                    <td>@rule.AfterMinutes min</td>
+                    <td>@rule.RoleName</td>
+                    <td>@(rule.NotifyByEmail ? "Yes" : "")</td>
+                    <td><MES.Web.Components.Shared.ActiveChip Active="rule.IsActive" /></td>
+                    <td>
+                        @if (CanConfigure)
+                        {
+                            <MudButton Size="Size.Small" OnClick="() => Edit(rule)">Edit</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+</MudPaper>
+
+<FormDialog @bind-Visible="_dialogVisible" Title="@(_editing is null ? "New escalation rule" : "Edit escalation rule")" OnSave="Save">
+    <MudSelect T="AndonCategory" @bind-Value="_category" Label="Category">
+        @foreach (var category in Enum.GetValues<AndonCategory>())
+        {
+            <MudSelectItem T="AndonCategory" Value="category">@category</MudSelectItem>
+        }
+    </MudSelect>
+    <MES.Web.Components.Shared.OrgUnitPicker Scope="MES.Domain.Configuration.ConfigurationScope.Plant" @bind-Value="_plantId" />
+    <MudText Typo="Typo.caption" Color="Color.Secondary">Leave the plant empty to apply the rule to every plant.</MudText>
+    <div class="d-flex gap-3">
+        <MudNumericField T="int" @bind-Value="_level" Label="Level" Min="1" Max="9" />
+        <MudNumericField T="int" @bind-Value="_afterMinutes" Label="After (minutes)" Min="0" />
+    </div>
+    <MudSelect T="string" @bind-Value="_roleName" Label="Notify role">
+        @foreach (var roleName in _roleNames)
+        {
+            <MudSelectItem T="string" Value="roleName">@roleName</MudSelectItem>
+        }
+    </MudSelect>
+    <MudCheckBox T="bool" @bind-Value="_notifyByEmail" Label="Also send e-mail" />
+    <MudCheckBox T="bool" @bind-Value="_isActive" Label="Active" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanConfigure => Permissions.Has(MES.Shared.Security.Permissions.Andon.Configure);
+
+    private IReadOnlyList<AndonRuleDto> _rules = [];
+    private IReadOnlyList<string> _roleNames = [];
+    private bool _dialogVisible;
+    private AndonRuleDto? _editing;
+    private AndonCategory _category = AndonCategory.Production;
+    private Guid? _plantId;
+    private int _level = 1;
+    private int _afterMinutes;
+    private string _roleName = "";
+    private bool _notifyByEmail;
+    private bool _isActive = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (_, roleNames) = await Backend.TryAsync<IAndonService, IReadOnlyList<string>>(
+            andonService => andonService.RoleNamesAsync());
+        _roleNames = roleNames ?? [];
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, rules) = await Backend.TryAsync<IAndonService, IReadOnlyList<AndonRuleDto>>(
+            andonService => andonService.RulesAsync());
+        _rules = rules ?? [];
+    }
+
+    private void Create()
+    {
+        _editing = null;
+        _category = AndonCategory.Production;
+        _plantId = null;
+        _level = 1;
+        _afterMinutes = 0;
+        _roleName = "";
+        _notifyByEmail = false;
+        _isActive = true;
+        _dialogVisible = true;
+    }
+
+    private void Edit(AndonRuleDto rule)
+    {
+        _editing = rule;
+        _category = rule.Category;
+        _plantId = rule.PlantId;
+        _level = rule.Level;
+        _afterMinutes = rule.AfterMinutes;
+        _roleName = rule.RoleName;
+        _notifyByEmail = rule.NotifyByEmail;
+        _isActive = rule.IsActive;
+        _dialogVisible = true;
+    }
+
+    private async Task Save(FormDialogResult dialogResult)
+    {
+        var request = new AndonRuleRequest(_plantId, _category, _level, _afterMinutes, _roleName, _notifyByEmail, _isActive);
+        bool succeeded;
+        if (_editing is null)
+        {
+            succeeded = await Backend.TryAsync<IAndonService>(andonService => andonService.CreateRuleAsync(request), "Rule created.");
+        }
+        else
+        {
+            var ruleId = _editing.Id;
+            succeeded = await Backend.TryAsync<IAndonService>(andonService => andonService.UpdateRuleAsync(ruleId, request), "Rule saved.");
+        }
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+}

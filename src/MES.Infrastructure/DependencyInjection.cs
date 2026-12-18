@@ -1,6 +1,7 @@
 using MES.Application;
 using MES.Application.Abstractions;
 using MES.Application.Security;
+using MES.Infrastructure.Archive;
 using MES.Infrastructure.Identity;
 using MES.Infrastructure.Persistence;
 using MES.Infrastructure.Security;
@@ -16,6 +17,11 @@ namespace MES.Infrastructure;
 public static class DependencyInjection
 {
     public const string ConnectionStringName = "Mes";
+
+    /// <summary>
+    /// Connection string name of the archive (ODS) database. It is only configured for now; nothing reads it yet.
+    /// </summary>
+    public const string ArchiveConnectionStringName = "MesArchive";
 
     /// <summary>
     /// Registers persistence (PostgreSQL or SQL Server), Identity, security services and the application layer.
@@ -41,15 +47,35 @@ public static class DependencyInjection
         services.AddScoped<IApplicationDbContext>(
             serviceProvider => serviceProvider.GetRequiredService<MesDbContext>());
 
+        // Historical database (ODS): optional. Machine history older than the live window moves there.
+        var archiveConnectionString = configuration.GetConnectionString(ArchiveConnectionStringName);
+        if (string.IsNullOrWhiteSpace(archiveConnectionString))
+        {
+            services.AddScoped<IMachineHistoryArchive, NoMachineHistoryArchive>();
+        }
+        else
+        {
+            services.AddDbContext<MesArchiveDbContext>(options => ConfigureArchiveProvider(
+                options,
+                dbOptions.Provider,
+                archiveConnectionString));
+            services.AddScoped<IMachineHistoryArchive, MachineHistoryArchive>();
+        }
+
         services.AddMemoryCache();
         services.AddSingleton<IClock, SystemClock>();
         services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddScoped<ITenantContext, TenantContext>();
+        services.AddScoped<IBackgroundTenantScope, BackgroundTenantScope>();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<IAuditTrail, AuditTrail>();
         services.AddScoped<IMesAuthenticationService, AuthenticationService>();
         services.AddScoped<IUserAdministrationService, UserAdministrationService>();
         services.AddScoped<IRoleService, RoleService>();
+        services.AddScoped<UserDirectory>();
+        services.AddScoped<IUserDirectory>(serviceProvider => serviceProvider.GetRequiredService<UserDirectory>());
+        services.AddScoped<MES.Notification.IUserDirectoryEmails>(
+            serviceProvider => serviceProvider.GetRequiredService<UserDirectory>());
         services.AddSingleton<DatabaseInitializer>();
 
         var password = configuration.GetSection("Security:Password");
@@ -76,6 +102,31 @@ public static class DependencyInjection
 
         services.AddHealthChecks().AddDbContextCheck<MesDbContext>("database");
         return services;
+    }
+
+    /// <summary>Provider set-up of the historical database (its migrations live in the same migration projects).</summary>
+    public static void ConfigureArchiveProvider(
+        DbContextOptionsBuilder options,
+        DatabaseProvider provider,
+        string connectionString)
+    {
+        switch (provider)
+        {
+            case DatabaseProvider.SqlServer:
+                options.UseSqlServer(
+                    connectionString,
+                    sqlServerOptions => sqlServerOptions
+                        .MigrationsAssembly("MES.Migrations.SqlServer")
+                        .MigrationsHistoryTable("__EFMigrationsHistory", MesArchiveDbContext.Schema));
+                break;
+            default:
+                options.UseNpgsql(
+                    connectionString,
+                    npgsqlOptions => npgsqlOptions
+                        .MigrationsAssembly("MES.Migrations.PostgreSql")
+                        .MigrationsHistoryTable("__EFMigrationsHistory", MesArchiveDbContext.Schema));
+                break;
+        }
     }
 
     public static void ConfigureProvider(

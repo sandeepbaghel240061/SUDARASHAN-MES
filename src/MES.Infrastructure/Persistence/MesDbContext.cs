@@ -7,7 +7,9 @@ using MES.Domain.Audit;
 using MES.Domain.Common;
 using MES.Domain.Configuration;
 using MES.Domain.Engineering;
+using MES.Domain.Machines;
 using MES.Domain.MasterData;
+using MES.Domain.Notifications;
 using MES.Domain.Organization;
 using MES.Domain.Production;
 using MES.Domain.Security;
@@ -87,6 +89,22 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<Equipment> Equipment => Set<Equipment>();
     public DbSet<ManufacturingResource> Resources => Set<ManufacturingResource>();
     public DbSet<ProductionOrder> ProductionOrders => Set<ProductionOrder>();
+    public DbSet<EdgeGateway> EdgeGateways => Set<EdgeGateway>();
+    public DbSet<EdgeGatewayStatus> EdgeGatewayStatuses => Set<EdgeGatewayStatus>();
+    public DbSet<MachineConnection> MachineConnections => Set<MachineConnection>();
+    public DbSet<ConnectionStatus> ConnectionStatuses => Set<ConnectionStatus>();
+    public DbSet<TagSnapshot> TagSnapshots => Set<TagSnapshot>();
+    public DbSet<TagSample> TagSamples => Set<TagSample>();
+    public DbSet<MachineStatus> MachineStatuses => Set<MachineStatus>();
+    public DbSet<MachineStateRecord> MachineStateRecords => Set<MachineStateRecord>();
+    public DbSet<MachineAlarm> MachineAlarms => Set<MachineAlarm>();
+    public DbSet<MachineEvent> MachineEvents => Set<MachineEvent>();
+    public DbSet<TagWriteCommand> TagWriteCommands => Set<TagWriteCommand>();
+    public DbSet<EdgeBatchReceipt> EdgeBatchReceipts => Set<EdgeBatchReceipt>();
+    public DbSet<AndonCall> AndonCalls => Set<AndonCall>();
+    public DbSet<AndonEscalationRule> AndonEscalationRules => Set<AndonEscalationRule>();
+    public DbSet<UserNotification> Notifications => Set<UserNotification>();
+
     public DbSet<LoginAttempt> LoginAttempts => Set<LoginAttempt>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
@@ -295,7 +313,10 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     // Order events are themselves the immutable production history.
     private static bool IsAudited(object entity)
     {
-        return entity is not (AuditEntry or LoginAttempt or UserSession or IdentityUserToken<Guid> or OrderEvent);
+        // Machine runtime rows (live values, samples, statuses) and notifications are high volume; business actions
+        // on them (alarm acknowledgement, tag writes) are recorded in the audit trail explicitly.
+        return entity is not (AuditEntry or LoginAttempt or UserSession or IdentityUserToken<Guid> or OrderEvent
+            or IRuntimeRecord or UserNotification);
     }
 
     private void WriteAudit(DateTimeOffset now, string actor)

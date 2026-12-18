@@ -1,0 +1,132 @@
+@page "/machines/monitor"
+@implements IDisposable
+@inject Backend Backend
+
+<PageTitle>Machine monitor · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Machine monitor" Subtitle="Live state of every connected machine, refreshed every 5 seconds.">
+    <Actions><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" /></Actions>
+</PageHeader>
+
+@if (_machines is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else if (_machines.Count == 0)
+{
+    <MudAlert Severity="Severity.Info">No machine is connected yet. Configure an edge gateway and a machine connection first.</MudAlert>
+}
+else
+{
+    <div class="d-flex gap-2 mb-3 flex-wrap">
+        @foreach (var state in Enum.GetValues<MachineState>())
+        {
+            var count = CountInState(state);
+            if (count > 0)
+            {
+                <MudChip T="string" Color="MachineStateChip.ColorFor(state)">@Formatting.Humanize(state): @count</MudChip>
+            }
+        }
+    </div>
+    <MudGrid>
+        @foreach (var machine in _machines)
+        {
+            <MudItem xs="12" sm="6" md="4" lg="3">
+                <MudPaper Class="pa-3" Style="@BorderStyle(machine.State)">
+                    <div class="d-flex align-center">
+                        <MudText Typo="Typo.h6" Class="flex-grow-1"><MudLink Href="@($"/machines/{machine.MachineId}")">@machine.Code</MudLink></MudText>
+                        <MachineStateChip State="machine.State" />
+                    </div>
+                    <MudText Typo="Typo.body2">@machine.Name · @machine.WorkCenterCode</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">since @Formatting.Local(machine.StateSinceUtc)</MudText>
+                    @if (machine.RunningOrderNumber is not null)
+                    {
+                        <MudText Typo="Typo.body2">Running @machine.RunningOrderNumber/@machine.RunningOperationNumber</MudText>
+                    }
+                    @if (machine.LastCycleTimeSeconds is { } cycleTime)
+                    {
+                        <MudText Typo="Typo.body2">Last cycle @cycleTime.ToString("0.0") s</MudText>
+                    }
+                    @if (machine.ActiveAlarmCount > 0)
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Error">@machine.ActiveAlarmCount active alarm(s)</MudText>
+                    }
+                    @if (!machine.HasConnection)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">No connection configured</MudText>
+                    }
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    private IReadOnlyList<MachineOverviewDto>? _machines;
+    private Timer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        _timer = new Timer(OnTimer, null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+    }
+
+    private void OnTimer(object? state)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await Load();
+            StateHasChanged();
+        });
+    }
+
+    private async Task Load()
+    {
+        var (_, machines) = await Backend.TryAsync<IMachineMonitoringService, IReadOnlyList<MachineOverviewDto>>(
+            monitoringService => monitoringService.OverviewAsync(null, null));
+        if (machines is not null)
+        {
+            _machines = machines;
+        }
+        else if (_machines is null)
+        {
+            _machines = [];
+        }
+    }
+
+    private int CountInState(MachineState state)
+    {
+        var count = 0;
+        foreach (var machine in _machines!)
+        {
+            if (machine.State == state)
+            {
+                count = count + 1;
+            }
+        }
+        return count;
+    }
+
+    private static string BorderStyle(MachineState state)
+    {
+        switch (state)
+        {
+            case MachineState.Running:
+                return "border-left: 6px solid #2e7d32; height: 100%";
+            case MachineState.Idle:
+                return "border-left: 6px solid #ed6c02; height: 100%";
+            case MachineState.Setup:
+                return "border-left: 6px solid #0288d1; height: 100%";
+            case MachineState.Down:
+                return "border-left: 6px solid #d32f2f; height: 100%";
+            case MachineState.Offline:
+                return "border-left: 6px solid #424242; height: 100%";
+            default:
+                return "border-left: 6px solid #bdbdbd; height: 100%";
+        }
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+    }
+}

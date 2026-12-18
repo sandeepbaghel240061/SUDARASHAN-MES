@@ -1,0 +1,116 @@
+@page "/machines/alarms"
+@implements IDisposable
+@inject Backend Backend
+
+<PageTitle>Machine alarms · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Machine alarms" Subtitle="Alarms raised by machine signals. Active alarms clear themselves when the condition is gone.">
+    <Actions>
+        <MudCheckBox T="bool" Value="_activeOnly" ValueChanged="ActiveOnlyChanged" Label="Active only" />
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr>
+                <th>Severity</th>
+                <th>Machine</th>
+                <th>Alarm</th>
+                <th>Value</th>
+                <th>Raised</th>
+                <th>Cleared</th>
+                <th>Acknowledged</th>
+                <th>Andon</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var alarm in _alarms)
+            {
+                <tr>
+                    <td><AlarmSeverityChip Severity="alarm.Severity" /></td>
+                    <td><MudLink Href="@($"/machines/{alarm.MachineId}")">@alarm.MachineCode</MudLink></td>
+                    <td>@alarm.Code · @alarm.Message</td>
+                    <td>@alarm.TriggerValue</td>
+                    <td><MudText Typo="Typo.caption">@Formatting.Local(alarm.RaisedAtUtc)</MudText></td>
+                    <td><MudText Typo="Typo.caption">@Formatting.Local(alarm.ClearedAtUtc)</MudText></td>
+                    <td><MudText Typo="Typo.caption">@alarm.AcknowledgedBy @Formatting.Local(alarm.AcknowledgedAtUtc)</MudText></td>
+                    <td>
+                        @if (alarm.AndonCallId is not null)
+                        {
+                            <MudLink Href="/andon/calls">call</MudLink>
+                        }
+                    </td>
+                    <td>
+                        @if (alarm.AcknowledgedAtUtc is null && CanOperate)
+                        {
+                            <MudButton Size="Size.Small" OnClick="() => Acknowledge(alarm)">Acknowledge</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_alarms.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No alarms.</MudText>
+    }
+</MudPaper>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanOperate => Permissions.Has(MES.Shared.Security.Permissions.Machines.Operate);
+
+    private IReadOnlyList<MachineAlarmDto> _alarms = [];
+    private bool _activeOnly = true;
+    private Timer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        _timer = new Timer(OnTimer, null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
+    }
+
+    private void OnTimer(object? state)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await Load();
+            StateHasChanged();
+        });
+    }
+
+    private async Task ActiveOnlyChanged(bool activeOnly)
+    {
+        _activeOnly = activeOnly;
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var filter = new AlarmFilter(null, _activeOnly, 300);
+        var (_, alarms) = await Backend.TryAsync<IMachineMonitoringService, IReadOnlyList<MachineAlarmDto>>(
+            monitoringService => monitoringService.AlarmsAsync(filter));
+        if (alarms is not null)
+        {
+            _alarms = alarms;
+        }
+    }
+
+    private async Task Acknowledge(MachineAlarmDto alarm)
+    {
+        var succeeded = await Backend.TryAsync<IMachineMonitoringService>(
+            monitoringService => monitoringService.AcknowledgeAlarmAsync(alarm.Id),
+            "Alarm acknowledged.");
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+    }
+}

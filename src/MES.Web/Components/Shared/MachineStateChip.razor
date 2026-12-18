@@ -1,0 +1,25 @@
+@using MES.Domain.Machines
+<MudChip T="string" Size="Size.Small" Color="ColorFor(State)" Variant="Variant.Filled">@Formatting.Humanize(State)</MudChip>
+
+@code {
+    [Parameter] public MachineState State { get; set; }
+
+    public static Color ColorFor(MachineState state)
+    {
+        switch (state)
+        {
+            case MachineState.Running:
+                return Color.Success;
+            case MachineState.Idle:
+                return Color.Warning;
+            case MachineState.Setup:
+                return Color.Info;
+            case MachineState.Down:
+                return Color.Error;
+            case MachineState.Offline:
+                return Color.Dark;
+            default:
+                return Color.Default;
+        }
+    }
+}

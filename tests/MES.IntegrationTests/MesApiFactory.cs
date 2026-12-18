@@ -53,6 +53,9 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
         builder.UseSetting("Seed:DemoData", "true");
         builder.UseSetting("Security:LoginRateLimitPerMinute", "1000");
         builder.UseSetting("Security:Lockout:MaxFailedAttempts", "3");
+        // Tests post gateway uploads themselves; the background housekeeping would race with the assertions.
+        builder.UseSetting("MachineIntegration:RunHousekeeping", "false");
+        builder.UseSetting("MachineIntegration:AllowSimulatedMachines", "true");
     }
 
     public override async ValueTask DisposeAsync()

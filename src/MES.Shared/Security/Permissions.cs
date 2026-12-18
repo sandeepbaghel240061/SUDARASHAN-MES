@@ -43,6 +43,26 @@ public static class Permissions
         public const string Supervise = "production.supervise";
     }
 
+    public static class Machines
+    {
+        public const string Read = "machines.read";
+        /// <summary>Configure edge gateways, machine connections, tags, alarms and handshakes.</summary>
+        public const string Configure = "machines.configure";
+        /// <summary>Write a value to a machine tag (never safety logic) and acknowledge machine alarms.</summary>
+        public const string Operate = "machines.operate";
+    }
+
+    public static class Andon
+    {
+        public const string Read = "andon.read";
+        /// <summary>Raise an Andon call.</summary>
+        public const string Raise = "andon.raise";
+        /// <summary>Acknowledge and resolve Andon calls.</summary>
+        public const string Respond = "andon.respond";
+        /// <summary>Change the Andon escalation rules.</summary>
+        public const string Configure = "andon.configure";
+    }
+
     public static class Configuration
     {
         public const string Read = "configuration.read";
@@ -106,6 +126,16 @@ public static class Permissions
             Production.Supervise,
             "Production",
             "Hold orders, reverse confirmations, complete short, close orders and create rework orders"),
+        new(Machines.Read, "Machines", "View edge gateways, machine connections, tags, live values, alarms and machine states"),
+        new(
+            Machines.Configure,
+            "Machines",
+            "Configure edge gateways, machine connections, tags, alarm rules and handshakes"),
+        new(Machines.Operate, "Machines", "Write values to machine tags and acknowledge machine alarms"),
+        new(Andon.Read, "Andon", "View Andon boards and calls"),
+        new(Andon.Raise, "Andon", "Raise Andon calls"),
+        new(Andon.Respond, "Andon", "Acknowledge and resolve Andon calls"),
+        new(Andon.Configure, "Andon", "Change Andon escalation rules"),
         new(Configuration.Read, "Configuration", "View parameters, shifts and calendars"),
         new(Configuration.Manage, "Configuration", "Change parameters, shifts and calendars"),
         new(Users.Read, "Users", "View users and login history"),

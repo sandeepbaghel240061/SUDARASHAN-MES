@@ -1,0 +1,157 @@
+@page "/andon/board"
+@implements IDisposable
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Andon board · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Andon board" Subtitle="Line performance for the current shift, refreshed every 10 seconds. Suitable for a shop floor display.">
+    <Actions>
+        <MudSelect T="Guid?" Value="LineId" ValueChanged="LineChanged" Label="Production line" Style="min-width:280px" Dense="true">
+            @foreach (var line in _lines)
+            {
+                <MudSelectItem T="Guid?" Value="line.Id">@line.PlantCode / @line.Code · @line.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+    </Actions>
+</PageHeader>
+
+@if (LineId is null)
+{
+    <MudAlert Severity="Severity.Info">Choose a production line.</MudAlert>
+}
+else if (_board is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <MudGrid Class="mb-3">
+        <MudItem xs="6" md="2"><BoardFigure Label="Shift" Value="@(_board.ShiftName ?? "last 8 h")" /></MudItem>
+        <MudItem xs="6" md="2"><BoardFigure Label="Target" Value="@_board.TargetQuantity.ToString("0")" /></MudItem>
+        <MudItem xs="6" md="2"><BoardFigure Label="Actual (good)" Value="@_board.GoodQuantity.ToString("0")" Highlight="@(_board.GoodQuantity < _board.TargetQuantity ? Color.Warning : Color.Success)" /></MudItem>
+        <MudItem xs="6" md="2"><BoardFigure Label="Rejected" Value="@_board.ScrapQuantity.ToString("0")" Highlight="@(_board.ScrapQuantity > 0 ? Color.Error : Color.Default)" /></MudItem>
+        <MudItem xs="6" md="2"><BoardFigure Label="Downtime" Value="@($"{_board.DowntimeMinutes:0} min")" /></MudItem>
+        <MudItem xs="6" md="2"><BoardFigure Label="OEE" Value="@($"{_board.Oee:P0}")" /></MudItem>
+    </MudGrid>
+
+    @if (_board.OpenCalls.Count > 0)
+    {
+        <MudPaper Class="pa-3 mb-3" Style="border-left: 8px solid #d32f2f">
+            <MudText Typo="Typo.h6">Open Andon calls</MudText>
+            @foreach (var call in _board.OpenCalls)
+            {
+                <div class="d-flex gap-2 align-center">
+                    <AndonStatusChip Status="call.Status" />
+                    <MudText><b>@call.Category</b> @(call.WorkCenterCode ?? call.LineCode) · @call.Message</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@call.ResponseMinutes.ToString("0") min, level @call.EscalationLevel</MudText>
+                </div>
+            }
+        </MudPaper>
+    }
+
+    <MudGrid>
+        @foreach (var station in _board.Stations)
+        {
+            <MudItem xs="12" sm="6" md="4" lg="3">
+                <MudPaper Class="pa-3" Style="height:100%">
+                    <div class="d-flex align-center">
+                        <MudText Typo="Typo.h6" Class="flex-grow-1">@station.Code</MudText>
+                        <MachineStateChip State="station.State" />
+                    </div>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">@station.Name</MudText>
+                    <MudSimpleTable Dense="true" Elevation="0">
+                        <tbody>
+                            <tr><td>Target / actual</td><td class="text-right">@station.TargetQuantity.ToString("0") / @station.GoodQuantity.ToString("0")</td></tr>
+                            <tr><td>Rejected</td><td class="text-right">@station.ScrapQuantity.ToString("0")</td></tr>
+                            <tr><td>Downtime</td><td class="text-right">@station.DowntimeMinutes.ToString("0") min</td></tr>
+                            <tr><td>Cycle / standard</td><td class="text-right">@FormatSeconds(station.LastCycleTimeSeconds) / @FormatSeconds(station.StandardCycleTimeSeconds)</td></tr>
+                            <tr><td>Takt time</td><td class="text-right">@(station.TaktTimeSeconds is { } takt ? takt.ToString("0.0") + " s" : "")</td></tr>
+                            <tr><td>OEE (A × P × Q)</td><td class="text-right">@station.Oee.ToString("P0") (@station.Availability.ToString("P0") × @station.Performance.ToString("P0") × @station.Quality.ToString("P0"))</td></tr>
+                        </tbody>
+                    </MudSimpleTable>
+                    @if (station.RunningOrderNumber is not null)
+                    {
+                        <MudText Typo="Typo.caption">Running @station.RunningOrderNumber</MudText>
+                    }
+                    @if (station.OpenCallCount > 0)
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Error">@station.OpenCallCount open Andon call(s)</MudText>
+                    }
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2 d-block">
+        Period @Formatting.Local(_board.PeriodStartUtc) to @Formatting.Local(_board.PeriodEndUtc). Target comes from the line takt time or the standard cycle time of the running operation.
+    </MudText>
+}
+
+@code {
+    [SupplyParameterFromQuery] public Guid? LineId { get; set; }
+
+    private IReadOnlyList<LineOptionDto> _lines = [];
+    private AndonBoardDto? _board;
+    private Timer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (_, lines) = await Backend.TryAsync<IAndonService, IReadOnlyList<LineOptionDto>>(
+            andonService => andonService.LinesAsync());
+        _lines = lines ?? [];
+        _timer = new Timer(OnTimer, null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
+    }
+
+    protected override Task OnParametersSetAsync()
+    {
+        _board = null;
+        return Load();
+    }
+
+    private void OnTimer(object? state)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await Load();
+            StateHasChanged();
+        });
+    }
+
+    private void LineChanged(Guid? lineId)
+    {
+        if (lineId is null)
+        {
+            Navigation.NavigateTo("/andon/board");
+            return;
+        }
+        Navigation.NavigateTo($"/andon/board?lineId={lineId}");
+    }
+
+    private async Task Load()
+    {
+        if (LineId is not { } lineId)
+        {
+            return;
+        }
+        var (succeeded, board) = await Backend.TryAsync<IAndonService, AndonBoardDto>(
+            andonService => andonService.BoardAsync(lineId));
+        if (succeeded)
+        {
+            _board = board;
+        }
+    }
+
+    private static string FormatSeconds(decimal? seconds)
+    {
+        if (seconds is null)
+        {
+            return "-";
+        }
+        return seconds.Value.ToString("0.0") + " s";
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+    }
+}

@@ -14,7 +14,7 @@ public sealed class DesignTimeFactory : IDesignTimeDbContextFactory<MesDbContext
 {
     public MesDbContext CreateDbContext(string[] args)
     {
-        var connection = Environment.GetEnvironmentVariable("MES_DESIGN_CONNECTION") ?? "Server=localhost,1433;Database=SudarashanMes;User Id=sa;Password=Your_strong_password1;TrustServerCertificate=True";
+        var connection = Environment.GetEnvironmentVariable("MES_DESIGN_CONNECTION") ?? "Server=localhost;Database=sudarshanPDS;Integrated Security=True;TrustServerCertificate=True";
         var builder = new DbContextOptionsBuilder<MesDbContext>();
         DependencyInjection.ConfigureProvider(builder, DatabaseProvider.SqlServer, connection);
         return new MesDbContext(builder.Options);

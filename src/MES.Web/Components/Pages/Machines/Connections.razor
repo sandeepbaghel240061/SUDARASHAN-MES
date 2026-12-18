@@ -1,0 +1,131 @@
+@page "/machines/connections"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Machine connections · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Machine connections" Subtitle="How each machine is reached: gateway, protocol, address and polling. Open a connection to configure its tags, alarms and handshakes.">
+    <Actions>
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+        @if (CanConfigure)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="Create">New connection</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr>
+                <th>Code</th>
+                <th>Machine</th>
+                <th>Gateway</th>
+                <th>Protocol</th>
+                <th>Endpoint</th>
+                <th>State</th>
+                <th>Last data</th>
+                <th class="text-right">Tags</th>
+                <th>Reports production</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var connection in _connections)
+            {
+                <tr>
+                    <td><MudLink Href="@($"/machines/connections/{connection.Id}")">@connection.Code</MudLink></td>
+                    <td><MudLink Href="@($"/machines/{connection.MachineId}")">@connection.MachineCode</MudLink> · @connection.MachineName</td>
+                    <td>@connection.GatewayCode</td>
+                    <td>@Formatting.Humanize(connection.Protocol)</td>
+                    <td><MudText Typo="Typo.caption">@connection.Endpoint@(connection.Port is null ? "" : ":" + connection.Port)</MudText></td>
+                    <td>
+                        @if (connection.IsEnabled)
+                        {
+                            <ConnectionStateChip State="connection.State" />
+                        }
+                        else
+                        {
+                            <MudChip T="string" Size="Size.Small">Disabled</MudChip>
+                        }
+                        @if (connection.LastError is not null)
+                        {
+                            <MudTooltip Text="@connection.LastError"><MudIcon Icon="@Icons.Material.Filled.ErrorOutline" Color="Color.Error" Size="Size.Small" /></MudTooltip>
+                        }
+                    </td>
+                    <td><MudText Typo="Typo.caption">@Formatting.Local(connection.LastDataAtUtc)</MudText></td>
+                    <td class="text-right">@connection.TagCount</td>
+                    <td>@(connection.AutoReportProduction ? "Yes" : "No")</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_connections.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No connections.</MudText>
+    }
+</MudPaper>
+
+<FormDialog @bind-Visible="_dialogVisible" Title="New connection" OnSave="Save">
+    <ConnectionForm Model="_model" Gateways="_gateways" Machines="_machines" Protocols="_protocols" />
+</FormDialog>
+
+@code {
+    [SupplyParameterFromQuery] public Guid? GatewayId { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanConfigure => Permissions.Has(MES.Shared.Security.Permissions.Machines.Configure);
+
+    private IReadOnlyList<ConnectionSummaryDto> _connections = [];
+    private IReadOnlyList<GatewayDto> _gateways = [];
+    private IReadOnlyList<MachineOptionDto> _machines = [];
+    private IReadOnlyList<ProtocolDto> _protocols = [];
+    private bool _dialogVisible;
+    private ConnectionFormModel _model = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (_, gateways) = await Backend.TryAsync<IMachineConfigurationService, IReadOnlyList<GatewayDto>>(
+            configurationService => configurationService.GatewaysAsync(null));
+        var (_, machines) = await Backend.TryAsync<IMachineConfigurationService, IReadOnlyList<MachineOptionDto>>(
+            configurationService => configurationService.MachinesAsync(null));
+        var (_, protocols) = await Backend.TryAsync<IMachineConfigurationService, IReadOnlyList<ProtocolDto>>(
+            configurationService => configurationService.ProtocolsAsync());
+        _gateways = gateways ?? [];
+        _machines = machines ?? [];
+        _protocols = protocols ?? [];
+    }
+
+    protected override Task OnParametersSetAsync()
+    {
+        return Load();
+    }
+
+    private async Task Load()
+    {
+        var gatewayFilter = GatewayId;
+        var (_, connections) = await Backend.TryAsync<IMachineConfigurationService, IReadOnlyList<ConnectionSummaryDto>>(
+            configurationService => configurationService.ConnectionsAsync(gatewayFilter, null));
+        _connections = connections ?? [];
+    }
+
+    private void Create()
+    {
+        _model = new ConnectionFormModel();
+        if (GatewayId is { } gatewayId)
+        {
+            _model.EdgeGatewayId = gatewayId;
+        }
+        _dialogVisible = true;
+    }
+
+    private async Task Save(FormDialogResult dialogResult)
+    {
+        var request = _model.ToRequest(version: null);
+        var (succeeded, created) = await Backend.TryAsync<IMachineConfigurationService, ConnectionDto>(
+            configurationService => configurationService.CreateConnectionAsync(request),
+            "Connection created. Add its tags next.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            Navigation.NavigateTo($"/machines/connections/{created!.Summary.Id}");
+        }
+    }
+}

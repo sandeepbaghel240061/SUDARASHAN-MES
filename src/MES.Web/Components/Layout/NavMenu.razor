@@ -54,6 +54,25 @@
         </MudNavGroup>
     }
 
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Machines.Read))
+    {
+        <MudNavGroup Title="Machines" Icon="@Icons.Material.Filled.Sensors" Expanded="false">
+            <MudNavLink Href="/machines/monitor">Live monitor</MudNavLink>
+            <MudNavLink Href="/machines/alarms">Alarms</MudNavLink>
+            <MudNavLink Href="/machines/connections">Connections</MudNavLink>
+            <MudNavLink Href="/machines/gateways">Edge gateways</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Andon.Read))
+    {
+        <MudNavGroup Title="Andon" Icon="@Icons.Material.Filled.NotificationImportant" Expanded="false">
+            <MudNavLink Href="/andon/board">Andon board</MudNavLink>
+            <MudNavLink Href="/andon/calls">Andon calls</MudNavLink>
+            <MudNavLink Href="/andon/rules">Escalation rules</MudNavLink>
+        </MudNavGroup>
+    }
+
     @if (Permissions.Any(MES.Shared.Security.Permissions.Users.Read, MES.Shared.Security.Permissions.Roles.Read, MES.Shared.Security.Permissions.Users.ManageSessions))
     {
         <MudNavGroup Title="Security" Icon="@Icons.Material.Filled.Security" Expanded="false">

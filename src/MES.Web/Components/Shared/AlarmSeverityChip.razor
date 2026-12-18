@@ -1,0 +1,19 @@
+@using MES.Domain.Machines
+<MudChip T="string" Size="Size.Small" Color="ColorFor(Severity)">@Severity</MudChip>
+
+@code {
+    [Parameter] public AlarmSeverity Severity { get; set; }
+
+    private static Color ColorFor(AlarmSeverity severity)
+    {
+        switch (severity)
+        {
+            case AlarmSeverity.Critical:
+                return Color.Error;
+            case AlarmSeverity.Warning:
+                return Color.Warning;
+            default:
+                return Color.Info;
+        }
+    }
+}

@@ -1,0 +1,45 @@
+@using MES.Notification
+@implements IDisposable
+@inject Backend Backend
+
+<MudBadge Content="_unreadCount" Visible="_unreadCount > 0" Color="Color.Error" Overlap="true" Class="mr-2">
+    <MudIconButton Icon="@Icons.Material.Filled.Notifications" Color="Color.Inherit" Href="/notifications" />
+</MudBadge>
+
+@code {
+    private int _unreadCount;
+    private Timer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        _timer = new Timer(OnTimer, null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+    }
+
+    private void OnTimer(object? state)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await Load();
+            StateHasChanged();
+        });
+    }
+
+    private async Task Load()
+    {
+        try
+        {
+            _unreadCount = await Backend.QueryAsync<INotificationService, int>(
+                notificationService => notificationService.UnreadCountAsync());
+        }
+        catch (Exception)
+        {
+            // The bell is informational; a failed refresh keeps the last count.
+        }
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+    }
+}

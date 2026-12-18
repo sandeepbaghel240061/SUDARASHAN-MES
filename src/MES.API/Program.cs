@@ -5,6 +5,9 @@ using MES.API.Endpoints;
 using MES.API.Infrastructure;
 using MES.Application.Security;
 using MES.Engineering;
+using MES.MachineIntegration;
+using MES.MachineIntegration.Services;
+using MES.Notification;
 using MES.Production;
 using MES.Infrastructure;
 using MES.Infrastructure.Persistence;
@@ -24,6 +27,14 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddMesInfrastructure(builder.Configuration);
 builder.Services.AddMesEngineering();
 builder.Services.AddMesProduction();
+builder.Services.AddSignalR();
+builder.Services.AddScoped<ILiveUpdatePublisher, SignalRLiveUpdates>();
+builder.Services.Configure<MachineIntegrationOptions>(builder.Configuration.GetSection(MachineIntegrationOptions.Section));
+builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.Section));
+builder.Services.AddMesNotification();
+builder.Services.AddMesMachineIntegration();
+builder.Services.AddMesMachineHousekeeping(
+    builder.Configuration.GetValue($"{MachineIntegrationOptions.Section}:RunHousekeeping", true));
 builder.Services.AddScoped<IPrincipalAccessor, HttpPrincipalAccessor>();
 builder.Services.AddScoped<ICorrelationIdAccessor, HttpCorrelationIdAccessor>();
 builder.Services.AddScoped<TokenService>();
@@ -46,6 +57,17 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
         jwtBearerOptions.Events = new JwtBearerEvents
         {
+            // Browsers cannot send headers on a WebSocket, so the live updates hub accepts the token in the query string.
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"].ToString();
+                var isHubRequest = context.HttpContext.Request.Path.StartsWithSegments("/hubs");
+                if (isHubRequest && !string.IsNullOrEmpty(accessToken))
+                {
+                    context.Token = accessToken;
+                }
+                return Task.CompletedTask;
+            },
             // A token is only as valid as its server-side session: revocation, sign-out and
             // user deactivation take effect immediately (within the 30 s session cache).
             OnTokenValidated = async context =>
@@ -84,7 +106,9 @@ builder.Services.AddOpenApi("v1", openApiOptions =>
     {
         doc.Info.Title = "SUDARASHAN-MES API";
         doc.Info.Version = "v1";
-        doc.Info.Description = "Phase 1 foundation (authentication, organization, configuration, master data, users, roles, audit) and Phase 2 product engineering (BOMs, routings, engineering change orders, equipment and resources). " +
+        doc.Info.Description = "Phase 1 foundation (authentication, organization, configuration, master data, users, roles, audit) and Phase 2 product engineering (BOMs, routings, engineering change orders, equipment and resources), " +
+                               "Phase 4 production execution and Phase 5 machine integration (edge gateways, machine connections, live monitoring, alarms, Andon, notifications). " +
+                               "Edge gateways use /api/v1/edge with the X-Gateway-Key header instead of a user token. " +
                                "Authenticate with POST /api/v1/auth/login and send the access token as 'Authorization: Bearer <token>'.";
         return Task.CompletedTask;
     });
@@ -155,6 +179,9 @@ api.MapMasterDataEndpoints();
 api.MapSecurityEndpoints();
 api.MapEngineeringEndpoints();
 api.MapProductionEndpoints();
+api.MapMachineEndpoints();
+app.MapEdgeEndpoints();
+app.MapHub<ShopFloorHub>("/hubs/shopfloor");
 
 if (!app.Configuration.GetValue("Database:SkipInitialization", false))
 {

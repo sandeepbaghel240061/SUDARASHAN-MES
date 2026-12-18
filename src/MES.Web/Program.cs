@@ -1,6 +1,9 @@
 using System.Threading.RateLimiting;
 using MES.Application.Security;
 using MES.Engineering;
+using MES.MachineIntegration;
+using MES.MachineIntegration.Services;
+using MES.Notification;
 using MES.Production;
 using MES.Infrastructure;
 using MES.Infrastructure.Security;
@@ -23,6 +26,14 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddMesInfrastructure(builder.Configuration);
 builder.Services.AddMesEngineering();
 builder.Services.AddMesProduction();
+builder.Services.Configure<MachineIntegrationOptions>(builder.Configuration.GetSection(MachineIntegrationOptions.Section));
+builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.Section));
+builder.Services.AddMesNotification();
+builder.Services.AddMesMachineIntegration();
+// Andon escalation, offline detection, history archiving and e-mail normally run in the API host. Turn this on
+// only when the web application runs without the API (one host must run it, never both).
+builder.Services.AddMesMachineHousekeeping(
+    builder.Configuration.GetValue($"{MachineIntegrationOptions.Section}:RunHousekeeping", false));
 builder.Services.AddScoped<IPrincipalAccessor, WebPrincipalAccessor>();
 builder.Services.AddScoped<CircuitHandler, PrincipalCircuitHandler>();
 builder.Services.AddScoped<Backend>();

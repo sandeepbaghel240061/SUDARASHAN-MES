@@ -1,0 +1,72 @@
+@* Fields of a machine connection, used in the create and edit dialogs. *@
+<MudSelect T="Guid?" @bind-Value="Model.MachineId" Label="Machine">
+    @foreach (var machine in Machines)
+    {
+        <MudSelectItem T="Guid?" Value="machine.Id">@machine.Code · @machine.Name (@machine.WorkCenterCode)</MudSelectItem>
+    }
+</MudSelect>
+<MudSelect T="Guid?" @bind-Value="Model.EdgeGatewayId" Label="Edge gateway">
+    @foreach (var gateway in Gateways)
+    {
+        <MudSelectItem T="Guid?" Value="gateway.Id">@gateway.Code · @gateway.Name (@gateway.PlantCode)</MudSelectItem>
+    }
+</MudSelect>
+<div class="d-flex gap-3">
+    <MudTextField @bind-Value="Model.Code" Label="Code" />
+    <MudTextField @bind-Value="Model.Name" Label="Name" />
+</div>
+<MudSelect T="MachineProtocol" @bind-Value="Model.Protocol" Label="Protocol">
+    @foreach (var protocol in Protocols)
+    {
+        var isSelectable = protocol.IsImplemented && protocol.IsAllowed;
+        <MudSelectItem T="MachineProtocol" Value="protocol.Protocol" Disabled="!isSelectable">
+            @protocol.Name
+            @if (!protocol.IsImplemented)
+            {
+                <span> (planned)</span>
+            }
+            else if (!protocol.IsAllowed)
+            {
+                <span> (not allowed in this environment)</span>
+            }
+        </MudSelectItem>
+    }
+</MudSelect>
+@if (SelectedProtocol is { } selectedProtocol)
+{
+    <MudText Typo="Typo.caption" Color="Color.Secondary">@selectedProtocol.EndpointHelp</MudText>
+}
+<div class="d-flex gap-3">
+    <MudTextField @bind-Value="Model.Endpoint" Label="Endpoint" />
+    <MudNumericField T="int?" @bind-Value="Model.Port" Label="Port" Style="max-width:140px" />
+</div>
+<MudTextField @bind-Value="Model.OptionsJson" Label="Options (JSON)" Lines="3" HelperText="Protocol options, for example {&quot;unitId&quot;: 1}. Passwords are never stored here: name an environment variable on the gateway." />
+<div class="d-flex gap-3">
+    <MudNumericField T="int" @bind-Value="Model.PollingIntervalMilliseconds" Label="Polling (ms)" Min="50" />
+    <MudNumericField T="int" @bind-Value="Model.TimeoutMilliseconds" Label="Timeout (ms)" Min="100" />
+    <MudNumericField T="int" @bind-Value="Model.ReconnectMinimumSeconds" Label="Reconnect min (s)" Min="1" />
+    <MudNumericField T="int" @bind-Value="Model.ReconnectMaximumSeconds" Label="Reconnect max (s)" Min="1" />
+</div>
+<MudCheckBox T="bool" @bind-Value="Model.AutoReportProduction" Label="Report counted parts on the running operation (good count and scrap count tags)" />
+
+@code {
+    [Parameter, EditorRequired] public ConnectionFormModel Model { get; set; } = new();
+    [Parameter] public IReadOnlyList<GatewayDto> Gateways { get; set; } = [];
+    [Parameter] public IReadOnlyList<MachineOptionDto> Machines { get; set; } = [];
+    [Parameter] public IReadOnlyList<ProtocolDto> Protocols { get; set; } = [];
+
+    private ProtocolDto? SelectedProtocol
+    {
+        get
+        {
+            foreach (var protocol in Protocols)
+            {
+                if (protocol.Protocol == Model.Protocol)
+                {
+                    return protocol;
+                }
+            }
+            return null;
+        }
+    }
+}

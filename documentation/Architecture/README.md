@@ -37,7 +37,7 @@ Rules:
 | 2 | Engineering: BOM, routing, engineering change, equipment and resource masters | **In development**, not production-ready (see root README) |
 | 3 | Visual Process Builder, workflow engine, rule engine | Planned |
 | 4 | Production execution: work orders, dispatch, operator terminal | Partial (in development) |
-| 5 | Machine integration (OPC UA, Modbus, MQTT), edge gateway, notifications and Andon | Planned |
+| 5 | Machine integration (OPC UA, Modbus, MQTT), edge gateway, notifications and Andon | Partial (in development) |
 | 6 | Material, warehouse and traceability / genealogy | Planned |
 | 7 | Quality, maintenance, workforce | Planned |
 | 8 | Industry packages: automotive, pharmaceutical, electronics | Planned |

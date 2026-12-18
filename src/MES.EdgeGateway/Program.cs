@@ -1,7 +1,18 @@
 using MES.EdgeGateway;
+using MES.MachineIntegration;
 
+// MES edge gateway: an independent .NET worker installed near the machines. It talks to the machines with their own
+// protocols, buffers everything on disk and forwards it to the MES over HTTPS. Run it as a Windows service
+// or a systemd service.
 var builder = Host.CreateApplicationBuilder(args);
-builder.Services.AddHostedService<PlaceholderWorker>();
+
+builder.Services.Configure<EdgeGatewayOptions>(builder.Configuration.GetSection(EdgeGatewayOptions.SectionName));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddMesMachineDrivers();
+builder.Services.AddSingleton<SampleBuffer>();
+builder.Services.AddSingleton<GatewayCommandLedger>();
+builder.Services.AddHttpClient<IMesServerClient, MesServerClient>();
+builder.Services.AddHostedService<EdgeGatewayWorker>();
 
 var host = builder.Build();
 host.Run();
