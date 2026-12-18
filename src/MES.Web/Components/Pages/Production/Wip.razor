@@ -1,0 +1,53 @@
+@page "/production/wip"
+@implements IDisposable
+@inject Backend Backend
+
+<PageTitle>Work in process · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Work in process" Subtitle="Queued and running work per work center, refreshed every 30 seconds.">
+    <Actions><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" /></Actions>
+</PageHeader>
+
+@if (_wip is null) { <MudProgressLinear Indeterminate="true" /> }
+else if (_wip.Count == 0) { <MudAlert Severity="Severity.Info">No work in process.</MudAlert> }
+else
+{
+    <MudGrid>
+        @foreach (var w in _wip)
+        {
+            <MudItem xs="12" md="6" lg="4">
+                <MudPaper Class="pa-3" Style="height:100%">
+                    <div class="d-flex align-center">
+                        <MudText Typo="Typo.h6" Class="flex-grow-1"><MudLink Href="@($"/production/dispatch?workCenterId={w.WorkCenterId}")">@w.WorkCenterCode</MudLink> · @w.WorkCenterName</MudText>
+                        <MudChip T="string" Size="Size.Small" Color="Color.Success">@w.RunningOperations running</MudChip>
+                        <MudChip T="string" Size="Size.Small" Color="Color.Info">@w.QueuedOperations queued</MudChip>
+                    </div>
+                    <MudText Typo="Typo.body2">WIP quantity waiting: <b>@w.WipQuantity.ToString("0.###")</b></MudText>
+                    <MudSimpleTable Dense="true" Elevation="0">
+                        <tbody>
+                            @foreach (var i in w.Items.Take(8))
+                            {
+                                <tr><td><MudLink Href="@($"/production/orders/{i.OrderId}")">@i.OrderNumber</MudLink>/@i.OperationNumber</td><td>@i.ProductCode</td><td><OperationStatusChip Status="i.Status" /></td>
+                                    <td class="text-right">@i.WipQuantity.ToString("0.###") @i.UomCode</td></tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                    @if (w.Items.Count > 8) { <MudText Typo="Typo.caption">and @(w.Items.Count - 8) more</MudText> }
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    private IReadOnlyList<WipDto>? _wip;
+    private Timer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        _timer = new Timer(_ => InvokeAsync(async () => { await Load(); StateHasChanged(); }), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+    }
+
+    private async Task Load() => (_, _wip) = await Backend.TryAsync<IProductionMonitoringService, IReadOnlyList<WipDto>>(s => s.WipAsync(null));
+    public void Dispose() => _timer?.Dispose();
+}

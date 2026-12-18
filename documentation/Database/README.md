@@ -5,7 +5,7 @@ Select one with `Database:Provider` (`PostgreSql` or `SqlServer`) and `Connectio
 
 ## Schemas
 
-All 24 schemas from spec section 30 are created by the migrations. Phases 1 and 2 hold these tables:
+All 24 schemas from spec section 30 are created by the migrations. Phases 1, 2 and 4 hold these tables:
 
 | Schema | Tables |
 |---|---|
@@ -18,8 +18,9 @@ All 24 schemas from spec section 30 are created by the migrations. Phases 1 and 
 | bom (Phase 2) | Boms, BomRevisions, BomItems, BomItemSubstitutes |
 | routing (Phase 2) | Routings, RoutingRevisions, Operations, OperationLinks, OperationTools, QualityCheckpoints |
 | engineering (Phase 2) | ChangeOrders, ChangeOrderItems, ChangeOrderApprovals |
+| production (Phase 4) | ProductionOrders, OrderOperations, OrderComponents, Confirmations (append-only; reversals are new rows), OrderEvents (order history, not duplicated into the audit trail) |
 
-Reserved for later phases (empty): processengine, production, machine, automation,
+Reserved for later phases (empty): processengine, machine, automation,
 automotive, pharmaceutical, electronics, quality, maintenance, warehouse, material, workforce, traceability,
 integration, reporting, notification.
 

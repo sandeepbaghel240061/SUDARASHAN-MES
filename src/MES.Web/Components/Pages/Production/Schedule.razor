@@ -1,0 +1,121 @@
+@page "/production/schedule"
+@inject Backend Backend
+
+<PageTitle>Scheduling · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Production scheduling" Subtitle="Finite or infinite capacity forward scheduling of a plant's open orders over its shift calendar. Preview first, then apply." />
+
+<MudPaper Class="pa-3 mb-3">
+    <div class="d-flex gap-3 flex-wrap align-center">
+        <MudSelect T="Guid" @bind-Value="_plant" Label="Plant" Style="max-width:260px">
+            @foreach (var p in _plants) { <MudSelectItem T="Guid" Value="p.Id">@p.Code · @p.Name</MudSelectItem> }
+        </MudSelect>
+        <MudSelect T="SchedulingMode" @bind-Value="_mode" Label="Capacity" Style="max-width:160px">
+            @foreach (var m in Enum.GetValues<SchedulingMode>()) { <MudSelectItem T="SchedulingMode" Value="m">@m</MudSelectItem> }
+        </MudSelect>
+        <MudSelect T="SequencingRule" @bind-Value="_rule" Label="Sequencing rule" Style="max-width:240px">
+            @foreach (var r in Enum.GetValues<SequencingRule>()) { <MudSelectItem T="SequencingRule" Value="r">@Formatting.Humanize(r)</MudSelectItem> }
+        </MudSelect>
+        <MudNumericField T="int" @bind-Value="_horizon" Label="Horizon (days)" Min="1" Max="366" Style="max-width:140px" />
+        <MudCheckBox T="bool" @bind-Value="_changeovers" Label="Changeover optimisation" />
+        <MudCheckBox T="bool" @bind-Value="_includeCreated" Label="Include unreleased orders" />
+        <MudButton Variant="Variant.Outlined" OnClick="Preview" Disabled="_plant == Guid.Empty">Preview</MudButton>
+        @if (CanPlan) { <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Apply" Disabled="_plant == Guid.Empty">Apply schedule</MudButton> }
+    </div>
+    <MudText Typo="Typo.caption" Color="Color.Secondary">Capacity units come from active resources at each work center (else its machines, else 1). Material and tool availability are not yet constraints.</MudText>
+</MudPaper>
+
+@if (_result is { } r)
+{
+    @if (r.Applied) { <MudAlert Severity="Severity.Success" Class="mb-2">Schedule applied to @r.Orders.Count orders.</MudAlert> }
+    @foreach (var w in r.Warnings) { <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-1">@w</MudAlert> }
+    <MudGrid>
+        <MudItem xs="12" md="7">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.subtitle1">Orders in sequence (@r.Orders.Count) · setups saved: @r.SetupsSaved</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>#</th><th>Order</th><th>Product</th><th>Prio</th><th>Start</th><th>End</th><th>Due</th><th>Late (h)</th></tr></thead>
+                    <tbody>
+                        @foreach (var o in r.Orders)
+                        {
+                            <tr><td>@o.Sequence</td><td><MudLink Href="@($"/production/orders/{o.OrderId}")">@o.OrderNumber</MudLink></td><td>@o.ProductCode</td><td>@o.Priority</td>
+                                <td>@Formatting.Local(o.Start)</td><td>@Formatting.Local(o.End)</td><td>@Formatting.Local(o.DueDate)</td>
+                                <td>@if (o.LatenessHours > 0) { <MudText Color="Color.Error" Typo="Typo.body2">@o.LatenessHours</MudText> }</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="5">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.subtitle1">Work center load</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>Work center</th><th>Units</th><th>Ops</th><th class="text-right">Hours</th><th>Utilisation</th></tr></thead>
+                    <tbody>
+                        @foreach (var l in r.Loads)
+                        {
+                            <tr><td>@l.WorkCenterCode</td><td>@l.Units</td><td>@l.Operations</td><td class="text-right">@l.WorkHours</td>
+                                <td style="min-width:120px"><MudProgressLinear Value="(double)Math.Min(100, l.UtilizationPercent)" Color="@(l.UtilizationPercent > 95 ? Color.Error : Color.Primary)" /><MudText Typo="Typo.caption">@l.UtilizationPercent %</MudText></td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.subtitle1">Timeline by work center</MudText>
+                @foreach (var group in r.Operations.GroupBy(o => o.WorkCenterCode ?? "(no work center)"))
+                {
+                    <MudText Typo="Typo.subtitle2" Class="mt-2">@group.Key</MudText>
+                    <div style="position:relative;height:@(group.Max(g => g.Unit) * 26 + 4)px;background:var(--mud-palette-background-gray);border-radius:4px">
+                        @foreach (var op in group)
+                        {
+                            <div title="@($"{op.OrderNumber} op {op.OperationNumber} {op.OperationName}: {Formatting.Local(op.Start)} – {Formatting.Local(op.End)}{(op.SetupSaved ? " (setup saved)" : "")}")"
+                                 style="position:absolute;top:@((op.Unit - 1) * 26 + 2)px;left:@Pct(op.Start)%;width:@Width(op)%;height:22px;background:@BarColor(op.OrderNumber);color:white;font-size:11px;overflow:hidden;white-space:nowrap;border-radius:3px;padding:2px 4px">
+                                @op.OrderNumber/@op.OperationNumber
+                            </div>
+                        }
+                    </div>
+                }
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@Formatting.Local(_from) → @Formatting.Local(_to)</MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanPlan => Permissions.Has(MES.Shared.Security.Permissions.Production.Plan);
+    private IReadOnlyList<LookupDto> _plants = [];
+    private Guid _plant;
+    private SchedulingMode _mode = SchedulingMode.Finite;
+    private SequencingRule _rule = SequencingRule.Priority;
+    private int _horizon = 60;
+    private bool _changeovers = true, _includeCreated;
+    private ScheduleResultDto? _result;
+    private DateTimeOffset _from, _to;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _plants = await Backend.QueryAsync<IResourceService, IReadOnlyList<LookupDto>>(s => s.LookupAsync("plants"));
+        if (_plants.Count == 1) _plant = _plants[0].Id;
+    }
+
+    private ScheduleRequest Request => new(_plant, _mode, _rule, _changeovers, _horizon, _includeCreated);
+    private async Task Preview() => SetResult((await Backend.TryAsync<ISchedulingService, ScheduleResultDto>(s => s.PreviewAsync(Request))).Result);
+    private async Task Apply() => SetResult((await Backend.TryAsync<ISchedulingService, ScheduleResultDto>(s => s.ApplyAsync(Request), "Schedule applied.")).Result);
+
+    private void SetResult(ScheduleResultDto? r)
+    {
+        if (r is null) return;
+        _result = r;
+        if (r.Operations.Count == 0) return;
+        _from = r.Operations.Min(o => o.Start);
+        _to = r.Operations.Max(o => o.End);
+        if (_to <= _from) _to = _from.AddHours(1);
+    }
+
+    private string Pct(DateTimeOffset t) => ((t - _from).TotalSeconds / (_to - _from).TotalSeconds * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    private string Width(ScheduledOperationDto o) => Math.Max(0.3, (o.End - o.Start).TotalSeconds / (_to - _from).TotalSeconds * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    private static readonly string[] Palette = ["#1e88e5", "#43a047", "#fb8c00", "#8e24aa", "#00897b", "#e53935", "#3949ab", "#6d4c41"];
+    private static string BarColor(string order) => Palette[(int)((uint)order.Aggregate(17, (h, c) => h * 31 + c) % Palette.Length)];
+}

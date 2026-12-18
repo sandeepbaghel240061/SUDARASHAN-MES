@@ -1,0 +1,361 @@
+using MES.Domain.Common;
+using MES.Domain.Configuration;
+using MES.Domain.Engineering;
+using MES.Domain.MasterData;
+using MES.Domain.Production;
+
+namespace MES.UnitTests.Domain;
+
+internal static class ProductionFixtures
+{
+    public static readonly Guid Product = Guid.NewGuid(), Plant = Guid.NewGuid(), Ea = Guid.NewGuid();
+    public static readonly Guid Steel = Guid.NewGuid(), Bolt = Guid.NewGuid(), WcCut = Guid.NewGuid(), WcWeld = Guid.NewGuid();
+    public static readonly DateTimeOffset Now = new(2026, 6, 1, 8, 0, 0, TimeSpan.Zero);
+
+    /// <summary>Released routing: 10 cut → 20 weld, 10 cut → 30 paint, (20, 30) → 40 pack.</summary>
+    public static (Routing Routing, RoutingRevision Revision) Routing(RoutingType type = RoutingType.Standard, bool parallel = true)
+    {
+        var routing = new Routing(type == RoutingType.Rework ? "RW-1" : "R-1", Product, type, 1, "Test routing", null, new RoutingScope());
+        var rev = routing.AddRevision("A", "Initial", null, null);
+        rev.AddOperation(new RoutingOperationData(10, "Cut", OperationType.Machining, WorkCenterId: WcCut, SetupTimeSeconds: 600, CycleTimeSeconds: 60));
+        rev.AddOperation(new RoutingOperationData(20, "Weld", OperationType.Assembly, WorkCenterId: WcWeld, CycleTimeSeconds: 120));
+        if (parallel)
+        {
+            rev.AddOperation(new RoutingOperationData(30, "Paint", OperationType.Processing, CycleTimeSeconds: 30));
+            rev.AddOperation(new RoutingOperationData(40, "Pack", OperationType.Packaging, CycleTimeSeconds: 10));
+            rev.AddLink(10, 20);
+            rev.AddLink(10, 30);
+            rev.AddLink(20, 40);
+            rev.AddLink(30, 40);
+        }
+        rev.Submit("engineer", Now.AddDays(-2));
+        routing.ReleaseRevision(rev.Id, "approver", Now.AddDays(-1), null);
+        return (routing, rev);
+    }
+
+    public static (Bom Bom, BomRevision Revision) Bom() => EngineeringFixtures.Released(Product, 1m, 100m,
+        new BomItemData(10, Steel, 2m, Ea, OperationNumber: 10, IsBackflushed: true),
+        new BomItemData(20, Bolt, 4m, Ea, OperationNumber: 20));
+
+    public static ProductionOrder Order(decimal quantity = 10, ManufacturingMode mode = ManufacturingMode.Discrete, bool release = true, bool parallel = true, int priority = 5)
+    {
+        var (routing, rev) = Routing(parallel: parallel);
+        var (bom, bomRev) = Bom();
+        var order = ProductionOrder.Create("PO-1", new ProductionOrderHeader(OrderType.Standard, mode, Product, null, Plant, null, quantity, Ea, priority),
+            routing, rev, bom, bomRev, Now, "planner");
+        if (release) order.Release(Now, "planner");
+        return order;
+    }
+
+    public static OrderOperation Op(this ProductionOrder o, int number) => o.Operations.Single(x => x.OperationNumber == number);
+}
+
+public class ProductionOrderTests
+{
+    private static readonly DateTimeOffset Now = ProductionFixtures.Now;
+
+    [Fact]
+    public void Create_copies_routing_operations_precedence_and_single_level_components()
+    {
+        var order = ProductionFixtures.Order(release: false);
+        order.Status.ShouldBe(OrderStatus.Created);
+        order.Operations.Select(o => o.OperationNumber).ShouldBe([10, 20, 30, 40]);
+        order.Op(40).Predecessors.ShouldBe([20, 30]);
+        order.Components.Single(c => c.MaterialId == ProductionFixtures.Steel).RequiredQuantity.ShouldBe(20m);
+        order.Components.Single(c => c.MaterialId == ProductionFixtures.Bolt).OperationNumber.ShouldBe(20);
+        order.Operations.ShouldAllBe(o => o.Status == OperationStatus.Pending);
+        order.Events.Single().Kind.ShouldBe(OrderEventKind.Created);
+    }
+
+    [Fact]
+    public void Draft_routing_and_rework_routing_cannot_be_used_for_standard_orders()
+    {
+        var routing = new Routing("R-X", ProductionFixtures.Product, RoutingType.Standard, 1, "Draft", null, new RoutingScope());
+        var rev = routing.AddRevision("A", "x", null, null);
+        rev.AddOperation(new RoutingOperationData(10, "Op", OperationType.Assembly));
+        var header = new ProductionOrderHeader(OrderType.Standard, ManufacturingMode.Discrete, ProductionFixtures.Product, null, ProductionFixtures.Plant, null, 1, ProductionFixtures.Ea);
+        Should.Throw<DomainException>(() => ProductionOrder.Create("PO-X", header, routing, rev, null, null, Now, "p")).Message.ShouldContain("Draft");
+
+        var (rw, rwRev) = ProductionFixtures.Routing(RoutingType.Rework, parallel: false);
+        Should.Throw<DomainException>(() => ProductionOrder.Create("PO-Y", header, rw, rwRev, null, null, Now, "p")).Message.ShouldContain("rework");
+    }
+
+    [Fact]
+    public void Discrete_orders_need_whole_quantities_and_batch_orders_get_a_batch_number()
+    {
+        Should.Throw<DomainException>(() => ProductionFixtures.Order(2.5m));
+        var batch = ProductionFixtures.Order(2.5m, ManufacturingMode.Batch);
+        batch.BatchNumber.ShouldBe("PO-1");
+    }
+
+    [Fact]
+    public void Release_makes_first_operations_ready_and_successors_follow_good_output()
+    {
+        var order = ProductionFixtures.Order();
+        order.Op(10).Status.ShouldBe(OperationStatus.Ready);
+        order.Op(20).Status.ShouldBe(OperationStatus.Pending);
+
+        Should.Throw<DomainException>(() => order.StartOperation(order.Op(20).Id, null, null, Now, "op"));
+        order.StartOperation(order.Op(10).Id, null, null, Now, "op");
+        order.Status.ShouldBe(OrderStatus.InProgress);
+        order.Confirm(order.Op(10).Id, new ConfirmationData(4), Now, "op");
+
+        // Overlapping production: successors can start as soon as some good units arrive.
+        order.Op(20).Status.ShouldBe(OperationStatus.Ready);
+        order.Op(30).Status.ShouldBe(OperationStatus.Ready);
+        order.Op(40).Status.ShouldBe(OperationStatus.Pending);
+        order.WipQuantity(order.Op(20)).ShouldBe(4m);
+        order.WipQuantity(order.Op(10)).ShouldBe(6m);
+    }
+
+    [Fact]
+    public void Operation_cannot_process_more_than_its_input()
+    {
+        var order = ProductionFixtures.Order();
+        order.StartOperation(order.Op(10).Id, null, null, Now, "op");
+        Should.Throw<DomainException>(() => order.Confirm(order.Op(10).Id, new ConfirmationData(11), Now, "op")).Message.ShouldContain("at most 10");
+        order.Confirm(order.Op(10).Id, new ConfirmationData(5), Now, "op");
+        order.StartOperation(order.Op(20).Id, null, null, Now, "op");
+        Should.Throw<DomainException>(() => order.Confirm(order.Op(20).Id, new ConfirmationData(6), Now, "op"));
+    }
+
+    [Fact]
+    public void Over_delivery_tolerance_applies_to_first_operations()
+    {
+        var order = ProductionFixtures.Order();
+        order.UpdatePlanning(new ProductionOrderPlanning(5, null, null, null, null, 10, null), Now, "planner");
+        order.StartOperation(order.Op(10).Id, null, null, Now, "op");
+        order.Confirm(order.Op(10).Id, new ConfirmationData(11), Now, "op");
+        order.Op(10).GoodQuantity.ShouldBe(11m);
+    }
+
+    [Fact]
+    public void Scrap_needs_a_reason_and_backflush_consumes_components_of_the_operation()
+    {
+        var order = ProductionFixtures.Order();
+        order.StartOperation(order.Op(10).Id, null, null, Now, "op");
+        Should.Throw<DomainException>(() => order.Confirm(order.Op(10).Id, new ConfirmationData(3, ScrapQuantity: 1), Now, "op"));
+        order.Confirm(order.Op(10).Id, new ConfirmationData(3, ScrapQuantity: 1, ScrapReason: "Burr"), Now, "op");
+        // 2 steel per unit, consumed for good + scrap = 4 units
+        order.Components.Single(c => c.MaterialId == ProductionFixtures.Steel).ConsumedQuantity.ShouldBe(8m);
+        // Bolts are not backflushed
+        order.Components.Single(c => c.MaterialId == ProductionFixtures.Bolt).ConsumedQuantity.ShouldBe(0m);
+        order.ScrapQuantity.ShouldBe(1m);
+    }
+
+    [Fact]
+    public void Full_run_completes_operations_and_order_automatically()
+    {
+        var order = ProductionFixtures.Order(5);
+        foreach (var n in new[] { 10, 20, 30, 40 })
+        {
+            order.StartOperation(order.Op(n).Id, null, null, Now, "op");
+            var scrap = n == 20 ? 1 : 0;
+            var input = order.InputQuantity(order.Op(n));
+            order.Confirm(order.Op(n).Id, new ConfirmationData(input - scrap, scrap, 0, scrap > 0 ? "Crack" : null, IsFinal: true), Now.AddHours(n), "op");
+        }
+        order.Status.ShouldBe(OrderStatus.Completed);
+        order.GoodQuantity.ShouldBe(4m);   // pack is limited by weld output (min of predecessors)
+        order.ScrapQuantity.ShouldBe(1m);
+        order.ActualEnd.ShouldNotBeNull();
+        order.Close(Now.AddDays(1), "supervisor");
+        order.Status.ShouldBe(OrderStatus.Closed);
+    }
+
+    [Fact]
+    public void Final_confirmation_requires_completed_predecessors()
+    {
+        var order = ProductionFixtures.Order();
+        order.StartOperation(order.Op(10).Id, null, null, Now, "op");
+        order.Confirm(order.Op(10).Id, new ConfirmationData(5), Now, "op");
+        order.StartOperation(order.Op(20).Id, null, null, Now, "op");
+        Should.Throw<DomainException>(() => order.Confirm(order.Op(20).Id, new ConfirmationData(5, IsFinal: true), Now, "op")).Message.ShouldContain("10");
+    }
+
+    [Fact]
+    public void Reversal_restores_quantities_and_is_blocked_when_successor_used_the_units()
+    {
+        var order = ProductionFixtures.Order();
+        order.StartOperation(order.Op(10).Id, null, null, Now, "op");
+        var first = order.Confirm(order.Op(10).Id, new ConfirmationData(6), Now, "op");
+        order.StartOperation(order.Op(20).Id, null, null, Now, "op");
+        order.Confirm(order.Op(20).Id, new ConfirmationData(5), Now, "op");
+        Should.Throw<DomainException>(() => order.Reverse(first.Id, "wrong count", Now, "sup")).Message.ShouldContain("20");
+
+        var second = order.Confirm(order.Op(10).Id, new ConfirmationData(2), Now, "op");
+        var reversal = order.Reverse(second.Id, "double count", Now, "sup");
+        reversal.GoodQuantity.ShouldBe(-2m);
+        order.Op(10).GoodQuantity.ShouldBe(6m);
+        order.Components.Single(c => c.MaterialId == ProductionFixtures.Steel).ConsumedQuantity.ShouldBe(12m);
+        Should.Throw<DomainException>(() => order.Reverse(second.Id, "again", Now, "sup"));
+    }
+
+    [Fact]
+    public void Hold_blocks_execution_until_resumed()
+    {
+        var order = ProductionFixtures.Order();
+        order.Hold("Quality alert", Now, "sup");
+        Should.Throw<DomainException>(() => order.StartOperation(order.Op(10).Id, null, null, Now, "op")).Message.ShouldContain("Quality alert");
+        order.Resume(Now, "sup");
+        order.Status.ShouldBe(OrderStatus.Released);
+        order.StartOperation(order.Op(10).Id, null, null, Now, "op");
+        Should.Throw<DomainException>(() => order.Hold("x", Now, "sup")).Message.ShouldContain("Pause");
+    }
+
+    [Fact]
+    public void Cancel_only_without_production_and_complete_short_skips_unstarted_operations()
+    {
+        var order = ProductionFixtures.Order();
+        order.StartOperation(order.Op(10).Id, null, null, Now, "op");
+        order.Confirm(order.Op(10).Id, new ConfirmationData(3), Now, "op");
+        order.PauseOperation(order.Op(10).Id, null, Now, "op");
+        Should.Throw<DomainException>(() => order.Cancel("no longer needed", Now, "planner"));
+        Should.Throw<DomainException>(() => order.Complete(Now, "sup"));
+        order.Complete(Now, "sup", "Customer reduced the order");
+        order.Status.ShouldBe(OrderStatus.Completed);
+        order.Op(10).Status.ShouldBe(OperationStatus.Completed);
+        order.Op(20).Status.ShouldBe(OperationStatus.Skipped);
+    }
+
+    [Fact]
+    public void Split_moves_open_quantity_and_scales_components()
+    {
+        var order = ProductionFixtures.Order(10);
+        order.StartOperation(order.Op(10).Id, null, null, Now, "op");
+        order.Confirm(order.Op(10).Id, new ConfirmationData(4), Now, "op");
+        Should.Throw<DomainException>(() => order.Split("PO-2", 7, Now, "planner"));
+        var child = order.Split("PO-2", 6, Now, "planner");
+        order.Quantity.ShouldBe(4m);
+        child.Quantity.ShouldBe(6m);
+        child.Status.ShouldBe(OrderStatus.Created);
+        child.ParentOrderId.ShouldBe(order.Id);
+        child.Components.Single(c => c.MaterialId == ProductionFixtures.Steel).RequiredQuantity.ShouldBe(12m);
+        order.Components.Single(c => c.MaterialId == ProductionFixtures.Steel).RequiredQuantity.ShouldBe(8m);
+        child.Operations.ShouldAllBe(o => o.GoodQuantity == 0 && o.Status == OperationStatus.Pending);
+        child.Operations.Select(o => o.Id).Intersect(order.Operations.Select(o => o.Id)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Merge_combines_compatible_unstarted_orders()
+    {
+        var (routing, rev) = ProductionFixtures.Routing();
+        var (bom, bomRev) = ProductionFixtures.Bom();
+        ProductionOrder Make(string n, decimal q, int prio) => ProductionOrder.Create(n, new ProductionOrderHeader(OrderType.Standard, ManufacturingMode.Discrete,
+            ProductionFixtures.Product, null, ProductionFixtures.Plant, null, q, ProductionFixtures.Ea, prio), routing, rev, bom, bomRev, Now, "planner");
+        var a = Make("PO-A", 5, 5);
+        var b = Make("PO-B", 3, 2);
+        a.Merge(b, Now, "planner");
+        a.Quantity.ShouldBe(8m);
+        a.Priority.ShouldBe(2);
+        b.Status.ShouldBe(OrderStatus.Cancelled);
+        b.MergedIntoOrderId.ShouldBe(a.Id);
+        a.Components.Single(c => c.MaterialId == ProductionFixtures.Steel).RequiredQuantity.ShouldBe(16m);
+        Should.Throw<DomainException>(() => a.Merge(b, Now, "planner"));
+    }
+
+    [Fact]
+    public void Rework_quantity_can_be_put_on_a_rework_order_once()
+    {
+        var order = ProductionFixtures.Order(5, parallel: false);
+        order.StartOperation(order.Op(10).Id, null, null, Now, "op");
+        order.Confirm(order.Op(10).Id, new ConfirmationData(3, 0, 2), Now, "op");
+        var (rw, rwRev) = ProductionFixtures.Routing(RoutingType.Rework, parallel: false);
+        Should.Throw<DomainException>(() => order.CreateReworkOrder("RW-1", 3, rw, rwRev, Now, "sup"));
+        var rework = order.CreateReworkOrder("RW-1", 2, rw, rwRev, Now, "sup");
+        rework.Type.ShouldBe(OrderType.Rework);
+        rework.ReworkOfOrderId.ShouldBe(order.Id);
+        rework.Components.ShouldBeEmpty();
+        order.ReworkOpenQuantity.ShouldBe(0m);
+    }
+}
+
+public class ProductionSchedulerTests
+{
+    private static readonly DateTimeOffset Now = ProductionFixtures.Now;
+    private static readonly Guid Wc = Guid.NewGuid(), P1 = Guid.NewGuid(), P2 = Guid.NewGuid();
+
+    private static ScheduleJob Job(string number, Guid product, int priority, decimal runHours, decimal setupHours = 0, DateTimeOffset? due = null) =>
+        new(Guid.NewGuid(), number, product, priority, null, due, Now, [new ScheduleTask(Guid.NewGuid(), 10, [], Wc, setupHours * 3600, runHours * 3600, false, false)]);
+
+    [Fact]
+    public void Infinite_capacity_runs_everything_in_parallel_and_finite_queues_by_priority()
+    {
+        var jobs = new[] { Job("A", P1, 5, 2), Job("B", P1, 1, 1) };
+        var caps = new Dictionary<Guid, WorkCenterCapacity> { [Wc] = new(Wc, 1, WorkingCalendar.AroundTheClock) };
+
+        var infinite = ProductionScheduler.Schedule(jobs, caps, new ScheduleOptions(SchedulingMode.Infinite, SequencingRule.Priority, Now));
+        infinite.Tasks.ShouldAllBe(t => t.Start == Now);
+
+        var finite = ProductionScheduler.Schedule(jobs, caps, new ScheduleOptions(SchedulingMode.Finite, SequencingRule.Priority, Now));
+        finite.Jobs[0].OrderNumber.ShouldBe("B");
+        finite.Jobs.Single(j => j.OrderNumber == "A").Start.ShouldBe(Now.AddHours(1));
+        finite.Jobs.Single(j => j.OrderNumber == "A").End.ShouldBe(Now.AddHours(3));
+        finite.Loads.Single().UtilizationPercent.ShouldBe(100m);
+    }
+
+    [Fact]
+    public void Two_capacity_units_run_two_jobs_at_once()
+    {
+        var jobs = new[] { Job("A", P1, 1, 2), Job("B", P2, 2, 2), Job("C", P1, 3, 1) };
+        var caps = new Dictionary<Guid, WorkCenterCapacity> { [Wc] = new(Wc, 2, WorkingCalendar.AroundTheClock) };
+        var r = ProductionScheduler.Schedule(jobs, caps, new ScheduleOptions(SchedulingMode.Finite, SequencingRule.Priority, Now, OptimizeChangeovers: false));
+        r.Jobs.Single(j => j.OrderNumber == "B").Start.ShouldBe(Now);
+        r.Jobs.Single(j => j.OrderNumber == "C").Start.ShouldBe(Now.AddHours(2));
+    }
+
+    [Fact]
+    public void Changeover_optimisation_saves_setup_for_the_same_product()
+    {
+        var jobs = new[] { Job("A", P1, 1, 1, setupHours: 1), Job("B", P1, 2, 1, setupHours: 1) };
+        var caps = new Dictionary<Guid, WorkCenterCapacity> { [Wc] = new(Wc, 1, WorkingCalendar.AroundTheClock) };
+        var plain = ProductionScheduler.Schedule(jobs, caps, new ScheduleOptions(SchedulingMode.Finite, SequencingRule.Priority, Now, OptimizeChangeovers: false));
+        var optimised = ProductionScheduler.Schedule(jobs, caps, new ScheduleOptions(SchedulingMode.Finite, SequencingRule.Priority, Now, OptimizeChangeovers: true));
+        plain.Jobs.Max(j => j.End).ShouldBe(Now.AddHours(4));
+        optimised.Jobs.Max(j => j.End).ShouldBe(Now.AddHours(3));
+        optimised.SetupsSaved.ShouldBe(1);
+    }
+
+    [Fact]
+    public void Precedence_and_due_date_lateness_are_respected()
+    {
+        var wc2 = Guid.NewGuid();
+        var job = new ScheduleJob(Guid.NewGuid(), "A", P1, 1, null, Now.AddHours(2), Now,
+        [
+            new ScheduleTask(Guid.NewGuid(), 20, [10], wc2, 0, 3600 * 2, false, false),
+            new ScheduleTask(Guid.NewGuid(), 10, [], Wc, 0, 3600, false, false),
+        ]);
+        var r = ProductionScheduler.Schedule([job], new Dictionary<Guid, WorkCenterCapacity>(), new ScheduleOptions(SchedulingMode.Finite, SequencingRule.EarliestDueDate, Now));
+        r.Tasks.Single(t => t.OperationNumber == 20).Start.ShouldBe(Now.AddHours(1));
+        r.Jobs.Single().IsLate.ShouldBeTrue();
+        r.Warnings.ShouldContain(w => w.Contains("after its due date"));
+    }
+
+    [Fact]
+    public void Working_calendar_skips_non_working_time()
+    {
+        // One 8-hour window per day, 06:00–14:00 UTC
+        var windows = Enumerable.Range(0, 5).Select(d => (Now.Date.AddDays(d).AddHours(6), Now.Date.AddDays(d).AddHours(14)))
+            .Select(w => (new DateTimeOffset(w.Item1, TimeSpan.Zero), new DateTimeOffset(w.Item2, TimeSpan.Zero)));
+        var cal = new WorkingCalendar(windows);
+        cal.NextWorking(Now.AddHours(10)).ShouldBe(new DateTimeOffset(2026, 6, 2, 6, 0, 0, TimeSpan.Zero));
+        // 10 hours of work from 08:00: 6 h on day 1, 4 h on day 2 → 10:00 next day
+        cal.Advance(Now, 10 * 3600, out var beyond).ShouldBe(new DateTimeOffset(2026, 6, 2, 10, 0, 0, TimeSpan.Zero));
+        beyond.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Calendar_from_shifts_honours_work_days_holidays_and_breaks()
+    {
+        var shift = new ShiftDefinition(ProductionFixtures.Plant, "EARLY", "Early", new TimeOnly(6, 0), new TimeOnly(14, 0), 30,
+            WorkDays.Monday | WorkDays.Tuesday | WorkDays.Wednesday | WorkDays.Thursday | WorkDays.Friday);
+        var calendar = new ProductionCalendar(ProductionFixtures.Plant, "CAL", "Calendar", null);
+        calendar.AddException(new DateOnly(2026, 6, 2), CalendarDayType.Holiday, "Holiday");
+        // 2026-06-01 is a Monday.
+        var cal = ProductionScheduler.CalendarFromShifts([shift], calendar, TimeZoneInfo.Utc, new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero), 7);
+        var days = cal.Windows.Select(w => w.Start.Date).ToList();
+        days.ShouldContain(new DateTime(2026, 6, 1));
+        days.ShouldNotContain(new DateTime(2026, 6, 2)); // holiday
+        days.ShouldNotContain(new DateTime(2026, 6, 6)); // Saturday
+        cal.Windows[0].End.ShouldBe(new DateTimeOffset(2026, 6, 1, 13, 30, 0, TimeSpan.Zero)); // 30 min break off the end
+    }
+}

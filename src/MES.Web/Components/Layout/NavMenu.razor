@@ -31,7 +31,7 @@
 
     @if (Permissions.Has(MES.Shared.Security.Permissions.Engineering.Read))
     {
-        <MudNavGroup Title="Engineering" Icon="@Icons.Material.Filled.Engineering" Expanded="true">
+        <MudNavGroup Title="Engineering" Icon="@Icons.Material.Filled.Engineering" Expanded="false">
             <MudNavLink Href="/engineering/boms">Bills of materials</MudNavLink>
             <MudNavLink Href="/engineering/routings">Routings</MudNavLink>
             <MudNavLink Href="/engineering/change-orders">Change orders</MudNavLink>
@@ -39,6 +39,18 @@
             <MudNavLink Href="/engineering/where-used">Where used</MudNavLink>
             <MudNavLink Href="/engineering/equipment">Equipment</MudNavLink>
             <MudNavLink Href="/engineering/resources">Resources</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Production.Read))
+    {
+        <MudNavGroup Title="Production" Icon="@Icons.Material.Filled.PrecisionManufacturing" Expanded="true">
+            <MudNavLink Href="/production/orders">Production orders</MudNavLink>
+            <MudNavLink Href="/production/dispatch">Dispatching</MudNavLink>
+            <MudNavLink Href="/production/terminal">Operator terminal</MudNavLink>
+            <MudNavLink Href="/production/schedule">Scheduling</MudNavLink>
+            <MudNavLink Href="/production/wip">Work in process</MudNavLink>
+            <MudNavLink Href="/production/history">Production history</MudNavLink>
         </MudNavGroup>
     }
 

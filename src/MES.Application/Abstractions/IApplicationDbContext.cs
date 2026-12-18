@@ -4,6 +4,7 @@ using MES.Domain.Configuration;
 using MES.Domain.Engineering;
 using MES.Domain.MasterData;
 using MES.Domain.Organization;
+using MES.Domain.Production;
 using MES.Domain.Security;
 using Microsoft.EntityFrameworkCore;
 
@@ -49,6 +50,8 @@ public interface IApplicationDbContext
     DbSet<ChangeOrder> ChangeOrders { get; }
     DbSet<Equipment> Equipment { get; }
     DbSet<ManufacturingResource> Resources { get; }
+
+    DbSet<ProductionOrder> ProductionOrders { get; }
 
     DbSet<LoginAttempt> LoginAttempts { get; }
     DbSet<UserSession> UserSessions { get; }

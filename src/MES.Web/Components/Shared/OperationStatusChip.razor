@@ -1,0 +1,16 @@
+@using MES.Domain.Production
+<MudChip T="string" Size="Size.Small" Color="@ColorOf(Status)" Variant="@(Status == OperationStatus.Running ? Variant.Filled : Variant.Outlined)">@MES.Web.Services.Formatting.Humanize(Status)</MudChip>
+
+@code {
+    [Parameter, EditorRequired] public OperationStatus Status { get; set; }
+
+    public static Color ColorOf(OperationStatus s) => s switch
+    {
+        OperationStatus.Ready => Color.Info,
+        OperationStatus.Running => Color.Success,
+        OperationStatus.Paused => Color.Warning,
+        OperationStatus.Completed => Color.Primary,
+        OperationStatus.Skipped => Color.Dark,
+        _ => Color.Default,
+    };
+}
