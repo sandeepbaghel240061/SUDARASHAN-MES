@@ -405,21 +405,19 @@ public class MaintenanceWorkOrderTask : Entity
         {
             throw new DomainException($"Task '{Description}' needs a measured value.");
         }
-        MeasuredValue = RequiresMeasurement ? measuredValue : null;
+        bool? isWithinLimits = null;
         if (RequiresMeasurement && measuredValue is { } value)
         {
             var aboveLower = LowerLimit is not { } lowerLimit || value >= lowerLimit;
             var belowUpper = UpperLimit is not { } upperLimit || value <= upperLimit;
-            IsWithinLimits = aboveLower && belowUpper;
+            isWithinLimits = aboveLower && belowUpper;
         }
-        else
-        {
-            IsWithinLimits = null;
-        }
-        if (IsWithinLimits == false && string.IsNullOrWhiteSpace(remark))
+        if (isWithinLimits == false && string.IsNullOrWhiteSpace(remark))
         {
             throw new DomainException($"Task '{Description}': the value is outside the limits; add a remark on what was done.");
         }
+        MeasuredValue = RequiresMeasurement ? measuredValue : null;
+        IsWithinLimits = isWithinLimits;
         Remark = Guard.Optional(remark, "Remark", 1000);
         IsDone = true;
         DoneAtUtc = now;
