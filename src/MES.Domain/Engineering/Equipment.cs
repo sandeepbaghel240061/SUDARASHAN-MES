@@ -1,4 +1,5 @@
 using MES.Domain.Common;
+using MES.Domain.Maintenance;
 
 namespace MES.Domain.Engineering;
 
@@ -30,7 +31,8 @@ public enum EquipmentStatus
 /// <summary>
 /// Equipment master: physical assets used by operations, organised in a parent/child asset hierarchy
 /// (e.g. a press line → press → die). An equipment record can be linked to a machine of the organization
-/// hierarchy. Maintenance plans and calibration records arrive with Phase 7.
+/// hierarchy. Maintenance plans, work orders and calibration records (Phase 7b) refer to it; a breakdown sets it
+/// Down, maintenance work sets it UnderMaintenance, and a failed or overdue calibration blocks its use.
 /// </summary>
 public class Equipment : TenantEntity
 {
@@ -62,8 +64,77 @@ public class Equipment : TenantEntity
     public string? AssetNumber { get; private set; }
     public DateOnly? CommissionedOn { get; private set; }
     public EquipmentStatus Status { get; private set; }
+    /// <summary>Set when the asset is retired (end of its life cycle).</summary>
+    public DateOnly? DecommissionedOn { get; private set; }
+
+    /// <summary>Days between calibrations; null when the asset does not need calibration.</summary>
+    public int? CalibrationIntervalDays { get; private set; }
+    public DateOnly? LastCalibratedOn { get; private set; }
+    public CalibrationResult? LastCalibrationResult { get; private set; }
+    public DateOnly? CalibrationDueOn { get; private set; }
+
+    public bool RequiresCalibration => CalibrationIntervalDays is not null;
 
     public IReadOnlyCollection<EquipmentProperty> Properties => _properties;
+
+    /// <summary>True when calibration is required and it is overdue or the last calibration failed.</summary>
+    public bool IsCalibrationBlocking(DateOnly today)
+    {
+        if (!RequiresCalibration)
+        {
+            return false;
+        }
+        if (LastCalibrationResult == CalibrationResult.Fail)
+        {
+            return true;
+        }
+        return CalibrationDueOn is null || CalibrationDueOn < today;
+    }
+
+    /// <summary>Sets the calibration interval (null: the asset needs no calibration).</summary>
+    public void SetCalibrationInterval(int? intervalDays, DateOnly? firstDueOn)
+    {
+        if (intervalDays is { } days && days <= 0)
+        {
+            throw new DomainException("The calibration interval must be at least one day.");
+        }
+        CalibrationIntervalDays = intervalDays;
+        if (intervalDays is null)
+        {
+            CalibrationDueOn = null;
+        }
+        else if (firstDueOn is not null)
+        {
+            CalibrationDueOn = firstDueOn;
+        }
+        else if (LastCalibratedOn is { } lastCalibratedOn)
+        {
+            CalibrationDueOn = lastCalibratedOn.AddDays(intervalDays.Value);
+        }
+    }
+
+    /// <summary>Takes over the result of a calibration record of this asset.</summary>
+    public void ApplyCalibration(CalibrationRecord calibrationRecord)
+    {
+        if (calibrationRecord.EquipmentId != Id)
+        {
+            throw new DomainException("The calibration record belongs to another asset.");
+        }
+        if (LastCalibratedOn is { } lastCalibratedOn && calibrationRecord.CalibratedOn < lastCalibratedOn)
+        {
+            throw new DomainException($"Equipment {Code} already has a newer calibration ({lastCalibratedOn:yyyy-MM-dd}).");
+        }
+        LastCalibratedOn = calibrationRecord.CalibratedOn;
+        LastCalibrationResult = calibrationRecord.Result;
+        CalibrationDueOn = calibrationRecord.NextDueOn;
+    }
+
+    /// <summary>Ends the asset's life cycle. A retired asset cannot be changed back.</summary>
+    public void Retire(DateOnly decommissionedOn)
+    {
+        ChangeStatus(EquipmentStatus.Retired);
+        DecommissionedOn = decommissionedOn;
+    }
 
     public void Update(
         string name,

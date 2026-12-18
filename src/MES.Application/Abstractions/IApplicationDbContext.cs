@@ -1,12 +1,16 @@
+using MES.Domain.Maintenance;
+using MES.Domain.Workforce;
 using MES.Domain.Audit;
 using MES.Domain.Common;
 using MES.Domain.Configuration;
 using MES.Domain.Engineering;
+using MES.Domain.Inventory;
 using MES.Domain.Machines;
 using MES.Domain.MasterData;
 using MES.Domain.Notifications;
 using MES.Domain.Organization;
 using MES.Domain.Production;
+using MES.Domain.Quality;
 using MES.Domain.Security;
 using Microsoft.EntityFrameworkCore;
 
@@ -54,6 +58,28 @@ public interface IApplicationDbContext
     DbSet<ManufacturingResource> Resources { get; }
 
     DbSet<ProductionOrder> ProductionOrders { get; }
+
+    DbSet<MaterialLot> MaterialLots { get; }
+    DbSet<SerialUnit> SerialUnits { get; }
+    DbSet<StockBalance> StockBalances { get; }
+    DbSet<InventoryMovement> InventoryMovements { get; }
+    DbSet<GenealogyLink> GenealogyLinks { get; }
+
+    DbSet<DefectCode> DefectCodes { get; }
+    DbSet<SamplingPlan> SamplingPlans { get; }
+    DbSet<InspectionPlan> InspectionPlans { get; }
+    DbSet<InspectionLot> InspectionLots { get; }
+    DbSet<QualityMeasurement> QualityMeasurements { get; }
+    DbSet<Nonconformance> Nonconformances { get; }
+    DbSet<CorrectiveAction> CorrectiveActions { get; }
+
+    DbSet<MaintenancePlan> MaintenancePlans { get; }
+    DbSet<MaintenanceWorkOrder> MaintenanceWorkOrders { get; }
+    DbSet<CalibrationRecord> CalibrationRecords { get; }
+    DbSet<ToolUsageRecord> ToolUsageRecords { get; }
+
+    DbSet<Skill> Skills { get; }
+    DbSet<OperatorQualification> OperatorQualifications { get; }
 
     DbSet<EdgeGateway> EdgeGateways { get; }
     DbSet<EdgeGatewayStatus> EdgeGatewayStatuses { get; }

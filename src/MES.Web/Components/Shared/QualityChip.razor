@@ -1,0 +1,42 @@
+@* Coloured chip for quality states: inspection lots, verdicts, decisions, nonconformances, CAPA and severities. *@
+@if (Value is not null)
+{
+    <MudChip T="string" Size="Size.Small" Color="@ColorOf(Value)">@Formatting.Humanize(Value)</MudChip>
+}
+
+@code {
+    [Parameter] public Enum? Value { get; set; }
+
+    private static Color ColorOf(Enum value)
+    {
+        switch (value.ToString())
+        {
+            case "Pass":
+            case "Accept":
+            case "Decided":
+            case "Closed":
+            case "Completed":
+            case "Released":
+            case "Minor":
+                return Color.Success;
+            case "Open":
+            case "InProgress":
+            case "Investigation":
+            case "ActionsInProgress":
+            case "Draft":
+                return Color.Info;
+            case "ResultsRecorded":
+            case "AwaitingVerification":
+            case "AcceptWithDeviation":
+            case "Dispositioned":
+            case "Major":
+                return Color.Warning;
+            case "Fail":
+            case "Reject":
+            case "Critical":
+                return Color.Error;
+            default:
+                return Color.Default;
+        }
+    }
+}

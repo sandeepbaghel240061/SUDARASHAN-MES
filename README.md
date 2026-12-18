@@ -3,7 +3,7 @@
 An enterprise Manufacturing Execution System (MES / MOM) platform built on C# and .NET 10:
 ASP.NET Core, Blazor (Interactive Server) with MudBlazor, Entity Framework Core, and PostgreSQL or SQL Server.
 
-> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering), Phase 4 (Production execution) and Phase 5 (Machine integration, Andon, notifications) in development, not production-ready.**
+> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering), Phase 4 (Production execution), Phase 5 (Machine integration, Andon, notifications) Phase 6 (Material and traceability), Phase 7 (Quality management) and Phase 7b (Maintenance, calibration, tools, workforce) in development, not production-ready.**
 > The platform core, administration portal and REST API are working. Quality, traceability and the other shop-floor modules are
 > **planned and not implemented**. Their projects exist only as labelled placeholders. Do not use this
 > release to run a production line. The in-app page *Modules and roadmap* shows the live status of every module.
@@ -52,7 +52,7 @@ document attachments on BOMs and routings, and capacity planning against resourc
 | Tests | 97 unit tests and 18 API integration tests (2 new end-to-end production scenarios) against PostgreSQL. |
 
 Not in Phase 4 yet: material and tool availability checks and stock posting (Phases 6 and 7; consumption is recorded
-on the order only), operator qualification checks (Phase 7), automatic confirmation of non-reporting operations,
+on the order only), automatic confirmation of non-reporting operations,
 explosion of phantom components into orders, rate-based repetitive schedules, schedule optimisation beyond the forward
 heuristic (break times are taken off the end of each shift), ERP order synchronisation (Phase 9), and server push to
 terminals (screens refresh every 30 seconds). The SQL Server migration for Phase 4 is generated and compiles but has not
@@ -78,6 +78,66 @@ Not in Phase 5 yet: the planned protocols above, OPC UA subscriptions (values ar
 and SMS, and OPC UA certificate management screens. The SQL Server migrations for Phase 5 (production and historical
 database) are generated and compile but have not been run against a SQL Server instance. To run machine integration,
 start the API (it receives the gateway uploads and runs the background housekeeping) and at least one edge gateway.
+
+## What Phase 6 adds (in development)
+
+| Area | Delivered |
+|---|---|
+| Lots and serial numbers | Lots per material with origin (receipt or production), supplier lot, manufacturing and expiry dates, status Quarantine → Released / Blocked / Rejected (reason required) and Expired (set automatically). Serial numbers with status and location. |
+| Stock | Stock per material, lot and storage location; goods receipt, transfer (within a plant), stock count with automatic adjustment, scrap. Stock never goes negative; only released, unexpired lots are usable. |
+| Movement ledger | Every change is an immutable movement (receipt, transfer, issue, return, backflush, reversal, production receipt, scrap, adjustment). Movements older than 90 days move to the historical database (ODS); history screens read both. |
+| Production orders | Order material page: requirement, consumption and usable stock per component with shortages; issue and return by lot or serial number; output receipt into a produced lot and serial numbers. Backflush can post stock from line-side locations, earliest expiry first, and refuses a confirmation when stock is short (plant parameter `inventory.backflush.mode` = `PostStock`; default `RecordOnly`). |
+| Traceability | Genealogy links from order consumption to produced lots and serial numbers; backward and forward trace trees; order genealogy; recall analysis with stock on hand; block every affected lot and serial number in one step. |
+| API and portal | `/api/v1/inventory`, `/api/v1/production/orders/{id}/material`, `/api/v1/traceability`; portal screens Stock, Lots, Serial numbers, Movements, Order material and Traceability. |
+| Security | New permissions `inventory.read`, `inventory.move`, `inventory.adjust`, `inventory.release`, `traceability.read`; new role *StoreKeeper*. Operators can move stock but not release lots. |
+| Tests | 175 unit tests (lot rules, stock balances, earliest-expiry picking, genealogy tracer) and 21 API integration tests (1 new end-to-end scenario: receive, release, line-side transfer, strict backflush, output receipt, trace, recall and block) against PostgreSQL. |
+
+Not in Phase 6 yet: reservations and picking lists, cross-plant transfers, shipping and customer deliveries, label printing
+and barcode scanning, serial-to-serial assembly genealogy (genealogy is per order), movement reversal (corrections use
+returns and counts), quality inspection in the trace (Phase 7) and ERP stock sync (Phase 9). The SQL Server migrations
+for Phase 6 are generated and compile but have not been run against a SQL Server instance.
+
+## What Phase 7 adds (quality management, in development)
+
+| Area | Delivered |
+|---|---|
+| Quality planning | Defect code catalog (category, default severity). Sampling plans: full inspection, fixed sample, percentage, or a lot-size table (for example ISO 2859-1 / ANSI Z1.4 rows) with acceptance numbers. Versioned inspection plans per material (incoming, in-process, final; incoming plans optionally per supplier) with measured, attribute and visual characteristics, limits, severity, mandatory and SPC flags. A plan is released by someone other than its last editor. |
+| Inspection lots | Goods received into quarantine (and produced lots in quarantine) automatically get an inspection lot when a released plan exists; manual inspection lots too. Sample size per characteristic from the sampling plan (critical characteristics accept zero defects). Measured values or defective counts, reset with a reason, verdict per characteristic and lot. Usage decision: accept (releases the lot), accept with deviation (releases and records a use-as-is nonconformance) or reject (rejects the lot and opens a nonconformance). A lot under inspection cannot be released from inventory. |
+| In-process checks | The routing quality checkpoints (Phase 2) are recorded on the operator terminal. A mandatory, blocking checkpoint that is missing or failed stops the final report and the completion of the operation; a failed mandatory check opens a nonconformance. |
+| Nonconformances | Report with source, severity, defect code, lot, order, supplier, quantity and containment; optional lot block. Disposition (use as is, rework, repair, scrap, return to supplier, regrade) drives the lot status. Critical and major reports need a CAPA before they close. |
+| CAPA (8D) | Corrective and preventive actions: team, problem, containment, root causes (5 why, Ishikawa 6M), actions with owners and due dates, effectiveness check by someone other than the owner; not effective sends the CAPA back. Overdue flags. |
+| SPC | I-MR, X̄-R (n 2–10), X̄-S (n > 10) and p-charts, the eight Western Electric / Nelson run rules, Cp, Cpk, Pp, Ppk. Charts combine all versions of a plan characteristic or routing checkpoint and read archived values from the ODS. |
+| Dashboard | Open and waiting inspections, acceptance rate, open and critical nonconformances, open and overdue CAPA, defect Pareto, supplier quality, production good rate. |
+| Data split | Inspection lots, results, nonconformances and CAPA stay in the live database (PDS). Individual measurements older than `Quality:LiveMeasurementDays` (180) move to the historical database (ODS) once their inspection lot is decided. |
+| API and portal | `/api/v1/quality/...` and `/api/v1/production/operations/{id}/checkpoints`; portal menu **Quality**, a checkpoint panel on the operator terminal and a quality tab on the lot page. |
+| Security | New permissions `quality.read`, `quality.plan`, `quality.inspect`, `quality.decide`, `quality.report`, `quality.capa`; new role *QualityInspector*. Operators and team leaders record checks and report nonconformances; only quality managers decide on lots and release plans. |
+| Tests | 219 unit tests (44 new: SPC constants, limits, run rules, capability, sampling, plan release, inspection decisions, nonconformance and CAPA rules) and 23 API integration tests (2 new: incoming inspection with reject / accept, nonconformance, CAPA and SPC; checkpoint gate on the shop floor) against PostgreSQL. |
+
+Not in Phase 7 yet: skip-lot and
+switching rules (tightened / reduced inspection), dynamic modification of sampling, certificates of analysis, customer
+complaints portal, quality cost, inspection results in the trace tree, and printable 8D / inspection reports. The SQL Server
+migrations for Phase 7 are generated and compile but have not been run against a SQL Server instance.
+
+## What Phase 7b adds (maintenance, calibration, tools and workforce, in development)
+
+| Area | Delivered |
+|---|---|
+| Maintenance plans | Preventive, predictive, inspection and calibration plans for an equipment item or a tool: every N days (with lead days), every N units of usage (meter readings; tool plans read the tool counter), or whichever comes first. Checklist with measured limits and spare parts per execution. The housekeeping job creates the work order when a plan is due and none is open. |
+| Work orders | Breakdown, corrective, preventive, predictive, inspection and calibration work orders. Open → Assigned → In progress (⇄ On hold) → Completed → Closed. Checklist results, labor, spare parts issued from stock (`IssueToMaintenance` movement), failure code / cause / remedy. Breakdowns record failure and restore times, take the equipment down (tool: in maintenance) and can be opened from an Andon call. The person who completed the work cannot close it. |
+| Calibration | Records with as-found / as-left points, result Pass / Pass after adjustment / Fail, certificate and reference standard, next due date. Due lists for equipment and tools. A failed or overdue device blocks production. Out-of-tolerance impact lists production orders made with the device since its last good calibration. |
+| Tool management | Life limit and warning, usage counted from production reports of operations that require the tool or of tools mounted on the machine, regrind / reset, torque tools with a range, calibration interval, mounting on machines and work centers, scan validation, usage history. |
+| Production checks | Starting an operation is refused when the machine's equipment is down, under maintenance or out of calibration, or a required tool is worn out, in maintenance or out of calibration. Starting and reporting are refused when the operator is not qualified for the operation's skill. |
+| Workforce | Skill catalog (certificate, validity), qualifications per operator (trainee / qualified / expert / trainer, validity, certificate, training reference, optional work-center scope), renew and revoke, skill matrix, labor report per operator. |
+| Reliability | MTBF, MTTR and availability per asset from breakdowns; asset history; asset retirement deactivates its plans. |
+| Data split | Plans, work orders, calibrations and qualifications stay in the live database (PDS). Tool usage records older than `Maintenance:LiveToolUsageDays` (180) move to the historical database (ODS). |
+| API and portal | `/api/v1/maintenance/...` and `/api/v1/workforce/...`; portal menus **Maintenance** and **Workforce**. |
+| Security | New permissions `maintenance.read`, `.plan`, `.request`, `.execute`, `.supervise`, `.calibrate`, `.tools`, `workforce.read`, `workforce.manage`; new roles *MaintenanceManager* and *TrainingCoordinator*. |
+| Tests | 249 unit tests (30 new: plan due logic, work order life cycle and segregation, calibration evaluation, tool life and calibration blocking, MTBF / MTTR, qualifications) and 26 API integration tests (3 new: plan and breakdown work orders with reliability; calibration blocking a torque tool; qualification check on operation start) against PostgreSQL. |
+
+Not in Phase 7b yet: condition-based maintenance from live machine signals, spare-part reservations and purchasing,
+maintenance costs, a mobile technician app, calibration certificate attachments, training courses, attendance and time
+clock, skill-based shift allocation and labor cost. The SQL Server migrations for Phase 7b are generated and compile but
+have not been run against a SQL Server instance.
 
 Known gaps in Phase 1 (tracked for later phases): SSO / OpenID Connect / Active Directory, attribute-based access control,
 Redis caching, Dapper read models, reporting views and table partitioning, notification and integration settings.
@@ -120,7 +180,8 @@ You are asked to change it on first sign-in. Development mode also seeds clearly
 
 Set `ConnectionStrings:MesArchive` (user secrets or environment variable `ConnectionStrings__MesArchive`) to the
 historical database, for example `SudarshanODS` on SQL Server. The API creates the `archive` schema there on start-up
-and moves machine history older than `MachineIntegration:LiveHistoryDays` into it.
+and moves machine history older than `MachineIntegration:LiveHistoryDays`, stock movements older than
+`Inventory:LiveMovementDays` and quality measurements older than `Quality:LiveMeasurementDays` into it.
 
 ### With Docker
 

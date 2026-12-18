@@ -1,0 +1,292 @@
+@page "/quality/nonconformances"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Nonconformances · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Nonconformances" Subtitle="Defects found in inspection, production, at the supplier or by the customer, with their disposition (use as is, rework, scrap, return).">
+    <Actions>
+        @if (Permissions.Has(MES.Shared.Security.Permissions.Quality.Report))
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ReportProblem" OnClick="() => OpenRaise(null)">Raise nonconformance</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <div class="d-flex flex-wrap gap-3 align-center mb-2">
+        <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" Label="Number, title, lot or material" DebounceInterval="400" Style="max-width:300px" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+        <MudSelect T="NonconformanceStatus?" Value="_status" ValueChanged="StatusChanged" Label="Status" Clearable="true" Style="max-width:180px">
+            @foreach (var status in Enum.GetValues<NonconformanceStatus>())
+            {
+                <MudSelectItem T="NonconformanceStatus?" Value="status">@status</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="DefectSeverity?" Value="_severity" ValueChanged="SeverityChanged" Label="Severity" Clearable="true" Style="max-width:160px">
+            @foreach (var severity in Enum.GetValues<DefectSeverity>())
+            {
+                <MudSelectItem T="DefectSeverity?" Value="severity">@severity</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="NonconformanceSource?" Value="_source" ValueChanged="SourceChanged" Label="Source" Clearable="true" Style="max-width:200px">
+            @foreach (var source in Enum.GetValues<NonconformanceSource>())
+            {
+                <MudSelectItem T="NonconformanceSource?" Value="source">@Formatting.Humanize(source)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudCheckBox T="bool" Value="_openOnly" ValueChanged="OpenOnlyChanged" Label="Open only" />
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+    </div>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr>
+                <th>Number</th>
+                <th>Title</th>
+                <th>Source</th>
+                <th>Severity</th>
+                <th>Defect</th>
+                <th>Material / lot / order</th>
+                <th class="text-right">Quantity</th>
+                <th>Status</th>
+                <th>Disposition</th>
+                <th>CAPA</th>
+                <th>Reported</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var nonconformance in _nonconformances)
+            {
+                <tr>
+                    <td><MudLink Href="@($"/quality/nonconformances/{nonconformance.Id}")">@nonconformance.Number</MudLink></td>
+                    <td>@nonconformance.Title</td>
+                    <td>@Formatting.Humanize(nonconformance.Source)</td>
+                    <td><QualityChip Value="nonconformance.Severity" /></td>
+                    <td>@nonconformance.DefectCode</td>
+                    <td>@nonconformance.MaterialCode @nonconformance.LotNumber @nonconformance.OrderNumber @nonconformance.SupplierName</td>
+                    <td class="text-right">@QualityLookups.Number(nonconformance.AffectedQuantity)</td>
+                    <td><QualityChip Value="nonconformance.Status" /></td>
+                    <td>@(nonconformance.Disposition is null ? "" : Formatting.Humanize(nonconformance.Disposition))</td>
+                    <td>
+                        @if (nonconformance.CorrectiveActionId is { } correctiveActionId)
+                        {
+                            <MudLink Href="@($"/quality/capa/{correctiveActionId}")">@nonconformance.CorrectiveActionNumber</MudLink>
+                        }
+                    </td>
+                    <td>@nonconformance.ReportedBy, @Formatting.Local(nonconformance.ReportedAtUtc)</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_nonconformances.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No nonconformances.</MudText>
+    }
+    <Pager Total="_total" Page="_page" PageSize="PageSize" PageChanged="PageChanged" />
+</MudPaper>
+
+<FormDialog @bind-Visible="_raiseVisible" Title="Raise nonconformance" SaveText="Raise" OnSave="Raise">
+    <MudTextField @bind-Value="_title" Label="Title (what is wrong)" />
+    <MudTextField @bind-Value="_description" Label="Description" Lines="3" />
+    <div class="d-flex gap-3">
+        <MudSelect T="NonconformanceSource" @bind-Value="_newSource" Label="Found in">
+            @foreach (var source in Enum.GetValues<NonconformanceSource>())
+            {
+                <MudSelectItem T="NonconformanceSource" Value="source">@Formatting.Humanize(source)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="DefectSeverity?" @bind-Value="_newSeverity" Label="Severity" Clearable="true" HelperText="Empty = from defect code">
+            @foreach (var severity in Enum.GetValues<DefectSeverity>())
+            {
+                <MudSelectItem T="DefectSeverity?" Value="severity">@severity</MudSelectItem>
+            }
+        </MudSelect>
+    </div>
+    <MudSelect T="Guid?" @bind-Value="_defectCodeId" Label="Defect code" Clearable="true">
+        @foreach (var defectCode in _defectCodes)
+        {
+            <MudSelectItem T="Guid?" Value="defectCode.Id">@defectCode.Code · @defectCode.Name</MudSelectItem>
+        }
+    </MudSelect>
+    <MudAutocomplete T="LotSummaryDto" @bind-Value="_lot" SearchFunc="SearchLots" ToStringFunc="@(lot => lot is null ? "" : $"{lot.LotNumber} · {lot.MaterialCode} ({lot.Status})")" Label="Lot (optional)" Clearable="true" ResetValueOnEmptyText="true" />
+    @if (_lot is null)
+    {
+        <MudAutocomplete T="MaterialOptionDto" @bind-Value="_material" SearchFunc="SearchMaterials" ToStringFunc="@(material => material is null ? "" : $"{material.Code} · {material.Name}")" Label="Material (optional)" Clearable="true" ResetValueOnEmptyText="true" />
+    }
+    else
+    {
+        <MudCheckBox T="bool" @bind-Value="_blockLot" Label="Block the lot until the disposition" />
+    }
+    @if (_newSource is NonconformanceSource.Supplier or NonconformanceSource.IncomingInspection)
+    {
+        <MudAutocomplete T="PartnerDto" @bind-Value="_supplier" SearchFunc="SearchSuppliers" ToStringFunc="@(supplier => supplier is null ? "" : $"{supplier.Code} · {supplier.Name}")" Label="Supplier" Clearable="true" ResetValueOnEmptyText="true" />
+    }
+    <MudNumericField T="decimal?" @bind-Value="_affectedQuantity" Label="Affected quantity" Min="0" />
+    <MudTextField @bind-Value="_containmentAction" Label="Immediate containment (what was done right away)" Lines="2" />
+</FormDialog>
+
+@code {
+    private const int PageSize = 50;
+
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    /// <summary>Opens the raise dialog for this material lot (link from the lot page).</summary>
+    [SupplyParameterFromQuery(Name = "lotId")] public Guid? RaiseForLotId { get; set; }
+
+    private IReadOnlyList<NonconformanceSummaryDto> _nonconformances = [];
+    private int _total;
+    private int _page = 1;
+    private string _search = "";
+    private NonconformanceStatus? _status;
+    private DefectSeverity? _severity;
+    private NonconformanceSource? _source;
+    private bool _openOnly = true;
+
+    private bool _raiseVisible;
+    private IReadOnlyList<DefectCodeDto> _defectCodes = [];
+    private string _title = "";
+    private string? _description;
+    private NonconformanceSource _newSource = NonconformanceSource.InProcess;
+    private DefectSeverity? _newSeverity;
+    private Guid? _defectCodeId;
+    private LotSummaryDto? _lot;
+    private MaterialOptionDto? _material;
+    private PartnerDto? _supplier;
+    private bool _blockLot = true;
+    private decimal? _affectedQuantity;
+    private string? _containmentAction;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        if (RaiseForLotId is { } lotId)
+        {
+            var (_, lot) = await Backend.TryAsync<ILotService, LotDetailDto>(lotService => lotService.GetLotAsync(lotId));
+            await OpenRaise(lot?.Lot);
+        }
+    }
+
+    private async Task Load()
+    {
+        var pageRequest = new PageRequest(_page, PageSize, _search);
+        var filter = new NonconformanceFilter(_status, _severity, _source, OpenOnly: _openOnly);
+        var (_, result) = await Backend.TryAsync<INonconformanceService, PagedResult<NonconformanceSummaryDto>>(
+            nonconformanceService => nonconformanceService.ListAsync(pageRequest, filter));
+        if (result is not null)
+        {
+            _nonconformances = result.Items;
+            _total = result.TotalCount;
+        }
+    }
+
+    private async Task SearchChanged(string search)
+    {
+        _search = search;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task StatusChanged(NonconformanceStatus? status)
+    {
+        _status = status;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task SeverityChanged(DefectSeverity? severity)
+    {
+        _severity = severity;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task SourceChanged(NonconformanceSource? source)
+    {
+        _source = source;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task OpenOnlyChanged(bool openOnly)
+    {
+        _openOnly = openOnly;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task PageChanged(int page)
+    {
+        _page = page;
+        await Load();
+    }
+
+    private Task<IEnumerable<MaterialOptionDto>> SearchMaterials(string text, CancellationToken cancellationToken)
+    {
+        return Backend.SearchMaterialsAsync(text, cancellationToken);
+    }
+
+    private Task<IEnumerable<PartnerDto>> SearchSuppliers(string text, CancellationToken cancellationToken)
+    {
+        return Backend.SearchSuppliersAsync(text, cancellationToken);
+    }
+
+    private async Task<IEnumerable<LotSummaryDto>> SearchLots(string text, CancellationToken cancellationToken)
+    {
+        var pageRequest = new PageRequest(1, 25, text);
+        var (_, lots) = await Backend.TryAsync<ILotService, PagedResult<LotSummaryDto>>(
+            lotService => lotService.ListLotsAsync(pageRequest, new LotFilter(), cancellationToken));
+        if (lots is null)
+        {
+            return [];
+        }
+        return lots.Items;
+    }
+
+    private async Task OpenRaise(LotSummaryDto? lot)
+    {
+        if (_defectCodes.Count == 0)
+        {
+            _defectCodes = await Backend.ActiveDefectCodesAsync();
+        }
+        _title = "";
+        _description = null;
+        _newSource = lot is null ? NonconformanceSource.InProcess : NonconformanceSource.Other;
+        _newSeverity = null;
+        _defectCodeId = null;
+        _lot = lot;
+        _material = null;
+        _supplier = null;
+        _blockLot = true;
+        _affectedQuantity = null;
+        _containmentAction = null;
+        _raiseVisible = true;
+    }
+
+    private async Task Raise(FormDialogResult dialogResult)
+    {
+        var materialId = _lot?.MaterialId ?? _material?.Id;
+        var request = new RaiseNonconformanceRequest(
+            _title,
+            _description,
+            _newSource,
+            _newSeverity,
+            _defectCodeId,
+            null,
+            materialId,
+            _lot?.Id,
+            null,
+            null,
+            null,
+            _supplier?.Id,
+            null,
+            _affectedQuantity,
+            _containmentAction,
+            _lot is not null && _blockLot);
+        var (succeeded, nonconformance) = await Backend.TryAsync<INonconformanceService, NonconformanceDetailDto>(
+            nonconformanceService => nonconformanceService.RaiseAsync(request),
+            "Nonconformance raised.");
+        if (succeeded && nonconformance is not null)
+        {
+            dialogResult.Saved = true;
+            Navigation.NavigateTo($"/quality/nonconformances/{nonconformance.Nonconformance.Id}");
+        }
+    }
+}

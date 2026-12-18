@@ -1,0 +1,363 @@
+@page "/maintenance/tools"
+@inject Backend Backend
+
+<PageTitle>Tool management · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Tool management" Subtitle="Tool life, usage, torque tools, calibration state and where each tool is mounted. Tools are created in Master data.">
+</PageHeader>
+
+<MudPaper Class="pa-3 mb-3">
+    <div class="d-flex flex-wrap gap-3 align-center">
+        <MudTextField T="string" @bind-Value="_scanText" Label="Scan tool code or serial number" Style="max-width:280px" OnKeyUp="ScanKeyUp" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.QrCodeScanner" />
+        <MudButton Variant="Variant.Outlined" OnClick="Validate">Check tool</MudButton>
+        @if (_validation is not null)
+        {
+            if (_validation.CanBeUsed)
+            {
+                <MudAlert Severity="Severity.Success" Dense="true">
+                    @_validation.Code may be used.
+                    @if (_validation.IsTorqueTool)
+                    {
+                        <span> Torque range @QualityLookups.Number(_validation.TorqueMinimumNewtonMetres ?? 0) – @QualityLookups.Number(_validation.TorqueMaximumNewtonMetres ?? 0) N·m.</span>
+                    }
+                </MudAlert>
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">@_validation.Code must not be used: @string.Join("; ", _validation.Problems)</MudAlert>
+            }
+        }
+    </div>
+</MudPaper>
+
+<MudPaper Class="pa-3">
+    <div class="d-flex flex-wrap gap-3 align-center mb-2">
+        <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" Label="Code, name or serial number" DebounceInterval="400" Style="max-width:260px" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+        <MudCheckBox T="bool" Value="_problemsOnly" ValueChanged="ProblemsOnlyChanged" Label="Only tools with problems" />
+        <MudCheckBox T="bool" Value="_torqueToolsOnly" ValueChanged="TorqueToolsOnlyChanged" Label="Torque tools only" />
+        <MudCheckBox T="bool" Value="_includeRetired" ValueChanged="IncludeRetiredChanged" Label="Include retired" />
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+    </div>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr><th>Code</th><th>Name</th><th>Status</th><th>Life used</th><th>Calibration due</th><th>Mounted on</th><th>Problems</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var tool in _tools)
+            {
+                <tr>
+                    <td><MudLink Href="@($"/maintenance/tools/{tool.Id}")">@tool.Code</MudLink></td>
+                    <td>
+                        @tool.Name
+                        @if (tool.IsTorqueTool)
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Torque</MudChip>
+                        }
+                    </td>
+                    <td><MaintenanceChip Value="tool.Status" /></td>
+                    <td style="min-width:160px">
+                        @if (tool.LifeLimit is { } lifeLimit)
+                        {
+                            <MudProgressLinear Value="@((double)Math.Min(tool.LifeUsedPercent ?? 0, 100))" Color="@LifeColor(tool)" Size="Size.Medium" />
+                            <MudText Typo="Typo.caption">@QualityLookups.Number(tool.UsageCount) / @QualityLookups.Number(lifeLimit) @tool.LifeUnit</MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@QualityLookups.Number(tool.TotalUsageCount) uses, no limit</MudText>
+                        }
+                    </td>
+                    <td>@tool.CalibrationDueOn?.ToString("yyyy-MM-dd")</td>
+                    <td>@(tool.AssignedMachineCode ?? tool.AssignedWorkCenterCode)</td>
+                    <td>
+                        @foreach (var problem in tool.UsageProblems)
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Error">@problem</MudText>
+                        }
+                    </td>
+                    <td style="white-space:nowrap">
+                        @if (CanPlan)
+                        {
+                            <MudTooltip Text="Life, torque and calibration settings">
+                                <MudIconButton Icon="@Icons.Material.Filled.Tune" Size="Size.Small" OnClick="@(() => OpenConfigure(tool))" />
+                            </MudTooltip>
+                        }
+                        @if (CanManageTools)
+                        {
+                            <MudTooltip Text="Mount on a machine or return to the crib">
+                                <MudIconButton Icon="@Icons.Material.Filled.PrecisionManufacturing" Size="Size.Small" OnClick="@(() => OpenAssign(tool))" />
+                            </MudTooltip>
+                            @if (tool.LifeLimit is not null)
+                            {
+                                <MudTooltip Text="Reset life (regrind or new edge)">
+                                    <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small" OnClick="@(() => OpenReset(tool))" />
+                                </MudTooltip>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_tools.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No tools.</MudText>
+    }
+    <Pager Total="_total" Page="_page" PageSize="PageSize" PageChanged="PageChanged" />
+</MudPaper>
+
+<FormDialog @bind-Visible="_configureVisible" Title="@($"Tool settings · {_selected?.Code}")" SaveText="Save" OnSave="SaveConfigure">
+    <MudNumericField T="decimal?" @bind-Value="_lifeLimit" Label="Life limit (empty: no limit)" Min="0" />
+    <MudTextField @bind-Value="_lifeUnit" Label="Life unit (uses, parts, strokes, hours)" />
+    <MudNumericField T="int" @bind-Value="_lifeWarningPercent" Label="Warn at % of life" Min="1" Max="100" />
+    <MudCheckBox T="bool" @bind-Value="_isTorqueTool" Label="Torque tool" />
+    @if (_isTorqueTool)
+    {
+        <MudNumericField T="decimal?" @bind-Value="_torqueMinimum" Label="Torque minimum (N·m)" Min="0" />
+        <MudNumericField T="decimal?" @bind-Value="_torqueMaximum" Label="Torque maximum (N·m)" Min="0" />
+    }
+    <MudNumericField T="int?" @bind-Value="_calibrationIntervalDays" Label="Calibrate every (days, empty: never)" Min="1" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_assignVisible" Title="@($"Mount {_selected?.Code}")" SaveText="Save" OnSave="SaveAssign">
+    <MudSelect T="Guid?" @bind-Value="_workCenterId" Label="Work center" Clearable="true">
+        @foreach (var workCenter in _workCenters)
+        {
+            <MudSelectItem T="Guid?" Value="workCenter.Id">@workCenter.Code · @workCenter.Name</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="Guid?" @bind-Value="_machineId" Label="Machine" Clearable="true">
+        @foreach (var machine in MachinesOfSelectedWorkCenter())
+        {
+            <MudSelectItem T="Guid?" Value="machine.Id">@machine.Code · @machine.Name</MudSelectItem>
+        }
+    </MudSelect>
+    <MudText Typo="Typo.caption" Color="Color.Secondary">Leave both empty to return the tool to the crib.</MudText>
+</FormDialog>
+
+<FormDialog @bind-Visible="_resetVisible" Title="@($"Reset life · {_selected?.Code}")" SaveText="Reset" OnSave="SaveReset">
+    <MudCheckBox T="bool" @bind-Value="_isRegrind" Label="Regrind (counts towards the regrind history)" />
+    <MudTextField @bind-Value="_resetNote" Label="Note" />
+</FormDialog>
+
+@code {
+    private const int PageSize = 50;
+
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanPlan => Permissions.Has(MES.Shared.Security.Permissions.Maintenance.Plan);
+
+    private bool CanManageTools => Permissions.Has(MES.Shared.Security.Permissions.Maintenance.Tools);
+
+    private IReadOnlyList<ManagedToolDto> _tools = [];
+    private int _total;
+    private int _page = 1;
+    private string _search = "";
+    private bool _problemsOnly;
+    private bool _torqueToolsOnly;
+    private bool _includeRetired;
+
+    private string _scanText = "";
+    private ToolValidationDto? _validation;
+
+    private ManagedToolDto? _selected;
+
+    private bool _configureVisible;
+    private decimal? _lifeLimit;
+    private string? _lifeUnit;
+    private int _lifeWarningPercent = 90;
+    private bool _isTorqueTool;
+    private decimal? _torqueMinimum;
+    private decimal? _torqueMaximum;
+    private int? _calibrationIntervalDays;
+
+    private bool _assignVisible;
+    private IReadOnlyList<WorkCenterOptionDto> _workCenters = [];
+    private Guid? _workCenterId;
+    private Guid? _machineId;
+
+    private bool _resetVisible;
+    private bool _isRegrind = true;
+    private string? _resetNote;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private static Color LifeColor(ManagedToolDto tool)
+    {
+        if (tool.IsLifeExhausted)
+        {
+            return Color.Error;
+        }
+        if (tool.IsLifeWarning)
+        {
+            return Color.Warning;
+        }
+        return Color.Success;
+    }
+
+    private async Task Load()
+    {
+        var pageRequest = new PageRequest(_page, PageSize, _search);
+        var filter = new ToolFilter(null, null, _problemsOnly, _torqueToolsOnly, _includeRetired);
+        var (_, result) = await Backend.TryAsync<IToolManagementService, PagedResult<ManagedToolDto>>(
+            toolService => toolService.ListAsync(pageRequest, filter));
+        if (result is not null)
+        {
+            _tools = result.Items;
+            _total = result.TotalCount;
+        }
+    }
+
+    private async Task SearchChanged(string search)
+    {
+        _search = search;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task ProblemsOnlyChanged(bool problemsOnly)
+    {
+        _problemsOnly = problemsOnly;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task TorqueToolsOnlyChanged(bool torqueToolsOnly)
+    {
+        _torqueToolsOnly = torqueToolsOnly;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task IncludeRetiredChanged(bool includeRetired)
+    {
+        _includeRetired = includeRetired;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task PageChanged(int page)
+    {
+        _page = page;
+        await Load();
+    }
+
+    private async Task ScanKeyUp(KeyboardEventArgs keyboardEvent)
+    {
+        if (keyboardEvent.Key == "Enter")
+        {
+            await Validate();
+        }
+    }
+
+    private async Task Validate()
+    {
+        if (string.IsNullOrWhiteSpace(_scanText))
+        {
+            return;
+        }
+        var scannedText = _scanText.Trim();
+        var (_, validation) = await Backend.TryAsync<IToolManagementService, ToolValidationDto>(
+            toolService => toolService.ValidateAsync(scannedText));
+        _validation = validation;
+    }
+
+    private void ReplaceTool(ManagedToolDto updated)
+    {
+        _tools = _tools.Select(tool => tool.Id == updated.Id ? updated : tool).ToList();
+    }
+
+    private void OpenConfigure(ManagedToolDto tool)
+    {
+        _selected = tool;
+        _lifeLimit = tool.LifeLimit;
+        _lifeUnit = tool.LifeUnit;
+        _lifeWarningPercent = tool.LifeWarningPercent;
+        _isTorqueTool = tool.IsTorqueTool;
+        _torqueMinimum = tool.TorqueMinimumNewtonMetres;
+        _torqueMaximum = tool.TorqueMaximumNewtonMetres;
+        _calibrationIntervalDays = tool.CalibrationIntervalDays;
+        _configureVisible = true;
+    }
+
+    private async Task SaveConfigure(FormDialogResult dialogResult)
+    {
+        var tool = _selected!;
+        var request = new ToolManagementRequest(
+            _lifeLimit,
+            _lifeUnit,
+            _lifeWarningPercent,
+            _isTorqueTool,
+            _isTorqueTool ? _torqueMinimum : null,
+            _isTorqueTool ? _torqueMaximum : null,
+            _calibrationIntervalDays,
+            tool.Version);
+        var (succeeded, updated) = await Backend.TryAsync<IToolManagementService, ManagedToolDto>(
+            toolService => toolService.ConfigureAsync(tool.Id, request),
+            "Tool settings saved.");
+        if (succeeded && updated is not null)
+        {
+            ReplaceTool(updated);
+            dialogResult.Saved = true;
+        }
+    }
+
+    private IEnumerable<LookupItem> MachinesOfSelectedWorkCenter()
+    {
+        if (_workCenterId is { } workCenterId)
+        {
+            var workCenter = _workCenters.FirstOrDefault(candidate => candidate.Id == workCenterId);
+            return workCenter?.Machines ?? [];
+        }
+        return _workCenters.SelectMany(workCenter => workCenter.Machines);
+    }
+
+    private async Task OpenAssign(ManagedToolDto tool)
+    {
+        if (_workCenters.Count == 0)
+        {
+            _workCenters = await Backend.WorkCentersAsync();
+        }
+        _selected = tool;
+        _workCenterId = tool.AssignedWorkCenterId;
+        _machineId = tool.AssignedMachineId;
+        _assignVisible = true;
+    }
+
+    private async Task SaveAssign(FormDialogResult dialogResult)
+    {
+        var tool = _selected!;
+        var request = new ToolAssignmentRequest(_machineId, _workCenterId);
+        var (succeeded, updated) = await Backend.TryAsync<IToolManagementService, ManagedToolDto>(
+            toolService => toolService.AssignAsync(tool.Id, request),
+            _machineId is null && _workCenterId is null ? "Tool returned to the crib." : "Tool mounted.");
+        if (succeeded && updated is not null)
+        {
+            ReplaceTool(updated);
+            dialogResult.Saved = true;
+        }
+    }
+
+    private void OpenReset(ManagedToolDto tool)
+    {
+        _selected = tool;
+        _isRegrind = true;
+        _resetNote = null;
+        _resetVisible = true;
+    }
+
+    private async Task SaveReset(FormDialogResult dialogResult)
+    {
+        var tool = _selected!;
+        var request = new ResetToolLifeRequest(_isRegrind, _resetNote);
+        var (succeeded, updated) = await Backend.TryAsync<IToolManagementService, ManagedToolDto>(
+            toolService => toolService.ResetLifeAsync(tool.Id, request),
+            "Tool life reset.");
+        if (succeeded && updated is not null)
+        {
+            ReplaceTool(updated);
+            dialogResult.Saved = true;
+        }
+    }
+}

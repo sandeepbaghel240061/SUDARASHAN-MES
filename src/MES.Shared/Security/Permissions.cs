@@ -63,6 +63,65 @@ public static class Permissions
         public const string Configure = "andon.configure";
     }
 
+    public static class Inventory
+    {
+        public const string Read = "inventory.read";
+        /// <summary>Goods receipts, transfers, issues to and returns from production orders, production output receipts.</summary>
+        public const string Move = "inventory.move";
+        /// <summary>Stock count corrections and scrap.</summary>
+        public const string Adjust = "inventory.adjust";
+        /// <summary>Quality decisions on lots and serial numbers: release, block, reject, change expiry dates.</summary>
+        public const string Release = "inventory.release";
+    }
+
+    public static class Traceability
+    {
+        /// <summary>Backward and forward genealogy, order genealogy and recall analysis.</summary>
+        public const string Read = "traceability.read";
+    }
+
+    public static class Quality
+    {
+        /// <summary>View inspection plans, inspection lots, SPC charts, nonconformances and CAPAs.</summary>
+        public const string Read = "quality.read";
+        /// <summary>Maintain inspection plans, sampling plans and the defect catalog.</summary>
+        public const string Plan = "quality.plan";
+        /// <summary>Record inspection results and operation checkpoint results.</summary>
+        public const string Inspect = "quality.inspect";
+        /// <summary>Release inspection plans, make usage decisions and disposition nonconforming material.</summary>
+        public const string Decide = "quality.decide";
+        /// <summary>Report nonconformances.</summary>
+        public const string Report = "quality.report";
+        /// <summary>Open and work corrective and preventive actions (8D) and verify their effectiveness.</summary>
+        public const string Capa = "quality.capa";
+    }
+
+    public static class Maintenance
+    {
+        /// <summary>View maintenance plans, work orders, calibrations, tools and reliability figures.</summary>
+        public const string Read = "maintenance.read";
+        /// <summary>Maintain maintenance plans, calibration intervals and tool settings; generate due work orders.</summary>
+        public const string Plan = "maintenance.plan";
+        /// <summary>Report breakdowns and request corrective maintenance.</summary>
+        public const string Request = "maintenance.request";
+        /// <summary>Work maintenance orders: start, record tasks, use spare parts, book labor, complete.</summary>
+        public const string Execute = "maintenance.execute";
+        /// <summary>Assign technicians, close (after checking), reopen and cancel maintenance work orders.</summary>
+        public const string Supervise = "maintenance.supervise";
+        /// <summary>Record calibrations of equipment and tools.</summary>
+        public const string Calibrate = "maintenance.calibrate";
+        /// <summary>Mount and unmount tools, reset tool life after regrinding.</summary>
+        public const string Tools = "maintenance.tools";
+    }
+
+    public static class Workforce
+    {
+        /// <summary>View skills, the skill matrix, qualifications and labor reports.</summary>
+        public const string Read = "workforce.read";
+        /// <summary>Maintain skills and grant, renew and revoke operator qualifications.</summary>
+        public const string Manage = "workforce.manage";
+    }
+
     public static class Configuration
     {
         public const string Read = "configuration.read";
@@ -136,6 +195,44 @@ public static class Permissions
         new(Andon.Raise, "Andon", "Raise Andon calls"),
         new(Andon.Respond, "Andon", "Acknowledge and resolve Andon calls"),
         new(Andon.Configure, "Andon", "Change Andon escalation rules"),
+        new(Inventory.Read, "Inventory", "View stock, lots, serial numbers, material availability and stock movements"),
+        new(
+            Inventory.Move,
+            "Inventory",
+            "Receive goods, transfer stock, issue material to and return it from orders, receive production output"),
+        new(Inventory.Adjust, "Inventory", "Correct stock after a count and scrap stock"),
+        new(
+            Inventory.Release,
+            "Inventory",
+            "Release, block and reject lots and serial numbers and change expiry dates"),
+        new(Traceability.Read, "Traceability", "View genealogy (backward and forward traces) and run recall analyses"),
+        new(Quality.Read, "Quality", "View inspection plans, inspections, SPC charts, nonconformances and CAPAs"),
+        new(Quality.Plan, "Quality", "Maintain inspection plans, sampling plans and defect codes"),
+        new(Quality.Inspect, "Quality", "Record inspection results and operation checkpoint results"),
+        new(
+            Quality.Decide,
+            "Quality",
+            "Release inspection plans, make usage decisions on inspection lots and disposition nonconformances"),
+        new(Quality.Report, "Quality", "Report nonconformances"),
+        new(Quality.Capa, "Quality", "Open and work corrective and preventive actions (8D) and verify their effectiveness"),
+        new(Maintenance.Read, "Maintenance", "View maintenance plans, work orders, calibrations, tools and MTBF / MTTR"),
+        new(
+            Maintenance.Plan,
+            "Maintenance",
+            "Maintain maintenance plans, calibration intervals and tool settings and generate due work orders"),
+        new(Maintenance.Request, "Maintenance", "Report breakdowns and request corrective maintenance"),
+        new(
+            Maintenance.Execute,
+            "Maintenance",
+            "Work maintenance orders: start, record tasks, use spare parts, book labor and complete"),
+        new(
+            Maintenance.Supervise,
+            "Maintenance",
+            "Assign technicians and close, reopen or cancel maintenance work orders"),
+        new(Maintenance.Calibrate, "Maintenance", "Record calibrations of equipment and tools"),
+        new(Maintenance.Tools, "Maintenance", "Mount and unmount tools and reset tool life after regrinding"),
+        new(Workforce.Read, "Workforce", "View skills, the skill matrix, qualifications and labor reports"),
+        new(Workforce.Manage, "Workforce", "Maintain skills and grant, renew and revoke operator qualifications"),
         new(Configuration.Read, "Configuration", "View parameters, shifts and calendars"),
         new(Configuration.Manage, "Configuration", "Change parameters, shifts and calendars"),
         new(Users.Read, "Users", "View users and login history"),

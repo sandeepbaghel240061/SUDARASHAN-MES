@@ -1,0 +1,307 @@
+@page "/quality/plans/{PlanId:guid}"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Inspection plan @_plan?.Plan.Code · SUDARASHAN-MES</PageTitle>
+@if (_plan is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    var plan = _plan.Plan;
+    var isDraft = plan.Status == InspectionPlanStatus.Draft;
+    <PageHeader Title="@($"Inspection plan {plan.Code} version {plan.PlanVersion}")" Subtitle="@($"{plan.Name} · {Formatting.Humanize(plan.InspectionType)} · {plan.MaterialCode} · {plan.MaterialName}")">
+        <Actions>
+            <MudButton Variant="Variant.Text" Href="/quality/plans" StartIcon="@Icons.Material.Filled.ArrowBack">Plans</MudButton>
+            @if (isDraft && CanPlan)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="OpenHeader">Edit header</MudButton>
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="() => OpenCharacteristic(null)">Add characteristic</MudButton>
+            }
+            @if (isDraft && CanDecide)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="Release">Release</MudButton>
+            }
+            @if (!isDraft && CanPlan)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="NewVersion">New version</MudButton>
+            }
+            @if (plan.Status == InspectionPlanStatus.Released && CanDecide)
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="MakeObsolete">Make obsolete</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    <MudPaper Class="pa-3 mb-3">
+        <div class="d-flex flex-wrap gap-6">
+            <div><MudText Typo="Typo.caption">Status</MudText><div><QualityChip Value="plan.Status" /></div></div>
+            <div><MudText Typo="Typo.caption">Supplier</MudText><MudText>@(plan.SupplierName ?? "All suppliers")</MudText></div>
+            <div><MudText Typo="Typo.caption">Last edited by</MudText><MudText>@plan.LastEditedBy</MudText></div>
+            <div><MudText Typo="Typo.caption">Released</MudText><MudText>@plan.ReleasedBy @Formatting.Local(plan.ReleasedAtUtc)</MudText></div>
+            <div><MudText Typo="Typo.caption">Description</MudText><MudText>@_plan.Description</MudText></div>
+        </div>
+        @if (isDraft)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">A draft can be changed. It must be released by someone other than the last editor before inspections use it.</MudAlert>
+        }
+    </MudPaper>
+
+    <MudPaper Class="pa-3">
+        <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Characteristic</th>
+                    <th>Type</th>
+                    <th>Specification</th>
+                    <th>Sampling plan</th>
+                    <th>Severity</th>
+                    <th>Mandatory</th>
+                    <th>SPC</th>
+                    <th>Method / instructions</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var characteristic in _plan.Characteristics)
+                {
+                    <tr>
+                        <td>@characteristic.Sequence</td>
+                        <td>@characteristic.Name</td>
+                        <td>@characteristic.Type</td>
+                        <td>@QualityLookups.Specification(characteristic.NominalValue, characteristic.LowerLimit, characteristic.UpperLimit, characteristic.UomCode)</td>
+                        <td>@(characteristic.SamplingPlanCode ?? "1 unit")</td>
+                        <td><QualityChip Value="characteristic.Severity" /></td>
+                        <td>@(characteristic.IsMandatory ? "Yes" : "No")</td>
+                        <td>@(characteristic.IsSpcRelevant ? "Yes" : "No")</td>
+                        <td>@characteristic.InspectionMethod @characteristic.Instructions</td>
+                        <td class="text-right" style="white-space:nowrap">
+                            @if (isDraft && CanPlan)
+                            {
+                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => OpenCharacteristic(characteristic)" />
+                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => RemoveCharacteristic(characteristic)" />
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        @if (_plan.Characteristics.Count == 0)
+        {
+            <MudText Color="Color.Secondary" Class="pa-2">No characteristics yet.</MudText>
+        }
+    </MudPaper>
+}
+
+<FormDialog @bind-Visible="_headerVisible" Title="Edit plan header" OnSave="SaveHeader">
+    <MudTextField @bind-Value="_headerName" Label="Name" />
+    <MudTextField @bind-Value="_headerDescription" Label="Description" Lines="2" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_characteristicVisible" Title="@(_editedCharacteristicId is null ? "Add characteristic" : "Edit characteristic")" OnSave="SaveCharacteristic">
+    <div class="d-flex gap-3">
+        <MudNumericField T="int?" @bind-Value="_sequence" Label="Sequence" Style="max-width:120px" HelperText="Empty = next" />
+        <MudTextField @bind-Value="_name" Label="Characteristic" />
+    </div>
+    <MudSelect T="CharacteristicType" @bind-Value="_characteristicType" Label="Type">
+        <MudSelectItem T="CharacteristicType" Value="CharacteristicType.Variable">Variable (measured value)</MudSelectItem>
+        <MudSelectItem T="CharacteristicType" Value="CharacteristicType.Attribute">Attribute (good / defective count)</MudSelectItem>
+        <MudSelectItem T="CharacteristicType" Value="CharacteristicType.Visual">Visual check</MudSelectItem>
+    </MudSelect>
+    @if (_characteristicType == CharacteristicType.Variable)
+    {
+        <div class="d-flex gap-3">
+            <MudNumericField T="decimal?" @bind-Value="_lowerLimit" Label="Lower limit" />
+            <MudNumericField T="decimal?" @bind-Value="_nominalValue" Label="Nominal" />
+            <MudNumericField T="decimal?" @bind-Value="_upperLimit" Label="Upper limit" />
+        </div>
+        <MudSelect T="Guid?" @bind-Value="_uomId" Label="Unit" Clearable="true">
+            @foreach (var unit in _units)
+            {
+                <MudSelectItem T="Guid?" Value="unit.Id">@unit.Code · @unit.Name</MudSelectItem>
+            }
+        </MudSelect>
+    }
+    <MudSelect T="Guid?" @bind-Value="_samplingPlanId" Label="Sampling plan" Clearable="true" HelperText="Empty = inspect one unit, accept with zero defects">
+        @foreach (var samplingPlan in _samplingPlans)
+        {
+            <MudSelectItem T="Guid?" Value="samplingPlan.Id">@samplingPlan.Code · @samplingPlan.Name</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="DefectSeverity" @bind-Value="_severity" Label="Severity" HelperText="Critical characteristics always accept with zero defects">
+        @foreach (var severity in Enum.GetValues<DefectSeverity>())
+        {
+            <MudSelectItem T="DefectSeverity" Value="severity">@severity</MudSelectItem>
+        }
+    </MudSelect>
+    <div class="d-flex gap-4">
+        <MudCheckBox T="bool" @bind-Value="_isMandatory" Label="Mandatory" />
+        <MudCheckBox T="bool" @bind-Value="_isSpcRelevant" Label="Show on SPC charts" />
+    </div>
+    <MudTextField @bind-Value="_inspectionMethod" Label="Inspection method / gauge" />
+    <MudTextField @bind-Value="_instructions" Label="Instructions" Lines="2" />
+</FormDialog>
+
+@code {
+    [Parameter] public Guid PlanId { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanPlan => Permissions.Has(MES.Shared.Security.Permissions.Quality.Plan);
+    private bool CanDecide => Permissions.Has(MES.Shared.Security.Permissions.Quality.Decide);
+
+    private InspectionPlanDetailDto? _plan;
+    private IReadOnlyList<UomDto> _units = [];
+    private IReadOnlyList<SamplingPlanDto> _samplingPlans = [];
+
+    private bool _headerVisible;
+    private string _headerName = "";
+    private string? _headerDescription;
+
+    private bool _characteristicVisible;
+    private Guid? _editedCharacteristicId;
+    private int? _sequence;
+    private string _name = "";
+    private CharacteristicType _characteristicType = CharacteristicType.Variable;
+    private decimal? _nominalValue;
+    private decimal? _lowerLimit;
+    private decimal? _upperLimit;
+    private Guid? _uomId;
+    private Guid? _samplingPlanId;
+    private DefectSeverity _severity = DefectSeverity.Major;
+    private bool _isMandatory = true;
+    private bool _isSpcRelevant;
+    private string? _inspectionMethod;
+    private string? _instructions;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, plan) = await Backend.TryAsync<IInspectionPlanService, InspectionPlanDetailDto>(
+            planService => planService.GetAsync(PlanId));
+        _plan = plan;
+    }
+
+    private void OpenHeader()
+    {
+        _headerName = _plan!.Plan.Name;
+        _headerDescription = _plan.Description;
+        _headerVisible = true;
+    }
+
+    private async Task SaveHeader(FormDialogResult dialogResult)
+    {
+        var request = new InspectionPlanHeaderRequest(_headerName, _headerDescription, _plan!.Plan.Version);
+        await Apply(planService => planService.UpdateHeaderAsync(PlanId, request), "Plan updated.", dialogResult);
+    }
+
+    private async Task OpenCharacteristic(InspectionCharacteristicDto? characteristic)
+    {
+        if (_units.Count == 0)
+        {
+            _units = await Backend.UnitsAsync();
+        }
+        if (_samplingPlans.Count == 0)
+        {
+            _samplingPlans = await Backend.ActiveSamplingPlansAsync();
+        }
+        _editedCharacteristicId = characteristic?.Id;
+        _sequence = characteristic?.Sequence;
+        _name = characteristic?.Name ?? "";
+        _characteristicType = characteristic?.Type ?? CharacteristicType.Variable;
+        _nominalValue = characteristic?.NominalValue;
+        _lowerLimit = characteristic?.LowerLimit;
+        _upperLimit = characteristic?.UpperLimit;
+        _uomId = characteristic?.UomId;
+        _samplingPlanId = characteristic?.SamplingPlanId;
+        _severity = characteristic?.Severity ?? DefectSeverity.Major;
+        _isMandatory = characteristic?.IsMandatory ?? true;
+        _isSpcRelevant = characteristic?.IsSpcRelevant ?? false;
+        _inspectionMethod = characteristic?.InspectionMethod;
+        _instructions = characteristic?.Instructions;
+        _characteristicVisible = true;
+    }
+
+    private async Task SaveCharacteristic(FormDialogResult dialogResult)
+    {
+        var isVariable = _characteristicType == CharacteristicType.Variable;
+        var request = new InspectionCharacteristicRequest(
+            _sequence,
+            _name,
+            _characteristicType,
+            isVariable ? _nominalValue : null,
+            isVariable ? _lowerLimit : null,
+            isVariable ? _upperLimit : null,
+            isVariable ? _uomId : null,
+            _samplingPlanId,
+            _severity,
+            _isMandatory,
+            _isSpcRelevant,
+            _inspectionMethod,
+            _instructions);
+        if (_editedCharacteristicId is { } characteristicId)
+        {
+            await Apply(
+                planService => planService.UpdateCharacteristicAsync(PlanId, characteristicId, request),
+                "Characteristic updated.",
+                dialogResult);
+        }
+        else
+        {
+            await Apply(
+                planService => planService.AddCharacteristicAsync(PlanId, request),
+                "Characteristic added.",
+                dialogResult);
+        }
+    }
+
+    private async Task RemoveCharacteristic(InspectionCharacteristicDto characteristic)
+    {
+        await Apply(
+            planService => planService.RemoveCharacteristicAsync(PlanId, characteristic.Id),
+            $"Characteristic {characteristic.Name} removed.",
+            null);
+    }
+
+    private async Task Release()
+    {
+        await Apply(planService => planService.ReleaseAsync(PlanId), "Plan released.", null);
+    }
+
+    private async Task MakeObsolete()
+    {
+        await Apply(planService => planService.MakeObsoleteAsync(PlanId), "Plan is obsolete.", null);
+    }
+
+    private async Task NewVersion()
+    {
+        var (succeeded, plan) = await Backend.TryAsync<IInspectionPlanService, InspectionPlanDetailDto>(
+            planService => planService.NewVersionAsync(PlanId),
+            "New draft version created.");
+        if (succeeded && plan is not null)
+        {
+            Navigation.NavigateTo($"/quality/plans/{plan.Plan.Id}");
+        }
+    }
+
+    private async Task Apply(
+        Func<IInspectionPlanService, Task<InspectionPlanDetailDto>> call,
+        string successMessage,
+        FormDialogResult? dialogResult)
+    {
+        var (succeeded, plan) = await Backend.TryAsync(call, successMessage);
+        if (succeeded && plan is not null)
+        {
+            _plan = plan;
+            if (dialogResult is not null)
+            {
+                dialogResult.Saved = true;
+            }
+        }
+    }
+}

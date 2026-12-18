@@ -1,0 +1,26 @@
+@* Maintenance work orders of one equipment item or tool. *@
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Number</th><th>Type</th><th>Title</th><th>Status</th><th>Reported</th><th>Completed</th><th>Downtime</th></tr></thead>
+    <tbody>
+        @foreach (var workOrder in Rows)
+        {
+            <tr>
+                <td><MudLink Href="@($"/maintenance/work-orders/{workOrder.Id}")">@workOrder.Number</MudLink></td>
+                <td><MaintenanceChip Value="workOrder.Type" /></td>
+                <td>@workOrder.Title</td>
+                <td><MaintenanceChip Value="workOrder.Status" /></td>
+                <td>@Formatting.Local(workOrder.ReportedAtUtc)</td>
+                <td>@Formatting.Local(workOrder.CompletedAtUtc)</td>
+                <td>@(workOrder.DowntimeMinutes is { } downtime ? MaintenanceLookups.Minutes(downtime) : "")</td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (Rows.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No work orders.</MudText>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<WorkOrderSummaryDto> Rows { get; set; } = [];
+}
