@@ -229,11 +229,12 @@ public class ProductionApiTests(MesApiFactory factory)
     internal static async Task<(Guid Product, Guid Steel, Guid Plant, Guid WorkCenter)> SetUpProductAsync(
         HttpClient admin,
         HttpClient approver,
-        string prefix)
+        string prefix,
+        bool isLotControlled = false)
     {
         var eachUnitId = await Unit(admin, "EA");
-        var finishedGood = await Material(admin, $"{prefix}-FG", "FinishedGood", eachUnitId);
-        var steel = await Material(admin, $"{prefix}-STEEL", "RawMaterial", eachUnitId);
+        var finishedGood = await Material(admin, $"{prefix}-FG", "FinishedGood", eachUnitId, isLotControlled);
+        var steel = await Material(admin, $"{prefix}-STEEL", "RawMaterial", eachUnitId, isLotControlled);
         var product = (await Ok(admin.PostJsonAsync(
             "/api/v1/master-data/products",
             new
@@ -350,7 +351,12 @@ public class ProductionApiTests(MesApiFactory factory)
             .GetGuid();
     }
 
-    private static async Task<Guid> Material(HttpClient client, string code, string type, Guid unitOfMeasureId)
+    private static async Task<Guid> Material(
+        HttpClient client,
+        string code,
+        string type,
+        Guid unitOfMeasureId,
+        bool isLotControlled)
     {
         return (await Ok(client.PostJsonAsync("/api/v1/master-data/materials",
                 new
@@ -359,7 +365,7 @@ public class ProductionApiTests(MesApiFactory factory)
                     name = code,
                     type,
                     baseUomId = unitOfMeasureId,
-                    isLotControlled = false,
+                    isLotControlled,
                     isSerialControlled = false
                 }))).GetProperty("id").GetGuid();
     }

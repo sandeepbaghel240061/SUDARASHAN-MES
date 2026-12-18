@@ -3,7 +3,7 @@
 An enterprise Manufacturing Execution System (MES / MOM) platform built on C# and .NET 10:
 ASP.NET Core, Blazor (Interactive Server) with MudBlazor, Entity Framework Core, and PostgreSQL or SQL Server.
 
-> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering), Phase 4 (Production execution) and Phase 5 (Machine integration, Andon, notifications) in development, not production-ready.**
+> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering), Phase 4 (Production execution), Phase 5 (Machine integration, Andon, notifications) and Phase 6 (Material and traceability) in development, not production-ready.**
 > The platform core, administration portal and REST API are working. Quality, traceability and the other shop-floor modules are
 > **planned and not implemented**. Their projects exist only as labelled placeholders. Do not use this
 > release to run a production line. The in-app page *Modules and roadmap* shows the live status of every module.
@@ -78,6 +78,24 @@ Not in Phase 5 yet: the planned protocols above, OPC UA subscriptions (values ar
 and SMS, and OPC UA certificate management screens. The SQL Server migrations for Phase 5 (production and historical
 database) are generated and compile but have not been run against a SQL Server instance. To run machine integration,
 start the API (it receives the gateway uploads and runs the background housekeeping) and at least one edge gateway.
+
+## What Phase 6 adds (in development)
+
+| Area | Delivered |
+|---|---|
+| Lots and serial numbers | Lots per material with origin (receipt or production), supplier lot, manufacturing and expiry dates, status Quarantine → Released / Blocked / Rejected (reason required) and Expired (set automatically). Serial numbers with status and location. |
+| Stock | Stock per material, lot and storage location; goods receipt, transfer (within a plant), stock count with automatic adjustment, scrap. Stock never goes negative; only released, unexpired lots are usable. |
+| Movement ledger | Every change is an immutable movement (receipt, transfer, issue, return, backflush, reversal, production receipt, scrap, adjustment). Movements older than 90 days move to the historical database (ODS); history screens read both. |
+| Production orders | Order material page: requirement, consumption and usable stock per component with shortages; issue and return by lot or serial number; output receipt into a produced lot and serial numbers. Backflush can post stock from line-side locations, earliest expiry first, and refuses a confirmation when stock is short (plant parameter `inventory.backflush.mode` = `PostStock`; default `RecordOnly`). |
+| Traceability | Genealogy links from order consumption to produced lots and serial numbers; backward and forward trace trees; order genealogy; recall analysis with stock on hand; block every affected lot and serial number in one step. |
+| API and portal | `/api/v1/inventory`, `/api/v1/production/orders/{id}/material`, `/api/v1/traceability`; portal screens Stock, Lots, Serial numbers, Movements, Order material and Traceability. |
+| Security | New permissions `inventory.read`, `inventory.move`, `inventory.adjust`, `inventory.release`, `traceability.read`; new role *StoreKeeper*. Operators can move stock but not release lots. |
+| Tests | 175 unit tests (lot rules, stock balances, earliest-expiry picking, genealogy tracer) and 21 API integration tests (1 new end-to-end scenario: receive, release, line-side transfer, strict backflush, output receipt, trace, recall and block) against PostgreSQL. |
+
+Not in Phase 6 yet: reservations and picking lists, cross-plant transfers, shipping and customer deliveries, label printing
+and barcode scanning, serial-to-serial assembly genealogy (genealogy is per order), movement reversal (corrections use
+returns and counts), quality inspection in the trace (Phase 7) and ERP stock sync (Phase 9). The SQL Server migrations
+for Phase 6 are generated and compile but have not been run against a SQL Server instance.
 
 Known gaps in Phase 1 (tracked for later phases): SSO / OpenID Connect / Active Directory, attribute-based access control,
 Redis caching, Dapper read models, reporting views and table partitioning, notification and integration settings.

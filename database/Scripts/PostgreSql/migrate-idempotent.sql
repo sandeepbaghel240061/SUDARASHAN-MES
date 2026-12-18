@@ -2970,3 +2970,1133 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'machine') THEN
+            CREATE SCHEMA machine;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'automation') THEN
+            CREATE SCHEMA automation;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'notification') THEN
+            CREATE SCHEMA notification;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE automation."AndonCalls" (
+        "Id" uuid NOT NULL,
+        "Number" character varying(30) NOT NULL,
+        "PlantId" uuid NOT NULL,
+        "ProductionLineId" uuid,
+        "WorkCenterId" uuid,
+        "MachineId" uuid,
+        "Category" character varying(50) NOT NULL,
+        "Source" character varying(50) NOT NULL,
+        "MachineAlarmId" uuid,
+        "Message" character varying(500) NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "RaisedBy" character varying(256) NOT NULL,
+        "RaisedAtUtc" timestamp with time zone NOT NULL,
+        "EscalationLevel" integer NOT NULL,
+        "LastEscalatedAtUtc" timestamp with time zone,
+        "AcknowledgedBy" character varying(256),
+        "AcknowledgedAtUtc" timestamp with time zone,
+        "ResolvedBy" character varying(256),
+        "ResolvedAtUtc" timestamp with time zone,
+        "Resolution" character varying(1000),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_AndonCalls" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_AndonCalls_Machines_MachineId" FOREIGN KEY ("MachineId") REFERENCES organization."Machines" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_AndonCalls_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_AndonCalls_ProductionLines_ProductionLineId" FOREIGN KEY ("ProductionLineId") REFERENCES organization."ProductionLines" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_AndonCalls_WorkCenters_WorkCenterId" FOREIGN KEY ("WorkCenterId") REFERENCES organization."WorkCenters" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE automation."AndonEscalationRules" (
+        "Id" uuid NOT NULL,
+        "PlantId" uuid,
+        "Category" character varying(50) NOT NULL,
+        "Level" integer NOT NULL,
+        "AfterMinutes" integer NOT NULL,
+        "RoleName" character varying(256) NOT NULL,
+        "NotifyByEmail" boolean NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_AndonEscalationRules" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_AndonEscalationRules_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE machine."EdgeGateways" (
+        "Id" uuid NOT NULL,
+        "PlantId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "IsEnabled" boolean NOT NULL,
+        "KeyHash" character varying(128),
+        "KeyIssuedAtUtc" timestamp with time zone,
+        "ConfigurationVersion" integer NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_EdgeGateways" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_EdgeGateways_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE machine."Events" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "MachineId" uuid NOT NULL,
+        "ConnectionId" uuid,
+        "Kind" character varying(50) NOT NULL,
+        "Message" character varying(1000) NOT NULL,
+        "OccurredAtUtc" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_Events" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE machine."GatewayBatches" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "EdgeGatewayId" uuid NOT NULL,
+        "BatchId" uuid NOT NULL,
+        "SampleCount" integer NOT NULL,
+        "ReceivedAtUtc" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_GatewayBatches" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE machine."MachineStatus" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "State" character varying(50) NOT NULL,
+        "StateSinceUtc" timestamp with time zone,
+        "IsConnected" boolean NOT NULL,
+        "IsRunning" boolean,
+        "HasFault" boolean,
+        "IsInSetup" boolean,
+        "LastCycleTimeSeconds" numeric(18,4),
+        "LastCycleAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_MachineStatus" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_MachineStatus_Machines_Id" FOREIGN KEY ("Id") REFERENCES organization."Machines" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE notification."Notifications" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "UserId" uuid NOT NULL,
+        "Title" character varying(200) NOT NULL,
+        "Message" character varying(2000) NOT NULL,
+        "Severity" character varying(50) NOT NULL,
+        "Link" character varying(500),
+        "SourceType" character varying(50) NOT NULL,
+        "SourceId" uuid,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "ReadAtUtc" timestamp with time zone,
+        "EmailRequested" boolean NOT NULL,
+        "EmailAttempts" integer NOT NULL,
+        "EmailSentAtUtc" timestamp with time zone,
+        "EmailError" character varying(500),
+        CONSTRAINT "PK_Notifications" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE machine."StateHistory" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "MachineId" uuid NOT NULL,
+        "State" character varying(50) NOT NULL,
+        "StartUtc" timestamp with time zone NOT NULL,
+        "EndUtc" timestamp with time zone,
+        CONSTRAINT "PK_StateHistory" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_StateHistory_Machines_MachineId" FOREIGN KEY ("MachineId") REFERENCES organization."Machines" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE machine."TagHistory" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "TagId" uuid NOT NULL,
+        "MachineId" uuid NOT NULL,
+        "Value" character varying(1000) NOT NULL,
+        "NumericValue" numeric(28,8),
+        "Quality" character varying(50) NOT NULL,
+        "TimestampUtc" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_TagHistory" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE machine."Connections" (
+        "Id" uuid NOT NULL,
+        "MachineId" uuid NOT NULL,
+        "EdgeGatewayId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Protocol" character varying(50) NOT NULL,
+        "Endpoint" character varying(300) NOT NULL,
+        "Port" integer,
+        "OptionsJson" character varying(4000),
+        "PollingIntervalMilliseconds" integer NOT NULL,
+        "TimeoutMilliseconds" integer NOT NULL,
+        "ReconnectMinimumSeconds" integer NOT NULL,
+        "ReconnectMaximumSeconds" integer NOT NULL,
+        "AutoReportProduction" boolean NOT NULL,
+        "IsEnabled" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Connections" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Connections_EdgeGateways_EdgeGatewayId" FOREIGN KEY ("EdgeGatewayId") REFERENCES machine."EdgeGateways" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Connections_Machines_MachineId" FOREIGN KEY ("MachineId") REFERENCES organization."Machines" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE machine."GatewayStatus" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "LastSeenAtUtc" timestamp with time zone,
+        "AgentVersion" character varying(50),
+        "HostName" character varying(200),
+        "ReportedConfigurationVersion" integer NOT NULL,
+        "BufferedSampleCount" bigint NOT NULL,
+        "DroppedSampleCount" bigint NOT NULL,
+        "OldestBufferedSampleUtc" timestamp with time zone,
+        CONSTRAINT "PK_GatewayStatus" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_GatewayStatus_EdgeGateways_Id" FOREIGN KEY ("Id") REFERENCES machine."EdgeGateways" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE machine."ConnectionStatus" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "MachineId" uuid NOT NULL,
+        "State" character varying(50) NOT NULL,
+        "StateSinceUtc" timestamp with time zone,
+        "LastConnectedAtUtc" timestamp with time zone,
+        "LastDataAtUtc" timestamp with time zone,
+        "LastError" character varying(1000),
+        "ReconnectCount" integer NOT NULL,
+        CONSTRAINT "PK_ConnectionStatus" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ConnectionStatus_Connections_Id" FOREIGN KEY ("Id") REFERENCES machine."Connections" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE machine."Tags" (
+        "Id" uuid NOT NULL,
+        "ConnectionId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Address" character varying(300) NOT NULL,
+        "DataType" character varying(50) NOT NULL,
+        "Access" character varying(50) NOT NULL,
+        "Role" character varying(50) NOT NULL,
+        "ScaleFactor" numeric(18,6) NOT NULL,
+        "Offset" numeric(18,6) NOT NULL,
+        "Deadband" numeric(18,6) NOT NULL,
+        "EngineeringUnit" character varying(20),
+        "IsHistorized" boolean NOT NULL,
+        "IsEnabled" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        CONSTRAINT "PK_Tags" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Tags_Connections_ConnectionId" FOREIGN KEY ("ConnectionId") REFERENCES machine."Connections" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE machine."AlarmRules" (
+        "Id" uuid NOT NULL,
+        "ConnectionId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "TagId" uuid NOT NULL,
+        "Condition" character varying(50) NOT NULL,
+        "Threshold" character varying(100) NOT NULL,
+        "Severity" character varying(50) NOT NULL,
+        "Message" character varying(500) NOT NULL,
+        "RaiseAndon" boolean NOT NULL,
+        "AndonCategory" character varying(50) NOT NULL,
+        "IsEnabled" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        CONSTRAINT "PK_AlarmRules" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_AlarmRules_Connections_ConnectionId" FOREIGN KEY ("ConnectionId") REFERENCES machine."Connections" ("Id") ON DELETE CASCADE,
+        CONSTRAINT "FK_AlarmRules_Tags_TagId" FOREIGN KEY ("TagId") REFERENCES machine."Tags" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE machine."Handshakes" (
+        "Id" uuid NOT NULL,
+        "ConnectionId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "TriggerTagId" uuid NOT NULL,
+        "TriggerValue" character varying(100) NOT NULL,
+        "Action" character varying(50) NOT NULL,
+        "AcknowledgeTagId" uuid NOT NULL,
+        "SuccessValue" character varying(100) NOT NULL,
+        "FailureValue" character varying(100) NOT NULL,
+        "IsEnabled" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        CONSTRAINT "PK_Handshakes" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Handshakes_Connections_ConnectionId" FOREIGN KEY ("ConnectionId") REFERENCES machine."Connections" ("Id") ON DELETE CASCADE,
+        CONSTRAINT "FK_Handshakes_Tags_AcknowledgeTagId" FOREIGN KEY ("AcknowledgeTagId") REFERENCES machine."Tags" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Handshakes_Tags_TriggerTagId" FOREIGN KEY ("TriggerTagId") REFERENCES machine."Tags" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE machine."TagValues" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "ConnectionId" uuid NOT NULL,
+        "MachineId" uuid NOT NULL,
+        "Value" character varying(1000),
+        "NumericValue" numeric(28,8),
+        "Quality" character varying(50) NOT NULL,
+        "SourceTimestampUtc" timestamp with time zone,
+        "ReceivedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_TagValues" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_TagValues_Tags_Id" FOREIGN KEY ("Id") REFERENCES machine."Tags" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE machine."WriteCommands" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "EdgeGatewayId" uuid NOT NULL,
+        "ConnectionId" uuid NOT NULL,
+        "MachineId" uuid NOT NULL,
+        "TagId" uuid NOT NULL,
+        "Value" character varying(1000) NOT NULL,
+        "Reason" character varying(500) NOT NULL,
+        "RequestedBy" character varying(256) NOT NULL,
+        "RequestedAtUtc" timestamp with time zone NOT NULL,
+        "ExpiresAtUtc" timestamp with time zone NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "SentAtUtc" timestamp with time zone,
+        "CompletedAtUtc" timestamp with time zone,
+        "Error" character varying(1000),
+        CONSTRAINT "PK_WriteCommands" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_WriteCommands_Tags_TagId" FOREIGN KEY ("TagId") REFERENCES machine."Tags" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE TABLE machine."Alarms" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "AlarmRuleId" uuid NOT NULL,
+        "ConnectionId" uuid NOT NULL,
+        "MachineId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Message" character varying(500) NOT NULL,
+        "Severity" character varying(50) NOT NULL,
+        "TriggerValue" character varying(100) NOT NULL,
+        "RaisedAtUtc" timestamp with time zone NOT NULL,
+        "ClearedAtUtc" timestamp with time zone,
+        "AcknowledgedAtUtc" timestamp with time zone,
+        "AcknowledgedBy" character varying(256),
+        "AndonCallId" uuid,
+        CONSTRAINT "PK_Alarms" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Alarms_AlarmRules_AlarmRuleId" FOREIGN KEY ("AlarmRuleId") REFERENCES machine."AlarmRules" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Alarms_Machines_MachineId" FOREIGN KEY ("MachineId") REFERENCES organization."Machines" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE UNIQUE INDEX "IX_AlarmRules_ConnectionId_Code" ON machine."AlarmRules" ("ConnectionId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_AlarmRules_TagId" ON machine."AlarmRules" ("TagId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_Alarms_AlarmRuleId_ClearedAtUtc" ON machine."Alarms" ("AlarmRuleId", "ClearedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_Alarms_MachineId_RaisedAtUtc" ON machine."Alarms" ("MachineId", "RaisedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_AndonCalls_MachineId" ON automation."AndonCalls" ("MachineId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_AndonCalls_PlantId_RaisedAtUtc" ON automation."AndonCalls" ("PlantId", "RaisedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_AndonCalls_ProductionLineId" ON automation."AndonCalls" ("ProductionLineId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE UNIQUE INDEX "IX_AndonCalls_TenantId_Number" ON automation."AndonCalls" ("TenantId", "Number") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_AndonCalls_TenantId_Status" ON automation."AndonCalls" ("TenantId", "Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_AndonCalls_WorkCenterId" ON automation."AndonCalls" ("WorkCenterId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_AndonEscalationRules_PlantId" ON automation."AndonEscalationRules" ("PlantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_AndonEscalationRules_TenantId_Category_Level" ON automation."AndonEscalationRules" ("TenantId", "Category", "Level");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_Connections_EdgeGatewayId" ON machine."Connections" ("EdgeGatewayId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_Connections_MachineId" ON machine."Connections" ("MachineId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE UNIQUE INDEX "IX_Connections_TenantId_Code" ON machine."Connections" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_ConnectionStatus_MachineId" ON machine."ConnectionStatus" ("MachineId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_EdgeGateways_PlantId" ON machine."EdgeGateways" ("PlantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE UNIQUE INDEX "IX_EdgeGateways_TenantId_Code" ON machine."EdgeGateways" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_Events_MachineId_OccurredAtUtc" ON machine."Events" ("MachineId", "OccurredAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_Events_TenantId_OccurredAtUtc" ON machine."Events" ("TenantId", "OccurredAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE UNIQUE INDEX "IX_GatewayBatches_EdgeGatewayId_BatchId" ON machine."GatewayBatches" ("EdgeGatewayId", "BatchId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_GatewayBatches_ReceivedAtUtc" ON machine."GatewayBatches" ("ReceivedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_Handshakes_AcknowledgeTagId" ON machine."Handshakes" ("AcknowledgeTagId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE UNIQUE INDEX "IX_Handshakes_ConnectionId_Code" ON machine."Handshakes" ("ConnectionId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_Handshakes_TriggerTagId" ON machine."Handshakes" ("TriggerTagId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_Notifications_EmailRequested_EmailSentAtUtc" ON notification."Notifications" ("EmailRequested", "EmailSentAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_Notifications_UserId_ReadAtUtc_CreatedAtUtc" ON notification."Notifications" ("UserId", "ReadAtUtc", "CreatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_StateHistory_MachineId_StartUtc" ON machine."StateHistory" ("MachineId", "StartUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_TagHistory_TagId_TimestampUtc" ON machine."TagHistory" ("TagId", "TimestampUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_TagHistory_TenantId_TimestampUtc" ON machine."TagHistory" ("TenantId", "TimestampUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE UNIQUE INDEX "IX_Tags_ConnectionId_Code" ON machine."Tags" ("ConnectionId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_TagValues_ConnectionId" ON machine."TagValues" ("ConnectionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_TagValues_MachineId" ON machine."TagValues" ("MachineId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_WriteCommands_EdgeGatewayId_Status" ON machine."WriteCommands" ("EdgeGatewayId", "Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_WriteCommands_MachineId_RequestedAtUtc" ON machine."WriteCommands" ("MachineId", "RequestedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    CREATE INDEX "IX_WriteCommands_TagId" ON machine."WriteCommands" ("TagId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261217143907_MachineIntegration') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261217143907_MachineIntegration', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'traceability') THEN
+            CREATE SCHEMA traceability;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'material') THEN
+            CREATE SCHEMA material;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'warehouse') THEN
+            CREATE SCHEMA warehouse;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE TABLE material."Lots" (
+        "Id" uuid NOT NULL,
+        "LotNumber" character varying(50) NOT NULL,
+        "MaterialId" uuid NOT NULL,
+        "Origin" character varying(50) NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "StatusReason" character varying(500),
+        "StatusChangedAtUtc" timestamp with time zone NOT NULL,
+        "StatusChangedBy" character varying(256) NOT NULL,
+        "CreatedFirstAtUtc" timestamp with time zone NOT NULL,
+        "ManufacturedOn" date,
+        "ExpiresOn" date,
+        "SupplierId" uuid,
+        "SupplierLotNumber" character varying(100),
+        "ReceiptReference" character varying(100),
+        "ProductionOrderId" uuid,
+        "ReceivedQuantity" numeric(18,6) NOT NULL,
+        "Notes" character varying(1000),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Lots" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Lots_Materials_MaterialId" FOREIGN KEY ("MaterialId") REFERENCES masterdata."Materials" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Lots_ProductionOrders_ProductionOrderId" FOREIGN KEY ("ProductionOrderId") REFERENCES production."ProductionOrders" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Lots_Suppliers_SupplierId" FOREIGN KEY ("SupplierId") REFERENCES masterdata."Suppliers" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE TABLE warehouse."Movements" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Type" character varying(50) NOT NULL,
+        "PlantId" uuid NOT NULL,
+        "MaterialId" uuid NOT NULL,
+        "LotId" uuid,
+        "SerialUnitId" uuid,
+        "FromLocationId" uuid,
+        "ToLocationId" uuid,
+        "Quantity" numeric(18,6) NOT NULL,
+        "UomId" uuid NOT NULL,
+        "ProductionOrderId" uuid,
+        "OrderComponentId" uuid,
+        "OperationNumber" integer,
+        "Reason" character varying(500),
+        "Reference" character varying(100),
+        "PostedAtUtc" timestamp with time zone NOT NULL,
+        "PostedBy" character varying(256) NOT NULL,
+        CONSTRAINT "PK_Movements" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE TABLE material."SerialNumbers" (
+        "Id" uuid NOT NULL,
+        "SerialNumber" character varying(50) NOT NULL,
+        "MaterialId" uuid NOT NULL,
+        "LotId" uuid,
+        "Status" character varying(50) NOT NULL,
+        "StorageLocationId" uuid,
+        "ProducedByOrderId" uuid,
+        "ConsumedByOrderId" uuid,
+        "StatusReason" character varying(500),
+        "LastMovedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_SerialNumbers" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_SerialNumbers_Lots_LotId" FOREIGN KEY ("LotId") REFERENCES material."Lots" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_SerialNumbers_Materials_MaterialId" FOREIGN KEY ("MaterialId") REFERENCES masterdata."Materials" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_SerialNumbers_ProductionOrders_ConsumedByOrderId" FOREIGN KEY ("ConsumedByOrderId") REFERENCES production."ProductionOrders" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_SerialNumbers_ProductionOrders_ProducedByOrderId" FOREIGN KEY ("ProducedByOrderId") REFERENCES production."ProductionOrders" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_SerialNumbers_StorageLocations_StorageLocationId" FOREIGN KEY ("StorageLocationId") REFERENCES organization."StorageLocations" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE TABLE warehouse."StockBalances" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Version" uuid NOT NULL,
+        "MaterialId" uuid NOT NULL,
+        "LotId" uuid,
+        "StorageLocationId" uuid NOT NULL,
+        "WarehouseId" uuid NOT NULL,
+        "PlantId" uuid NOT NULL,
+        "Quantity" numeric(18,6) NOT NULL,
+        "LastMovementAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_StockBalances" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_StockBalances_Lots_LotId" FOREIGN KEY ("LotId") REFERENCES material."Lots" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_StockBalances_Materials_MaterialId" FOREIGN KEY ("MaterialId") REFERENCES masterdata."Materials" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_StockBalances_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_StockBalances_StorageLocations_StorageLocationId" FOREIGN KEY ("StorageLocationId") REFERENCES organization."StorageLocations" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_StockBalances_Warehouses_WarehouseId" FOREIGN KEY ("WarehouseId") REFERENCES organization."Warehouses" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE TABLE traceability."GenealogyLinks" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "ProductionOrderId" uuid NOT NULL,
+        "OrderComponentId" uuid NOT NULL,
+        "MaterialId" uuid NOT NULL,
+        "LotId" uuid,
+        "SerialUnitId" uuid,
+        "Quantity" numeric(18,6) NOT NULL,
+        "UomId" uuid NOT NULL,
+        "FirstLinkedAtUtc" timestamp with time zone NOT NULL,
+        "LastLinkedAtUtc" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_GenealogyLinks" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_GenealogyLinks_Lots_LotId" FOREIGN KEY ("LotId") REFERENCES material."Lots" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_GenealogyLinks_Materials_MaterialId" FOREIGN KEY ("MaterialId") REFERENCES masterdata."Materials" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_GenealogyLinks_ProductionOrders_ProductionOrderId" FOREIGN KEY ("ProductionOrderId") REFERENCES production."ProductionOrders" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_GenealogyLinks_SerialNumbers_SerialUnitId" FOREIGN KEY ("SerialUnitId") REFERENCES material."SerialNumbers" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_GenealogyLinks_LotId" ON traceability."GenealogyLinks" ("LotId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_GenealogyLinks_MaterialId" ON traceability."GenealogyLinks" ("MaterialId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_GenealogyLinks_ProductionOrderId" ON traceability."GenealogyLinks" ("ProductionOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_GenealogyLinks_SerialUnitId" ON traceability."GenealogyLinks" ("SerialUnitId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_GenealogyLinks_TenantId_MaterialId" ON traceability."GenealogyLinks" ("TenantId", "MaterialId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE UNIQUE INDEX "IX_GenealogyLinks_TenantId_ProductionOrderId_OrderComponentId_~" ON traceability."GenealogyLinks" ("TenantId", "ProductionOrderId", "OrderComponentId", "LotId", "SerialUnitId") NULLS NOT DISTINCT;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_Lots_MaterialId" ON material."Lots" ("MaterialId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_Lots_ProductionOrderId" ON material."Lots" ("ProductionOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_Lots_SupplierId" ON material."Lots" ("SupplierId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_Lots_TenantId_LotNumber" ON material."Lots" ("TenantId", "LotNumber");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE UNIQUE INDEX "IX_Lots_TenantId_MaterialId_LotNumber" ON material."Lots" ("TenantId", "MaterialId", "LotNumber") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_Lots_TenantId_Status_ExpiresOn" ON material."Lots" ("TenantId", "Status", "ExpiresOn");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_Movements_LotId" ON warehouse."Movements" ("LotId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_Movements_MaterialId_PostedAtUtc" ON warehouse."Movements" ("MaterialId", "PostedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_Movements_ProductionOrderId" ON warehouse."Movements" ("ProductionOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_Movements_SerialUnitId" ON warehouse."Movements" ("SerialUnitId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_Movements_TenantId_PostedAtUtc" ON warehouse."Movements" ("TenantId", "PostedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_SerialNumbers_ConsumedByOrderId" ON material."SerialNumbers" ("ConsumedByOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_SerialNumbers_LotId" ON material."SerialNumbers" ("LotId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_SerialNumbers_MaterialId" ON material."SerialNumbers" ("MaterialId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_SerialNumbers_ProducedByOrderId" ON material."SerialNumbers" ("ProducedByOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_SerialNumbers_StorageLocationId" ON material."SerialNumbers" ("StorageLocationId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE UNIQUE INDEX "IX_SerialNumbers_TenantId_MaterialId_SerialNumber" ON material."SerialNumbers" ("TenantId", "MaterialId", "SerialNumber") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_SerialNumbers_TenantId_SerialNumber" ON material."SerialNumbers" ("TenantId", "SerialNumber");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_StockBalances_LotId" ON warehouse."StockBalances" ("LotId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_StockBalances_MaterialId" ON warehouse."StockBalances" ("MaterialId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_StockBalances_PlantId" ON warehouse."StockBalances" ("PlantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_StockBalances_StorageLocationId" ON warehouse."StockBalances" ("StorageLocationId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE UNIQUE INDEX "IX_StockBalances_TenantId_MaterialId_LotId_StorageLocationId" ON warehouse."StockBalances" ("TenantId", "MaterialId", "LotId", "StorageLocationId") NULLS NOT DISTINCT;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_StockBalances_TenantId_PlantId_MaterialId" ON warehouse."StockBalances" ("TenantId", "PlantId", "MaterialId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    CREATE INDEX "IX_StockBalances_WarehouseId" ON warehouse."StockBalances" ("WarehouseId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261218011927_MaterialTraceability') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261218011927_MaterialTraceability', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

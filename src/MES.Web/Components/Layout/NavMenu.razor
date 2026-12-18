@@ -54,6 +54,21 @@
         </MudNavGroup>
     }
 
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Inventory.Read))
+    {
+        <MudNavGroup Title="Inventory" Icon="@Icons.Material.Filled.Warehouse" Expanded="false">
+            <MudNavLink Href="/inventory/stock">Stock</MudNavLink>
+            <MudNavLink Href="/inventory/lots">Lots</MudNavLink>
+            <MudNavLink Href="/inventory/serial-numbers">Serial numbers</MudNavLink>
+            <MudNavLink Href="/inventory/movements">Stock movements</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Traceability.Read))
+    {
+        <MudNavLink Href="/traceability" Icon="@Icons.Material.Filled.AccountTree">Traceability</MudNavLink>
+    }
+
     @if (Permissions.Has(MES.Shared.Security.Permissions.Machines.Read))
     {
         <MudNavGroup Title="Machines" Icon="@Icons.Material.Filled.Sensors" Expanded="false">

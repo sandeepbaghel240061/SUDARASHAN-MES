@@ -13,6 +13,7 @@ public static class SystemRoles
     public const string ProductionSupervisor = "ProductionSupervisor";
     public const string TeamLeader = "TeamLeader";
     public const string MaintenanceTechnician = "MaintenanceTechnician";
+    public const string StoreKeeper = "StoreKeeper";
 
     public static IReadOnlyDictionary<string, (string Description, string[] Permissions)> Defaults { get; } =
         new Dictionary<string, (string, string[])>
@@ -41,6 +42,10 @@ public static class SystemRoles
                 Permissions.Andon.Raise,
                 Permissions.Andon.Respond,
                 Permissions.Andon.Configure,
+                Permissions.Inventory.Read,
+                Permissions.Inventory.Move,
+                Permissions.Inventory.Adjust,
+                Permissions.Traceability.Read,
             ]),
             [Engineer] = ("Maintains master data, BOMs, routings and engineering changes",
             [
@@ -48,6 +53,7 @@ public static class SystemRoles
                 Permissions.MasterData.Import, Permissions.Configuration.Read,
                 Permissions.Engineering.Read, Permissions.Engineering.Manage, Permissions.Production.Read,
                 Permissions.Machines.Read, Permissions.Machines.Configure, Permissions.Andon.Read,
+                Permissions.Inventory.Read, Permissions.Traceability.Read,
             ]),
             [QualityManager] = ("Approves product, BOM and routing revisions and engineering changes",
             [
@@ -62,6 +68,9 @@ public static class SystemRoles
                 Permissions.Andon.Read,
                 Permissions.Andon.Raise,
                 Permissions.Andon.Respond,
+                Permissions.Inventory.Read,
+                Permissions.Inventory.Release,
+                Permissions.Traceability.Read,
             ]),
             [Auditor] = ("Read-only access including the audit trail",
             [
@@ -76,12 +85,15 @@ public static class SystemRoles
                 Permissions.Production.Read,
                 Permissions.Machines.Read,
                 Permissions.Andon.Read,
+                Permissions.Inventory.Read,
+                Permissions.Traceability.Read,
             ]),
             [Operator] = ("Shop-floor operator",
             [
                 Permissions.Organization.Read, Permissions.MasterData.Read, Permissions.Engineering.Read,
                 Permissions.Production.Read, Permissions.Production.Execute,
                 Permissions.Machines.Read, Permissions.Andon.Read, Permissions.Andon.Raise,
+                Permissions.Inventory.Read, Permissions.Inventory.Move,
             ]),
             [ProductionPlanner] = ("Plans, schedules and dispatches production orders",
             [
@@ -93,6 +105,8 @@ public static class SystemRoles
                 Permissions.Production.Plan,
                 Permissions.Machines.Read,
                 Permissions.Andon.Read,
+                Permissions.Inventory.Read,
+                Permissions.Traceability.Read,
             ]),
             [ProductionSupervisor] = ("Runs the shift: dispatching, execution, holds, reversals, rework and order completion",
             [
@@ -109,6 +123,10 @@ public static class SystemRoles
                 Permissions.Andon.Read,
                 Permissions.Andon.Raise,
                 Permissions.Andon.Respond,
+                Permissions.Inventory.Read,
+                Permissions.Inventory.Move,
+                Permissions.Inventory.Adjust,
+                Permissions.Traceability.Read,
             ]),
             [TeamLeader] = ("First responder on the line: answers Andon calls and supports operators",
             [
@@ -122,6 +140,8 @@ public static class SystemRoles
                 Permissions.Andon.Read,
                 Permissions.Andon.Raise,
                 Permissions.Andon.Respond,
+                Permissions.Inventory.Read,
+                Permissions.Inventory.Move,
             ]),
             [MaintenanceTechnician] = ("Responds to machine alarms and maintenance Andon calls",
             [
@@ -134,6 +154,19 @@ public static class SystemRoles
                 Permissions.Andon.Read,
                 Permissions.Andon.Raise,
                 Permissions.Andon.Respond,
+            ]),
+            [StoreKeeper] = ("Receives, stores, moves and issues material and counts stock",
+            [
+                Permissions.Organization.Read,
+                Permissions.MasterData.Read,
+                Permissions.Engineering.Read,
+                Permissions.Production.Read,
+                Permissions.Inventory.Read,
+                Permissions.Inventory.Move,
+                Permissions.Inventory.Adjust,
+                Permissions.Traceability.Read,
+                Permissions.Andon.Read,
+                Permissions.Andon.Raise,
             ]),
         };
 }

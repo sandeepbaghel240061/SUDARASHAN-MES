@@ -7,6 +7,7 @@ using MES.Domain.Audit;
 using MES.Domain.Common;
 using MES.Domain.Configuration;
 using MES.Domain.Engineering;
+using MES.Domain.Inventory;
 using MES.Domain.Machines;
 using MES.Domain.MasterData;
 using MES.Domain.Notifications;
@@ -89,6 +90,11 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<Equipment> Equipment => Set<Equipment>();
     public DbSet<ManufacturingResource> Resources => Set<ManufacturingResource>();
     public DbSet<ProductionOrder> ProductionOrders => Set<ProductionOrder>();
+    public DbSet<MaterialLot> MaterialLots => Set<MaterialLot>();
+    public DbSet<SerialUnit> SerialUnits => Set<SerialUnit>();
+    public DbSet<StockBalance> StockBalances => Set<StockBalance>();
+    public DbSet<InventoryMovement> InventoryMovements => Set<InventoryMovement>();
+    public DbSet<GenealogyLink> GenealogyLinks => Set<GenealogyLink>();
     public DbSet<EdgeGateway> EdgeGateways => Set<EdgeGateway>();
     public DbSet<EdgeGatewayStatus> EdgeGatewayStatuses => Set<EdgeGatewayStatus>();
     public DbSet<MachineConnection> MachineConnections => Set<MachineConnection>();
@@ -315,8 +321,10 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     {
         // Machine runtime rows (live values, samples, statuses) and notifications are high volume; business actions
         // on them (alarm acknowledgement, tag writes) are recorded in the audit trail explicitly.
+        // Inventory movements are themselves the immutable stock ledger; stock balances and genealogy links only
+        // change through movements, so they are not copied into the audit trail either.
         return entity is not (AuditEntry or LoginAttempt or UserSession or IdentityUserToken<Guid> or OrderEvent
-            or IRuntimeRecord or UserNotification);
+            or IRuntimeRecord or UserNotification or InventoryMovement or StockBalance or GenealogyLink);
     }
 
     private void WriteAudit(DateTimeOffset now, string actor)

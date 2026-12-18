@@ -1,0 +1,227 @@
+@page "/traceability"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Traceability · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Traceability" Subtitle="Find a lot, serial number or production order, then follow its genealogy backward (what went into it) or forward (where it went), and analyse a recall." />
+
+<MudPaper Class="pa-3 mb-3">
+    <div class="d-flex flex-wrap gap-3 align-center">
+        <MudTextField T="string" @bind-Value="_searchText" Label="Lot, supplier lot, serial number, order or batch number" Style="max-width:420px" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" OnKeyUp="SearchOnEnter" Immediate="true" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Search">Search</MudButton>
+    </div>
+    @if (_results.Count > 0)
+    {
+        <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="mt-2">
+            <thead><tr><th>Kind</th><th>Number</th><th>Material / product</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var result in _results)
+                {
+                    <tr>
+                        <td>@result.Kind</td>
+                        <td>@result.Number</td>
+                        <td>@result.MaterialOrProduct</td>
+                        <td>@result.Status</td>
+                        <td><MudButton Size="Size.Small" OnClick="() => Select(result.Kind, result.Id)">Open</MudButton></td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+</MudPaper>
+
+@if (_orderGenealogy is not null)
+{
+    <MudPaper Class="pa-3">
+        <MudText Typo="Typo.h6">Order @_orderGenealogy.OrderNumber · @_orderGenealogy.ProductCode · @_orderGenealogy.Status</MudText>
+        <MudGrid Class="mt-1">
+            <MudItem xs="12" md="6">
+                <MudText Typo="Typo.subtitle1">Consumed (and where it came from)</MudText>
+                @if (_orderGenealogy.Consumed.Count == 0)
+                {
+                    <MudText Color="Color.Secondary">Nothing issued from stock yet.</MudText>
+                }
+                <TraceTree Nodes="_orderGenealogy.Consumed" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudText Typo="Typo.subtitle1">Produced (and where it went)</MudText>
+                @if (_orderGenealogy.Produced.Count == 0)
+                {
+                    <MudText Color="Color.Secondary">No output received into stock yet.</MudText>
+                }
+                <TraceTree Nodes="_orderGenealogy.Produced" />
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+}
+else if (_backward is not null && _forward is not null)
+{
+    <MudTabs Elevation="1" Rounded="true" PanelClass="pa-3">
+        <MudTabPanel Text="Backward (where from)">
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@_backward.NodeCount nodes @(_backward.IsTruncated ? "· cut at the size limit" : "")</MudText>
+            <TraceTree Nodes="[_backward.Root]" />
+        </MudTabPanel>
+        <MudTabPanel Text="Forward (where used)">
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@_forward.NodeCount nodes @(_forward.IsTruncated ? "· cut at the size limit" : "")</MudText>
+            <TraceTree Nodes="[_forward.Root]" />
+        </MudTabPanel>
+        <MudTabPanel Text="Recall analysis">
+            @if (_recall is not null)
+            {
+                <div class="d-flex align-center mb-2">
+                    <MudText Typo="Typo.body2" Class="flex-grow-1">
+                        From @_recall.SourceTitle: @_recall.Orders.Count orders, @_recall.Lots.Count lots, @_recall.SerialNumbers.Count serial numbers reached.
+                    </MudText>
+                    @if (CanRelease)
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.Block" OnClick="OpenBlock">Block all affected</MudButton>
+                    }
+                </div>
+                <MudText Typo="Typo.subtitle1">Lots</MudText>
+                <MudSimpleTable Dense="true" Elevation="0" Class="mb-3">
+                    <thead><tr><th>Lot</th><th>Material</th><th>Status</th><th class="text-right">On hand</th><th>Where</th></tr></thead>
+                    <tbody>
+                        @foreach (var lot in _recall.Lots)
+                        {
+                            <tr>
+                                <td><MudLink Href="@($"/inventory/lots/{lot.LotId}")">@lot.LotNumber</MudLink></td>
+                                <td>@lot.MaterialCode · @lot.MaterialName</td>
+                                <td><LotStatusChip Status="lot.Status" /></td>
+                                <td class="text-right">@lot.QuantityOnHand.ToString("0.######") @lot.UomCode</td>
+                                <td>@string.Join(", ", lot.Locations)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                <MudText Typo="Typo.subtitle1">Production orders</MudText>
+                <MudSimpleTable Dense="true" Elevation="0" Class="mb-3">
+                    <thead><tr><th>Order</th><th>Product</th><th>Status</th></tr></thead>
+                    <tbody>
+                        @foreach (var order in _recall.Orders)
+                        {
+                            <tr>
+                                <td><MudLink Href="@($"/production/orders/{order.OrderId}")">@order.OrderNumber</MudLink></td>
+                                <td>@order.ProductCode</td>
+                                <td>@order.Status</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                <MudText Typo="Typo.subtitle1">Serial numbers</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>Serial number</th><th>Material</th><th>Status</th><th>Location / used in</th></tr></thead>
+                    <tbody>
+                        @foreach (var serialNumber in _recall.SerialNumbers)
+                        {
+                            <tr>
+                                <td>@serialNumber.SerialNumber</td>
+                                <td>@serialNumber.MaterialCode</td>
+                                <td>@serialNumber.Status</td>
+                                <td>@(serialNumber.Location ?? serialNumber.ConsumedByOrderNumber)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+        </MudTabPanel>
+    </MudTabs>
+}
+
+<FormDialog @bind-Visible="_blockVisible" Title="Block all affected lots and serial numbers" SaveText="Block" OnSave="BlockAffected">
+    <MudText Typo="Typo.body2" Class="mb-2">The suspect item and every lot and serial number in stock that it reached are blocked, so they cannot be issued. Lots already blocked, expired or rejected stay as they are.</MudText>
+    <MudTextField @bind-Value="_blockReason" Label="Reason (recall or deviation number)" />
+</FormDialog>
+
+@code {
+    [SupplyParameterFromQuery(Name = "kind")] public string? KindText { get; set; }
+    [SupplyParameterFromQuery(Name = "id")] public Guid? Id { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanRelease => Permissions.Has(MES.Shared.Security.Permissions.Inventory.Release);
+
+    private string _searchText = "";
+    private IReadOnlyList<TraceSearchResultDto> _results = [];
+    private TraceNodeKind _kind;
+    private TraceResultDto? _backward;
+    private TraceResultDto? _forward;
+    private RecallDto? _recall;
+    private OrderGenealogyDto? _orderGenealogy;
+    private bool _blockVisible;
+    private string? _blockReason;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id is { } id && Enum.TryParse<TraceNodeKind>(KindText, ignoreCase: true, out var kind))
+        {
+            await Open(kind, id);
+        }
+    }
+
+    private async Task SearchOnEnter(KeyboardEventArgs keyboardEvent)
+    {
+        if (keyboardEvent.Key == "Enter")
+        {
+            await Search();
+        }
+    }
+
+    private async Task Search()
+    {
+        var text = _searchText;
+        var (_, results) = await Backend.TryAsync<ITraceabilityService, IReadOnlyList<TraceSearchResultDto>>(
+            traceabilityService => traceabilityService.SearchAsync(text));
+        _results = results ?? [];
+        if (_results.Count == 0)
+        {
+            Backend.Warn("Nothing found.");
+        }
+    }
+
+    private void Select(TraceNodeKind kind, Guid id)
+    {
+        Navigation.NavigateTo($"/traceability?kind={kind}&id={id}");
+    }
+
+    private async Task Open(TraceNodeKind kind, Guid id)
+    {
+        _kind = kind;
+        _backward = null;
+        _forward = null;
+        _recall = null;
+        _orderGenealogy = null;
+        if (kind == TraceNodeKind.Order)
+        {
+            var (_, orderGenealogy) = await Backend.TryAsync<ITraceabilityService, OrderGenealogyDto>(
+                traceabilityService => traceabilityService.OrderGenealogyAsync(id));
+            _orderGenealogy = orderGenealogy;
+            return;
+        }
+        var (_, backward) = await Backend.TryAsync<ITraceabilityService, TraceResultDto>(
+            traceabilityService => traceabilityService.TraceAsync(kind, id, TraceDirection.Backward));
+        var (_, forward) = await Backend.TryAsync<ITraceabilityService, TraceResultDto>(
+            traceabilityService => traceabilityService.TraceAsync(kind, id, TraceDirection.Forward));
+        var (_, recall) = await Backend.TryAsync<ITraceabilityService, RecallDto>(
+            traceabilityService => traceabilityService.RecallAsync(kind, id));
+        _backward = backward;
+        _forward = forward;
+        _recall = recall;
+    }
+
+    private void OpenBlock()
+    {
+        _blockReason = null;
+        _blockVisible = true;
+    }
+
+    private async Task BlockAffected(FormDialogResult dialogResult)
+    {
+        var request = new BlockAffectedRequest(_kind, Id!.Value, _blockReason);
+        var (succeeded, result) = await Backend.TryAsync<ITraceabilityService, BlockAffectedResultDto>(
+            traceabilityService => traceabilityService.BlockAffectedAsync(request));
+        if (succeeded && result is not null)
+        {
+            Backend.Inform($"{result.LotsBlocked} lots and {result.SerialNumbersBlocked} serial numbers blocked; {result.AlreadyHeld} were already held or not in stock.");
+            dialogResult.Saved = true;
+            await Open(_kind, Id.Value);
+        }
+    }
+}
