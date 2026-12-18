@@ -7,88 +7,172 @@ using Microsoft.EntityFrameworkCore;
 namespace MES.Engineering;
 
 /// <summary>Material facts needed by engineering screens and rules.</summary>
-internal sealed record MaterialInfo(Guid Id, string Code, string Name, MaterialType Type, MaterialStatus Status, Guid BaseUomId);
+internal sealed record MaterialInfo(
+    Guid Id,
+    string Code,
+    string Name,
+    MaterialType Type,
+    MaterialStatus Status,
+    Guid BaseUomId);
 
 /// <summary>Shared loading helpers for the engineering services (aggregate loads, lookups, multi-level structures).</summary>
-internal sealed class EngineeringData(IApplicationDbContext db)
+internal sealed class EngineeringData(IApplicationDbContext dbContext)
 {
-    public IApplicationDbContext Db => db;
+    public IApplicationDbContext Db => dbContext;
 
-    public IQueryable<Bom> BomsWithItems(bool tracking) =>
-        (tracking ? db.Boms : db.Boms.AsNoTracking())
-        .Include(b => b.Revisions).ThenInclude(r => r.Items).ThenInclude(i => i.Substitutes)
-        .AsSplitQuery();
-
-    public IQueryable<Routing> RoutingsWithOperations(bool tracking) =>
-        (tracking ? db.Routings : db.Routings.AsNoTracking())
-        .Include(r => r.Revisions).ThenInclude(v => v.Operations).ThenInclude(o => o.Tools)
-        .Include(r => r.Revisions).ThenInclude(v => v.Operations).ThenInclude(o => o.Checkpoints)
-        .Include(r => r.Revisions).ThenInclude(v => v.Links)
-        .AsSplitQuery();
-
-    public async Task<Bom> LoadBomAsync(Guid id, CancellationToken ct, bool tracking = true)
-        => await BomsWithItems(tracking).FirstOrDefaultAsync(b => b.Id == id, ct) ?? throw new NotFoundException("BOM", id);
-
-    public async Task<Routing> LoadRoutingAsync(Guid id, CancellationToken ct, bool tracking = true)
-        => await RoutingsWithOperations(tracking).FirstOrDefaultAsync(r => r.Id == id, ct) ?? throw new NotFoundException("Routing", id);
-
-    public async Task<Dictionary<Guid, MaterialInfo>> MaterialsAsync(IEnumerable<Guid> ids, CancellationToken ct)
+    public IQueryable<Bom> BomsWithItems(bool tracking)
     {
-        var list = ids.Distinct().ToList();
-        if (list.Count == 0) return [];
-        return await db.Materials.AsNoTracking().Where(m => list.Contains(m.Id))
-            .Select(m => new MaterialInfo(m.Id, m.Code, m.Name, m.Type, m.Status, m.BaseUomId))
-            .ToDictionaryAsync(m => m.Id, ct);
+        return (tracking ? dbContext.Boms : dbContext.Boms.AsNoTracking())
+            .Include(bom => bom.Revisions)
+            .ThenInclude(bomRevision => bomRevision.Items)
+            .ThenInclude(bomItem => bomItem.Substitutes)
+            .AsSplitQuery();
     }
 
-    public async Task<Dictionary<Guid, string>> UomCodesAsync(CancellationToken ct)
-        => await db.UnitsOfMeasure.AsNoTracking().ToDictionaryAsync(u => u.Id, u => u.Code, ct);
-
-    public async Task<UomConverter> UomConverterAsync(CancellationToken ct)
-        => new(await db.UomConversions.AsNoTracking().ToListAsync(ct));
-
-    public async Task<Dictionary<Guid, string>> ChangeOrderNumbersAsync(IEnumerable<Guid?> ids, CancellationToken ct)
+    public IQueryable<Routing> RoutingsWithOperations(bool tracking)
     {
-        var list = ids.Where(i => i is not null).Select(i => i!.Value).Distinct().ToList();
-        if (list.Count == 0) return [];
-        return await db.ChangeOrders.AsNoTracking().Where(c => list.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Number, ct);
+        return (tracking ? dbContext.Routings : dbContext.Routings.AsNoTracking())
+            .Include(routing => routing.Revisions)
+            .ThenInclude(routingRevision => routingRevision.Operations)
+            .ThenInclude(routingOperation => routingOperation.Tools)
+            .Include(routing => routing.Revisions)
+            .ThenInclude(routingRevision => routingRevision.Operations)
+            .ThenInclude(routingOperation => routingOperation.Checkpoints)
+            .Include(routing => routing.Revisions)
+            .ThenInclude(routingRevision => routingRevision.Links)
+            .AsSplitQuery();
+    }
+
+    public async Task<Bom> LoadBomAsync(Guid id, CancellationToken cancellationToken, bool tracking = true)
+    {
+        return await BomsWithItems(tracking).FirstOrDefaultAsync(bom => bom.Id == id, cancellationToken)
+            ?? throw new NotFoundException("BOM", id);
+    }
+
+    public async Task<Routing> LoadRoutingAsync(Guid id, CancellationToken cancellationToken, bool tracking = true)
+    {
+        return await RoutingsWithOperations(tracking).FirstOrDefaultAsync(
+            routing => routing.Id == id,
+            cancellationToken)
+            ?? throw new NotFoundException("Routing", id);
+    }
+
+    public async Task<Dictionary<Guid, MaterialInfo>> MaterialsAsync(
+        IEnumerable<Guid> ids,
+        CancellationToken cancellationToken)
+    {
+        var list = ids.Distinct().ToList();
+        if (list.Count == 0)
+        {
+            return [];
+        }
+        return await dbContext.Materials
+            .AsNoTracking()
+            .Where(material => list.Contains(material.Id))
+            .Select(material => new MaterialInfo(
+                material.Id,
+                material.Code,
+                material.Name,
+                material.Type,
+                material.Status,
+                material.BaseUomId))
+            .ToDictionaryAsync(materialInfo => materialInfo.Id, cancellationToken);
+    }
+
+    public async Task<Dictionary<Guid, string>> UomCodesAsync(CancellationToken cancellationToken)
+    {
+        return await dbContext.UnitsOfMeasure
+            .AsNoTracking()
+            .ToDictionaryAsync(
+                unitOfMeasure => unitOfMeasure.Id,
+                unitOfMeasure => unitOfMeasure.Code,
+                cancellationToken);
+    }
+
+    public async Task<UomConverter> UomConverterAsync(CancellationToken cancellationToken)
+    {
+        return new(await dbContext.UomConversions.AsNoTracking().ToListAsync(cancellationToken));
+    }
+
+    public async Task<Dictionary<Guid, string>> ChangeOrderNumbersAsync(
+        IEnumerable<Guid?> ids,
+        CancellationToken cancellationToken)
+    {
+        var list = ids
+            .Where(optionalId => optionalId is not null)
+            .Select(optionalId => optionalId!.Value)
+            .Distinct()
+            .ToList();
+        if (list.Count == 0)
+        {
+            return [];
+        }
+        return await dbContext.ChangeOrders
+            .AsNoTracking()
+            .Where(changeOrder => list.Contains(changeOrder.Id))
+            .ToDictionaryAsync(changeOrder => changeOrder.Id, changeOrder => changeOrder.Number, cancellationToken);
     }
 
     /// <summary>
     /// Loads, level by level, the BOMs of every component that is itself a product (via Product.MaterialId), and
     /// returns a resolver for <see cref="BomExplosion"/>. Each level is one round trip.
     /// </summary>
-    public async Task<Func<Guid, BomStructure?>> ChildResolverAsync(IEnumerable<BomItem> rootItems, BomUsage usage, Guid? plantId, DateTimeOffset at, CancellationToken ct, int maxLevels = 30)
+    public async Task<Func<Guid, BomStructure?>> ChildResolverAsync(
+        IEnumerable<BomItem> rootItems,
+        BomUsage usage,
+        Guid? plantId,
+        DateTimeOffset at,
+        CancellationToken cancellationToken,
+        int maxLevels = 30)
     {
         var resolved = new Dictionary<Guid, BomStructure?>();
-        var frontier = rootItems.Select(i => i.MaterialId).Distinct().ToList();
+        var frontier = rootItems.Select(bomItem => bomItem.MaterialId).Distinct().ToList();
         for (var level = 0; level < maxLevels && frontier.Count > 0; level++)
         {
-            var products = await db.Products.AsNoTracking().Where(p => p.MaterialId != null && frontier.Contains(p.MaterialId.Value))
-                .Select(p => new { p.Id, MaterialId = p.MaterialId!.Value }).ToListAsync(ct);
-            var productIds = products.Select(p => p.Id).ToList();
-            var boms = productIds.Count == 0 ? [] : await BomsWithItems(false).Where(b => productIds.Contains(b.ProductId)).ToListAsync(ct);
+            var products = await dbContext.Products
+                .AsNoTracking()
+                .Where(product => product.MaterialId != null && frontier.Contains(product.MaterialId.Value))
+                .Select(product => new { product.Id, MaterialId = product.MaterialId!.Value })
+                .ToListAsync(cancellationToken);
+            var productIds = products.Select(product => product.Id).ToList();
+            var boms = productIds.Count == 0
+                ? []
+                : await BomsWithItems(false)
+                    .Where(bom => productIds.Contains(bom.ProductId))
+                    .ToListAsync(cancellationToken);
             var next = new List<Guid>();
             foreach (var materialId in frontier)
             {
-                var productId = products.Where(p => p.MaterialId == materialId).Select(p => (Guid?)p.Id).FirstOrDefault();
-                var pick = productId is null ? null : BomSelector.Select(boms.Where(b => b.ProductId == productId), usage, plantId, null, at);
-                resolved[materialId] = pick is { } x ? BomSelector.ToStructure(x.Bom, x.Revision) : null;
-                if (pick is { } p2) next.AddRange(p2.Revision.Items.Select(i => i.MaterialId));
+                var productId = products
+                    .Where(product => product.MaterialId == materialId)
+                    .Select(product => (Guid?)product.Id)
+                    .FirstOrDefault();
+                var pick = productId is null
+                    ? null
+                    : BomSelector.Select(boms.Where(bom => bom.ProductId == productId), usage, plantId, null, at);
+                resolved[materialId] = pick is { } pickValue
+                    ? BomSelector.ToStructure(pickValue.Bom, pickValue.Revision)
+                    : null;
+                if (pick is { } secondProduct)
+                {
+                    next.AddRange(secondProduct.Revision.Items.Select(bomItem => bomItem.MaterialId));
+                }
             }
-            frontier = next.Distinct().Where(m => !resolved.ContainsKey(m)).ToList();
+            frontier = next.Distinct().Where(materialId => !resolved.ContainsKey(materialId)).ToList();
         }
         return materialId => resolved.GetValueOrDefault(materialId);
     }
 
     /// <summary>Materials that are the inventory material of a product with at least one BOM.</summary>
-    public async Task<HashSet<Guid>> MaterialsWithBomAsync(IEnumerable<Guid> materialIds, CancellationToken ct)
+    public async Task<HashSet<Guid>> MaterialsWithBomAsync(
+        IEnumerable<Guid> materialIds,
+        CancellationToken cancellationToken)
     {
         var list = materialIds.Distinct().ToList();
-        var result = await (from p in db.Products.AsNoTracking()
-                            where p.MaterialId != null && list.Contains(p.MaterialId.Value)
-                            where db.Boms.Any(b => b.ProductId == p.Id)
-                            select p.MaterialId!.Value).ToListAsync(ct);
+        var result = await (from product in dbContext.Products.AsNoTracking()
+                            where product.MaterialId != null && list.Contains(product.MaterialId.Value)
+                            where dbContext.Boms.Any(bom => bom.ProductId == product.Id)
+                            select product.MaterialId!.Value).ToListAsync(cancellationToken);
         return result.ToHashSet();
     }
 }

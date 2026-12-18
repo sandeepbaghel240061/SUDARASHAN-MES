@@ -12,33 +12,41 @@ namespace MES.Web.Services;
 /// Principal for the current Blazor circuit (or the current HTTP request during static rendering).
 /// Set by <see cref="PrincipalCircuitHandler"/> or explicitly by <see cref="Backend"/>.
 /// </summary>
-public sealed class WebPrincipalAccessor(IHttpContextAccessor http) : PrincipalAccessor
+public sealed class WebPrincipalAccessor(IHttpContextAccessor httpContext) : PrincipalAccessor
 {
     private ClaimsPrincipal? _principal;
 
     public override ClaimsPrincipal? Principal
     {
-        get => _principal ?? http.HttpContext?.User;
+        get => _principal ?? httpContext.HttpContext?.User;
         set => _principal = value;
     }
 }
 
 /// <summary>Copies the circuit's authentication state into the principal accessor and keeps it current.</summary>
-public sealed class PrincipalCircuitHandler(AuthenticationStateProvider auth, IPrincipalAccessor accessor) : CircuitHandler, IDisposable
+public sealed class PrincipalCircuitHandler(
+    AuthenticationStateProvider authenticationService,
+    IPrincipalAccessor accessor) : CircuitHandler, IDisposable
 {
     public override async Task OnCircuitOpenedAsync(Circuit circuit, CancellationToken cancellationToken)
     {
-        accessor.Principal = (await auth.GetAuthenticationStateAsync()).User;
-        auth.AuthenticationStateChanged += OnChanged;
+        accessor.Principal = (await authenticationService.GetAuthenticationStateAsync()).User;
+        authenticationService.AuthenticationStateChanged += OnChanged;
     }
 
     private async void OnChanged(Task<AuthenticationState> task)
     {
-        try { accessor.Principal = (await task).User; }
-        catch { accessor.Principal = null; }
+        try
+        {
+            accessor.Principal = (await task).User;
+        }
+        catch
+        {
+            accessor.Principal = null;
+        }
     }
 
-    public void Dispose() => auth.AuthenticationStateChanged -= OnChanged;
+    public void Dispose() => authenticationService.AuthenticationStateChanged -= OnChanged;
 }
 
 /// <summary>
@@ -50,10 +58,17 @@ public sealed class SessionRevalidatingStateProvider(ILoggerFactory loggerFactor
 {
     protected override TimeSpan RevalidationInterval => TimeSpan.FromMinutes(1);
 
-    protected override async Task<bool> ValidateAuthenticationStateAsync(AuthenticationState state, CancellationToken cancellationToken)
+    protected override async Task<bool> ValidateAuthenticationStateAsync(
+        AuthenticationState state,
+        CancellationToken cancellationToken)
     {
-        if (!Guid.TryParse(state.User.FindFirstValue(MesClaimTypes.SessionId), out var sessionId)) return false;
+        if (!Guid.TryParse(state.User.FindFirstValue(MesClaimTypes.SessionId), out var sessionId))
+        {
+            return false;
+        }
         await using var scope = scopes.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<IMesAuthenticationService>().IsSessionActiveAsync(sessionId, cancellationToken);
+        return await scope.ServiceProvider
+            .GetRequiredService<IMesAuthenticationService>()
+            .IsSessionActiveAsync(sessionId, cancellationToken);
     }
 }

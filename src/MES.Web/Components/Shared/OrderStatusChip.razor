@@ -4,14 +4,17 @@
 @code {
     [Parameter, EditorRequired] public OrderStatus Status { get; set; }
 
-    public static Color ColorOf(OrderStatus s) => s switch
+    public static Color ColorOf(OrderStatus orderStatus)
     {
-        OrderStatus.Created => Color.Default,
-        OrderStatus.Released => Color.Info,
-        OrderStatus.InProgress => Color.Primary,
-        OrderStatus.OnHold => Color.Warning,
-        OrderStatus.Completed => Color.Success,
-        OrderStatus.Cancelled => Color.Error,
-        _ => Color.Dark,
-    };
+        return orderStatus switch
+        {
+            OrderStatus.Created => Color.Default,
+            OrderStatus.Released => Color.Info,
+            OrderStatus.InProgress => Color.Primary,
+            OrderStatus.OnHold => Color.Warning,
+            OrderStatus.Completed => Color.Success,
+            OrderStatus.Cancelled => Color.Error,
+            _ => Color.Dark,
+        };
+    }
 }

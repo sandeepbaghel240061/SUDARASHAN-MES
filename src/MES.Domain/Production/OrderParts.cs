@@ -32,7 +32,7 @@ public class OrderOperation : Entity
         SkillCode = source.SkillCode;
         IsReportingPoint = source.IsReportingPoint;
         WorkInstructions = source.WorkInstructions;
-        PredecessorNumbers = string.Join(',', predecessors.Distinct().OrderBy(n => n));
+        PredecessorNumbers = string.Join(',', predecessors.Distinct().OrderBy(predecessor => predecessor));
         Status = OperationStatus.Pending;
     }
 
@@ -72,12 +72,18 @@ public class OrderOperation : Entity
     public int? DispatchSequence { get; private set; }
     public DateTimeOffset? DispatchedAtUtc { get; private set; }
 
-    public IReadOnlyList<int> Predecessors => string.IsNullOrEmpty(PredecessorNumbers) ? [] : PredecessorNumbers.Split(',').Select(int.Parse).ToList();
+    public IReadOnlyList<int> Predecessors => string.IsNullOrEmpty(PredecessorNumbers)
+        ? []
+        : PredecessorNumbers.Split(',').Select(int.Parse).ToList();
+
     public decimal ProcessedQuantity => GoodQuantity + ScrapQuantity + ReworkQuantity;
     public decimal CycleTimePerUnitSeconds => CycleTimeSeconds / BaseQuantity;
 
     /// <summary>Planned duration for a quantity: setup + teardown + quantity × cycle time per unit.</summary>
-    public decimal DurationSeconds(decimal quantity) => SetupTimeSeconds + TeardownTimeSeconds + quantity * CycleTimePerUnitSeconds;
+    public decimal DurationSeconds(decimal quantity)
+    {
+        return SetupTimeSeconds + TeardownTimeSeconds + quantity * CycleTimePerUnitSeconds;
+    }
 
     internal OrderOperation CopyFor(Guid orderId)
     {
@@ -102,7 +108,10 @@ public class OrderOperation : Entity
 
     internal void Dispatch(Guid? machineId, Guid? operatorId, int? sequence, DateTimeOffset now)
     {
-        if (sequence is <= 0) throw new DomainException("The dispatch position must be greater than zero.");
+        if (sequence is <= 0)
+        {
+            throw new DomainException("The dispatch position must be greater than zero.");
+        }
         AssignedMachineId = machineId;
         AssignedOperatorId = operatorId;
         DispatchSequence = sequence;
@@ -111,26 +120,45 @@ public class OrderOperation : Entity
 
     internal void Start(Guid? machineId, Guid? operatorId, DateTimeOffset now)
     {
-        if (Status == OperationStatus.Paused) throw new DomainException($"Operation {OperationNumber} is paused. Resume it instead.");
+        if (Status == OperationStatus.Paused)
+        {
+            throw new DomainException($"Operation {OperationNumber} is paused. Resume it instead.");
+        }
         if (Status != OperationStatus.Ready)
+        {
             throw new DomainException(Status == OperationStatus.Pending
                 ? $"Operation {OperationNumber} is waiting for operations {PredecessorNumbers}."
                 : $"Operation {OperationNumber} is {Status} and cannot be started.");
-        if (machineId is not null) AssignedMachineId = machineId;
-        if (operatorId is not null) AssignedOperatorId = operatorId;
+        }
+        if (machineId is not null)
+        {
+            AssignedMachineId = machineId;
+        }
+        if (operatorId is not null)
+        {
+            AssignedOperatorId = operatorId;
+        }
         ActualStart ??= now;
         Status = OperationStatus.Running;
     }
 
     internal void Pause()
     {
-        if (Status != OperationStatus.Running) throw new DomainException($"Operation {OperationNumber} is {Status}; only running operations can be paused.");
+        if (Status != OperationStatus.Running)
+        {
+            throw new DomainException(
+                $"Operation {OperationNumber} is {Status}; only running operations can be paused.");
+        }
         Status = OperationStatus.Paused;
     }
 
     internal void Resume()
     {
-        if (Status != OperationStatus.Paused) throw new DomainException($"Operation {OperationNumber} is {Status}; only paused operations can be resumed.");
+        if (Status != OperationStatus.Paused)
+        {
+            throw new DomainException(
+                $"Operation {OperationNumber} is {Status}; only paused operations can be resumed.");
+        }
         Status = OperationStatus.Running;
     }
 
@@ -161,7 +189,12 @@ public class OrderComponent : Entity
 {
     private OrderComponent() { }
 
-    internal OrderComponent(Guid orderId, BomItem item, decimal requiredQuantity, decimal orderQuantity, int operationNumber)
+    internal OrderComponent(
+        Guid orderId,
+        BomItem item,
+        decimal requiredQuantity,
+        decimal orderQuantity,
+        int operationNumber)
     {
         ProductionOrderId = orderId;
         BomItemId = item.Id;
@@ -210,12 +243,18 @@ public class OrderComponent : Entity
 
     internal void Rescale(decimal orderQuantity)
     {
-        if (!IsFixedQuantity) RequiredQuantity = Math.Round(QuantityPerUnit * orderQuantity, 6);
+        if (!IsFixedQuantity)
+        {
+            RequiredQuantity = Math.Round(QuantityPerUnit * orderQuantity, 6);
+        }
     }
 
     internal void Issue(decimal quantity, DateTimeOffset now)
     {
-        if (ConsumedQuantity + quantity < 0) throw new DomainException($"Component {ItemNumber}: consumption cannot become negative.");
+        if (ConsumedQuantity + quantity < 0)
+        {
+            throw new DomainException($"Component {ItemNumber}: consumption cannot become negative.");
+        }
         ConsumedQuantity += quantity;
         LastConsumedAtUtc = now;
     }
@@ -229,21 +268,26 @@ public class ProductionConfirmation : Entity
 {
     private ProductionConfirmation() { }
 
-    internal ProductionConfirmation(Guid orderId, OrderOperation op, ConfirmationData d, DateTimeOffset now, string actor)
+    internal ProductionConfirmation(
+        Guid orderId,
+        OrderOperation operation,
+        ConfirmationData confirmationData,
+        DateTimeOffset now,
+        string actor)
     {
         ProductionOrderId = orderId;
-        OperationId = op.Id;
-        OperationNumber = op.OperationNumber;
-        WorkCenterId = op.WorkCenterId;
-        GoodQuantity = d.GoodQuantity;
-        ScrapQuantity = d.ScrapQuantity;
-        ReworkQuantity = d.ReworkQuantity;
-        ScrapReason = Guard.Optional(d.ScrapReason, "Scrap reason", 200);
-        OperatorId = d.OperatorId ?? op.AssignedOperatorId;
-        MachineId = d.MachineId ?? op.AssignedMachineId;
-        LaborMinutes = d.LaborMinutes;
-        IsFinal = d.IsFinal;
-        Comment = Guard.Optional(d.Comment, "Comment", 1000);
+        OperationId = operation.Id;
+        OperationNumber = operation.OperationNumber;
+        WorkCenterId = operation.WorkCenterId;
+        GoodQuantity = confirmationData.GoodQuantity;
+        ScrapQuantity = confirmationData.ScrapQuantity;
+        ReworkQuantity = confirmationData.ReworkQuantity;
+        ScrapReason = Guard.Optional(confirmationData.ScrapReason, "Scrap reason", 200);
+        OperatorId = confirmationData.OperatorId ?? operation.AssignedOperatorId;
+        MachineId = confirmationData.MachineId ?? operation.AssignedMachineId;
+        LaborMinutes = confirmationData.LaborMinutes;
+        IsFinal = confirmationData.IsFinal;
+        Comment = Guard.Optional(confirmationData.Comment, "Comment", 1000);
         ConfirmedBy = actor;
         ConfirmedAtUtc = now;
     }
@@ -272,19 +316,19 @@ public class ProductionConfirmation : Entity
     internal ProductionConfirmation CreateReversal(string reason, DateTimeOffset now, string actor)
     {
         IsReversed = true;
-        var r = (ProductionConfirmation)MemberwiseClone();
-        r.Id = Guid.CreateVersion7();
-        r.GoodQuantity = -GoodQuantity;
-        r.ScrapQuantity = -ScrapQuantity;
-        r.ReworkQuantity = -ReworkQuantity;
-        r.LaborMinutes = LaborMinutes is null ? null : -LaborMinutes;
-        r.IsFinal = false;
-        r.Comment = reason;
-        r.ConfirmedBy = actor;
-        r.ConfirmedAtUtc = now;
-        r.ReversalOfId = Id;
-        r.IsReversed = false;
-        return r;
+        var productionConfirmation = (ProductionConfirmation)MemberwiseClone();
+        productionConfirmation.Id = Guid.CreateVersion7();
+        productionConfirmation.GoodQuantity = -GoodQuantity;
+        productionConfirmation.ScrapQuantity = -ScrapQuantity;
+        productionConfirmation.ReworkQuantity = -ReworkQuantity;
+        productionConfirmation.LaborMinutes = LaborMinutes is null ? null : -LaborMinutes;
+        productionConfirmation.IsFinal = false;
+        productionConfirmation.Comment = reason;
+        productionConfirmation.ConfirmedBy = actor;
+        productionConfirmation.ConfirmedAtUtc = now;
+        productionConfirmation.ReversalOfId = Id;
+        productionConfirmation.IsReversed = false;
+        return productionConfirmation;
     }
 }
 
@@ -293,7 +337,13 @@ public class OrderEvent : Entity
 {
     private OrderEvent() { }
 
-    internal OrderEvent(Guid orderId, OrderEventKind kind, DateTimeOffset at, string actor, string message, int? operationNumber)
+    internal OrderEvent(
+        Guid orderId,
+        OrderEventKind kind,
+        DateTimeOffset at,
+        string actor,
+        string message,
+        int? operationNumber)
     {
         ProductionOrderId = orderId;
         Kind = kind;

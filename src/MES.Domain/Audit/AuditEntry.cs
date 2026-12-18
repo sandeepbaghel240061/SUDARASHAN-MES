@@ -21,8 +21,17 @@ public class AuditEntry : Entity
 {
     private AuditEntry() { }
 
-    public AuditEntry(Guid? tenantId, string? userId, string? userName, AuditAction action, string entityType, string entityId,
-        string? changes, string? reason, string? correlationId, DateTimeOffset occurredAtUtc)
+    public AuditEntry(
+        Guid? tenantId,
+        string? userId,
+        string? userName,
+        AuditAction action,
+        string entityType,
+        string entityId,
+        string? changes,
+        string? reason,
+        string? correlationId,
+        DateTimeOffset occurredAtUtc)
     {
         TenantId = tenantId;
         UserId = userId;

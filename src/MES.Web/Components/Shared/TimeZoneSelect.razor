@@ -7,8 +7,17 @@
     [Parameter] public EventCallback<string?> ValueChanged { get; set; }
     [Parameter] public string? HelperText { get; set; }
 
-    private static readonly string[] Zones = TimeZoneInfo.GetSystemTimeZones().Select(z => z.Id).Order().ToArray();
+    private static readonly string[] Zones = TimeZoneInfo
+        .GetSystemTimeZones()
+        .Select(timeZoneInfo => timeZoneInfo.Id)
+        .Order()
+        .ToArray();
 
     private Task<IEnumerable<string>> Search(string? text, CancellationToken _)
-        => Task.FromResult(string.IsNullOrWhiteSpace(text) ? Zones.AsEnumerable() : Zones.Where(z => z.Contains(text, StringComparison.OrdinalIgnoreCase)));
+    {
+        return Task.FromResult(
+            string.IsNullOrWhiteSpace(text)
+                ? Zones.AsEnumerable()
+                : Zones.Where(zone => zone.Contains(text, StringComparison.OrdinalIgnoreCase)));
+    }
 }

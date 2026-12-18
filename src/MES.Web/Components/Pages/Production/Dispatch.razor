@@ -8,28 +8,66 @@
 <MudPaper Class="pa-3">
     <div class="d-flex gap-3 flex-wrap align-center mb-2">
         <MudSelect T="Guid?" Value="WorkCenterId" ValueChanged="WorkCenterChanged" Label="Work center" Style="max-width:340px">
-            @foreach (var w in _workCenters) { <MudSelectItem T="Guid?" Value="w.Id">@w.Code · @w.Name (@w.PlantCode / @w.LineCode, @w.CapacityUnits unit@(w.CapacityUnits == 1 ? "" : "s"))</MudSelectItem> }
+            @foreach (var workCenter in _workCenters)
+            {
+                <MudSelectItem T="Guid?" Value="workCenter.Id">@workCenter.Code · @workCenter.Name (@workCenter.PlantCode / @workCenter.LineCode, @workCenter.CapacityUnits unit@(workCenter.CapacityUnits == 1 ? "" : "s"))</MudSelectItem>
+            }
         </MudSelect>
         <MudCheckBox T="bool" Value="_includePending" ValueChanged="IncludePending" Label="Include operations waiting for predecessors" />
-        @if (WorkCenterId is { } wc) { <MudButton Variant="Variant.Outlined" Href="@($"/production/terminal?workCenterId={wc}")" StartIcon="@Icons.Material.Filled.TouchApp">Open terminal</MudButton> }
+        @if (WorkCenterId is { } workCenter)
+        {
+            <MudButton Variant="Variant.Outlined" Href="@($"/production/terminal?workCenterId={workCenter}")" StartIcon="@Icons.Material.Filled.TouchApp">Open terminal</MudButton>
+        }
     </div>
     @if (WorkCenterId is not null)
     {
         <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-            <thead><tr><th>#</th><th>Order</th><th>Op</th><th>Product</th><th>Status</th><th>Prio</th><th class="text-right">Done / available</th><th>Machine</th><th>Operator</th><th>Scheduled</th><th>Due</th><th></th></tr></thead>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Order</th>
+                    <th>Op</th>
+                    <th>Product</th>
+                    <th>Status</th>
+                    <th>Prio</th>
+                    <th class="text-right">Done / available</th>
+                    <th>Machine</th>
+                    <th>Operator</th>
+                    <th>Scheduled</th>
+                    <th>Due</th>
+                    <th></th>
+                </tr>
+            </thead>
             <tbody>
-                @for (var i = 0; i < _items.Count; i++)
+                @for (var rowIndex = 0; rowIndex < _items.Count; rowIndex++)
                 {
-                    var item = _items[i];
-                    var index = i;
+                    var item = _items[rowIndex];
+                    var index = rowIndex;
                     <tr>
                         <td>@item.DispatchSequence</td>
-                        <td><MudLink Href="@($"/production/orders/{item.OrderId}")">@item.OrderNumber</MudLink>@if (item.OrderOnHold) { <MudText Typo="Typo.caption" Color="Color.Warning"> on hold</MudText> }</td>
-                        <td>@item.OperationNumber @item.OperationName</td><td>@item.ProductCode</td><td><OperationStatusChip Status="item.Status" /></td><td>@item.Priority</td>
+                        <td><MudLink Href="@($"/production/orders/{item.OrderId}")">@item.OrderNumber</MudLink>
+                            @if (item.OrderOnHold)
+                            {
+                                <MudText Typo="Typo.caption" Color="Color.Warning"> on hold</MudText>
+                            }
+                        </td>
+                        <td>@item.OperationNumber @item.OperationName</td>
+                        <td>@item.ProductCode</td>
+                        <td><OperationStatusChip Status="item.Status" /></td>
+                        <td>@item.Priority</td>
                         <td class="text-right">@((item.GoodQuantity + item.ScrapQuantity + item.ReworkQuantity).ToString("0.###")) / @item.InputQuantity.ToString("0.###") @item.UomCode</td>
                         <td>@item.AssignedMachineCode</td><td>@item.AssignedOperatorName</td>
                         <td><MudText Typo="Typo.caption">@Formatting.Local(item.ScheduledStart)</MudText></td>
-                        <td>@if (item.IsLate) { <MudText Typo="Typo.caption" Color="Color.Error">@Formatting.Local(item.DueDate)</MudText> } else { <MudText Typo="Typo.caption">@Formatting.Local(item.DueDate)</MudText> }</td>
+                        <td>
+                            @if (item.IsLate)
+                            {
+                                <MudText Typo="Typo.caption" Color="Color.Error">@Formatting.Local(item.DueDate)</MudText>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.caption">@Formatting.Local(item.DueDate)</MudText>
+                            }
+                        </td>
                         <td style="white-space:nowrap">
                             @if (CanPlan)
                             {
@@ -42,17 +80,26 @@
                 }
             </tbody>
         </MudSimpleTable>
-        @if (_items.Count == 0) { <MudText Color="Color.Secondary" Class="pa-2">No work queued at this work center.</MudText> }
+        @if (_items.Count == 0)
+        {
+            <MudText Color="Color.Secondary" Class="pa-2">No work queued at this work center.</MudText>
+        }
     }
 </MudPaper>
 
 <FormDialog @bind-Visible="_dialog" Title="Allocate operation" OnSave="SaveAllocation">
     <MudText Typo="Typo.body2" Class="mb-2">@_target?.OrderNumber · operation @_target?.OperationNumber @_target?.OperationName</MudText>
-    <MudSelect T="Guid?" @bind-Value="_machine" Label="Machine" Clearable="true">
-        @foreach (var m in Wc?.Machines ?? []) { <MudSelectItem T="Guid?" Value="m.Id">@m.Code · @m.Name</MudSelectItem> }
+    <MudSelect T="Guid?" @bind-Value="_machineId" Label="Machine" Clearable="true">
+        @foreach (var lookupItem in Wc?.Machines ?? [])
+        {
+            <MudSelectItem T="Guid?" Value="lookupItem.Id">@lookupItem.Code · @lookupItem.Name</MudSelectItem>
+        }
     </MudSelect>
-    <MudSelect T="Guid?" @bind-Value="_operator" Label="Operator" Clearable="true">
-        @foreach (var o in _operators) { <MudSelectItem T="Guid?" Value="o.Id">@o.EmployeeNumber · @o.Name</MudSelectItem> }
+    <MudSelect T="Guid?" @bind-Value="_operatorId" Label="Operator" Clearable="true">
+        @foreach (var machineOperator in _operators)
+        {
+            <MudSelectItem T="Guid?" Value="machineOperator.Id">@machineOperator.EmployeeNumber · @machineOperator.Name</MudSelectItem>
+        }
     </MudSelect>
     <MudNumericField T="int?" @bind-Value="_sequence" Label="Queue position" Min="1" />
     <MudText Typo="Typo.caption" Color="Color.Secondary">Operator qualification is not checked yet (workforce module, Phase 7).</MudText>
@@ -67,48 +114,84 @@
     private List<DispatchItemDto> _items = [];
     private bool _includePending = true, _dialog;
     private DispatchItemDto? _target;
-    private Guid? _machine, _operator;
+    private Guid? _machineId, _operatorId;
     private int? _sequence;
-    private WorkCenterOptionDto? Wc => _workCenters.FirstOrDefault(w => w.Id == WorkCenterId);
+    private WorkCenterOptionDto? Wc => _workCenters.FirstOrDefault(workCenter => workCenter.Id == WorkCenterId);
 
     protected override async Task OnInitializedAsync()
     {
-        (_, _workCenters) = await Backend.TryAsync<IShopFloorService, IReadOnlyList<WorkCenterOptionDto>>(s => s.WorkCentersAsync(null));
-        (_, _operators) = await Backend.TryAsync<IShopFloorService, IReadOnlyList<OperatorOptionDto>>(s => s.OperatorsAsync(null));
-        _workCenters ??= []; _operators ??= [];
+        (_, _workCenters) = await Backend.TryAsync<IShopFloorService, IReadOnlyList<WorkCenterOptionDto>>(
+            shopFloorService => shopFloorService.WorkCentersAsync(null));
+        (_, _operators) = await Backend.TryAsync<IShopFloorService, IReadOnlyList<OperatorOptionDto>>(
+            shopFloorService => shopFloorService.OperatorsAsync(null));
+        _workCenters ??= [];
+        _operators ??= [];
     }
 
     protected override Task OnParametersSetAsync() => Load();
 
     private async Task Load()
     {
-        if (WorkCenterId is not { } wc) { _items = []; return; }
-        var (_, items) = await Backend.TryAsync<IShopFloorService, IReadOnlyList<DispatchItemDto>>(s => s.DispatchListAsync(wc, _includePending));
+        if (WorkCenterId is not { } workCenter)
+        {
+            _items = [];
+            return;
+        }
+        var (_, items) = await Backend.TryAsync<IShopFloorService, IReadOnlyList<DispatchItemDto>>(
+            shopFloorService => shopFloorService.DispatchListAsync(workCenter, _includePending));
         _items = items?.ToList() ?? [];
     }
 
-    private void WorkCenterChanged(Guid? id) => Nav.NavigateTo(id is null ? "/production/dispatch" : $"/production/dispatch?workCenterId={id}");
-    private async Task IncludePending(bool v) { _includePending = v; await Load(); }
+    private void WorkCenterChanged(Guid? id)
+    {
+        Nav.NavigateTo(id is null ? "/production/dispatch" : $"/production/dispatch?workCenterId={id}");
+    }
+
+    private async Task IncludePending(bool isChecked)
+    {
+        _includePending = isChecked;
+        await Load();
+    }
 
     private async Task Move(int index, int delta)
     {
         // Only queued operations are re-sequenced; running and paused ones keep their place at the top.
         var list = _items.ToList();
         (list[index], list[index + delta]) = (list[index + delta], list[index]);
-        var ids = list.Where(i => i.Status is OperationStatus.Ready or OperationStatus.Pending).Select(i => i.OperationId).ToList();
-        var (ok, items) = await Backend.TryAsync<IShopFloorService, IReadOnlyList<DispatchItemDto>>(s => s.ResequenceAsync(WorkCenterId!.Value, new ResequenceRequest(ids)));
-        if (ok) _items = (_includePending ? items! : items!.Where(i => i.Status != OperationStatus.Pending)).ToList();
+        var ids = list
+            .Where(dispatchItem => dispatchItem.Status is OperationStatus.Ready or OperationStatus.Pending)
+            .Select(dispatchItem => dispatchItem.OperationId)
+            .ToList();
+        var (succeeded, items) = await Backend.TryAsync<IShopFloorService, IReadOnlyList<DispatchItemDto>>(
+            shopFloorService => shopFloorService.ResequenceAsync(WorkCenterId!.Value, new ResequenceRequest(ids)));
+        if (succeeded)
+        {
+            _items = (_includePending
+                ? items!
+                : items!.Where(dispatchItem => dispatchItem.Status != OperationStatus.Pending)).ToList();
+        }
     }
 
     private void Allocate(DispatchItemDto item)
     {
-        _target = item; _machine = item.AssignedMachineId; _operator = item.AssignedOperatorId; _sequence = item.DispatchSequence;
+        _target = item;
+        _machineId = item.AssignedMachineId;
+        _operatorId = item.AssignedOperatorId;
+        _sequence = item.DispatchSequence;
         _dialog = true;
     }
 
-    private async Task SaveAllocation(FormDialogResult r)
+    private async Task SaveAllocation(FormDialogResult dialogResult)
     {
-        var ok = await Backend.TryAsync<IShopFloorService>(s => s.DispatchAsync(_target!.OperationId, new DispatchRequest(_machine, _operator, _sequence)), "Operation dispatched.");
-        if (ok) { r.Saved = true; await Load(); }
+        var succeeded = await Backend.TryAsync<IShopFloorService>(
+            shopFloorService => shopFloorService.DispatchAsync(
+                _target!.OperationId,
+                new DispatchRequest(_machineId, _operatorId, _sequence)),
+            "Operation dispatched.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
     }
 }

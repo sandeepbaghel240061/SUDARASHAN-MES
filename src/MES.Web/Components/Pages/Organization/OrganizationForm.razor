@@ -19,12 +19,18 @@
             <MudItem xs="12" sm="6"><TimeZoneSelect @bind-Value="Model.TimeZoneId" HelperText="Blank on create = company time zone" /></MudItem>
             <MudItem xs="12" sm="6">
                 <MudSelect T="IndustryType?" @bind-Value="Model.Industry" Label="Industry">
-                    @foreach (var i in Enum.GetValues<IndustryType>()) { <MudSelectItem T="IndustryType?" Value="i">@Formatting.Humanize(i)</MudSelectItem> }
+                    @foreach (var industryType in Enum.GetValues<IndustryType>())
+                    {
+                        <MudSelectItem T="IndustryType?" Value="industryType">@Formatting.Humanize(industryType)</MudSelectItem>
+                    }
                 </MudSelect>
             </MudItem>
             <MudItem xs="12" sm="6">
                 <MudSelect T="Guid?" @bind-Value="Model.BusinessUnitId" Label="Business unit (optional)" Clearable="true">
-                    @foreach (var bu in Plants) { <MudSelectItem T="Guid?" Value="bu.Id">@bu.Code · @bu.Name</MudSelectItem> }
+                    @foreach (var plant in Plants)
+                    {
+                        <MudSelectItem T="Guid?" Value="plant.Id">@plant.Code · @plant.Name</MudSelectItem>
+                    }
                 </MudSelect>
             </MudItem>
             <MudItem xs="6" sm="3"><MudTextField @bind-Value="Model.CountryCode" Label="Country" MaxLength="2" /></MudItem>
@@ -38,7 +44,10 @@
         case OrganizationLevel.ProductionLine:
             <MudItem xs="12" sm="6">
                 <MudSelect T="ManufacturingMode?" @bind-Value="Model.Mode" Label="Manufacturing mode">
-                    @foreach (var m in Enum.GetValues<ManufacturingMode>()) { <MudSelectItem T="ManufacturingMode?" Value="m">@m</MudSelectItem> }
+                    @foreach (var manufacturingMode in Enum.GetValues<ManufacturingMode>())
+                    {
+                        <MudSelectItem T="ManufacturingMode?" Value="manufacturingMode">@manufacturingMode</MudSelectItem>
+                    }
                 </MudSelect>
             </MudItem>
             <MudItem xs="12" sm="6"><MudNumericField T="decimal?" @bind-Value="Model.TaktTimeSeconds" Label="Takt time (seconds)" Min="0" /></MudItem>
@@ -57,14 +66,20 @@
         case OrganizationLevel.Warehouse:
             <MudItem xs="12" sm="6">
                 <MudSelect T="WarehouseType?" @bind-Value="Model.WarehouseType" Label="Warehouse type">
-                    @foreach (var w in Enum.GetValues<WarehouseType>()) { <MudSelectItem T="WarehouseType?" Value="w">@Formatting.Humanize(w)</MudSelectItem> }
+                    @foreach (var warehouseType in Enum.GetValues<WarehouseType>())
+                    {
+                        <MudSelectItem T="WarehouseType?" Value="warehouseType">@Formatting.Humanize(warehouseType)</MudSelectItem>
+                    }
                 </MudSelect>
             </MudItem>
             break;
         case OrganizationLevel.StorageLocation:
             <MudItem xs="12" sm="6">
                 <MudSelect T="StorageLocationType?" @bind-Value="Model.StorageLocationType" Label="Location type">
-                    @foreach (var s in Enum.GetValues<StorageLocationType>()) { <MudSelectItem T="StorageLocationType?" Value="s">@Formatting.Humanize(s)</MudSelectItem> }
+                    @foreach (var storageLocationType in Enum.GetValues<StorageLocationType>())
+                    {
+                        <MudSelectItem T="StorageLocationType?" Value="storageLocationType">@Formatting.Humanize(storageLocationType)</MudSelectItem>
+                    }
                 </MudSelect>
             </MudItem>
             <MudItem xs="12" sm="6"><MudSwitch T="bool" @bind-Value="Model.IsBlocked" Label="Blocked for stock" Color="Color.Error" /></MudItem>
@@ -110,28 +125,78 @@
         public StorageLocationType? StorageLocationType { get; set; }
         public bool IsBlocked { get; set; }
 
-        public static FormModel From(OrganizationUnitDto d) => new()
+        public static FormModel From(OrganizationUnitDto organizationUnit)
         {
-            Level = d.Level, ParentId = d.ParentId, Version = d.Version, Code = d.Code, Name = d.Name, Description = d.Description,
-            LegalName = d.LegalName, DefaultCulture = d.DefaultCulture, CountryCode = d.CountryCode, CurrencyCode = d.CurrencyCode,
-            TimeZoneId = d.TimeZoneId, BusinessUnitId = d.BusinessUnitId, Address = d.Address, City = d.City, Industry = d.Industry,
-            CostCenter = d.CostCenter, Mode = d.Mode, TaktTimeSeconds = d.TaktTimeSeconds, CapacityPerHour = d.CapacityPerHour,
-            WorkstationId = d.WorkstationId, MachineType = d.MachineType, Manufacturer = d.Manufacturer, Model = d.Model, SerialNumber = d.SerialNumber,
-            CommissionedOn = d.CommissionedOn?.ToDateTime(TimeOnly.MinValue), WarehouseType = d.WarehouseType, ParentLocationId = d.ParentLocationId,
-            StorageLocationType = d.StorageLocationType, IsBlocked = d.IsBlocked ?? false,
-        };
+            return new()
+            {
+                Level = organizationUnit.Level,
+                ParentId = organizationUnit.ParentId,
+                Version = organizationUnit.Version,
+                Code = organizationUnit.Code,
+                Name = organizationUnit.Name,
+                Description = organizationUnit.Description,
+                LegalName = organizationUnit.LegalName,
+                DefaultCulture = organizationUnit.DefaultCulture,
+                CountryCode = organizationUnit.CountryCode,
+                CurrencyCode = organizationUnit.CurrencyCode,
+                TimeZoneId = organizationUnit.TimeZoneId,
+                BusinessUnitId = organizationUnit.BusinessUnitId,
+                Address = organizationUnit.Address,
+                City = organizationUnit.City,
+                Industry = organizationUnit.Industry,
+                CostCenter = organizationUnit.CostCenter,
+                Mode = organizationUnit.Mode,
+                TaktTimeSeconds = organizationUnit.TaktTimeSeconds,
+                CapacityPerHour = organizationUnit.CapacityPerHour,
+                WorkstationId = organizationUnit.WorkstationId,
+                MachineType = organizationUnit.MachineType,
+                Manufacturer = organizationUnit.Manufacturer,
+                Model = organizationUnit.Model,
+                SerialNumber = organizationUnit.SerialNumber,
+                CommissionedOn = organizationUnit.CommissionedOn?.ToDateTime(TimeOnly.MinValue),
+                WarehouseType = organizationUnit.WarehouseType,
+                ParentLocationId = organizationUnit.ParentLocationId,
+                StorageLocationType = organizationUnit.StorageLocationType,
+                IsBlocked = organizationUnit.IsBlocked ?? false,
+            };
+        }
 
-        public OrganizationUnitRequest ToRequest() => new()
+        public OrganizationUnitRequest ToRequest()
         {
-            Level = Level, ParentId = ParentId, Version = Version, Code = Code ?? "", Name = Name ?? "", Description = Description,
-            LegalName = LegalName, DefaultCulture = DefaultCulture, CountryCode = Blank(CountryCode), CurrencyCode = Blank(CurrencyCode),
-            TimeZoneId = Blank(TimeZoneId), BusinessUnitId = BusinessUnitId, Address = Address, City = City, Industry = Industry, CostCenter = CostCenter,
-            Mode = Mode, TaktTimeSeconds = TaktTimeSeconds, CapacityPerHour = CapacityPerHour, WorkstationId = WorkstationId, MachineType = MachineType,
-            Manufacturer = Manufacturer, Model = Model, SerialNumber = SerialNumber,
-            CommissionedOn = CommissionedOn is null ? null : DateOnly.FromDateTime(CommissionedOn.Value),
-            WarehouseType = WarehouseType, ParentLocationId = ParentLocationId, StorageLocationType = StorageLocationType, IsBlocked = IsBlocked,
-        };
+            return new()
+            {
+                Level = Level,
+                ParentId = ParentId,
+                Version = Version,
+                Code = Code ?? "",
+                Name = Name ?? "",
+                Description = Description,
+                LegalName = LegalName,
+                DefaultCulture = DefaultCulture,
+                CountryCode = Blank(CountryCode),
+                CurrencyCode = Blank(CurrencyCode),
+                TimeZoneId = Blank(TimeZoneId),
+                BusinessUnitId = BusinessUnitId,
+                Address = Address,
+                City = City,
+                Industry = Industry,
+                CostCenter = CostCenter,
+                Mode = Mode,
+                TaktTimeSeconds = TaktTimeSeconds,
+                CapacityPerHour = CapacityPerHour,
+                WorkstationId = WorkstationId,
+                MachineType = MachineType,
+                Manufacturer = Manufacturer,
+                Model = Model,
+                SerialNumber = SerialNumber,
+                CommissionedOn = CommissionedOn is null ? null : DateOnly.FromDateTime(CommissionedOn.Value),
+                WarehouseType = WarehouseType,
+                ParentLocationId = ParentLocationId,
+                StorageLocationType = StorageLocationType,
+                IsBlocked = IsBlocked,
+            };
+        }
 
-        private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+        private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
     }
 }

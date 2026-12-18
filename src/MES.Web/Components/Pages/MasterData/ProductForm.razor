@@ -7,13 +7,29 @@
     <MudItem xs="12" sm="8"><MudTextField @bind-Value="Model.Name" Label="Name" /></MudItem>
     <MudItem xs="12"><MudTextField @bind-Value="Model.Description" Label="Description" Lines="2" /></MudItem>
     <MudItem xs="12" sm="6"><MudSelect T="Guid?" @bind-Value="Model.FamilyId" Label="Product family" Clearable="true">
-        @foreach (var f in _families) { <MudSelectItem T="Guid?" Value="f.Id">@f.Code · @f.Name</MudSelectItem> }</MudSelect></MudItem>
+        @foreach (var family in _families)
+        {
+            <MudSelectItem T="Guid?" Value="family.Id">@family.Code · @family.Name</MudSelectItem>
+        }
+        </MudSelect></MudItem>
     <MudItem xs="12" sm="6"><MudSelect T="IndustryType" @bind-Value="Model.Industry" Label="Industry">
-        @foreach (var i in Enum.GetValues<IndustryType>()) { <MudSelectItem T="IndustryType" Value="i">@Formatting.Humanize(i)</MudSelectItem> }</MudSelect></MudItem>
+        @foreach (var industryType in Enum.GetValues<IndustryType>())
+        {
+            <MudSelectItem T="IndustryType" Value="industryType">@Formatting.Humanize(industryType)</MudSelectItem>
+        }
+        </MudSelect></MudItem>
     <MudItem xs="12" sm="6"><MudSelect T="Guid" @bind-Value="Model.BaseUomId" Label="Base unit">
-        @foreach (var u in _units) { <MudSelectItem T="Guid" Value="u.Id">@u.Code · @u.Name</MudSelectItem> }</MudSelect></MudItem>
+        @foreach (var unit in _units)
+        {
+            <MudSelectItem T="Guid" Value="unit.Id">@unit.Code · @unit.Name</MudSelectItem>
+        }
+        </MudSelect></MudItem>
     <MudItem xs="12" sm="6"><MudSelect T="Guid?" @bind-Value="Model.MaterialId" Label="Inventory material (optional)" Clearable="true">
-        @foreach (var m in _materials) { <MudSelectItem T="Guid?" Value="m.Id">@m.Code · @m.Name</MudSelectItem> }</MudSelect></MudItem>
+        @foreach (var material in _materials)
+        {
+            <MudSelectItem T="Guid?" Value="material.Id">@material.Code · @material.Name</MudSelectItem>
+        }
+        </MudSelect></MudItem>
 </MudGrid>
 
 @code {
@@ -35,23 +51,52 @@
         public IndustryType Industry { get; set; }
         public Guid? Version { get; set; }
 
-        public ProductRequest ToRequest() => new(Code ?? "", Name ?? "", Description, FamilyId, BaseUomId, MaterialId, Industry, Version);
-
-        public static FormModel From(ProductDto p) => new()
+        public ProductRequest ToRequest()
         {
-            Code = p.Code, Name = p.Name, Description = p.Description, FamilyId = p.ProductFamilyId, BaseUomId = p.BaseUomId,
-            MaterialId = p.MaterialId, Industry = p.Industry, Version = p.Version,
-        };
+            return new(Code ?? "", Name ?? "", Description, FamilyId, BaseUomId, MaterialId, Industry, Version);
+        }
+
+        public static FormModel From(ProductDto product)
+        {
+            return new()
+            {
+                Code = product.Code,
+                Name = product.Name,
+                Description = product.Description,
+                FamilyId = product.ProductFamilyId,
+                BaseUomId = product.BaseUomId,
+                MaterialId = product.MaterialId,
+                Industry = product.Industry,
+                Version = product.Version,
+            };
+        }
     }
 
     protected override async Task OnInitializedAsync()
     {
-        _families = (await Backend.QueryAsync<IReferenceDataService, PagedResult<ProductFamilyDto>>(s => s.ListFamiliesAsync(new PageRequest(1, 500, null, false)))).Items;
-        _units = (await Backend.QueryAsync<IUomService, PagedResult<UomDto>>(s => s.ListAsync(new PageRequest(1, 500, null, false)))).Items;
+        _families = (await Backend.QueryAsync<IReferenceDataService, PagedResult<ProductFamilyDto>>(
+            referenceDataService => referenceDataService.ListFamiliesAsync(new PageRequest(
+                1,
+                500,
+                null,
+                false)))).Items;
+        _units = (await Backend.QueryAsync<IUomService, PagedResult<UomDto>>(
+            uomService => uomService.ListAsync(new PageRequest(1, 500, null, false)))).Items;
         // Finished goods, and semi-finished materials so that sub-assemblies can have their own BOM (multi-level structures).
-        var finished = (await Backend.QueryAsync<IMaterialService, PagedResult<MaterialDto>>(s => s.ListAsync(new PageRequest(1, 500, null, false), MES.Domain.MasterData.MaterialType.FinishedGood))).Items;
-        var semi = (await Backend.QueryAsync<IMaterialService, PagedResult<MaterialDto>>(s => s.ListAsync(new PageRequest(1, 500, null, false), MES.Domain.MasterData.MaterialType.SemiFinished))).Items;
+        var finished = (await Backend.QueryAsync<IMaterialService, PagedResult<MaterialDto>>(
+            materialService => materialService.ListAsync(
+                new PageRequest(1, 500, null, false),
+                MES.Domain.MasterData.MaterialType.FinishedGood))).Items;
+        var semi = (await Backend.QueryAsync<IMaterialService, PagedResult<MaterialDto>>(
+            materialService => materialService.ListAsync(
+                new PageRequest(1, 500, null, false),
+                MES.Domain.MasterData.MaterialType.SemiFinished))).Items;
         _materials = [.. finished, .. semi];
-        if (Model.BaseUomId == Guid.Empty) Model.BaseUomId = _units.FirstOrDefault(u => u.Code == "EA")?.Id ?? _units.FirstOrDefault()?.Id ?? Guid.Empty;
+        if (Model.BaseUomId == Guid.Empty)
+        {
+            Model.BaseUomId = _units.FirstOrDefault(unit => unit.Code == "EA")?.Id
+                ?? _units.FirstOrDefault()?.Id
+                ?? Guid.Empty;
+        }
     }
 }

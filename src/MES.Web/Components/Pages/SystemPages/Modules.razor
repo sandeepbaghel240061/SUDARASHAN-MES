@@ -10,11 +10,11 @@
     <MudSimpleTable Dense="true" Elevation="0">
         <thead><tr><th>Phase</th><th>Module</th><th>Project</th><th>Status</th><th>Notes</th></tr></thead>
         <tbody>
-            @foreach (var m in _modules.OrderBy(m => m.Phase))
+            @foreach (var module in _modules.OrderBy(module => module.Phase))
             {
-                <tr><td>@m.Phase</td><td><b>@m.Name</b></td><td class="mes-mono">@m.Project</td>
-                    <td><MudChip T="string" Size="Size.Small" Color="@(m.Status switch { ModuleStatus.Implemented => Color.Success, ModuleStatus.Partial => Color.Warning, _ => Color.Default })">@m.Status</MudChip></td>
-                    <td>@m.Notes</td></tr>
+                <tr><td>@module.Phase</td><td><b>@module.Name</b></td><td class="mes-mono">@module.Project</td>
+                    <td><MudChip T="string" Size="Size.Small" Color="@(module.Status switch { ModuleStatus.Implemented => Color.Success, ModuleStatus.Partial => Color.Warning, _ => Color.Default })">@module.Status</MudChip></td>
+                    <td>@module.Notes</td></tr>
             }
         </tbody>
     </MudSimpleTable>
@@ -22,5 +22,11 @@
 
 @code {
     private IReadOnlyList<ModuleInfo> _modules = [];
-    protected override async Task OnInitializedAsync() { var (_, m) = await Backend.TryAsync<ISystemService, IReadOnlyList<ModuleInfo>>(s => s.GetModulesAsync()); _modules = m ?? []; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (_, moduleInfos) = await Backend.TryAsync<ISystemService, IReadOnlyList<ModuleInfo>>(
+            systemService => systemService.GetModulesAsync());
+        _modules = moduleInfos ?? [];
+    }
 }

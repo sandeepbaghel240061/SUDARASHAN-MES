@@ -7,25 +7,41 @@
 <PageTitle>Products · SUDARASHAN-MES</PageTitle>
 <PageHeader Title="Product master" Subtitle="Products with controlled revisions (draft → review → released) and variants.">
     <Actions>
-        @if (CanManage) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New product</MudButton> }
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New product</MudButton>
+        }
     </Actions>
 </PageHeader>
 
 <MudPaper Class="pa-3">
     <MudTextField T="string" Value="_search" ValueChanged="Search" Placeholder="Search code or name" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="300" Immediate="true" Style="max-width:320px" />
     <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-        <thead><tr><th>Code</th><th>Name</th><th>Family</th><th>Industry</th><th>Released revision</th><th>Status</th></tr></thead>
+        <thead>
+            <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Family</th>
+                <th>Industry</th>
+                <th>Released revision</th>
+                <th>Status</th>
+            </tr>
+        </thead>
         <tbody>
-            @foreach (var p in _page?.Items ?? [])
+            @foreach (var productSummary in _page?.Items ?? [])
             {
-                <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/master-data/products/{p.Id}"))">
-                    <td><b>@p.Code</b></td><td>@p.Name</td><td>@p.ProductFamilyCode</td><td>@Formatting.Humanize(p.Industry)</td>
-                    <td>@(p.ReleasedRevision ?? "—")</td><td><ActiveChip Active="p.IsActive" /></td>
+                <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/master-data/products/{productSummary.Id}"))">
+                    <td><b>@productSummary.Code</b></td>
+                    <td>@productSummary.Name</td>
+                    <td>@productSummary.ProductFamilyCode</td>
+                    <td>@Formatting.Humanize(productSummary.Industry)</td>
+                    <td>@(productSummary.ReleasedRevision ?? "—")</td>
+                    <td><ActiveChip Active="productSummary.IsActive" /></td>
                 </tr>
             }
         </tbody>
     </MudSimpleTable>
-    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="25" PageChanged="GoTo" />
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNumber" PageSize="25" PageChanged="GoTo" />
 </MudPaper>
 
 <FormDialog @bind-Visible="_dialog" Title="New product" OnSave="Save">
@@ -37,19 +53,46 @@
     private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.MasterData.Manage);
     private PagedResult<ProductSummaryDto>? _page;
     private string? _search;
-    private int _pageNo = 1;
+    private int _pageNumber = 1;
     private bool _dialog;
     private ProductForm.FormModel _model = new();
 
     protected override Task OnInitializedAsync() => Load();
-    private async Task Load() => (_, _page) = await Backend.TryAsync<IProductService, PagedResult<ProductSummaryDto>>(s => s.ListAsync(new PageRequest(_pageNo, 25, _search)));
-    private async Task Search(string? v) { _search = v; _pageNo = 1; await Load(); }
-    private async Task GoTo(int p) { _pageNo = p; await Load(); }
-    private void New() { _model = new ProductForm.FormModel(); _dialog = true; }
 
-    private async Task Save(FormDialogResult r)
+    private async Task Load()
     {
-        var (ok, p) = await Backend.TryAsync<IProductService, ProductDto>(s => s.CreateAsync(_model.ToRequest()), "Product created.");
-        if (ok) { r.Saved = true; Nav.NavigateTo($"/master-data/products/{p!.Id}"); }
+        (_, _page) = await Backend.TryAsync<IProductService, PagedResult<ProductSummaryDto>>(
+            productService => productService.ListAsync(new PageRequest(_pageNumber, 25, _search)));
+    }
+
+    private async Task Search(string? searchText)
+    {
+        _search = searchText;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task GoTo(int pageNumber)
+    {
+        _pageNumber = pageNumber;
+        await Load();
+    }
+
+    private void New()
+    {
+        _model = new ProductForm.FormModel();
+        _dialog = true;
+    }
+
+    private async Task Save(FormDialogResult dialogResult)
+    {
+        var (succeeded, product) = await Backend.TryAsync<IProductService, ProductDto>(
+            productService => productService.CreateAsync(_model.ToRequest()),
+            "Product created.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            Nav.NavigateTo($"/master-data/products/{product!.Id}");
+        }
     }
 }

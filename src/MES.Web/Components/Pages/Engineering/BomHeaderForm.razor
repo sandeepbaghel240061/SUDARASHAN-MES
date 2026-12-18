@@ -3,22 +3,34 @@
 <MudGrid Spacing="2">
     <MudItem xs="12" sm="6">
         <MudSelect T="Guid" Value="Model.ProductId" ValueChanged="ProductChanged" Label="Product" Disabled="!IsNew">
-            @foreach (var p in _products) { <MudSelectItem T="Guid" Value="p.Id">@p.Code · @p.Name</MudSelectItem> }
+            @foreach (var product in _products)
+            {
+                <MudSelectItem T="Guid" Value="product.Id">@product.Code · @product.Name</MudSelectItem>
+            }
         </MudSelect>
     </MudItem>
     <MudItem xs="12" sm="6">
         <MudSelect T="BomUsage" @bind-Value="Model.Usage" Label="Usage" Disabled="!IsNew" HelperText="EBOM = as designed, MBOM = as built">
-            @foreach (var u in Enum.GetValues<BomUsage>()) { <MudSelectItem T="BomUsage" Value="u">@Formatting.Humanize(u)</MudSelectItem> }
+            @foreach (var bomUsage in Enum.GetValues<BomUsage>())
+            {
+                <MudSelectItem T="BomUsage" Value="bomUsage">@Formatting.Humanize(bomUsage)</MudSelectItem>
+            }
         </MudSelect>
     </MudItem>
     <MudItem xs="12" sm="5">
         <MudSelect T="Guid?" @bind-Value="Model.PlantId" Label="Plant" Clearable="true" Disabled="!IsNew" HelperText="Blank = all plants">
-            @foreach (var p in _plants) { <MudSelectItem T="Guid?" Value="p.Id">@p.Code · @p.Name</MudSelectItem> }
+            @foreach (var plant in _plants)
+            {
+                <MudSelectItem T="Guid?" Value="plant.Id">@plant.Code · @plant.Name</MudSelectItem>
+            }
         </MudSelect>
     </MudItem>
     <MudItem xs="12" sm="4">
         <MudSelect T="Guid?" @bind-Value="Model.VariantId" Label="Variant" Clearable="true" Disabled="!IsNew" HelperText="Blank = all variants">
-            @foreach (var v in _variants) { <MudSelectItem T="Guid?" Value="v.Id">@v.Code · @v.Name</MudSelectItem> }
+            @foreach (var variant in _variants)
+            {
+                <MudSelectItem T="Guid?" Value="variant.Id">@variant.Code · @variant.Name</MudSelectItem>
+            }
         </MudSelect>
     </MudItem>
     <MudItem xs="12" sm="3"><MudNumericField T="int" @bind-Value="Model.Alternative" Label="Alternative" Min="1" Max="99" Disabled="!IsNew" /></MudItem>
@@ -27,7 +39,10 @@
     <MudItem xs="12" sm="4"><MudNumericField T="decimal" @bind-Value="Model.BaseQuantity" Label="Base quantity" Min="0" HelperText="Quantities refer to this amount" /></MudItem>
     <MudItem xs="12" sm="4">
         <MudSelect T="Guid" @bind-Value="Model.BaseUomId" Label="Base unit">
-            @foreach (var u in _units) { <MudSelectItem T="Guid" Value="u.Id">@u.Code · @u.Name</MudSelectItem> }
+            @foreach (var unit in _units)
+            {
+                <MudSelectItem T="Guid" Value="unit.Id">@unit.Code · @unit.Name</MudSelectItem>
+            }
         </MudSelect>
     </MudItem>
     <MudItem xs="12" sm="4"><MudNumericField T="decimal" @bind-Value="Model.YieldPercent" Label="Yield %" Min="0" Max="100" HelperText="100 = no loss" /></MudItem>
@@ -53,13 +68,39 @@
         public decimal YieldPercent { get; set; } = 100;
         public Guid? Version { get; set; }
 
-        public BomRequest ToRequest() => new(ProductId, Usage, PlantId, VariantId, Alternative, Name ?? "", Description, BaseQuantity, BaseUomId, YieldPercent, Version);
-
-        public static FormModel From(BomDto b) => new()
+        public BomRequest ToRequest()
         {
-            ProductId = b.ProductId, Usage = b.Usage, PlantId = b.PlantId, VariantId = b.ProductVariantId, Alternative = b.Alternative, Name = b.Name,
-            Description = b.Description, BaseQuantity = b.BaseQuantity, BaseUomId = b.BaseUomId, YieldPercent = b.YieldPercent, Version = b.Version,
-        };
+            return new(
+                ProductId,
+                Usage,
+                PlantId,
+                VariantId,
+                Alternative,
+                Name ?? "",
+                Description,
+                BaseQuantity,
+                BaseUomId,
+                YieldPercent,
+                Version);
+        }
+
+        public static FormModel From(BomDto bom)
+        {
+            return new()
+            {
+                ProductId = bom.ProductId,
+                Usage = bom.Usage,
+                PlantId = bom.PlantId,
+                VariantId = bom.ProductVariantId,
+                Alternative = bom.Alternative,
+                Name = bom.Name,
+                Description = bom.Description,
+                BaseQuantity = bom.BaseQuantity,
+                BaseUomId = bom.BaseUomId,
+                YieldPercent = bom.YieldPercent,
+                Version = bom.Version,
+            };
+        }
     }
 
     protected override async Task OnInitializedAsync()
@@ -67,19 +108,33 @@
         _products = await Lookup("products");
         _plants = await Lookup("plants");
         _units = await Lookup("units");
-        if (Model.BaseUomId == Guid.Empty) Model.BaseUomId = _units.FirstOrDefault(u => u.Code == "EA")?.Id ?? _units.FirstOrDefault()?.Id ?? Guid.Empty;
-        if (Model.ProductId != Guid.Empty) _variants = await Lookup("variants", Model.ProductId);
+        if (Model.BaseUomId == Guid.Empty)
+        {
+            Model.BaseUomId = _units.FirstOrDefault(unit => unit.Code == "EA")?.Id
+                ?? _units.FirstOrDefault()?.Id
+                ?? Guid.Empty;
+        }
+        if (Model.ProductId != Guid.Empty)
+        {
+            _variants = await Lookup("variants", Model.ProductId);
+        }
     }
 
     private Task<IReadOnlyList<LookupDto>> Lookup(string kind, Guid? parent = null)
-        => Backend.QueryAsync<IResourceService, IReadOnlyList<LookupDto>>(s => s.LookupAsync(kind, parent));
+    {
+        return Backend.QueryAsync<IResourceService, IReadOnlyList<LookupDto>>(
+            resourceService => resourceService.LookupAsync(kind, parent));
+    }
 
     private async Task ProductChanged(Guid id)
     {
         Model.ProductId = id;
         Model.VariantId = null;
         _variants = await Lookup("variants", id);
-        var p = _products.FirstOrDefault(x => x.Id == id);
-        if (string.IsNullOrWhiteSpace(Model.Name) && p is not null) Model.Name = $"{p.Code} {Formatting.Humanize(Model.Usage)} BOM";
+        var lookup = _products.FirstOrDefault(product => product.Id == id);
+        if (string.IsNullOrWhiteSpace(Model.Name) && lookup is not null)
+        {
+            Model.Name = $"{lookup.Code} {Formatting.Humanize(Model.Usage)} BOM";
+        }
     }
 }

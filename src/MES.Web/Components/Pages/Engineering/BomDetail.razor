@@ -17,7 +17,10 @@ else
             <MudButton Variant="Variant.Text" Href="@($"/engineering/routings?productId={_bom.ProductId}")" StartIcon="@Icons.Material.Filled.Route">Routings</MudButton>
             @if (CanManage)
             {
-                @if (_bom.Usage == BomUsage.Engineering) { <MudButton Variant="Variant.Outlined" OnClick="DeriveMbom">Derive MBOM</MudButton> }
+                @if (_bom.Usage == BomUsage.Engineering)
+                {
+                    <MudButton Variant="Variant.Outlined" OnClick="DeriveMbom">Derive MBOM</MudButton>
+                }
                 <MudButton Variant="Variant.Outlined" OnClick="EditHeader">Edit</MudButton>
                 <MudButton Variant="Variant.Outlined" OnClick="ToggleActive">@(_bom.IsActive ? "Deactivate" : "Activate")</MudButton>
             }
@@ -27,42 +30,48 @@ else
     <MudPaper Class="pa-3 mb-3">
         <div class="d-flex flex-wrap align-center gap-2">
             <MudText Typo="Typo.subtitle2" Class="mr-2">Revisions</MudText>
-            @foreach (var r in _bom.Revisions)
+            @foreach (var revisionEntry in _bom.Revisions)
             {
-                <MudChip T="string" Size="Size.Medium" Color="RevisionChip.ColorOf(r.Status)" Variant="@(r.Id == _revId ? Variant.Filled : Variant.Outlined)"
-                         OnClick="() => SelectRevision(r.Id)">@r.RevisionCode · @Formatting.Humanize(r.Status)</MudChip>
+                <MudChip T="string" Size="Size.Medium" Color="RevisionChip.ColorOf(revisionEntry.Status)" Variant="@(revisionEntry.Id == _revisionId ? Variant.Filled : Variant.Outlined)"
+                         OnClick="() => SelectRevision(revisionEntry.Id)">@revisionEntry.RevisionCode · @Formatting.Humanize(revisionEntry.Status)</MudChip>
             }
             <MudSpacer />
-            @if (CanManage) { <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="NewRevision">New revision</MudButton> }
+            @if (CanManage)
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="NewRevision">New revision</MudButton>
+            }
         </div>
-        @if (Rev is { } rev)
+        @if (Rev is { } revision)
         {
             <div class="d-flex flex-wrap align-center gap-3 mt-2">
                 <MudText Typo="Typo.body2">
-                    <b>Rev @rev.RevisionCode</b> · @(rev.ChangeDescription ?? "No change description")
-                    · effective @(rev.EffectiveFrom is null ? "on release" : Formatting.Local(rev.EffectiveFrom)) @(rev.EffectiveTo is null ? "" : "→ " + Formatting.Local(rev.EffectiveTo))
-                    @if (rev.SubmittedBy is not null) { <span> · submitted by @rev.SubmittedBy</span> }
-                    @if (rev.ApprovedBy is not null) { <span> · reviewed by @rev.ApprovedBy</span> }
-                    @if (rev.ReviewComment is not null) { <span> · “@rev.ReviewComment”</span> }
+                    <b>Rev @revision.RevisionCode</b> · @(revision.ChangeDescription ?? "No change description")
+                    · effective @(revision.EffectiveFrom is null ? "on release" : Formatting.Local(revision.EffectiveFrom)) @(revision.EffectiveTo is null ? "" : "→ " + Formatting.Local(revision.EffectiveTo))
+                    @if (revision.SubmittedBy is not null) { <span> · submitted by @revision.SubmittedBy</span> }
+                    @if (revision.ApprovedBy is not null) { <span> · reviewed by @revision.ApprovedBy</span> }
+                    @if (revision.ReviewComment is not null) { <span> · “@revision.ReviewComment”</span> }
                 </MudText>
-                @if (rev.ChangeOrderNumber is not null)
+                @if (revision.ChangeOrderNumber is not null)
                 {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Icon="@Icons.Material.Filled.Assignment" OnClick="@(() => Nav.NavigateTo($"/engineering/change-orders/{rev.ChangeOrderId}"))">
-                        Controlled by @rev.ChangeOrderNumber
+                    <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Icon="@Icons.Material.Filled.Assignment" OnClick="@(() => Nav.NavigateTo($"/engineering/change-orders/{revision.ChangeOrderId}"))">
+                        Controlled by @revision.ChangeOrderNumber
                     </MudChip>
                 }
                 <MudSpacer />
-                @if (rev.Status == RevisionStatus.Draft && CanManage)
+                @if (revision.Status == RevisionStatus.Draft && CanManage)
                 {
                     <MudButton Size="Size.Small" OnClick="EditRevision">Edit revision</MudButton>
-                    @if (rev.ChangeOrderId is null) { <MudButton Size="Size.Small" Color="Color.Primary" OnClick="Submit">Submit for review</MudButton> }
+                    @if (revision.ChangeOrderId is null)
+                    {
+                        <MudButton Size="Size.Small" Color="Color.Primary" OnClick="Submit">Submit for review</MudButton>
+                    }
                 }
-                @if (rev.Status == RevisionStatus.InReview && CanApprove && rev.ChangeOrderId is null)
+                @if (revision.Status == RevisionStatus.InReview && CanApprove && revision.ChangeOrderId is null)
                 {
                     <MudButton Size="Size.Small" Color="Color.Success" OnClick="() => StartReview(true)">Approve and release</MudButton>
                     <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => StartReview(false)">Reject</MudButton>
                 }
-                @if (rev.Status is RevisionStatus.Released or RevisionStatus.Superseded && CanApprove)
+                @if (revision.Status is RevisionStatus.Released or RevisionStatus.Superseded && CanApprove)
                 {
                     <MudButton Size="Size.Small" OnClick="Obsolete">Make obsolete</MudButton>
                 }
@@ -103,18 +112,21 @@ else
                         }
                         else
                         {
-                            var i = context.Line!;
+                            var bomItem = context.Line!;
                             <div class="mes-dragitem">
                                 <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Size="Size.Small" />
-                                <span class="num">@i.ItemNumber</span>
+                                <span class="num">@bomItem.ItemNumber</span>
                                 <div class="grow">
-                                    <b>@i.MaterialCode</b> <span style="color:#555">@i.MaterialName</span>
-                                    @if (i.HasOwnBom) { <MudTooltip Text="Has its own BOM (multi-level)"><MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Small" Color="Color.Success" /></MudTooltip> }
+                                    <b>@bomItem.MaterialCode</b> <span style="color:#555">@bomItem.MaterialName</span>
+                                    @if (bomItem.HasOwnBom)
+                                    {
+                                        <MudTooltip Text="Has its own BOM (multi-level)"><MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Small" Color="Color.Success" /></MudTooltip>
+                                    }
                                     <br />
-                                    <MudText Typo="Typo.caption">@ItemSummary(i)</MudText>
+                                    <MudText Typo="Typo.caption">@ItemSummary(bomItem)</MudText>
                                 </div>
-                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => EditItem(i)" />
-                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => RemoveItem(i)" />
+                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => EditItem(bomItem)" />
+                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => RemoveItem(bomItem)" />
                             </div>
                         }
                     </ItemRenderer>
@@ -130,7 +142,10 @@ else
             <ExplosionControls Model="_explode" Variants="_variants" OnRun="Explode" />
             @if (_explosion is not null)
             {
-                @foreach (var w in _explosion.Warnings) { <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-1">@w</MudAlert> }
+                @foreach (var warning in _explosion.Warnings)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-1">@warning</MudAlert>
+                }
                 <div class="d-flex gap-2 my-2">
                     <MudButton Size="Size.Small" OnClick="() => _tree!.ExpandAll()">Expand all</MudButton>
                     <MudButton Size="Size.Small" OnClick="() => _tree!.CollapseAll()">Collapse all</MudButton>
@@ -148,13 +163,31 @@ else
                     Summarized multi-level requirement for @_explosion.Quantity.ToString("0.######") @_explosion.UomCode, including scrap and yield. Phantom assemblies are exploded through.
                 </MudText>
                 <MudSimpleTable Dense="true" Elevation="0">
-                    <thead><tr><th>Material</th><th>Type</th><th>Status</th><th style="text-align:right">Quantity</th><th>Unit</th><th>Level</th><th>Source</th><th>Critical</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Material</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th style="text-align:right">Quantity</th>
+                            <th>Unit</th>
+                            <th>Level</th>
+                            <th>Source</th>
+                            <th>Critical</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        @foreach (var q in _explosion.Requirements)
+                        @foreach (var requirement in _explosion.Requirements)
                         {
-                            <tr><td><b>@q.MaterialCode</b> @q.MaterialName</td><td>@Formatting.Humanize(q.MaterialType)</td><td>@q.MaterialStatus</td>
-                                <td style="text-align:right">@q.Quantity.ToString("0.######")</td><td>@q.UomCode</td><td>@q.Level</td>
-                                <td>@(q.IsMadeInHouse ? "Make (own BOM)" : "Issue / buy")</td><td>@(q.IsCritical ? "Yes" : "")</td></tr>
+                            <tr>
+                                <td><b>@requirement.MaterialCode</b> @requirement.MaterialName</td>
+                                <td>@Formatting.Humanize(requirement.MaterialType)</td>
+                                <td>@requirement.MaterialStatus</td>
+                                <td style="text-align:right">@requirement.Quantity.ToString("0.######")</td>
+                                <td>@requirement.UomCode</td>
+                                <td>@requirement.Level</td>
+                                <td>@(requirement.IsMadeInHouse ? "Make (own BOM)" : "Issue / buy")</td>
+                                <td>@(requirement.IsCritical ? "Yes" : "")</td>
+                                </tr>
                         }
                     </tbody>
                 </MudSimpleTable>
@@ -163,7 +196,7 @@ else
         </MudTabPanel>
 
         <MudTabPanel Text="Validation" Icon="@Icons.Material.Filled.Rule">
-            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="Validate" Disabled="_revId is null">Validate revision</MudButton>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="Validate" Disabled="_revisionId is null">Validate revision</MudButton>
             @if (_validation is not null)
             {
                 <MudAlert Severity="@(_validation.CanSubmit ? Severity.Success : Severity.Error)" Class="my-2">
@@ -173,9 +206,13 @@ else
                 <MudSimpleTable Dense="true" Elevation="0">
                     <thead><tr><th>Severity</th><th>Item</th><th>Message</th></tr></thead>
                     <tbody>
-                        @foreach (var i in _validation.Issues)
+                        @foreach (var issue in _validation.Issues)
                         {
-                            <tr><td><MudChip T="string" Size="Size.Small" Color="@(i.Severity == IssueSeverity.Error ? Color.Error : Color.Warning)">@i.Severity</MudChip></td><td>@i.ItemNumber</td><td>@i.Message</td></tr>
+                            <tr>
+                                <td><MudChip T="string" Size="Size.Small" Color="@(issue.Severity == IssueSeverity.Error ? Color.Error : Color.Warning)">@issue.Severity</MudChip></td>
+                                <td>@issue.ItemNumber</td>
+                                <td>@issue.Message</td>
+                            </tr>
                         }
                     </tbody>
                 </MudSimpleTable>
@@ -186,10 +223,16 @@ else
         <MudTabPanel Text="Compare" Icon="@Icons.Material.Filled.CompareArrows">
             <div class="d-flex gap-3 flex-wrap align-end">
                 <MudSelect T="Guid?" @bind-Value="_left" Label="From (old)" Style="min-width:320px">
-                    @foreach (var o in _compareOptions) { <MudSelectItem T="Guid?" Value="o.Id">@o.Label</MudSelectItem> }
+                    @foreach (var compareOption in _compareOptions)
+                    {
+                        <MudSelectItem T="Guid?" Value="compareOption.Id">@compareOption.Label</MudSelectItem>
+                    }
                 </MudSelect>
                 <MudSelect T="Guid?" @bind-Value="_right" Label="To (new)" Style="min-width:320px">
-                    @foreach (var o in _compareOptions) { <MudSelectItem T="Guid?" Value="o.Id">@o.Label</MudSelectItem> }
+                    @foreach (var compareOption in _compareOptions)
+                    {
+                        <MudSelectItem T="Guid?" Value="compareOption.Id">@compareOption.Label</MudSelectItem>
+                    }
                 </MudSelect>
                 <MudButton Variant="Variant.Outlined" OnClick="Compare" Disabled="_left is null || _right is null">Compare</MudButton>
             </div>
@@ -199,13 +242,18 @@ else
                 <MudSimpleTable Dense="true" Elevation="0">
                     <thead><tr><th>Change</th><th>Item</th><th>Material</th><th>Details</th></tr></thead>
                     <tbody>
-                        @foreach (var d in _comparison.Differences)
+                        @foreach (var difference in _comparison.Differences)
                         {
                             <tr>
-                                <td><MudChip T="string" Size="Size.Small" Color="@(d.Kind switch { ChangeKind.Added => Color.Success, ChangeKind.Removed => Color.Error, _ => Color.Warning })">@d.Kind</MudChip></td>
-                                <td>@(d.OldItemNumber?.ToString() ?? "—") → @(d.NewItemNumber?.ToString() ?? "—")</td>
-                                <td><b>@d.MaterialCode</b> @d.MaterialName</td>
-                                <td>@foreach (var c in d.Changes) { <div>@c.Field: <s>@c.Old</s> → <b>@c.New</b></div> }</td>
+                                <td><MudChip T="string" Size="Size.Small" Color="@(difference.Kind switch { ChangeKind.Added => Color.Success, ChangeKind.Removed => Color.Error, _ => Color.Warning })">@difference.Kind</MudChip></td>
+                                <td>@(difference.OldItemNumber?.ToString() ?? "—") → @(difference.NewItemNumber?.ToString() ?? "—")</td>
+                                <td><b>@difference.MaterialCode</b> @difference.MaterialName</td>
+                                <td>
+                                    @foreach (var change in difference.Changes)
+                                    {
+                                        <div>@change.Field: <s>@change.Old</s> → <b>@change.New</b></div>
+                                    }
+                                </td>
                             </tr>
                         }
                     </tbody>
@@ -231,16 +279,19 @@ else
     <BomHeaderForm Model="_headerModel" IsNew="false" />
 </FormDialog>
 
-<FormDialog @bind-Visible="_revDialog" Title="@(_editRevision ? "Edit revision" : "New revision")" OnSave="SaveRevision">
+<FormDialog @bind-Visible="_revisionDialog" Title="@(_editRevision ? "Edit revision" : "New revision")" OnSave="SaveRevision">
     <MudGrid Spacing="2">
-        <MudItem xs="4"><MudTextField @bind-Value="_revCode" Label="Revision" Disabled="_editRevision" /></MudItem>
-        <MudItem xs="8"><MudDatePicker @bind-Date="_revEffective" Label="Effective from (optional)" DateFormat="yyyy-MM-dd" HelperText="Blank = when released" Clearable="true" /></MudItem>
-        <MudItem xs="12"><MudTextField @bind-Value="_revChange" Label="Description of change" Lines="3" /></MudItem>
+        <MudItem xs="4"><MudTextField @bind-Value="_revisionCode" Label="Revision" Disabled="_editRevision" /></MudItem>
+        <MudItem xs="8"><MudDatePicker @bind-Date="_revisionEffectiveFrom" Label="Effective from (optional)" DateFormat="yyyy-MM-dd" HelperText="Blank = when released" Clearable="true" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_revisionChange" Label="Description of change" Lines="3" /></MudItem>
         @if (!_editRevision)
         {
             <MudItem xs="12">
                 <MudSelect T="Guid?" @bind-Value="_copyFrom" Label="Copy lines from" Clearable="true" HelperText="Default: the latest revision">
-                    @foreach (var r in _bom?.Revisions ?? []) { <MudSelectItem T="Guid?" Value="r.Id">Rev @r.RevisionCode (@Formatting.Humanize(r.Status))</MudSelectItem> }
+                    @foreach (var engineeringRevision in _bom?.Revisions ?? [])
+                    {
+                        <MudSelectItem T="Guid?" Value="engineeringRevision.Id">Rev @engineeringRevision.RevisionCode (@Formatting.Humanize(engineeringRevision.Status))</MudSelectItem>
+                    }
                 </MudSelect>
             </MudItem>
         }
@@ -254,27 +305,31 @@ else
 
 <FormDialog @bind-Visible="_itemDialog" Title="@(_itemId is null ? "Add BOM line" : "Edit BOM line")" OnSave="SaveItem">
     <BomItemForm Model="_itemModel" Units="_units" />
-    @if (_itemId is { } itemId && _detail?.Items.FirstOrDefault(x => x.Id == itemId) is { } line)
+    @if (_itemId is { } itemId && _detail?.Items.FirstOrDefault(bomItem => bomItem.Id == itemId) is { } line)
     {
         <MudDivider Class="my-3" />
         <MudText Typo="Typo.subtitle2">Substitutes</MudText>
         <MudSimpleTable Dense="true" Elevation="0">
             <thead><tr><th>Material</th><th>Factor</th><th>Priority</th><th>Reason</th><th></th></tr></thead>
             <tbody>
-                @foreach (var s in line.Substitutes)
+                @foreach (var substitute in line.Substitutes)
                 {
-                    <tr><td><b>@s.MaterialCode</b> @s.MaterialName</td><td>@s.QuantityFactor.ToString("0.####")</td><td>@s.Priority</td><td>@s.Reason</td>
-                        <td><MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => RemoveSubstitute(line, s)" /></td></tr>
+                    <tr>
+                        <td><b>@substitute.MaterialCode</b> @substitute.MaterialName</td>
+                        <td>@substitute.QuantityFactor.ToString("0.####")</td>
+                        <td>@substitute.Priority</td>
+                        <td>@substitute.Reason</td>
+                        <td><MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => RemoveSubstitute(line, substitute)" /></td></tr>
                 }
             </tbody>
         </MudSimpleTable>
         <div class="d-flex gap-2 align-end flex-wrap">
-            <MudAutocomplete T="MaterialOptionDto" @bind-Value="_subMaterial" Label="Substitute material" SearchFunc="SearchMaterials" Style="min-width:260px"
-                             ToStringFunc="@(m => m is null ? "" : $"{m.Code} · {m.Name}")" DebounceInterval="300" />
-            <MudNumericField T="decimal" @bind-Value="_subFactor" Label="Quantity factor" Style="max-width:130px" />
-            <MudNumericField T="int" @bind-Value="_subPriority" Label="Priority" Style="max-width:100px" />
-            <MudTextField @bind-Value="_subReason" Label="Reason" />
-            <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => AddSubstitute(line)" Disabled="_subMaterial is null">Add substitute</MudButton>
+            <MudAutocomplete T="MaterialOptionDto" @bind-Value="_substituteMaterial" Label="Substitute material" SearchFunc="SearchMaterials" Style="min-width:260px"
+                             ToStringFunc="@(materialOption => materialOption is null ? "" : $"{materialOption.Code} · {materialOption.Name}")" DebounceInterval="300" />
+            <MudNumericField T="decimal" @bind-Value="_substituteFactor" Label="Quantity factor" Style="max-width:130px" />
+            <MudNumericField T="int" @bind-Value="_substitutePriority" Label="Priority" Style="max-width:100px" />
+            <MudTextField @bind-Value="_substituteReason" Label="Reason" />
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => AddSubstitute(line)" Disabled="_substituteMaterial is null">Add substitute</MudButton>
         </div>
     }
 </FormDialog>
@@ -287,9 +342,12 @@ else
     private bool CanApprove => Permissions.Has(MES.Shared.Security.Permissions.Engineering.Approve);
 
     private BomDto? _bom;
-    private Guid? _revId;
+    private Guid? _revisionId;
     private BomRevisionDetailDto? _detail;
-    private EngineeringRevisionDto? Rev => _bom?.Revisions.FirstOrDefault(r => r.Id == _revId);
+
+    private EngineeringRevisionDto? Rev => _bom?.Revisions.FirstOrDefault(
+        engineeringRevision => engineeringRevision.Id == _revisionId);
+
     private bool Editable => CanManage && Rev?.Status == RevisionStatus.Draft;
     private int _tab;
     private IReadOnlyList<LookupDto> _units = [], _variants = [];
@@ -301,15 +359,15 @@ else
     private string? _paletteSearch;
 
     // dialogs
-    private bool _headerDialog, _revDialog, _reviewDialog, _itemDialog, _approve, _editRevision;
+    private bool _headerDialog, _revisionDialog, _reviewDialog, _itemDialog, _approve, _editRevision;
     private BomHeaderForm.FormModel _headerModel = new();
-    private string? _revCode, _revChange, _reviewComment, _subReason;
-    private DateTime? _revEffective;
+    private string? _revisionCode, _revisionChange, _reviewComment, _substituteReason;
+    private DateTime? _revisionEffectiveFrom;
     private Guid? _copyFrom, _itemId;
     private BomItemForm.FormModel _itemModel = new();
-    private MaterialOptionDto? _subMaterial;
-    private decimal _subFactor = 1;
-    private int _subPriority = 1;
+    private MaterialOptionDto? _substituteMaterial;
+    private decimal _substituteFactor = 1;
+    private int _substitutePriority = 1;
 
     // analysis
     private BomTree? _tree;
@@ -323,214 +381,438 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        _units = await Backend.QueryAsync<IResourceService, IReadOnlyList<LookupDto>>(s => s.LookupAsync("units"));
+        _units = await Backend.QueryAsync<IResourceService, IReadOnlyList<LookupDto>>(
+            resourceService => resourceService.LookupAsync("units"));
         await LoadBom();
-        if (_bom is null) return;
-        _variants = await Backend.QueryAsync<IResourceService, IReadOnlyList<LookupDto>>(s => s.LookupAsync("variants", _bom.ProductId));
+        if (_bom is null)
+        {
+            return;
+        }
+        _variants = await Backend.QueryAsync<IResourceService, IReadOnlyList<LookupDto>>(
+            resourceService => resourceService.LookupAsync("variants", _bom.ProductId));
         _explode = new ExplosionControls.FormModel { Quantity = _bom.BaseQuantity };
-        _revId = Revision is { } wanted && _bom.Revisions.Any(r => r.Id == wanted) ? wanted : (_bom.Revisions.FirstOrDefault(r => r.Status is RevisionStatus.Draft or RevisionStatus.InReview)
-                  ?? _bom.Revisions.LastOrDefault(r => r.Status == RevisionStatus.Released) ?? _bom.Revisions.LastOrDefault())?.Id;
+        _revisionId = Revision is { } wanted && _bom.Revisions.Any(revision => revision.Id == wanted)
+            ? wanted
+            : (_bom.Revisions.FirstOrDefault(
+                revision => revision.Status is RevisionStatus.Draft or RevisionStatus.InReview)
+                ?? _bom.Revisions.LastOrDefault(revision => revision.Status == RevisionStatus.Released)
+                ?? _bom.Revisions.LastOrDefault())?.Id;
         await LoadRevision();
         await SearchPalette(null);
         await LoadCompareOptions();
     }
 
-    private async Task LoadBom() => (_, _bom) = await Backend.TryAsync<IBomService, BomDto>(s => s.GetAsync(Id));
+    private async Task LoadBom()
+    {
+        (_, _bom) = await Backend.TryAsync<IBomService, BomDto>(bomService => bomService.GetAsync(Id));
+    }
 
     private async Task LoadRevision()
     {
         _detail = null;
         _validation = null;
-        if (_revId is not { } rid) return;
-        (_, _detail) = await Backend.TryAsync<IBomService, BomRevisionDetailDto>(s => s.GetRevisionAsync(Id, rid));
+        if (_revisionId is not { } roleId)
+        {
+            return;
+        }
+        (_, _detail) = await Backend.TryAsync<IBomService, BomRevisionDetailDto>(
+            bomService => bomService.GetRevisionAsync(Id, roleId));
         _drop?.Refresh();
     }
 
-    private async Task SelectRevision(Guid id) { _revId = id; await LoadRevision(); }
+    private async Task SelectRevision(Guid id)
+    {
+        _revisionId = id;
+        await LoadRevision();
+    }
 
     private IEnumerable<DesignerItem> DesignerItems()
-        => _palette.Select(m => new DesignerItem("palette", m, null)).Concat((_detail?.Items ?? []).Select(i => new DesignerItem("bom", null, i)));
+    {
+        return _palette
+            .Select(materialOption => new DesignerItem("palette", materialOption, null))
+            .Concat((_detail?.Items ?? []).Select(bomItem => new DesignerItem("bom", null, bomItem)));
+    }
 
     private async Task SearchPalette(string? text)
     {
         _paletteSearch = text;
-        _palette = await Backend.QueryAsync<IBomService, IReadOnlyList<MaterialOptionDto>>(s => s.SearchMaterialsAsync(text, 40));
+        _palette = await Backend.QueryAsync<IBomService, IReadOnlyList<MaterialOptionDto>>(
+            bomService => bomService.SearchMaterialsAsync(text, 40));
         _drop?.Refresh();
     }
 
-    private async Task<IEnumerable<MaterialOptionDto>> SearchMaterials(string? text, CancellationToken ct)
-        => await Backend.QueryAsync<IBomService, IReadOnlyList<MaterialOptionDto>>(s => s.SearchMaterialsAsync(text, 30, ct));
+    private async Task<IEnumerable<MaterialOptionDto>> SearchMaterials(
+        string? text,
+        CancellationToken cancellationToken)
+    {
+        return await Backend.QueryAsync<IBomService, IReadOnlyList<MaterialOptionDto>>(
+            bomService => bomService.SearchMaterialsAsync(text, 30, cancellationToken));
+    }
 
     private async Task Dropped(MudItemDropInfo<DesignerItem> drop)
     {
-        if (drop.DropzoneIdentifier != "bom" || _detail is null || _revId is not { } rid) { _drop?.Refresh(); return; }
-        var order = _detail.Items.Select(i => i.Id).ToList();
+        if (drop.DropzoneIdentifier != "bom" || _detail is null || _revisionId is not { } roleId)
+        {
+            _drop?.Refresh();
+            return;
+        }
+        var order = _detail.Items.Select(item => item.Id).ToList();
         Guid moved;
         if (drop.Item!.Zone == "palette")
         {
-            var m = drop.Item.Material!;
-            var (ok, detail) = await Backend.TryAsync<IBomService, BomRevisionDetailDto>(s => s.AddItemAsync(Id, rid, new BomItemRequest(null, m.Id, 1, m.BaseUomId)), $"{m.Code} added. Edit the line to set the quantity.");
-            if (!ok) { _drop?.Refresh(); return; }
+            var materialOption = drop.Item.Material!;
+            var (succeeded, detail) = await Backend.TryAsync<IBomService, BomRevisionDetailDto>(
+                bomService => bomService.AddItemAsync(
+                    Id,
+                    roleId,
+                    new BomItemRequest(null, materialOption.Id, 1, materialOption.BaseUomId)),
+                $"{materialOption.Code} added. Edit the line to set the quantity.");
+            if (!succeeded)
+            {
+                _drop?.Refresh();
+                return;
+            }
             _detail = detail;
-            moved = detail!.Items.Select(i => i.Id).Except(order).First();
+            moved = detail!.Items.Select(item => item.Id).Except(order).First();
             order.Add(moved);
         }
-        else moved = drop.Item.Line!.Id;
+        else
+        {
+            moved = drop.Item.Line!.Id;
+        }
 
         order.Remove(moved);
         order.Insert(Math.Clamp(drop.IndexInZone, 0, order.Count), moved);
-        if (!order.SequenceEqual(_detail!.Items.Select(i => i.Id)))
+        if (!order.SequenceEqual(_detail!.Items.Select(item => item.Id)))
         {
-            var (ok, detail) = await Backend.TryAsync<IBomService, BomRevisionDetailDto>(s => s.ReorderItemsAsync(Id, rid, new ReorderRequest(order)));
-            if (ok) _detail = detail;
+            var (succeeded, detail) = await Backend.TryAsync<IBomService, BomRevisionDetailDto>(
+                bomService => bomService.ReorderItemsAsync(Id, roleId, new ReorderRequest(order)));
+            if (succeeded)
+            {
+                _detail = detail;
+            }
         }
         await LoadBom();
         _drop?.Refresh();
     }
 
-    private static string ItemSummary(BomItemDto i)
+    private static string ItemSummary(BomItemDto bomItem)
     {
-        var parts = new List<string> { $"{i.Quantity:0.######} {i.UomCode}" };
-        if (i.Category != BomItemCategory.Stock) parts.Add(Formatting.Humanize(i.Category));
-        if (i.ScrapPercent > 0) parts.Add($"scrap {i.ScrapPercent:0.##}%");
-        if (i.OperationNumber is not null) parts.Add($"op {i.OperationNumber}");
-        if (i.AlternateGroup is not null) parts.Add($"alt {i.AlternateGroup}/{i.AlternatePriority} ({i.UsageProbabilityPercent:0.##}%)");
-        if (i.VariantCondition is not null) parts.Add($"if {i.VariantCondition}");
-        if (i.ReferenceDesignators is not null) parts.Add(i.ReferenceDesignators);
-        if (i.Substitutes.Count > 0) parts.Add($"{i.Substitutes.Count} substitute(s)");
-        if (i.IsCritical) parts.Add("critical");
-        if (i.MaterialStatus != MaterialStatus.Active) parts.Add($"material {i.MaterialStatus}");
+        var parts = new List<string> { $"{bomItem.Quantity:0.######} {bomItem.UomCode}" };
+        if (bomItem.Category != BomItemCategory.Stock)
+        {
+            parts.Add(Formatting.Humanize(bomItem.Category));
+        }
+        if (bomItem.ScrapPercent > 0)
+        {
+            parts.Add($"scrap {bomItem.ScrapPercent:0.##}%");
+        }
+        if (bomItem.OperationNumber is not null)
+        {
+            parts.Add($"op {bomItem.OperationNumber}");
+        }
+        if (bomItem.AlternateGroup is not null)
+        {
+            parts.Add(
+                $"alt {bomItem.AlternateGroup}/{bomItem.AlternatePriority} ({bomItem.UsageProbabilityPercent:0.##}%)");
+        }
+        if (bomItem.VariantCondition is not null)
+        {
+            parts.Add($"if {bomItem.VariantCondition}");
+        }
+        if (bomItem.ReferenceDesignators is not null)
+        {
+            parts.Add(bomItem.ReferenceDesignators);
+        }
+        if (bomItem.Substitutes.Count > 0)
+        {
+            parts.Add($"{bomItem.Substitutes.Count} substitute(s)");
+        }
+        if (bomItem.IsCritical)
+        {
+            parts.Add("critical");
+        }
+        if (bomItem.MaterialStatus != MaterialStatus.Active)
+        {
+            parts.Add($"material {bomItem.MaterialStatus}");
+        }
         return string.Join(" · ", parts);
     }
 
     // ---- header -----------------------------------------------------------------------------------
-    private void EditHeader() { _headerModel = BomHeaderForm.FormModel.From(_bom!); _headerDialog = true; }
-
-    private async Task SaveHeader(FormDialogResult r)
+    private void EditHeader()
     {
-        var (ok, b) = await Backend.TryAsync<IBomService, BomDto>(s => s.UpdateAsync(Id, _headerModel.ToRequest()), "BOM saved.");
-        if (ok) { _bom = b; r.Saved = true; }
+        _headerModel = BomHeaderForm.FormModel.From(_bom!);
+        _headerDialog = true;
+    }
+
+    private async Task SaveHeader(FormDialogResult dialogResult)
+    {
+        var (succeeded, bom) = await Backend.TryAsync<IBomService, BomDto>(
+            bomService => bomService.UpdateAsync(Id, _headerModel.ToRequest()),
+            "BOM saved.");
+        if (succeeded)
+        {
+            _bom = bom;
+            dialogResult.Saved = true;
+        }
     }
 
     private async Task ToggleActive()
     {
-        var (ok, b) = await Backend.TryAsync<IBomService, BomDto>(s => s.SetActiveAsync(Id, !_bom!.IsActive));
-        if (ok) _bom = b;
+        var (succeeded, bom) = await Backend.TryAsync<IBomService, BomDto>(
+            bomService => bomService.SetActiveAsync(Id, !_bom!.IsActive));
+        if (succeeded)
+        {
+            _bom = bom;
+        }
     }
 
     private async Task DeriveMbom()
     {
-        var (ok, b) = await Backend.TryAsync<IBomService, BomDto>(s => s.DeriveManufacturingBomAsync(Id, new DeriveBomRequest(_bom!.PlantId, null)), "Manufacturing BOM created.");
-        if (ok) Nav.NavigateTo($"/engineering/boms/{b!.Id}");
+        var (succeeded, bom) = await Backend.TryAsync<IBomService, BomDto>(
+            bomService => bomService.DeriveManufacturingBomAsync(Id, new DeriveBomRequest(_bom!.PlantId, null)),
+            "Manufacturing BOM created.");
+        if (succeeded)
+        {
+            Nav.NavigateTo($"/engineering/boms/{bom!.Id}");
+        }
     }
 
     // ---- revisions --------------------------------------------------------------------------------
     private void NewRevision()
     {
         _editRevision = false;
-        _revCode = MES.Domain.Engineering.RevisionRules.NextCode(_bom!.Revisions.Select(r => r.RevisionCode));
-        _revChange = null; _revEffective = null; _copyFrom = null; _revDialog = true;
+        _revisionCode = MES.Domain.Engineering.RevisionRules.NextCode(
+            _bom!.Revisions.Select(revision => revision.RevisionCode));
+        _revisionChange = null;
+        _revisionEffectiveFrom = null;
+        _copyFrom = null;
+        _revisionDialog = true;
     }
 
-    private void EditRevision() { _editRevision = true; _revCode = Rev!.RevisionCode; _revChange = Rev.ChangeDescription; _revEffective = Rev.EffectiveFrom?.LocalDateTime; _revDialog = true; }
-
-    private async Task SaveRevision(FormDialogResult r)
+    private void EditRevision()
     {
-        var req = new EngineeringRevisionRequest(_revCode ?? "", _revChange, _revEffective is null ? null : new DateTimeOffset(_revEffective.Value), _copyFrom);
-        var (ok, b) = _editRevision
-            ? await Backend.TryAsync<IBomService, BomDto>(s => s.EditRevisionAsync(Id, _revId!.Value, req), "Revision saved.")
-            : await Backend.TryAsync<IBomService, BomDto>(s => s.AddRevisionAsync(Id, req), "Revision created.");
-        if (!ok) return;
-        r.Saved = true;
-        _bom = b;
-        if (!_editRevision) _revId = b!.Revisions.First(x => x.RevisionCode == (_revCode ?? "").Trim().ToUpperInvariant()).Id;
+        _editRevision = true;
+        _revisionCode = Rev!.RevisionCode;
+        _revisionChange = Rev.ChangeDescription;
+        _revisionEffectiveFrom = Rev.EffectiveFrom?.LocalDateTime;
+        _revisionDialog = true;
+    }
+
+    private async Task SaveRevision(FormDialogResult dialogResult)
+    {
+        var request = new EngineeringRevisionRequest(
+            _revisionCode ?? "",
+            _revisionChange,
+            _revisionEffectiveFrom is null ? null : new DateTimeOffset(_revisionEffectiveFrom.Value),
+            _copyFrom);
+        var (succeeded, bom) = _editRevision
+            ? await Backend.TryAsync<IBomService, BomDto>(
+                bomService => bomService.EditRevisionAsync(Id, _revisionId!.Value, request),
+                "Revision saved.")
+            : await Backend.TryAsync<IBomService, BomDto>(
+                bomService => bomService.AddRevisionAsync(Id, request),
+                "Revision created.");
+        if (!succeeded)
+        {
+            return;
+        }
+        dialogResult.Saved = true;
+        _bom = bom;
+        if (!_editRevision)
+        {
+            _revisionId = bom!.Revisions.First(
+                revision => revision.RevisionCode == (_revisionCode ?? "").Trim().ToUpperInvariant()).Id;
+        }
         await LoadRevision();
         await LoadCompareOptions();
     }
 
     private async Task Submit()
     {
-        var (ok, b) = await Backend.TryAsync<IBomService, BomDto>(s => s.SubmitRevisionAsync(Id, _revId!.Value), "Revision submitted for review.");
-        if (ok) _bom = b;
-        else { _tab = 2; await Validate(); }
+        var (succeeded, bom) = await Backend.TryAsync<IBomService, BomDto>(
+            bomService => bomService.SubmitRevisionAsync(Id, _revisionId!.Value),
+            "Revision submitted for review.");
+        if (succeeded)
+        {
+            _bom = bom;
+        }
+        else
+        {
+            _tab = 2;
+            await Validate();
+        }
     }
 
-    private void StartReview(bool approve) { _approve = approve; _reviewComment = null; _reviewDialog = true; }
-
-    private async Task SaveReview(FormDialogResult r)
+    private void StartReview(bool approve)
     {
-        var req = new EngineeringReviewRequest(_reviewComment);
-        var (ok, b) = _approve
-            ? await Backend.TryAsync<IBomService, BomDto>(s => s.ApproveRevisionAsync(Id, _revId!.Value, req), "Revision approved and released.")
-            : await Backend.TryAsync<IBomService, BomDto>(s => s.RejectRevisionAsync(Id, _revId!.Value, req), "Revision rejected.");
-        if (ok) { _bom = b; r.Saved = true; }
+        _approve = approve;
+        _reviewComment = null;
+        _reviewDialog = true;
+    }
+
+    private async Task SaveReview(FormDialogResult dialogResult)
+    {
+        var request = new EngineeringReviewRequest(_reviewComment);
+        var (succeeded, bom) = _approve
+            ? await Backend.TryAsync<IBomService, BomDto>(
+                bomService => bomService.ApproveRevisionAsync(Id, _revisionId!.Value, request),
+                "Revision approved and released.")
+            : await Backend.TryAsync<IBomService, BomDto>(
+                bomService => bomService.RejectRevisionAsync(Id, _revisionId!.Value, request),
+                "Revision rejected.");
+        if (succeeded)
+        {
+            _bom = bom;
+            dialogResult.Saved = true;
+        }
     }
 
     private async Task Obsolete()
     {
-        var (ok, b) = await Backend.TryAsync<IBomService, BomDto>(s => s.ObsoleteRevisionAsync(Id, _revId!.Value), "Revision is obsolete.");
-        if (ok) _bom = b;
+        var (succeeded, bom) = await Backend.TryAsync<IBomService, BomDto>(
+            bomService => bomService.ObsoleteRevisionAsync(Id, _revisionId!.Value),
+            "Revision is obsolete.");
+        if (succeeded)
+        {
+            _bom = bom;
+        }
     }
 
     // ---- items ------------------------------------------------------------------------------------
-    private void NewItem(MaterialOptionDto? m) { _itemId = null; _itemModel = new BomItemForm.FormModel { Material = m, UomId = m?.BaseUomId }; _itemDialog = true; }
-    private void EditItem(BomItemDto i) { _itemId = i.Id; _itemModel = BomItemForm.FormModel.From(i); _subMaterial = null; _subFactor = 1; _subPriority = 1; _subReason = null; _itemDialog = true; }
-
-    private async Task SaveItem(FormDialogResult r)
+    private void NewItem(MaterialOptionDto? materialOption)
     {
-        var req = _itemModel.ToRequest();
-        var (ok, d) = _itemId is { } itemId
-            ? await Backend.TryAsync<IBomService, BomRevisionDetailDto>(s => s.UpdateItemAsync(Id, _revId!.Value, itemId, req), "Line saved.")
-            : await Backend.TryAsync<IBomService, BomRevisionDetailDto>(s => s.AddItemAsync(Id, _revId!.Value, req), "Line added.");
-        if (!ok) return;
-        _detail = d; r.Saved = true; _drop?.Refresh();
+        _itemId = null;
+        _itemModel = new BomItemForm.FormModel { Material = materialOption, UomId = materialOption?.BaseUomId };
+        _itemDialog = true;
+    }
+
+    private void EditItem(BomItemDto bomItem)
+    {
+        _itemId = bomItem.Id;
+        _itemModel = BomItemForm.FormModel.From(bomItem);
+        _substituteMaterial = null;
+        _substituteFactor = 1;
+        _substitutePriority = 1;
+        _substituteReason = null;
+        _itemDialog = true;
+    }
+
+    private async Task SaveItem(FormDialogResult dialogResult)
+    {
+        var request = _itemModel.ToRequest();
+        var (succeeded, bomRevisionDetail) = _itemId is { } itemId
+            ? await Backend.TryAsync<IBomService, BomRevisionDetailDto>(
+                bomService => bomService.UpdateItemAsync(Id, _revisionId!.Value, itemId, request),
+                "Line saved.")
+            : await Backend.TryAsync<IBomService, BomRevisionDetailDto>(
+                bomService => bomService.AddItemAsync(Id, _revisionId!.Value, request),
+                "Line added.");
+        if (!succeeded)
+        {
+            return;
+        }
+        _detail = bomRevisionDetail;
+        dialogResult.Saved = true;
+        _drop?.Refresh();
         await LoadBom();
     }
 
-    private async Task RemoveItem(BomItemDto i)
+    private async Task RemoveItem(BomItemDto bomItem)
     {
-        var (ok, d) = await Backend.TryAsync<IBomService, BomRevisionDetailDto>(s => s.RemoveItemAsync(Id, _revId!.Value, i.Id), $"Line {i.ItemNumber} removed.");
-        if (ok) { _detail = d; _drop?.Refresh(); await LoadBom(); }
+        var (succeeded, bomRevisionDetail) = await Backend.TryAsync<IBomService, BomRevisionDetailDto>(
+            bomService => bomService.RemoveItemAsync(Id, _revisionId!.Value, bomItem.Id),
+            $"Line {bomItem.ItemNumber} removed.");
+        if (succeeded)
+        {
+            _detail = bomRevisionDetail;
+            _drop?.Refresh();
+            await LoadBom();
+        }
     }
 
     private async Task AddSubstitute(BomItemDto line)
     {
-        var req = new SubstituteRequest(_subMaterial!.Id, _subFactor, _subPriority, _subReason);
-        var (ok, d) = await Backend.TryAsync<IBomService, BomRevisionDetailDto>(s => s.AddSubstituteAsync(Id, _revId!.Value, line.Id, req), "Substitute added.");
-        if (ok) { _detail = d; _subMaterial = null; _subReason = null; }
+        var request = new SubstituteRequest(
+            _substituteMaterial!.Id,
+            _substituteFactor,
+            _substitutePriority,
+            _substituteReason);
+        var (succeeded, bomRevisionDetail) = await Backend.TryAsync<IBomService, BomRevisionDetailDto>(
+            bomService => bomService.AddSubstituteAsync(Id, _revisionId!.Value, line.Id, request),
+            "Substitute added.");
+        if (succeeded)
+        {
+            _detail = bomRevisionDetail;
+            _substituteMaterial = null;
+            _substituteReason = null;
+        }
     }
 
     private async Task RemoveSubstitute(BomItemDto line, BomSubstituteDto sub)
     {
-        var (ok, d) = await Backend.TryAsync<IBomService, BomRevisionDetailDto>(s => s.RemoveSubstituteAsync(Id, _revId!.Value, line.Id, sub.Id), "Substitute removed.");
-        if (ok) _detail = d;
+        var (succeeded, bomRevisionDetail) = await Backend.TryAsync<IBomService, BomRevisionDetailDto>(
+            bomService => bomService.RemoveSubstituteAsync(Id, _revisionId!.Value, line.Id, sub.Id),
+            "Substitute removed.");
+        if (succeeded)
+        {
+            _detail = bomRevisionDetail;
+        }
     }
 
     // ---- analysis ---------------------------------------------------------------------------------
     private async Task Explode()
     {
-        var req = new ExplosionRequest(_explode.Quantity, _explode.At is null ? null : new DateTimeOffset(_explode.At.Value), _explode.VariantId, _explode.Alternates,
-            _explode.UseSelectedRevision ? _revId : null);
-        (_, _explosion) = await Backend.TryAsync<IBomService, ExplosionDto>(s => s.ExplodeAsync(Id, req));
+        var request = new ExplosionRequest(
+            _explode.Quantity,
+            _explode.At is null ? null : new DateTimeOffset(_explode.At.Value),
+            _explode.VariantId,
+            _explode.Alternates,
+            _explode.UseSelectedRevision ? _revisionId : null);
+        (_, _explosion) = await Backend.TryAsync<IBomService, ExplosionDto>(
+            bomService => bomService.ExplodeAsync(Id, request));
     }
 
-    private async Task Validate() => (_, _validation) = await Backend.TryAsync<IBomService, BomValidationDto>(s => s.ValidateAsync(Id, _revId!.Value));
+    private async Task Validate()
+    {
+        (_, _validation) = await Backend.TryAsync<IBomService, BomValidationDto>(
+            bomService => bomService.ValidateAsync(Id, _revisionId!.Value));
+    }
 
     private async Task LoadCompareOptions()
     {
-        var boms = await Backend.QueryAsync<IBomService, PagedResult<BomSummaryDto>>(s => s.ListAsync(new PageRequest(1, 100), _bom!.ProductId));
+        var boms = await Backend.QueryAsync<IBomService, PagedResult<BomSummaryDto>>(
+            bomService => bomService.ListAsync(new PageRequest(1, 100), _bom!.ProductId));
         _compareOptions = [];
-        foreach (var b in boms.Items)
+        foreach (var item in boms.Items)
         {
-            var full = b.Id == Id ? _bom : await Backend.QueryAsync<IBomService, BomDto>(s => s.GetAsync(b.Id));
-            foreach (var r in full!.Revisions) _compareOptions.Add((r.Id, $"{Formatting.Humanize(b.Usage)} · {b.Name} · rev {r.RevisionCode} ({Formatting.Humanize(r.Status)})"));
+            var full = item.Id == Id
+                ? _bom
+                : await Backend.QueryAsync<IBomService, BomDto>(bomService => bomService.GetAsync(item.Id));
+            foreach (var revision in full!.Revisions)
+            {
+                _compareOptions.Add(
+                    (revision.Id, $"{Formatting.Humanize(item.Usage)} · {item.Name} · rev {revision.RevisionCode} ({Formatting.Humanize(revision.Status)})"));
+            }
         }
-        var revs = _bom!.Revisions.ToList();
-        if (revs.Count >= 2) { _left = revs[^2].Id; _right = revs[^1].Id; }
+        var revisions = _bom!.Revisions.ToList();
+        if (revisions.Count >= 2)
+        {
+            _left = revisions[^2].Id;
+            _right = revisions[^1].Id;
+        }
     }
 
-    private async Task Compare() => (_, _comparison) = await Backend.TryAsync<IBomService, BomComparisonDto>(s => s.CompareAsync(_left!.Value, _right!.Value));
+    private async Task Compare()
+    {
+        (_, _comparison) = await Backend.TryAsync<IBomService, BomComparisonDto>(
+            bomService => bomService.CompareAsync(_left!.Value, _right!.Value));
+    }
 
     private async Task LoadWhereUsed()
-        => (_, _whereUsed) = await Backend.TryAsync<IBomService, IReadOnlyList<WhereUsedDto>>(s => s.WhereUsedAsync(_bom!.ProductMaterialId!.Value, true, false));
+    {
+        (_, _whereUsed) = await Backend.TryAsync<IBomService, IReadOnlyList<WhereUsedDto>>(
+            bomService => bomService.WhereUsedAsync(_bom!.ProductMaterialId!.Value, true, false));
+    }
 }

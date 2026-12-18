@@ -6,30 +6,30 @@ namespace MES.Infrastructure.Persistence;
 
 internal static class IdentityModel
 {
-    public static void Configure(ModelBuilder b)
+    public static void Configure(ModelBuilder modelBuilder)
     {
-        b.Entity<MesUser>(e =>
+        modelBuilder.Entity<MesUser>(entityBuilder =>
         {
-            e.ToTable("Users", Schemas.Security);
-            e.Property(x => x.Id).ValueGeneratedNever();
-            e.Property(x => x.DisplayName).HasMaxLength(150);
-            e.Property(x => x.CreatedBy).HasMaxLength(256);
-            e.Property(x => x.ModifiedBy).HasMaxLength(256);
-            e.HasIndex(x => x.TenantId);
+            entityBuilder.ToTable("Users", Schemas.Security);
+            entityBuilder.Property(mesUser => mesUser.Id).ValueGeneratedNever();
+            entityBuilder.Property(mesUser => mesUser.DisplayName).HasMaxLength(150);
+            entityBuilder.Property(mesUser => mesUser.CreatedBy).HasMaxLength(256);
+            entityBuilder.Property(mesUser => mesUser.ModifiedBy).HasMaxLength(256);
+            entityBuilder.HasIndex(mesUser => mesUser.TenantId);
         });
-        b.Entity<MesRole>(e =>
+        modelBuilder.Entity<MesRole>(entityBuilder =>
         {
-            e.ToTable("Roles", Schemas.Security);
-            e.Property(x => x.Id).ValueGeneratedNever();
-            e.Property(x => x.Description).HasMaxLength(500);
+            entityBuilder.ToTable("Roles", Schemas.Security);
+            entityBuilder.Property(mesRole => mesRole.Id).ValueGeneratedNever();
+            entityBuilder.Property(mesRole => mesRole.Description).HasMaxLength(500);
             // Identity's default index makes role names globally unique; scope them to the tenant instead.
-            e.HasIndex(x => x.NormalizedName).HasDatabaseName("RoleNameIndex").IsUnique(false);
-            e.HasIndex(x => new { x.TenantId, x.NormalizedName }).IsUnique();
+            entityBuilder.HasIndex(mesRole => mesRole.NormalizedName).HasDatabaseName("RoleNameIndex").IsUnique(false);
+            entityBuilder.HasIndex(mesRole => new { mesRole.TenantId, mesRole.NormalizedName }).IsUnique();
         });
-        b.Entity<IdentityUserRole<Guid>>().ToTable("UserRoles", Schemas.Security);
-        b.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaims", Schemas.Security);
-        b.Entity<IdentityUserLogin<Guid>>().ToTable("UserLogins", Schemas.Security);
-        b.Entity<IdentityUserToken<Guid>>().ToTable("UserTokens", Schemas.Security);
-        b.Entity<IdentityRoleClaim<Guid>>().ToTable("RoleClaims", Schemas.Security);
+        modelBuilder.Entity<IdentityUserRole<Guid>>().ToTable("UserRoles", Schemas.Security);
+        modelBuilder.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaims", Schemas.Security);
+        modelBuilder.Entity<IdentityUserLogin<Guid>>().ToTable("UserLogins", Schemas.Security);
+        modelBuilder.Entity<IdentityUserToken<Guid>>().ToTable("UserTokens", Schemas.Security);
+        modelBuilder.Entity<IdentityRoleClaim<Guid>>().ToTable("RoleClaims", Schemas.Security);
     }
 }

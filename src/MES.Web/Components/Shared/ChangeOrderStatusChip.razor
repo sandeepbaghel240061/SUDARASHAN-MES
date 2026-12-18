@@ -4,13 +4,16 @@
 @code {
     [Parameter, EditorRequired] public ChangeOrderStatus Status { get; set; }
 
-    public static Color ColorOf(ChangeOrderStatus s) => s switch
+    public static Color ColorOf(ChangeOrderStatus changeOrderStatus)
     {
-        ChangeOrderStatus.Draft => Color.Default,
-        ChangeOrderStatus.InReview => Color.Info,
-        ChangeOrderStatus.Approved => Color.Primary,
-        ChangeOrderStatus.Implemented => Color.Success,
-        ChangeOrderStatus.Rejected => Color.Error,
-        _ => Color.Dark,
-    };
+        return changeOrderStatus switch
+        {
+            ChangeOrderStatus.Draft => Color.Default,
+            ChangeOrderStatus.InReview => Color.Info,
+            ChangeOrderStatus.Approved => Color.Primary,
+            ChangeOrderStatus.Implemented => Color.Success,
+            ChangeOrderStatus.Rejected => Color.Error,
+            _ => Color.Dark,
+        };
+    }
 }

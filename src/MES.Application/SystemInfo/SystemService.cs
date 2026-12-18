@@ -14,41 +14,63 @@ public sealed record DashboardSummary(
 
 public interface ISystemService
 {
-    Task<DashboardSummary> GetDashboardAsync(CancellationToken ct = default);
-    Task<IReadOnlyList<ModuleInfo>> GetModulesAsync(CancellationToken ct = default);
+    Task<DashboardSummary> GetDashboardAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ModuleInfo>> GetModulesAsync(CancellationToken cancellationToken = default);
 }
 
-internal sealed class SystemService(IApplicationDbContext db, IAccessGuard guard, ICurrentUser user, IClock clock) : ISystemService
+internal sealed class SystemService(
+    IApplicationDbContext dbContext,
+    IAccessGuard guard,
+    ICurrentUser user,
+    IClock clock) : ISystemService
 {
-    public async Task<DashboardSummary> GetDashboardAsync(CancellationToken ct = default)
+    public async Task<DashboardSummary> GetDashboardAsync(CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.Organization.Read, ct);
+        await guard.DemandAsync(Permissions.Organization.Read, cancellationToken);
         var now = clock.UtcNow;
         var since = now.AddDays(-1);
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var tenant = user.TenantId;
         // Sequential awaits: a DbContext does not support concurrent queries.
         return new DashboardSummary(
-            await db.Companies.CountAsync(ct),
-            await db.Plants.CountAsync(ct),
-            await db.ProductionLines.CountAsync(ct),
-            await db.WorkCenters.CountAsync(ct),
-            await db.Machines.CountAsync(ct),
-            await db.Warehouses.CountAsync(ct),
-            await db.Materials.CountAsync(ct),
-            await db.Materials.CountAsync(m => m.Status == MaterialStatus.Active, ct),
-            await db.Products.CountAsync(ct),
-            await db.Products.SelectMany(p => p.Revisions).CountAsync(r => r.Status == RevisionStatus.InReview, ct),
-            await db.Operators.CountAsync(o => o.IsActive, ct),
-            await db.Tools.CountAsync(t => t.CalibrationDueOn != null && t.CalibrationDueOn < today && t.Status != ToolStatus.Retired, ct),
-            await db.UserSessions.CountAsync(s => s.TenantId == tenant && s.RevokedAtUtc == null && s.ExpiresAtUtc > now, ct),
-            await db.LoginAttempts.CountAsync(l => l.TenantId == tenant && l.Result != Domain.Security.LoginResult.Succeeded && l.OccurredAtUtc >= since, ct),
-            await db.AuditEntries.CountAsync(a => a.TenantId == tenant && a.OccurredAtUtc >= since, ct));
+            await dbContext.Companies.CountAsync(cancellationToken),
+            await dbContext.Plants.CountAsync(cancellationToken),
+            await dbContext.ProductionLines.CountAsync(cancellationToken),
+            await dbContext.WorkCenters.CountAsync(cancellationToken),
+            await dbContext.Machines.CountAsync(cancellationToken),
+            await dbContext.Warehouses.CountAsync(cancellationToken),
+            await dbContext.Materials.CountAsync(cancellationToken),
+            await dbContext.Materials.CountAsync(
+                material => material.Status == MaterialStatus.Active,
+                cancellationToken),
+            await dbContext.Products.CountAsync(cancellationToken),
+            await dbContext.Products
+                .SelectMany(product => product.Revisions)
+                .CountAsync(productRevision => productRevision.Status == RevisionStatus.InReview, cancellationToken),
+            await dbContext.Operators.CountAsync(@operator => @operator.IsActive, cancellationToken),
+            await dbContext.Tools.CountAsync(
+                tool => tool.CalibrationDueOn != null
+                    && tool.CalibrationDueOn < today
+                    && tool.Status != ToolStatus.Retired,
+                cancellationToken),
+            await dbContext.UserSessions.CountAsync(
+                userSession => userSession.TenantId == tenant
+                    && userSession.RevokedAtUtc == null
+                    && userSession.ExpiresAtUtc > now,
+                cancellationToken),
+            await dbContext.LoginAttempts.CountAsync(
+                loginAttempt => loginAttempt.TenantId == tenant
+                    && loginAttempt.Result != Domain.Security.LoginResult.Succeeded
+                    && loginAttempt.OccurredAtUtc >= since,
+                cancellationToken),
+            await dbContext.AuditEntries.CountAsync(
+                auditEntry => auditEntry.TenantId == tenant && auditEntry.OccurredAtUtc >= since,
+                cancellationToken));
     }
 
-    public async Task<IReadOnlyList<ModuleInfo>> GetModulesAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<ModuleInfo>> GetModulesAsync(CancellationToken cancellationToken = default)
     {
-        await guard.DemandAsync(Permissions.System.Read, ct);
+        await guard.DemandAsync(Permissions.System.Read, cancellationToken);
         return ModuleCatalog.Modules;
     }
 }

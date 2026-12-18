@@ -23,7 +23,10 @@
                         <tr><td>Email</td><td>@_profile.Email</td></tr>
                         <tr><td>Roles</td><td>@string.Join(", ", _profile.Roles)</td></tr>
                         <tr><td>Last sign-in</td><td>@Formatting.Local(_profile.LastLoginAtUtc)</td></tr>
-                        <tr><td>MFA</td><td><ActiveChip Active="_profile.MfaEnabled" ActiveText="Enabled" InactiveText="Not enabled" /></td></tr>
+                        <tr>
+                            <td>MFA</td>
+                            <td><ActiveChip Active="_profile.MfaEnabled" ActiveText="Enabled" InactiveText="Not enabled" /></td>
+                        </tr>
                     </tbody>
                 </MudSimpleTable>
             </MudPaper>
@@ -31,9 +34,9 @@
         <MudItem xs="12" md="6">
             <MudPaper Class="pa-4">
                 <MudText Typo="Typo.h6">Change password</MudText>
-                <MudTextField @bind-Value="_current" Label="Current password" InputType="InputType.Password" />
-                <MudTextField @bind-Value="_new" Label="New password" InputType="InputType.Password" HelperText="At least 10 characters with upper and lower case, a digit and a symbol." />
-                <MudTextField @bind-Value="_confirm" Label="Confirm new password" InputType="InputType.Password" />
+                <MudTextField @bind-Value="_currentPassword" Label="Current password" InputType="InputType.Password" />
+                <MudTextField @bind-Value="_newPassword" Label="New password" InputType="InputType.Password" HelperText="At least 10 characters with upper and lower case, a digit and a symbol." />
+                <MudTextField @bind-Value="_confirmPassword" Label="Confirm new password" InputType="InputType.Password" />
                 <MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Primary" OnClick="ChangePassword">Change password</MudButton>
             </MudPaper>
         </MudItem>
@@ -44,11 +47,11 @@
                 {
                     <MudText Class="mb-2">MFA is on. To turn it off, enter a current code from your authenticator app.</MudText>
                     <div class="d-flex gap-2 align-center">
-                        <MudTextField @bind-Value="_code" Label="Authenticator code" Style="max-width:200px" />
+                        <MudTextField @bind-Value="_authenticatorCode" Label="Authenticator code" Style="max-width:200px" />
                         <MudButton Color="Color.Error" Variant="Variant.Outlined" OnClick="DisableMfa">Turn off MFA</MudButton>
                     </div>
                 }
-                else if (_setup is null)
+                else if (_mfaSetup is null)
                 {
                     <MudText Class="mb-2">Protect your account with an authenticator app such as Microsoft Authenticator or Google Authenticator.</MudText>
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="BeginSetup">Set up MFA</MudButton>
@@ -56,11 +59,11 @@
                 else
                 {
                     <MudText>1. Add an account in your authenticator app with this key (time-based):</MudText>
-                    <MudText Class="mes-mono my-2" Style="font-size:1.1rem">@_setup.SharedKey</MudText>
-                    <MudText Typo="Typo.caption" Class="mes-mono">@_setup.AuthenticatorUri</MudText>
+                    <MudText Class="mes-mono my-2" Style="font-size:1.1rem">@_mfaSetup.SharedKey</MudText>
+                    <MudText Typo="Typo.caption" Class="mes-mono">@_mfaSetup.AuthenticatorUri</MudText>
                     <MudText Class="mt-3">2. Enter the 6-digit code it shows:</MudText>
                     <div class="d-flex gap-2 align-center">
-                        <MudTextField @bind-Value="_code" Label="Authenticator code" Style="max-width:200px" />
+                        <MudTextField @bind-Value="_authenticatorCode" Label="Authenticator code" Style="max-width:200px" />
                         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="EnableMfa">Verify and turn on</MudButton>
                     </div>
                 }
@@ -72,39 +75,61 @@
 @code {
     [SupplyParameterFromQuery] public bool MustChange { get; set; }
     private UserDto? _profile;
-    private MfaSetupDto? _setup;
-    private string? _current, _new, _confirm, _code;
+    private MfaSetupDto? _mfaSetup;
+    private string? _currentPassword, _newPassword, _confirmPassword, _authenticatorCode;
 
     protected override async Task OnInitializedAsync() => await Load();
 
-    private async Task Load() => (_, _profile) = await Backend.TryAsync<IMesAuthenticationService, UserDto>(s => s.GetProfileAsync());
+    private async Task Load()
+    {
+        (_, _profile) = await Backend.TryAsync<IMesAuthenticationService, UserDto>(
+            mesAuthenticationService => mesAuthenticationService.GetProfileAsync());
+    }
 
     private async Task ChangePassword()
     {
-        if (_new != _confirm) { Backend.Report(new MES.Domain.Common.DomainException("The new passwords do not match.")); return; }
-        if (await Backend.TryAsync<IMesAuthenticationService>(s => s.ChangeOwnPasswordAsync(new ChangePasswordRequest(_current ?? "", _new ?? "")), "Password changed."))
+        if (_newPassword != _confirmPassword)
         {
-            _current = _new = _confirm = null;
+            Backend.Report(new MES.Domain.Common.DomainException("The new passwords do not match."));
+            return;
+        }
+        if (await Backend.TryAsync<IMesAuthenticationService>(
+            mesAuthenticationService => mesAuthenticationService.ChangeOwnPasswordAsync(
+                new ChangePasswordRequest(_currentPassword ?? "", _newPassword ?? "")),
+            "Password changed."))
+        {
+            _currentPassword = _newPassword = _confirmPassword = null;
             MustChange = false;
         }
     }
 
-    private async Task BeginSetup() => (_, _setup) = await Backend.TryAsync<IMesAuthenticationService, MfaSetupDto>(s => s.BeginMfaSetupAsync());
+    private async Task BeginSetup()
+    {
+        (_, _mfaSetup) = await Backend.TryAsync<IMesAuthenticationService, MfaSetupDto>(
+            mesAuthenticationService => mesAuthenticationService.BeginMfaSetupAsync());
+    }
 
     private async Task EnableMfa()
     {
-        if (await Backend.TryAsync<IMesAuthenticationService>(s => s.EnableMfaAsync(new MfaCodeRequest(_code ?? "")), "MFA is now on."))
+        if (await Backend.TryAsync<IMesAuthenticationService>(
+            mesAuthenticationService => mesAuthenticationService.EnableMfaAsync(new MfaCodeRequest(_authenticatorCode
+                ?? "")),
+            "MFA is now on."))
         {
-            _setup = null; _code = null;
+            _mfaSetup = null;
+            _authenticatorCode = null;
             await Load();
         }
     }
 
     private async Task DisableMfa()
     {
-        if (await Backend.TryAsync<IMesAuthenticationService>(s => s.DisableMfaAsync(new MfaCodeRequest(_code ?? "")), "MFA turned off."))
+        if (await Backend.TryAsync<IMesAuthenticationService>(
+            mesAuthenticationService => mesAuthenticationService.DisableMfaAsync(new MfaCodeRequest(_authenticatorCode
+                ?? "")),
+            "MFA turned off."))
         {
-            _code = null;
+            _authenticatorCode = null;
             await Load();
         }
     }

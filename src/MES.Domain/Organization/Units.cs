@@ -6,7 +6,15 @@ public class Company : OrganizationUnit
 {
     private Company() { }
 
-    public Company(string code, string name, string? description, string legalName, string countryCode, string currencyCode, string timeZoneId, string defaultCulture)
+    public Company(
+        string code,
+        string name,
+        string? description,
+        string legalName,
+        string countryCode,
+        string currencyCode,
+        string timeZoneId,
+        string defaultCulture)
     {
         SetIdentity(code, name, description);
         Update(name, description, legalName, countryCode, currencyCode, timeZoneId, defaultCulture);
@@ -21,12 +29,22 @@ public class Company : OrganizationUnit
     public override OrganizationLevel Level => OrganizationLevel.Company;
     public override Guid? ParentId => null;
 
-    public void Update(string name, string? description, string legalName, string countryCode, string currencyCode, string timeZoneId, string defaultCulture)
+    public void Update(
+        string name,
+        string? description,
+        string legalName,
+        string countryCode,
+        string currencyCode,
+        string timeZoneId,
+        string defaultCulture)
     {
         Rename(name, description);
         LegalName = Guard.Required(legalName, "Legal name");
         var country = Guard.Required(countryCode, "Country", 2).ToUpperInvariant();
-        if (country.Length != 2) throw new DomainException("Country must be a 2-letter ISO 3166 code.");
+        if (country.Length != 2)
+        {
+            throw new DomainException("Country must be a 2-letter ISO 3166 code.");
+        }
         CountryCode = country;
         CurrencyCode = Guard.CurrencyCode(currencyCode);
         TimeZoneId = Guard.TimeZone(timeZoneId);
@@ -53,7 +71,18 @@ public class Plant : OrganizationUnit
 {
     private Plant() { }
 
-    public Plant(Guid companyId, Guid? businessUnitId, string code, string name, string? description, string timeZoneId, string? currencyCode, string? address, string? city, string countryCode, IndustryType industry)
+    public Plant(
+        Guid companyId,
+        Guid? businessUnitId,
+        string code,
+        string name,
+        string? description,
+        string timeZoneId,
+        string? currencyCode,
+        string? address,
+        string? city,
+        string countryCode,
+        IndustryType industry)
     {
         CompanyId = companyId;
         SetIdentity(code, name, description);
@@ -73,7 +102,16 @@ public class Plant : OrganizationUnit
     public override OrganizationLevel Level => OrganizationLevel.Plant;
     public override Guid? ParentId => CompanyId;
 
-    public void Update(Guid? businessUnitId, string name, string? description, string timeZoneId, string? currencyCode, string? address, string? city, string countryCode, IndustryType industry)
+    public void Update(
+        Guid? businessUnitId,
+        string name,
+        string? description,
+        string timeZoneId,
+        string? currencyCode,
+        string? address,
+        string? city,
+        string countryCode,
+        IndustryType industry)
     {
         Rename(name, description);
         BusinessUnitId = businessUnitId;
@@ -82,7 +120,10 @@ public class Plant : OrganizationUnit
         Address = Guard.Optional(address, "Address", 300);
         City = Guard.Optional(city, "City", 100);
         var country = Guard.Required(countryCode, "Country", 2).ToUpperInvariant();
-        if (country.Length != 2) throw new DomainException("Country must be a 2-letter ISO 3166 code.");
+        if (country.Length != 2)
+        {
+            throw new DomainException("Country must be a 2-letter ISO 3166 code.");
+        }
         CountryCode = country;
         Industry = industry;
     }
@@ -145,7 +186,13 @@ public class ProductionLine : OrganizationUnit
 {
     private ProductionLine() { }
 
-    public ProductionLine(Guid productionAreaId, string code, string name, string? description, ManufacturingMode mode, decimal? taktTimeSeconds)
+    public ProductionLine(
+        Guid productionAreaId,
+        string code,
+        string name,
+        string? description,
+        ManufacturingMode mode,
+        decimal? taktTimeSeconds)
     {
         ProductionAreaId = productionAreaId;
         SetIdentity(code, name, description);
@@ -170,7 +217,13 @@ public class WorkCenter : OrganizationUnit
 {
     private WorkCenter() { }
 
-    public WorkCenter(Guid productionLineId, string code, string name, string? description, decimal? capacityPerHour, string? costCenter)
+    public WorkCenter(
+        Guid productionLineId,
+        string code,
+        string name,
+        string? description,
+        decimal? capacityPerHour,
+        string? costCenter)
     {
         ProductionLineId = productionLineId;
         SetIdentity(code, name, description);
@@ -210,7 +263,17 @@ public class Machine : OrganizationUnit
 {
     private Machine() { }
 
-    public Machine(Guid workCenterId, Guid? workstationId, string code, string name, string? description, string? machineType, string? manufacturer, string? model, string? serialNumber, DateOnly? commissionedOn)
+    public Machine(
+        Guid workCenterId,
+        Guid? workstationId,
+        string code,
+        string name,
+        string? description,
+        string? machineType,
+        string? manufacturer,
+        string? model,
+        string? serialNumber,
+        DateOnly? commissionedOn)
     {
         WorkCenterId = workCenterId;
         SetIdentity(code, name, description);
@@ -227,7 +290,15 @@ public class Machine : OrganizationUnit
     public override OrganizationLevel Level => OrganizationLevel.Machine;
     public override Guid? ParentId => WorkCenterId;
 
-    public void Update(Guid? workstationId, string name, string? description, string? machineType, string? manufacturer, string? model, string? serialNumber, DateOnly? commissionedOn)
+    public void Update(
+        Guid? workstationId,
+        string name,
+        string? description,
+        string? machineType,
+        string? manufacturer,
+        string? model,
+        string? serialNumber,
+        DateOnly? commissionedOn)
     {
         Rename(name, description);
         WorkstationId = workstationId;
@@ -287,7 +358,14 @@ public class StorageLocation : OrganizationUnit
 {
     private StorageLocation() { }
 
-    public StorageLocation(Guid warehouseId, Guid? parentLocationId, string code, string name, string? description, StorageLocationType type, bool isBlocked)
+    public StorageLocation(
+        Guid warehouseId,
+        Guid? parentLocationId,
+        string code,
+        string name,
+        string? description,
+        StorageLocationType type,
+        bool isBlocked)
     {
         WarehouseId = warehouseId;
         ParentLocationId = parentLocationId;
@@ -304,9 +382,17 @@ public class StorageLocation : OrganizationUnit
     public override OrganizationLevel Level => OrganizationLevel.StorageLocation;
     public override Guid? ParentId => WarehouseId;
 
-    public void Update(Guid? parentLocationId, string name, string? description, StorageLocationType type, bool isBlocked)
+    public void Update(
+        Guid? parentLocationId,
+        string name,
+        string? description,
+        StorageLocationType type,
+        bool isBlocked)
     {
-        if (parentLocationId == Id) throw new DomainException("A storage location cannot be its own parent.");
+        if (parentLocationId == Id)
+        {
+            throw new DomainException("A storage location cannot be its own parent.");
+        }
         ParentLocationId = parentLocationId;
         Rename(name, description);
         Type = type;

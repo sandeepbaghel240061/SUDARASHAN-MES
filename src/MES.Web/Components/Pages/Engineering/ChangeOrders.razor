@@ -5,7 +5,10 @@
 <PageTitle>Change orders · SUDARASHAN-MES</PageTitle>
 <PageHeader Title="Engineering change orders" Subtitle="ECOs group BOM and routing revisions, route them through approval steps and release them together on implementation.">
     <Actions>
-        @if (CanManage) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New change order</MudButton> }
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New change order</MudButton>
+        }
     </Actions>
 </PageHeader>
 
@@ -13,25 +16,48 @@
     <div class="d-flex gap-3 flex-wrap align-center">
         <MudTextField T="string" Value="_search" ValueChanged="Search" Placeholder="Search number or title" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="300" Immediate="true" Style="max-width:320px" />
         <MudSelect T="ChangeOrderStatus?" Value="_status" ValueChanged="StatusChanged" Label="Status" Clearable="true" Style="max-width:200px">
-            @foreach (var s in Enum.GetValues<ChangeOrderStatus>()) { <MudSelectItem T="ChangeOrderStatus?" Value="s">@Formatting.Humanize(s)</MudSelectItem> }
+            @foreach (var changeOrderStatus in Enum.GetValues<ChangeOrderStatus>())
+            {
+                <MudSelectItem T="ChangeOrderStatus?" Value="changeOrderStatus">@Formatting.Humanize(changeOrderStatus)</MudSelectItem>
+            }
         </MudSelect>
     </div>
     <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-        <thead><tr><th>Number</th><th>Title</th><th>Reason</th><th>Priority</th><th>Status</th><th>Current step</th><th>Items</th><th>Requested</th><th>Planned effective</th></tr></thead>
+        <thead>
+            <tr>
+                <th>Number</th>
+                <th>Title</th>
+                <th>Reason</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Current step</th>
+                <th>Items</th>
+                <th>Requested</th>
+                <th>Planned effective</th>
+            </tr>
+        </thead>
         <tbody>
-            @foreach (var c in _page?.Items ?? [])
+            @foreach (var changeOrderSummary in _page?.Items ?? [])
             {
-                <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/engineering/change-orders/{c.Id}"))">
-                    <td><b>@c.Number</b></td><td>@c.Title</td><td>@Formatting.Humanize(c.Reason)</td><td>@c.Priority</td>
-                    <td><ChangeOrderStatusChip Status="c.Status" /></td><td>@(c.CurrentStep ?? "—")</td><td>@c.ItemCount</td>
-                    <td>@c.RequestedBy<br /><MudText Typo="Typo.caption">@Formatting.Local(c.CreatedAtUtc)</MudText></td>
-                    <td>@(c.PlannedEffectiveDate?.ToLocalTime().ToString("yyyy-MM-dd") ?? "—")</td>
+                <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/engineering/change-orders/{changeOrderSummary.Id}"))">
+                    <td><b>@changeOrderSummary.Number</b></td>
+                    <td>@changeOrderSummary.Title</td>
+                    <td>@Formatting.Humanize(changeOrderSummary.Reason)</td>
+                    <td>@changeOrderSummary.Priority</td>
+                    <td><ChangeOrderStatusChip Status="changeOrderSummary.Status" /></td>
+                    <td>@(changeOrderSummary.CurrentStep ?? "—")</td>
+                    <td>@changeOrderSummary.ItemCount</td>
+                    <td>@changeOrderSummary.RequestedBy<br /><MudText Typo="Typo.caption">@Formatting.Local(changeOrderSummary.CreatedAtUtc)</MudText></td>
+                    <td>@(changeOrderSummary.PlannedEffectiveDate?.ToLocalTime().ToString("yyyy-MM-dd") ?? "—")</td>
                 </tr>
             }
         </tbody>
     </MudSimpleTable>
-    @if ((_page?.TotalCount ?? 0) == 0) { <MudText Typo="Typo.body2" Color="Color.Secondary" Class="pa-3">No change orders.</MudText> }
-    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="25" PageChanged="GoTo" />
+    @if ((_page?.TotalCount ?? 0) == 0)
+    {
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="pa-3">No change orders.</MudText>
+    }
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNumber" PageSize="25" PageChanged="GoTo" />
 </MudPaper>
 
 <FormDialog @bind-Visible="_dialog" Title="New change order" OnSave="Save">
@@ -44,20 +70,53 @@
     private PagedResult<ChangeOrderSummaryDto>? _page;
     private string? _search;
     private ChangeOrderStatus? _status;
-    private int _pageNo = 1;
+    private int _pageNumber = 1;
     private bool _dialog;
     private ChangeOrderForm.FormModel _form = new();
 
     protected override Task OnInitializedAsync() => Load();
-    private async Task Load() => (_, _page) = await Backend.TryAsync<IChangeOrderService, PagedResult<ChangeOrderSummaryDto>>(s => s.ListAsync(new PageRequest(_pageNo, 25, _search), _status));
-    private async Task Search(string? v) { _search = v; _pageNo = 1; await Load(); }
-    private async Task StatusChanged(ChangeOrderStatus? v) { _status = v; _pageNo = 1; await Load(); }
-    private async Task GoTo(int p) { _pageNo = p; await Load(); }
-    private void New() { _form = new(); _dialog = true; }
 
-    private async Task Save(FormDialogResult r)
+    private async Task Load()
     {
-        var (ok, x) = await Backend.TryAsync<IChangeOrderService, ChangeOrderDto>(s => s.CreateAsync(_form.ToRequest()), "Change order created.");
-        if (ok) { r.Saved = true; Nav.NavigateTo($"/engineering/change-orders/{x!.Id}"); }
+        (_, _page) = await Backend.TryAsync<IChangeOrderService, PagedResult<ChangeOrderSummaryDto>>(
+            changeOrderService => changeOrderService.ListAsync(new PageRequest(_pageNumber, 25, _search), _status));
+    }
+
+    private async Task Search(string? searchText)
+    {
+        _search = searchText;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task StatusChanged(ChangeOrderStatus? changeOrderStatus)
+    {
+        _status = changeOrderStatus;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task GoTo(int pageNumber)
+    {
+        _pageNumber = pageNumber;
+        await Load();
+    }
+
+    private void New()
+    {
+        _form = new();
+        _dialog = true;
+    }
+
+    private async Task Save(FormDialogResult dialogResult)
+    {
+        var (succeeded, changeOrder) = await Backend.TryAsync<IChangeOrderService, ChangeOrderDto>(
+            changeOrderService => changeOrderService.CreateAsync(_form.ToRequest()),
+            "Change order created.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            Nav.NavigateTo($"/engineering/change-orders/{changeOrder!.Id}");
+        }
     }
 }

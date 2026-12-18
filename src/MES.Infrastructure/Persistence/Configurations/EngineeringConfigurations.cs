@@ -8,18 +8,22 @@ namespace MES.Infrastructure.Persistence.Configurations;
 
 internal static class RevisionCfg
 {
-    public static void Columns<T>(EntityTypeBuilder<T> b) where T : ControlledRevision
+    public static void Columns<T>(EntityTypeBuilder<T> builder) where T : ControlledRevision
     {
-        b.Property(x => x.RevisionCode).HasMaxLength(50);
-        b.Property(x => x.ChangeDescription).HasMaxLength(1000);
-        b.Property(x => x.ReviewComment).HasMaxLength(1000);
-        b.Property(x => x.SubmittedBy).HasMaxLength(256);
-        b.Property(x => x.ApprovedBy).HasMaxLength(256);
-        b.Property(x => x.CreatedBy).HasMaxLength(256);
-        b.Property(x => x.ModifiedBy).HasMaxLength(256);
-        b.Ignore(x => x.IsEditable);
-        b.HasOne<ChangeOrder>().WithMany().HasForeignKey(x => x.ChangeOrderId).OnDelete(DeleteBehavior.Restrict);
-        b.HasIndex(x => x.ChangeOrderId);
+        builder.Property(entity => entity.RevisionCode).HasMaxLength(50);
+        builder.Property(entity => entity.ChangeDescription).HasMaxLength(1000);
+        builder.Property(entity => entity.ReviewComment).HasMaxLength(1000);
+        builder.Property(entity => entity.SubmittedBy).HasMaxLength(256);
+        builder.Property(entity => entity.ApprovedBy).HasMaxLength(256);
+        builder.Property(entity => entity.CreatedBy).HasMaxLength(256);
+        builder.Property(entity => entity.ModifiedBy).HasMaxLength(256);
+        builder.Ignore(entity => entity.IsEditable);
+        builder
+            .HasOne<ChangeOrder>()
+            .WithMany()
+            .HasForeignKey(entity => entity.ChangeOrderId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(entity => entity.ChangeOrderId);
     }
 }
 
@@ -27,74 +31,131 @@ internal static class RevisionCfg
 
 internal sealed class BomConfiguration : IEntityTypeConfiguration<Bom>
 {
-    public void Configure(EntityTypeBuilder<Bom> b)
+    public void Configure(EntityTypeBuilder<Bom> builder)
     {
-        b.ToTable("Boms", Schemas.Bom);
-        Cfg.Auditable(b);
-        b.Property(x => x.Name).HasMaxLength(200);
-        b.Property(x => x.Description).HasMaxLength(1000);
-        b.Property(x => x.BaseQuantity).HasPrecision(18, 6);
-        b.Property(x => x.YieldPercent).HasPrecision(7, 3);
-        b.Ignore(x => x.OpenRevision);
-        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Plant>().WithMany().HasForeignKey(x => x.PlantId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<ProductVariant>().WithMany().HasForeignKey(x => x.ProductVariantId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.BaseUomId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Bom>().WithMany().HasForeignKey(x => x.DerivedFromBomId).OnDelete(DeleteBehavior.Restrict);
-        b.HasMany(x => x.Revisions).WithOne().HasForeignKey(x => x.BomId).OnDelete(DeleteBehavior.Cascade);
-        b.Navigation(x => x.Revisions).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.ToTable("Boms", Schemas.Bom);
+        Cfg.Auditable(builder);
+        builder.Property(bom => bom.Name).HasMaxLength(200);
+        builder.Property(bom => bom.Description).HasMaxLength(1000);
+        builder.Property(bom => bom.BaseQuantity).HasPrecision(18, 6);
+        builder.Property(bom => bom.YieldPercent).HasPrecision(7, 3);
+        builder.Ignore(bom => bom.OpenRevision);
+        builder
+            .HasOne<Product>()
+            .WithMany()
+            .HasForeignKey(bom => bom.ProductId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Plant>()
+            .WithMany()
+            .HasForeignKey(bom => bom.PlantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<ProductVariant>()
+            .WithMany()
+            .HasForeignKey(bom => bom.ProductVariantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<UnitOfMeasure>()
+            .WithMany()
+            .HasForeignKey(bom => bom.BaseUomId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Bom>()
+            .WithMany()
+            .HasForeignKey(bom => bom.DerivedFromBomId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasMany(bom => bom.Revisions)
+            .WithOne()
+            .HasForeignKey(bomRevision => bomRevision.BomId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(bom => bom.Revisions).UsePropertyAccessMode(PropertyAccessMode.Field);
         // One BOM per product, usage, plant, variant and alternative (NULL scopes compare equal).
-        b.HasIndex(x => new { x.TenantId, x.ProductId, x.Usage, x.PlantId, x.ProductVariantId, x.Alternative })
-            .IsUnique().HasFilter(Schemas.NotDeletedFilterToken).AreNullsDistinct(false);
+        builder
+            .HasIndex(bom => new
+            {
+                bom.TenantId,
+                bom.ProductId,
+                bom.Usage,
+                bom.PlantId,
+                bom.ProductVariantId,
+                bom.Alternative
+            })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken)
+            .AreNullsDistinct(false);
     }
 }
 
 internal sealed class BomRevisionConfiguration : IEntityTypeConfiguration<BomRevision>
 {
-    public void Configure(EntityTypeBuilder<BomRevision> b)
+    public void Configure(EntityTypeBuilder<BomRevision> builder)
     {
-        b.ToTable("BomRevisions", Schemas.Bom);
-        RevisionCfg.Columns(b);
-        b.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.BomRevisionId).OnDelete(DeleteBehavior.Cascade);
-        b.Navigation(x => x.Items).UsePropertyAccessMode(PropertyAccessMode.Field);
-        b.HasIndex(x => new { x.BomId, x.RevisionCode }).IsUnique();
-        b.HasIndex(x => new { x.BomId, x.Status });
+        builder.ToTable("BomRevisions", Schemas.Bom);
+        RevisionCfg.Columns(builder);
+        builder
+            .HasMany(bomRevision => bomRevision.Items)
+            .WithOne()
+            .HasForeignKey(bomItem => bomItem.BomRevisionId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(bomRevision => bomRevision.Items).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasIndex(bomRevision => new { bomRevision.BomId, bomRevision.RevisionCode }).IsUnique();
+        builder.HasIndex(bomRevision => new { bomRevision.BomId, bomRevision.Status });
     }
 }
 
 internal sealed class BomItemConfiguration : IEntityTypeConfiguration<BomItem>
 {
-    public void Configure(EntityTypeBuilder<BomItem> b)
+    public void Configure(EntityTypeBuilder<BomItem> builder)
     {
-        b.ToTable("BomItems", Schemas.Bom);
-        b.Property(x => x.Quantity).HasPrecision(18, 6);
-        b.Property(x => x.ScrapPercent).HasPrecision(7, 3);
-        b.Property(x => x.UsageProbabilityPercent).HasPrecision(7, 3);
-        b.Property(x => x.AlternateGroup).HasMaxLength(50);
-        b.Property(x => x.ReferenceDesignators).HasMaxLength(2000);
-        b.Property(x => x.VariantCondition).HasMaxLength(500);
-        b.Property(x => x.Notes).HasMaxLength(1000);
-        b.Ignore(x => x.IsPrimary);
-        b.HasOne<Material>().WithMany().HasForeignKey(x => x.MaterialId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.UomId).OnDelete(DeleteBehavior.Restrict);
-        b.HasMany(x => x.Substitutes).WithOne().HasForeignKey(x => x.BomItemId).OnDelete(DeleteBehavior.Cascade);
-        b.Navigation(x => x.Substitutes).UsePropertyAccessMode(PropertyAccessMode.Field);
-        b.HasIndex(x => new { x.BomRevisionId, x.ItemNumber }).IsUnique();
+        builder.ToTable("BomItems", Schemas.Bom);
+        builder.Property(bomItem => bomItem.Quantity).HasPrecision(18, 6);
+        builder.Property(bomItem => bomItem.ScrapPercent).HasPrecision(7, 3);
+        builder.Property(bomItem => bomItem.UsageProbabilityPercent).HasPrecision(7, 3);
+        builder.Property(bomItem => bomItem.AlternateGroup).HasMaxLength(50);
+        builder.Property(bomItem => bomItem.ReferenceDesignators).HasMaxLength(2000);
+        builder.Property(bomItem => bomItem.VariantCondition).HasMaxLength(500);
+        builder.Property(bomItem => bomItem.Notes).HasMaxLength(1000);
+        builder.Ignore(bomItem => bomItem.IsPrimary);
+        builder
+            .HasOne<Material>()
+            .WithMany()
+            .HasForeignKey(bomItem => bomItem.MaterialId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<UnitOfMeasure>()
+            .WithMany()
+            .HasForeignKey(bomItem => bomItem.UomId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasMany(bomItem => bomItem.Substitutes)
+            .WithOne()
+            .HasForeignKey(bomItemSubstitute => bomItemSubstitute.BomItemId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(bomItem => bomItem.Substitutes).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasIndex(bomItem => new { bomItem.BomRevisionId, bomItem.ItemNumber }).IsUnique();
         // Where-used analysis looks components up by material.
-        b.HasIndex(x => x.MaterialId);
+        builder.HasIndex(bomItem => bomItem.MaterialId);
     }
 }
 
 internal sealed class BomItemSubstituteConfiguration : IEntityTypeConfiguration<BomItemSubstitute>
 {
-    public void Configure(EntityTypeBuilder<BomItemSubstitute> b)
+    public void Configure(EntityTypeBuilder<BomItemSubstitute> builder)
     {
-        b.ToTable("BomItemSubstitutes", Schemas.Bom);
-        b.Property(x => x.QuantityFactor).HasPrecision(18, 6);
-        b.Property(x => x.Reason).HasMaxLength(500);
-        b.HasOne<Material>().WithMany().HasForeignKey(x => x.MaterialId).OnDelete(DeleteBehavior.Restrict);
-        b.HasIndex(x => new { x.BomItemId, x.MaterialId }).IsUnique();
-        b.HasIndex(x => x.MaterialId);
+        builder.ToTable("BomItemSubstitutes", Schemas.Bom);
+        builder.Property(bomItemSubstitute => bomItemSubstitute.QuantityFactor).HasPrecision(18, 6);
+        builder.Property(bomItemSubstitute => bomItemSubstitute.Reason).HasMaxLength(500);
+        builder
+            .HasOne<Material>()
+            .WithMany()
+            .HasForeignKey(bomItemSubstitute => bomItemSubstitute.MaterialId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(bomItemSubstitute => new { bomItemSubstitute.BomItemId, bomItemSubstitute.MaterialId })
+            .IsUnique();
+        builder.HasIndex(bomItemSubstitute => bomItemSubstitute.MaterialId);
     }
 }
 
@@ -102,99 +163,186 @@ internal sealed class BomItemSubstituteConfiguration : IEntityTypeConfiguration<
 
 internal sealed class RoutingConfiguration : IEntityTypeConfiguration<Routing>
 {
-    public void Configure(EntityTypeBuilder<Routing> b)
+    public void Configure(EntityTypeBuilder<Routing> builder)
     {
-        Cfg.Coded(b, "Routings", Schemas.Routing);
-        b.Property(x => x.Name).HasMaxLength(200);
-        b.Property(x => x.Description).HasMaxLength(1000);
-        b.Property(x => x.MinLotSize).HasPrecision(18, 6);
-        b.Property(x => x.MaxLotSize).HasPrecision(18, 6);
-        b.Ignore(x => x.Scope);
-        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Plant>().WithMany().HasForeignKey(x => x.PlantId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<ProductionLine>().WithMany().HasForeignKey(x => x.ProductionLineId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<WorkCenter>().WithMany().HasForeignKey(x => x.WorkCenterId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<ProductVariant>().WithMany().HasForeignKey(x => x.ProductVariantId).OnDelete(DeleteBehavior.Restrict);
-        b.HasMany(x => x.Revisions).WithOne().HasForeignKey(x => x.RoutingId).OnDelete(DeleteBehavior.Cascade);
-        b.Navigation(x => x.Revisions).UsePropertyAccessMode(PropertyAccessMode.Field);
-        b.HasIndex(x => new { x.TenantId, x.ProductId, x.Type });
+        Cfg.Coded(builder, "Routings", Schemas.Routing);
+        builder.Property(routing => routing.Name).HasMaxLength(200);
+        builder.Property(routing => routing.Description).HasMaxLength(1000);
+        builder.Property(routing => routing.MinLotSize).HasPrecision(18, 6);
+        builder.Property(routing => routing.MaxLotSize).HasPrecision(18, 6);
+        builder.Ignore(routing => routing.Scope);
+        builder
+            .HasOne<Product>()
+            .WithMany()
+            .HasForeignKey(routing => routing.ProductId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Plant>()
+            .WithMany()
+            .HasForeignKey(routing => routing.PlantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<ProductionLine>()
+            .WithMany()
+            .HasForeignKey(routing => routing.ProductionLineId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<WorkCenter>()
+            .WithMany()
+            .HasForeignKey(routing => routing.WorkCenterId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<ProductVariant>()
+            .WithMany()
+            .HasForeignKey(routing => routing.ProductVariantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasMany(routing => routing.Revisions)
+            .WithOne()
+            .HasForeignKey(routingRevision => routingRevision.RoutingId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(routing => routing.Revisions).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasIndex(routing => new { routing.TenantId, routing.ProductId, routing.Type });
     }
 }
 
 internal sealed class RoutingRevisionConfiguration : IEntityTypeConfiguration<RoutingRevision>
 {
-    public void Configure(EntityTypeBuilder<RoutingRevision> b)
+    public void Configure(EntityTypeBuilder<RoutingRevision> builder)
     {
-        b.ToTable("RoutingRevisions", Schemas.Routing);
-        RevisionCfg.Columns(b);
-        b.HasMany(x => x.Operations).WithOne().HasForeignKey(x => x.RoutingRevisionId).OnDelete(DeleteBehavior.Cascade);
-        b.HasMany(x => x.Links).WithOne().HasForeignKey(x => x.RoutingRevisionId).OnDelete(DeleteBehavior.Cascade);
-        b.Navigation(x => x.Operations).UsePropertyAccessMode(PropertyAccessMode.Field);
-        b.Navigation(x => x.Links).UsePropertyAccessMode(PropertyAccessMode.Field);
-        b.HasIndex(x => new { x.RoutingId, x.RevisionCode }).IsUnique();
+        builder.ToTable("RoutingRevisions", Schemas.Routing);
+        RevisionCfg.Columns(builder);
+        builder
+            .HasMany(routingRevision => routingRevision.Operations)
+            .WithOne()
+            .HasForeignKey(routingOperation => routingOperation.RoutingRevisionId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasMany(routingRevision => routingRevision.Links)
+            .WithOne()
+            .HasForeignKey(operationLink => operationLink.RoutingRevisionId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .Navigation(routingRevision => routingRevision.Operations)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Navigation(routingRevision => routingRevision.Links).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasIndex(routingRevision => new { routingRevision.RoutingId, routingRevision.RevisionCode }).IsUnique();
     }
 }
 
 internal sealed class RoutingOperationConfiguration : IEntityTypeConfiguration<RoutingOperation>
 {
-    public void Configure(EntityTypeBuilder<RoutingOperation> b)
+    public void Configure(EntityTypeBuilder<RoutingOperation> builder)
     {
-        b.ToTable("Operations", Schemas.Routing);
-        b.Property(x => x.Name).HasMaxLength(200);
-        b.Property(x => x.Description).HasMaxLength(2000);
-        b.Property(x => x.SkillCode).HasMaxLength(50);
-        b.Property(x => x.WorkInstructions).HasMaxLength(4000);
-        foreach (var p in new[] { nameof(RoutingOperation.SetupTimeSeconds), nameof(RoutingOperation.CycleTimeSeconds), nameof(RoutingOperation.TeardownTimeSeconds), nameof(RoutingOperation.TaktTimeSeconds) })
-            b.Property(p).HasPrecision(12, 3);
-        b.Property(x => x.BaseQuantity).HasPrecision(18, 6);
-        b.Property(x => x.LaborCount).HasPrecision(7, 2);
-        b.Ignore(x => x.CycleTimePerUnitSeconds);
-        b.HasOne<OperationDefinition>().WithMany().HasForeignKey(x => x.OperationDefinitionId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<WorkCenter>().WithMany().HasForeignKey(x => x.WorkCenterId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Machine>().WithMany().HasForeignKey(x => x.MachineId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<ManufacturingResource>().WithMany().HasForeignKey(x => x.ResourceId).OnDelete(DeleteBehavior.Restrict);
-        b.HasMany(x => x.Tools).WithOne().HasForeignKey(x => x.RoutingOperationId).OnDelete(DeleteBehavior.Cascade);
-        b.HasMany(x => x.Checkpoints).WithOne().HasForeignKey(x => x.RoutingOperationId).OnDelete(DeleteBehavior.Cascade);
-        b.Navigation(x => x.Tools).UsePropertyAccessMode(PropertyAccessMode.Field);
-        b.Navigation(x => x.Checkpoints).UsePropertyAccessMode(PropertyAccessMode.Field);
-        b.HasIndex(x => new { x.RoutingRevisionId, x.OperationNumber }).IsUnique();
+        builder.ToTable("Operations", Schemas.Routing);
+        builder.Property(routingOperation => routingOperation.Name).HasMaxLength(200);
+        builder.Property(routingOperation => routingOperation.Description).HasMaxLength(2000);
+        builder.Property(routingOperation => routingOperation.SkillCode).HasMaxLength(50);
+        builder.Property(routingOperation => routingOperation.WorkInstructions).HasMaxLength(4000);
+        foreach (var propertyName in new[]
+        {
+            nameof(RoutingOperation.SetupTimeSeconds),
+            nameof(RoutingOperation.CycleTimeSeconds),
+            nameof(RoutingOperation.TeardownTimeSeconds),
+            nameof(RoutingOperation.TaktTimeSeconds)
+        })
+        {
+            builder.Property(propertyName).HasPrecision(12, 3);
+        }
+        builder.Property(routingOperation => routingOperation.BaseQuantity).HasPrecision(18, 6);
+        builder.Property(routingOperation => routingOperation.LaborCount).HasPrecision(7, 2);
+        builder.Ignore(routingOperation => routingOperation.CycleTimePerUnitSeconds);
+        builder
+            .HasOne<OperationDefinition>()
+            .WithMany()
+            .HasForeignKey(routingOperation => routingOperation.OperationDefinitionId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<WorkCenter>()
+            .WithMany()
+            .HasForeignKey(routingOperation => routingOperation.WorkCenterId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Machine>()
+            .WithMany()
+            .HasForeignKey(routingOperation => routingOperation.MachineId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<ManufacturingResource>()
+            .WithMany()
+            .HasForeignKey(routingOperation => routingOperation.ResourceId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasMany(routingOperation => routingOperation.Tools)
+            .WithOne()
+            .HasForeignKey(operationToolRequirement => operationToolRequirement.RoutingOperationId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasMany(routingOperation => routingOperation.Checkpoints)
+            .WithOne()
+            .HasForeignKey(qualityCheckpoint => qualityCheckpoint.RoutingOperationId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(routingOperation => routingOperation.Tools).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder
+            .Navigation(routingOperation => routingOperation.Checkpoints)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder
+            .HasIndex(routingOperation => new { routingOperation.RoutingRevisionId, routingOperation.OperationNumber })
+            .IsUnique();
     }
 }
 
 internal sealed class OperationLinkConfiguration : IEntityTypeConfiguration<OperationLink>
 {
-    public void Configure(EntityTypeBuilder<OperationLink> b)
+    public void Configure(EntityTypeBuilder<OperationLink> builder)
     {
-        b.ToTable("OperationLinks", Schemas.Routing);
-        b.HasIndex(x => new { x.RoutingRevisionId, x.PredecessorNumber, x.SuccessorNumber }).IsUnique();
+        builder.ToTable("OperationLinks", Schemas.Routing);
+        builder
+            .HasIndex(operationLink => new
+            {
+                operationLink.RoutingRevisionId,
+                operationLink.PredecessorNumber,
+                operationLink.SuccessorNumber
+            })
+            .IsUnique();
     }
 }
 
 internal sealed class OperationToolConfiguration : IEntityTypeConfiguration<OperationToolRequirement>
 {
-    public void Configure(EntityTypeBuilder<OperationToolRequirement> b)
+    public void Configure(EntityTypeBuilder<OperationToolRequirement> builder)
     {
-        b.ToTable("OperationTools", Schemas.Routing);
-        b.Property(x => x.ToolType).HasMaxLength(100);
-        b.Property(x => x.Notes).HasMaxLength(500);
-        b.Property(x => x.Quantity).HasPrecision(18, 6);
-        b.HasOne<Tool>().WithMany().HasForeignKey(x => x.ToolId).OnDelete(DeleteBehavior.Restrict);
+        builder.ToTable("OperationTools", Schemas.Routing);
+        builder.Property(operationToolRequirement => operationToolRequirement.ToolType).HasMaxLength(100);
+        builder.Property(operationToolRequirement => operationToolRequirement.Notes).HasMaxLength(500);
+        builder.Property(operationToolRequirement => operationToolRequirement.Quantity).HasPrecision(18, 6);
+        builder
+            .HasOne<Tool>()
+            .WithMany()
+            .HasForeignKey(operationToolRequirement => operationToolRequirement.ToolId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
 internal sealed class QualityCheckpointConfiguration : IEntityTypeConfiguration<QualityCheckpoint>
 {
-    public void Configure(EntityTypeBuilder<QualityCheckpoint> b)
+    public void Configure(EntityTypeBuilder<QualityCheckpoint> builder)
     {
-        b.ToTable("QualityCheckpoints", Schemas.Routing);
-        b.Property(x => x.Characteristic).HasMaxLength(200);
-        b.Property(x => x.SamplingRule).HasMaxLength(200);
-        b.Property(x => x.Instructions).HasMaxLength(1000);
-        b.Property(x => x.NominalValue).HasPrecision(18, 6);
-        b.Property(x => x.LowerLimit).HasPrecision(18, 6);
-        b.Property(x => x.UpperLimit).HasPrecision(18, 6);
-        b.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.UomId).OnDelete(DeleteBehavior.Restrict);
-        b.HasIndex(x => new { x.RoutingOperationId, x.Sequence }).IsUnique();
+        builder.ToTable("QualityCheckpoints", Schemas.Routing);
+        builder.Property(qualityCheckpoint => qualityCheckpoint.Characteristic).HasMaxLength(200);
+        builder.Property(qualityCheckpoint => qualityCheckpoint.SamplingRule).HasMaxLength(200);
+        builder.Property(qualityCheckpoint => qualityCheckpoint.Instructions).HasMaxLength(1000);
+        builder.Property(qualityCheckpoint => qualityCheckpoint.NominalValue).HasPrecision(18, 6);
+        builder.Property(qualityCheckpoint => qualityCheckpoint.LowerLimit).HasPrecision(18, 6);
+        builder.Property(qualityCheckpoint => qualityCheckpoint.UpperLimit).HasPrecision(18, 6);
+        builder
+            .HasOne<UnitOfMeasure>()
+            .WithMany()
+            .HasForeignKey(qualityCheckpoint => qualityCheckpoint.UomId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(qualityCheckpoint => new { qualityCheckpoint.RoutingOperationId, qualityCheckpoint.Sequence })
+            .IsUnique();
     }
 }
 
@@ -202,53 +350,73 @@ internal sealed class QualityCheckpointConfiguration : IEntityTypeConfiguration<
 
 internal sealed class ChangeOrderConfiguration : IEntityTypeConfiguration<ChangeOrder>
 {
-    public void Configure(EntityTypeBuilder<ChangeOrder> b)
+    public void Configure(EntityTypeBuilder<ChangeOrder> builder)
     {
-        b.ToTable("ChangeOrders", Schemas.Engineering);
-        Cfg.Auditable(b);
-        b.Property(x => x.Number).HasMaxLength(50);
-        b.Property(x => x.Title).HasMaxLength(200);
-        b.Property(x => x.Description).HasMaxLength(4000);
-        b.Property(x => x.ImpactAssessment).HasMaxLength(4000);
-        b.Property(x => x.RequestedBy).HasMaxLength(256);
-        b.Property(x => x.SubmittedBy).HasMaxLength(256);
-        b.Property(x => x.ClosedBy).HasMaxLength(256);
-        b.Property(x => x.ClosingComment).HasMaxLength(1000);
-        b.Property(x => x.ImplementedBy).HasMaxLength(256);
-        b.Property(x => x.NoticeNumber).HasMaxLength(50);
-        b.Property(x => x.NoticeText).HasMaxLength(4000);
-        b.Ignore(x => x.CurrentStep);
-        b.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.ChangeOrderId).OnDelete(DeleteBehavior.Cascade);
-        b.HasMany(x => x.Approvals).WithOne().HasForeignKey(x => x.ChangeOrderId).OnDelete(DeleteBehavior.Cascade);
-        b.Navigation(x => x.Items).UsePropertyAccessMode(PropertyAccessMode.Field);
-        b.Navigation(x => x.Approvals).UsePropertyAccessMode(PropertyAccessMode.Field);
-        b.HasIndex(x => new { x.TenantId, x.Number }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
-        b.HasIndex(x => new { x.TenantId, x.NoticeNumber }).IsUnique().HasFilter(Schemas.NotDeletedNotNullFilterToken(nameof(ChangeOrder.NoticeNumber)));
-        b.HasIndex(x => new { x.TenantId, x.Status });
+        builder.ToTable("ChangeOrders", Schemas.Engineering);
+        Cfg.Auditable(builder);
+        builder.Property(changeOrder => changeOrder.Number).HasMaxLength(50);
+        builder.Property(changeOrder => changeOrder.Title).HasMaxLength(200);
+        builder.Property(changeOrder => changeOrder.Description).HasMaxLength(4000);
+        builder.Property(changeOrder => changeOrder.ImpactAssessment).HasMaxLength(4000);
+        builder.Property(changeOrder => changeOrder.RequestedBy).HasMaxLength(256);
+        builder.Property(changeOrder => changeOrder.SubmittedBy).HasMaxLength(256);
+        builder.Property(changeOrder => changeOrder.ClosedBy).HasMaxLength(256);
+        builder.Property(changeOrder => changeOrder.ClosingComment).HasMaxLength(1000);
+        builder.Property(changeOrder => changeOrder.ImplementedBy).HasMaxLength(256);
+        builder.Property(changeOrder => changeOrder.NoticeNumber).HasMaxLength(50);
+        builder.Property(changeOrder => changeOrder.NoticeText).HasMaxLength(4000);
+        builder.Ignore(changeOrder => changeOrder.CurrentStep);
+        builder
+            .HasMany(changeOrder => changeOrder.Items)
+            .WithOne()
+            .HasForeignKey(changeOrderItem => changeOrderItem.ChangeOrderId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasMany(changeOrder => changeOrder.Approvals)
+            .WithOne()
+            .HasForeignKey(changeOrderApproval => changeOrderApproval.ChangeOrderId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(changeOrder => changeOrder.Items).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Navigation(changeOrder => changeOrder.Approvals).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder
+            .HasIndex(changeOrder => new { changeOrder.TenantId, changeOrder.Number })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
+        builder
+            .HasIndex(changeOrder => new { changeOrder.TenantId, changeOrder.NoticeNumber })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedNotNullFilterToken(nameof(ChangeOrder.NoticeNumber)));
+        builder.HasIndex(changeOrder => new { changeOrder.TenantId, changeOrder.Status });
     }
 }
 
 internal sealed class ChangeOrderItemConfiguration : IEntityTypeConfiguration<ChangeOrderItem>
 {
-    public void Configure(EntityTypeBuilder<ChangeOrderItem> b)
+    public void Configure(EntityTypeBuilder<ChangeOrderItem> builder)
     {
-        b.ToTable("ChangeOrderItems", Schemas.Engineering);
-        b.Property(x => x.Label).HasMaxLength(300);
-        b.Property(x => x.Description).HasMaxLength(1000);
-        b.HasIndex(x => new { x.ChangeOrderId, x.RevisionId }).IsUnique();
-        b.HasIndex(x => x.RevisionId);
+        builder.ToTable("ChangeOrderItems", Schemas.Engineering);
+        builder.Property(changeOrderItem => changeOrderItem.Label).HasMaxLength(300);
+        builder.Property(changeOrderItem => changeOrderItem.Description).HasMaxLength(1000);
+        builder
+            .HasIndex(changeOrderItem => new { changeOrderItem.ChangeOrderId, changeOrderItem.RevisionId })
+            .IsUnique();
+        builder.HasIndex(changeOrderItem => changeOrderItem.RevisionId);
     }
 }
 
 internal sealed class ChangeOrderApprovalConfiguration : IEntityTypeConfiguration<ChangeOrderApproval>
 {
-    public void Configure(EntityTypeBuilder<ChangeOrderApproval> b)
+    public void Configure(EntityTypeBuilder<ChangeOrderApproval> builder)
     {
-        b.ToTable("ChangeOrderApprovals", Schemas.Engineering);
-        b.Property(x => x.StepName).HasMaxLength(100);
-        b.Property(x => x.DecidedBy).HasMaxLength(256);
-        b.Property(x => x.Comment).HasMaxLength(1000);
-        b.HasIndex(x => new { x.ChangeOrderId, x.Sequence });
+        builder.ToTable("ChangeOrderApprovals", Schemas.Engineering);
+        builder.Property(changeOrderApproval => changeOrderApproval.StepName).HasMaxLength(100);
+        builder.Property(changeOrderApproval => changeOrderApproval.DecidedBy).HasMaxLength(256);
+        builder.Property(changeOrderApproval => changeOrderApproval.Comment).HasMaxLength(1000);
+        builder.HasIndex(changeOrderApproval => new
+        {
+            changeOrderApproval.ChangeOrderId,
+            changeOrderApproval.Sequence
+        });
     }
 }
 
@@ -256,51 +424,83 @@ internal sealed class ChangeOrderApprovalConfiguration : IEntityTypeConfiguratio
 
 internal sealed class EquipmentConfiguration : IEntityTypeConfiguration<Equipment>
 {
-    public void Configure(EntityTypeBuilder<Equipment> b)
+    public void Configure(EntityTypeBuilder<Equipment> builder)
     {
-        Cfg.Coded(b, "Equipment", Schemas.MasterData);
-        b.Property(x => x.Name).HasMaxLength(200);
-        b.Property(x => x.Description).HasMaxLength(1000);
-        b.Property(x => x.Manufacturer).HasMaxLength(100);
-        b.Property(x => x.Model).HasMaxLength(100);
-        b.Property(x => x.SerialNumber).HasMaxLength(100);
-        b.Property(x => x.AssetNumber).HasMaxLength(50);
-        b.HasOne<Plant>().WithMany().HasForeignKey(x => x.PlantId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Equipment>().WithMany().HasForeignKey(x => x.ParentEquipmentId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<WorkCenter>().WithMany().HasForeignKey(x => x.WorkCenterId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Machine>().WithMany().HasForeignKey(x => x.MachineId).OnDelete(DeleteBehavior.Restrict);
-        b.HasMany(x => x.Properties).WithOne().HasForeignKey(x => x.EquipmentId).OnDelete(DeleteBehavior.Cascade);
-        b.Navigation(x => x.Properties).UsePropertyAccessMode(PropertyAccessMode.Field);
-        b.HasIndex(x => x.ParentEquipmentId);
+        Cfg.Coded(builder, "Equipment", Schemas.MasterData);
+        builder.Property(equipment => equipment.Name).HasMaxLength(200);
+        builder.Property(equipment => equipment.Description).HasMaxLength(1000);
+        builder.Property(equipment => equipment.Manufacturer).HasMaxLength(100);
+        builder.Property(equipment => equipment.Model).HasMaxLength(100);
+        builder.Property(equipment => equipment.SerialNumber).HasMaxLength(100);
+        builder.Property(equipment => equipment.AssetNumber).HasMaxLength(50);
+        builder
+            .HasOne<Plant>()
+            .WithMany()
+            .HasForeignKey(equipment => equipment.PlantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Equipment>()
+            .WithMany()
+            .HasForeignKey(equipment => equipment.ParentEquipmentId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<WorkCenter>()
+            .WithMany()
+            .HasForeignKey(equipment => equipment.WorkCenterId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Machine>()
+            .WithMany()
+            .HasForeignKey(equipment => equipment.MachineId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasMany(equipment => equipment.Properties)
+            .WithOne()
+            .HasForeignKey(equipmentProperty => equipmentProperty.EquipmentId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(equipment => equipment.Properties).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasIndex(equipment => equipment.ParentEquipmentId);
     }
 }
 
 internal sealed class EquipmentPropertyConfiguration : IEntityTypeConfiguration<EquipmentProperty>
 {
-    public void Configure(EntityTypeBuilder<EquipmentProperty> b)
+    public void Configure(EntityTypeBuilder<EquipmentProperty> builder)
     {
-        b.ToTable("EquipmentProperties", Schemas.MasterData);
-        b.Property(x => x.Name).HasMaxLength(100);
-        b.Property(x => x.Value).HasMaxLength(500);
-        b.Property(x => x.Unit).HasMaxLength(20);
-        b.HasIndex(x => new { x.EquipmentId, x.Name }).IsUnique();
+        builder.ToTable("EquipmentProperties", Schemas.MasterData);
+        builder.Property(equipmentProperty => equipmentProperty.Name).HasMaxLength(100);
+        builder.Property(equipmentProperty => equipmentProperty.Value).HasMaxLength(500);
+        builder.Property(equipmentProperty => equipmentProperty.Unit).HasMaxLength(20);
+        builder.HasIndex(equipmentProperty => new { equipmentProperty.EquipmentId, equipmentProperty.Name }).IsUnique();
     }
 }
 
 internal sealed class ResourceConfiguration : IEntityTypeConfiguration<ManufacturingResource>
 {
-    public void Configure(EntityTypeBuilder<ManufacturingResource> b)
+    public void Configure(EntityTypeBuilder<ManufacturingResource> builder)
     {
-        Cfg.Coded(b, "Resources", Schemas.MasterData);
-        b.Property(x => x.Name).HasMaxLength(200);
-        b.Property(x => x.Description).HasMaxLength(1000);
-        b.Property(x => x.HoursPerDay).HasPrecision(5, 2);
-        b.Property(x => x.EfficiencyPercent).HasPrecision(7, 3);
-        b.Property(x => x.CostRatePerHour).HasPrecision(18, 4);
-        b.Property(x => x.CurrencyCode).HasMaxLength(3);
-        b.Ignore(x => x.CapacityHoursPerDay);
-        b.HasOne<Plant>().WithMany().HasForeignKey(x => x.PlantId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<WorkCenter>().WithMany().HasForeignKey(x => x.WorkCenterId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Equipment>().WithMany().HasForeignKey(x => x.EquipmentId).OnDelete(DeleteBehavior.Restrict);
+        Cfg.Coded(builder, "Resources", Schemas.MasterData);
+        builder.Property(manufacturingResource => manufacturingResource.Name).HasMaxLength(200);
+        builder.Property(manufacturingResource => manufacturingResource.Description).HasMaxLength(1000);
+        builder.Property(manufacturingResource => manufacturingResource.HoursPerDay).HasPrecision(5, 2);
+        builder.Property(manufacturingResource => manufacturingResource.EfficiencyPercent).HasPrecision(7, 3);
+        builder.Property(manufacturingResource => manufacturingResource.CostRatePerHour).HasPrecision(18, 4);
+        builder.Property(manufacturingResource => manufacturingResource.CurrencyCode).HasMaxLength(3);
+        builder.Ignore(manufacturingResource => manufacturingResource.CapacityHoursPerDay);
+        builder
+            .HasOne<Plant>()
+            .WithMany()
+            .HasForeignKey(manufacturingResource => manufacturingResource.PlantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<WorkCenter>()
+            .WithMany()
+            .HasForeignKey(manufacturingResource => manufacturingResource.WorkCenterId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Equipment>()
+            .WithMany()
+            .HasForeignKey(manufacturingResource => manufacturingResource.EquipmentId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

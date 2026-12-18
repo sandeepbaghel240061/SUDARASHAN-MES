@@ -65,8 +65,17 @@ public class Equipment : TenantEntity
 
     public IReadOnlyCollection<EquipmentProperty> Properties => _properties;
 
-    public void Update(string name, string? description, EquipmentClass equipmentClass, Guid? workCenterId, Guid? machineId, string? manufacturer,
-        string? model, string? serialNumber, string? assetNumber, DateOnly? commissionedOn)
+    public void Update(
+        string name,
+        string? description,
+        EquipmentClass equipmentClass,
+        Guid? workCenterId,
+        Guid? machineId,
+        string? manufacturer,
+        string? model,
+        string? serialNumber,
+        string? assetNumber,
+        DateOnly? commissionedOn)
     {
         Name = Guard.Required(name, "Name");
         Description = Guard.Optional(description, "Description");
@@ -84,29 +93,46 @@ public class Equipment : TenantEntity
     public void SetParent(Guid? parentId, IReadOnlyCollection<Guid> parentAncestors)
     {
         if (parentId == Id || (parentId is not null && parentAncestors.Contains(Id)))
+        {
             throw new DomainException("An equipment item cannot be placed under itself or one of its own children.");
+        }
         ParentEquipmentId = parentId;
     }
 
     public void ChangeStatus(EquipmentStatus status)
     {
-        if (Status == EquipmentStatus.Retired) throw new DomainException($"Equipment {Code} is retired.");
+        if (Status == EquipmentStatus.Retired)
+        {
+            throw new DomainException($"Equipment {Code} is retired.");
+        }
         Status = status;
     }
 
     public void SetProperty(string name, string value, string? unit)
     {
         var key = Guard.Required(name, "Property name", 100);
-        var existing = _properties.FirstOrDefault(p => string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase));
-        if (existing is not null) existing.Set(value, unit);
-        else _properties.Add(new EquipmentProperty(Id, key, value, unit));
+        var existing = _properties.FirstOrDefault(equipmentProperty => string.Equals(
+            equipmentProperty.Name,
+            key,
+            StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
+        {
+            existing.Set(value, unit);
+        }
+        else
+        {
+            _properties.Add(new EquipmentProperty(Id, key, value, unit));
+        }
     }
 
     public void RemoveProperty(string name)
     {
-        var p = _properties.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase))
+        var equipmentProperty = _properties.FirstOrDefault(existingEquipmentProperty => string.Equals(
+            existingEquipmentProperty.Name,
+            name,
+            StringComparison.OrdinalIgnoreCase))
                 ?? throw new DomainException($"Property '{name}' not found.");
-        _properties.Remove(p);
+        _properties.Remove(equipmentProperty);
     }
 }
 
@@ -181,8 +207,17 @@ public class ManufacturingResource : TenantEntity
     /// <summary>Available productive hours per day: units × hours × efficiency.</summary>
     public decimal CapacityHoursPerDay => Units * HoursPerDay * EfficiencyPercent / 100m;
 
-    public void Update(string name, string? description, ResourceType type, Guid? workCenterId, Guid? equipmentId, int units, decimal hoursPerDay,
-        decimal efficiencyPercent, decimal? costRatePerHour, string? currencyCode)
+    public void Update(
+        string name,
+        string? description,
+        ResourceType type,
+        Guid? workCenterId,
+        Guid? equipmentId,
+        int units,
+        decimal hoursPerDay,
+        decimal efficiencyPercent,
+        decimal? costRatePerHour,
+        string? currencyCode)
     {
         Name = Guard.Required(name, "Name");
         Description = Guard.Optional(description, "Description");
@@ -190,11 +225,18 @@ public class ManufacturingResource : TenantEntity
         WorkCenterId = workCenterId;
         EquipmentId = equipmentId;
         Units = units is >= 1 and <= 10000 ? units : throw new DomainException("Units must be between 1 and 10000.");
-        HoursPerDay = hoursPerDay is > 0 and <= 24 ? hoursPerDay : throw new DomainException("Hours per day must be greater than 0 and at most 24.");
-        EfficiencyPercent = efficiencyPercent is > 0 and <= 200 ? efficiencyPercent : throw new DomainException("Efficiency must be greater than 0 and at most 200 percent.");
+        HoursPerDay = hoursPerDay is > 0 and <= 24
+            ? hoursPerDay
+            : throw new DomainException("Hours per day must be greater than 0 and at most 24.");
+        EfficiencyPercent = efficiencyPercent is > 0 and <= 200
+            ? efficiencyPercent
+            : throw new DomainException("Efficiency must be greater than 0 and at most 200 percent.");
         CostRatePerHour = costRatePerHour is null ? null : Guard.NonNegative(costRatePerHour.Value, "Cost rate");
         CurrencyCode = string.IsNullOrWhiteSpace(currencyCode) ? null : Guard.CurrencyCode(currencyCode);
-        if (CostRatePerHour is not null && CurrencyCode is null) throw new DomainException("Enter the currency of the cost rate.");
+        if (CostRatePerHour is not null && CurrencyCode is null)
+        {
+            throw new DomainException("Enter the currency of the cost rate.");
+        }
     }
 
     public void Activate() => IsActive = true;

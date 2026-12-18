@@ -13,35 +13,50 @@ public sealed class UomConverter
 
     public UomConverter(IEnumerable<UomConversion> conversions)
     {
-        foreach (var c in conversions)
+        foreach (var uomConversion in conversions)
         {
-            Add(c.FromUomId, c.ToUomId, c.Factor);
-            Add(c.ToUomId, c.FromUomId, 1m / c.Factor);
+            Add(uomConversion.FromUomId, uomConversion.ToUomId, uomConversion.Factor);
+            Add(uomConversion.ToUomId, uomConversion.FromUomId, 1m / uomConversion.Factor);
         }
     }
 
     private void Add(Guid from, Guid to, decimal factor)
     {
-        if (!_edges.TryGetValue(from, out var list)) _edges[from] = list = [];
+        if (!_edges.TryGetValue(from, out var list))
+        {
+            _edges[from] = list = [];
+        }
         list.Add((to, factor));
     }
 
     /// <summary>Returns the multiplication factor from one unit to another, or null when not connected.</summary>
     public decimal? FindFactor(Guid from, Guid to)
     {
-        if (from == to) return 1m;
+        if (from == to)
+        {
+            return 1m;
+        }
         var visited = new HashSet<Guid> { from };
         var queue = new Queue<(Guid Node, decimal Factor)>();
         queue.Enqueue((from, 1m));
         while (queue.Count > 0)
         {
             var (node, factor) = queue.Dequeue();
-            if (!_edges.TryGetValue(node, out var next)) continue;
-            foreach (var (target, f) in next)
+            if (!_edges.TryGetValue(node, out var next))
             {
-                if (!visited.Add(target)) continue;
-                var total = factor * f;
-                if (target == to) return total;
+                continue;
+            }
+            foreach (var (target, otherFactor) in next)
+            {
+                if (!visited.Add(target))
+                {
+                    continue;
+                }
+                var total = factor * otherFactor;
+                if (target == to)
+                {
+                    return total;
+                }
                 queue.Enqueue((target, total));
             }
         }
@@ -52,6 +67,8 @@ public sealed class UomConverter
     {
         var factor = FindFactor(from, to) ?? throw new DomainException("No conversion is defined between these units.");
         var result = quantity * factor;
-        return roundToDecimals is null ? result : Math.Round(result, roundToDecimals.Value, MidpointRounding.AwayFromZero);
+        return roundToDecimals is null
+            ? result
+            : Math.Round(result, roundToDecimals.Value, MidpointRounding.AwayFromZero);
     }
 }

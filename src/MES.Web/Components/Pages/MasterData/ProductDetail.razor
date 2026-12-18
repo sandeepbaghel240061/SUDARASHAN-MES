@@ -3,21 +3,21 @@
 @using MES.Domain.MasterData
 @inject Backend Backend
 
-<PageTitle>@(_p?.Code ?? "Product") · SUDARASHAN-MES</PageTitle>
+<PageTitle>@(_product?.Code ?? "Product") · SUDARASHAN-MES</PageTitle>
 
-@if (_p is null)
+@if (_product is null)
 {
     <MudProgressLinear Indeterminate="true" />
 }
 else
 {
-    <PageHeader Title="@($"{_p.Code} · {_p.Name}")" Subtitle="@_p.Description">
+    <PageHeader Title="@($"{_product.Code} · {_product.Name}")" Subtitle="@_product.Description">
         <Actions>
             <MudButton Variant="Variant.Text" Href="/master-data/products" StartIcon="@Icons.Material.Filled.ArrowBack">All products</MudButton>
             @if (CanManage)
             {
                 <MudButton Variant="Variant.Outlined" OnClick="EditProduct">Edit</MudButton>
-                <MudButton Variant="Variant.Outlined" OnClick="ToggleActive">@(_p.IsActive ? "Deactivate" : "Activate")</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="ToggleActive">@(_product.IsActive ? "Deactivate" : "Activate")</MudButton>
             }
         </Actions>
     </PageHeader>
@@ -26,7 +26,7 @@ else
         <MudTabPanel Text="Revisions">
             <div class="d-flex mb-2">
                 <MudText Typo="Typo.body2" Color="Color.Secondary" Class="flex-grow-1">
-                    Released revision: <b>@(_p.Revisions.FirstOrDefault(r => r.Status == RevisionStatus.Released)?.RevisionCode ?? "none")</b>.
+                    Released revision: <b>@(_product.Revisions.FirstOrDefault(revision => revision.Status == RevisionStatus.Released)?.RevisionCode ?? "none")</b>.
                     Approval needs the masterdata.approve permission and must be done by someone other than the submitter.
                 </MudText>
                 @if (CanManage)
@@ -35,31 +35,46 @@ else
                 }
             </div>
             <MudSimpleTable Dense="true" Elevation="0">
-                <thead><tr><th>Rev</th><th>Status</th><th>Change</th><th>Effective</th><th>Submitted</th><th>Reviewed</th><th></th></tr></thead>
+                <thead>
+                    <tr>
+                        <th>Rev</th>
+                        <th>Status</th>
+                        <th>Change</th>
+                        <th>Effective</th>
+                        <th>Submitted</th>
+                        <th>Reviewed</th>
+                        <th></th>
+                    </tr>
+                </thead>
                 <tbody>
-                    @foreach (var r in _p.Revisions)
+                    @foreach (var revision in _product.Revisions)
                     {
                         <tr>
-                            <td><b>@r.RevisionCode</b></td>
-                            <td><MudChip T="string" Size="Size.Small" Color="RevColor(r.Status)">@Formatting.Humanize(r.Status)</MudChip></td>
-                            <td>@r.ChangeDescription @if (r.ReviewComment is not null) { <br /><MudText Typo="Typo.caption">Review: @r.ReviewComment</MudText> }</td>
-                            <td>@Formatting.Local(r.EffectiveFrom) @(r.EffectiveTo is null ? "" : " → " + Formatting.Local(r.EffectiveTo))</td>
-                            <td>@r.SubmittedBy<br /><MudText Typo="Typo.caption">@Formatting.Local(r.SubmittedAtUtc)</MudText></td>
-                            <td>@r.ApprovedBy<br /><MudText Typo="Typo.caption">@Formatting.Local(r.ApprovedAtUtc)</MudText></td>
+                            <td><b>@revision.RevisionCode</b></td>
+                            <td><MudChip T="string" Size="Size.Small" Color="RevColor(revision.Status)">@Formatting.Humanize(revision.Status)</MudChip></td>
+                            <td>@revision.ChangeDescription
+                                @if (revision.ReviewComment is not null)
+                                {
+                                    <br /><MudText Typo="Typo.caption">Review: @revision.ReviewComment</MudText>
+                                }
+                            </td>
+                            <td>@Formatting.Local(revision.EffectiveFrom) @(revision.EffectiveTo is null ? "" : " → " + Formatting.Local(revision.EffectiveTo))</td>
+                            <td>@revision.SubmittedBy<br /><MudText Typo="Typo.caption">@Formatting.Local(revision.SubmittedAtUtc)</MudText></td>
+                            <td>@revision.ApprovedBy<br /><MudText Typo="Typo.caption">@Formatting.Local(revision.ApprovedAtUtc)</MudText></td>
                             <td style="white-space:nowrap">
-                                @if (r.Status == RevisionStatus.Draft && CanManage)
+                                @if (revision.Status == RevisionStatus.Draft && CanManage)
                                 {
-                                    <MudButton Size="Size.Small" OnClick="() => EditRevision(r)">Edit</MudButton>
-                                    <MudButton Size="Size.Small" Color="Color.Primary" OnClick="() => Submit(r)">Submit for review</MudButton>
+                                    <MudButton Size="Size.Small" OnClick="() => EditRevision(revision)">Edit</MudButton>
+                                    <MudButton Size="Size.Small" Color="Color.Primary" OnClick="() => Submit(revision)">Submit for review</MudButton>
                                 }
-                                @if (r.Status == RevisionStatus.InReview && CanApprove)
+                                @if (revision.Status == RevisionStatus.InReview && CanApprove)
                                 {
-                                    <MudButton Size="Size.Small" Color="Color.Success" OnClick="() => StartReview(r, true)">Approve</MudButton>
-                                    <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => StartReview(r, false)">Reject</MudButton>
+                                    <MudButton Size="Size.Small" Color="Color.Success" OnClick="() => StartReview(revision, true)">Approve</MudButton>
+                                    <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => StartReview(revision, false)">Reject</MudButton>
                                 }
-                                @if (r.Status is RevisionStatus.Released or RevisionStatus.Superseded && CanApprove)
+                                @if (revision.Status is RevisionStatus.Released or RevisionStatus.Superseded && CanApprove)
                                 {
-                                    <MudButton Size="Size.Small" OnClick="() => Obsolete(r)">Make obsolete</MudButton>
+                                    <MudButton Size="Size.Small" OnClick="() => Obsolete(revision)">Make obsolete</MudButton>
                                 }
                             </td>
                         </tr>
@@ -75,12 +90,16 @@ else
             <MudSimpleTable Dense="true" Elevation="0">
                 <thead><tr><th>Code</th><th>Name</th><th>Attributes</th><th>Description</th><th></th></tr></thead>
                 <tbody>
-                    @foreach (var v in _p.Variants)
+                    @foreach (var variant in _product.Variants)
                     {
-                        <tr><td><b>@v.Code</b></td><td>@v.Name</td><td>@v.Attributes</td><td>@v.Description</td>
+                        <tr>
+                            <td><b>@variant.Code</b></td>
+                            <td>@variant.Name</td>
+                            <td>@variant.Attributes</td>
+                            <td>@variant.Description</td>
                             <td>@if (CanManage) {
-                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => EditVariant(v)" />
-                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => RemoveVariant(v)" /> }</td></tr>
+                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => EditVariant(variant)" />
+                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => RemoveVariant(variant)" /> }</td></tr>
                     }
                 </tbody>
             </MudSimpleTable>
@@ -88,14 +107,14 @@ else
         <MudTabPanel Text="Details">
             <MudSimpleTable Dense="true" Elevation="0">
                 <tbody>
-                    <tr><td style="width:200px">Industry</td><td>@Formatting.Humanize(_p.Industry)</td></tr>
-                    <tr><td>Status</td><td><ActiveChip Active="_p.IsActive" /></td></tr>
-                    <tr><td>Id</td><td class="mes-mono">@_p.Id</td></tr>
+                    <tr><td style="width:200px">Industry</td><td>@Formatting.Humanize(_product.Industry)</td></tr>
+                    <tr><td>Status</td><td><ActiveChip Active="_product.IsActive" /></td></tr>
+                    <tr><td>Id</td><td class="mes-mono">@_product.Id</td></tr>
                 </tbody>
             </MudSimpleTable>
             <div class="d-flex gap-2 mt-3">
-                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.AccountTree" Href="@($"/engineering/boms?productId={_p.Id}")">Bills of materials</MudButton>
-                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Route" Href="@($"/engineering/routings?productId={_p.Id}")">Routings</MudButton>
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.AccountTree" Href="@($"/engineering/boms?productId={_product.Id}")">Bills of materials</MudButton>
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Route" Href="@($"/engineering/routings?productId={_product.Id}")">Routings</MudButton>
             </div>
         </MudTabPanel>
     </MudTabs>
@@ -105,11 +124,11 @@ else
     <ProductForm Model="_productModel" IsNew="false" />
 </FormDialog>
 
-<FormDialog @bind-Visible="_revDialog" Title="@(_revId is null ? "New revision" : "Edit revision")" OnSave="SaveRevision">
+<FormDialog @bind-Visible="_revisionDialog" Title="@(_revisionId is null ? "New revision" : "Edit revision")" OnSave="SaveRevision">
     <MudGrid Spacing="2">
-        <MudItem xs="4"><MudTextField @bind-Value="_revCode" Label="Revision" Disabled="_revId is not null" HelperText="e.g. A, B, 01" /></MudItem>
-        <MudItem xs="8"><MudDatePicker @bind-Date="_revEffective" Label="Effective from (optional)" DateFormat="yyyy-MM-dd" HelperText="Blank = effective when released" /></MudItem>
-        <MudItem xs="12"><MudTextField @bind-Value="_revChange" Label="Description of change" Lines="3" /></MudItem>
+        <MudItem xs="4"><MudTextField @bind-Value="_revisionCode" Label="Revision" Disabled="_revisionId is not null" HelperText="e.g. A, B, 01" /></MudItem>
+        <MudItem xs="8"><MudDatePicker @bind-Date="_revisionEffectiveFrom" Label="Effective from (optional)" DateFormat="yyyy-MM-dd" HelperText="Blank = effective when released" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_revisionChange" Label="Description of change" Lines="3" /></MudItem>
     </MudGrid>
 </FormDialog>
 
@@ -120,10 +139,10 @@ else
 
 <FormDialog @bind-Visible="_variantDialog" Title="@(_variantId is null ? "New variant" : "Edit variant")" OnSave="SaveVariant">
     <MudGrid Spacing="2">
-        <MudItem xs="4"><MudTextField @bind-Value="_vCode" Label="Code" Disabled="_variantId is not null" /></MudItem>
-        <MudItem xs="8"><MudTextField @bind-Value="_vName" Label="Name" /></MudItem>
-        <MudItem xs="12"><MudTextField @bind-Value="_vAttributes" Label="Attributes" HelperText="e.g. Color=Red; Trim=Sport" /></MudItem>
-        <MudItem xs="12"><MudTextField @bind-Value="_vDescription" Label="Description" /></MudItem>
+        <MudItem xs="4"><MudTextField @bind-Value="_variantCode" Label="Code" Disabled="_variantId is not null" /></MudItem>
+        <MudItem xs="8"><MudTextField @bind-Value="_variantName" Label="Name" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_variantAttributes" Label="Attributes" HelperText="e.g. Color=Red; Trim=Sport" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_variantDescription" Label="Description" /></MudItem>
     </MudGrid>
 </FormDialog>
 
@@ -133,74 +152,191 @@ else
     private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.MasterData.Manage);
     private bool CanApprove => Permissions.Has(MES.Shared.Security.Permissions.MasterData.Approve);
 
-    private ProductDto? _p;
-    private bool _productDialog, _revDialog, _reviewDialog, _variantDialog, _approve;
+    private ProductDto? _product;
+    private bool _productDialog, _revisionDialog, _reviewDialog, _variantDialog, _approve;
     private ProductForm.FormModel _productModel = new();
-    private Guid? _revId, _variantId;
-    private string? _revCode, _revChange, _reviewComment, _vCode, _vName, _vAttributes, _vDescription;
-    private DateTime? _revEffective;
+    private Guid? _revisionId, _variantId;
+    private string? _revisionCode, _revisionChange, _reviewComment, _variantCode, _variantName, _variantAttributes, _variantDescription;
+    private DateTime? _revisionEffectiveFrom;
 
     protected override Task OnParametersSetAsync() => Load();
-    private async Task Load() => (_, _p) = await Backend.TryAsync<IProductService, ProductDto>(s => s.GetAsync(Id));
 
-    private async Task Mutate(Func<IProductService, Task<ProductDto>> call, string message, FormDialogResult? result = null)
+    private async Task Load()
     {
-        var (ok, p) = await Backend.TryAsync(call, message);
-        if (!ok) return;
-        _p = p;
-        if (result is not null) result.Saved = true;
+        (_, _product) = await Backend.TryAsync<IProductService, ProductDto>(
+            productService => productService.GetAsync(Id));
     }
 
-    private static Color RevColor(RevisionStatus s) => s switch
+    private async Task Mutate(
+        Func<IProductService, Task<ProductDto>> call,
+        string message,
+        FormDialogResult? result = null)
     {
-        RevisionStatus.Released => Color.Success,
-        RevisionStatus.InReview => Color.Warning,
-        RevisionStatus.Rejected => Color.Error,
-        RevisionStatus.Draft => Color.Info,
-        _ => Color.Default,
-    };
+        var (succeeded, product) = await Backend.TryAsync(call, message);
+        if (!succeeded)
+        {
+            return;
+        }
+        _product = product;
+        if (result is not null)
+        {
+            result.Saved = true;
+        }
+    }
 
-    private void EditProduct() { _productModel = ProductForm.FormModel.From(_p!); _productDialog = true; }
-    private Task SaveProduct(FormDialogResult r) => Mutate(s => s.UpdateAsync(Id, _productModel.ToRequest()), "Product saved.", r);
-    private Task ToggleActive() => Mutate(s => s.SetActiveAsync(Id, !_p!.IsActive), _p!.IsActive ? "Product deactivated." : "Product activated.");
+    private static Color RevColor(RevisionStatus revisionStatus)
+    {
+        return revisionStatus switch
+        {
+            RevisionStatus.Released => Color.Success,
+            RevisionStatus.InReview => Color.Warning,
+            RevisionStatus.Rejected => Color.Error,
+            RevisionStatus.Draft => Color.Info,
+            _ => Color.Default,
+        };
+    }
 
-    private void NewRevision() { _revId = null; _revCode = NextRevisionCode(); _revChange = null; _revEffective = null; _revDialog = true; }
-    private void EditRevision(ProductRevisionDto r) { _revId = r.Id; _revCode = r.RevisionCode; _revChange = r.ChangeDescription; _revEffective = r.EffectiveFrom?.LocalDateTime; _revDialog = true; }
+    private void EditProduct()
+    {
+        _productModel = ProductForm.FormModel.From(_product!);
+        _productDialog = true;
+    }
+
+    private Task SaveProduct(FormDialogResult dialogResult)
+    {
+        return Mutate(
+            productService => productService.UpdateAsync(Id, _productModel.ToRequest()),
+            "Product saved.",
+            dialogResult);
+    }
+
+    private Task ToggleActive()
+    {
+        return Mutate(
+            productService => productService.SetActiveAsync(Id, !_product!.IsActive),
+            _product!.IsActive ? "Product deactivated." : "Product activated.");
+    }
+
+    private void NewRevision()
+    {
+        _revisionId = null;
+        _revisionCode = NextRevisionCode();
+        _revisionChange = null;
+        _revisionEffectiveFrom = null;
+        _revisionDialog = true;
+    }
+
+    private void EditRevision(ProductRevisionDto productRevision)
+    {
+        _revisionId = productRevision.Id;
+        _revisionCode = productRevision.RevisionCode;
+        _revisionChange = productRevision.ChangeDescription;
+        _revisionEffectiveFrom = productRevision.EffectiveFrom?.LocalDateTime;
+        _revisionDialog = true;
+    }
 
     private string NextRevisionCode()
     {
-        var last = _p!.Revisions.Select(r => r.RevisionCode).Where(c => c.Length == 1 && char.IsAsciiLetterUpper(c[0])).Max();
-        return last is null ? "A" : last[0] == 'Z' ? "" : ((char)(last[0] + 1)).ToString();
+        var last = _product!.Revisions
+            .Select(revision => revision.RevisionCode)
+            .Where(revision => revision.Length == 1 && char.IsAsciiLetterUpper(revision[0]))
+            .Max();
+        return last is null ? "A"
+            : last[0] == 'Z' ? ""
+            : ((char)(last[0] + 1)).ToString();
     }
 
-    private Task SaveRevision(FormDialogResult r)
+    private Task SaveRevision(FormDialogResult dialogResult)
     {
-        DateTimeOffset? effective = _revEffective is null ? null : new DateTimeOffset(_revEffective.Value);
-        var req = new RevisionRequest(_revCode ?? "", _revChange, effective);
-        return _revId is { } id
-            ? Mutate(s => s.EditRevisionAsync(Id, id, req), "Revision saved.", r)
-            : Mutate(s => s.AddRevisionAsync(Id, req), "Revision created.", r);
+        DateTimeOffset? effective = _revisionEffectiveFrom is null
+            ? null
+            : new DateTimeOffset(_revisionEffectiveFrom.Value);
+        var request = new RevisionRequest(_revisionCode ?? "", _revisionChange, effective);
+        return _revisionId is { } id
+            ? Mutate(
+                productService => productService.EditRevisionAsync(Id, id, request),
+                "Revision saved.",
+                dialogResult)
+            : Mutate(productService => productService.AddRevisionAsync(Id, request), "Revision created.", dialogResult);
     }
 
-    private Task Submit(ProductRevisionDto r) => Mutate(s => s.SubmitRevisionAsync(Id, r.Id), $"Revision {r.RevisionCode} submitted for review.");
-    private void StartReview(ProductRevisionDto r, bool approve) { _revId = r.Id; _approve = approve; _reviewComment = null; _reviewDialog = true; }
-
-    private Task SaveReview(FormDialogResult r) => _approve
-        ? Mutate(s => s.ApproveRevisionAsync(Id, _revId!.Value, new ReviewRequest(_reviewComment)), "Revision approved and released.", r)
-        : Mutate(s => s.RejectRevisionAsync(Id, _revId!.Value, new ReviewRequest(_reviewComment)), "Revision rejected.", r);
-
-    private Task Obsolete(ProductRevisionDto r) => Mutate(s => s.ObsoleteRevisionAsync(Id, r.Id), $"Revision {r.RevisionCode} is obsolete.");
-
-    private void NewVariant() { _variantId = null; _vCode = _vName = _vAttributes = _vDescription = null; _variantDialog = true; }
-    private void EditVariant(ProductVariantDto v) { _variantId = v.Id; _vCode = v.Code; _vName = v.Name; _vAttributes = v.Attributes; _vDescription = v.Description; _variantDialog = true; }
-
-    private Task SaveVariant(FormDialogResult r)
+    private Task Submit(ProductRevisionDto productRevision)
     {
-        var req = new VariantRequest(_vCode ?? "", _vName ?? "", _vDescription, _vAttributes);
+        return Mutate(
+            productService => productService.SubmitRevisionAsync(Id, productRevision.Id),
+            $"Revision {productRevision.RevisionCode} submitted for review.");
+    }
+
+    private void StartReview(ProductRevisionDto productRevision, bool approve)
+    {
+        _revisionId = productRevision.Id;
+        _approve = approve;
+        _reviewComment = null;
+        _reviewDialog = true;
+    }
+
+    private Task SaveReview(FormDialogResult dialogResult)
+    {
+        return _approve
+            ? Mutate(
+                productService => productService.ApproveRevisionAsync(
+                    Id,
+                    _revisionId!.Value,
+                    new ReviewRequest(_reviewComment)),
+                "Revision approved and released.",
+                dialogResult)
+            : Mutate(
+                productService => productService.RejectRevisionAsync(
+                    Id,
+                    _revisionId!.Value,
+                    new ReviewRequest(_reviewComment)),
+                "Revision rejected.",
+                dialogResult);
+    }
+
+    private Task Obsolete(ProductRevisionDto productRevision)
+    {
+        return Mutate(
+            productService => productService.ObsoleteRevisionAsync(Id, productRevision.Id),
+            $"Revision {productRevision.RevisionCode} is obsolete.");
+    }
+
+    private void NewVariant()
+    {
+        _variantId = null;
+        _variantCode = _variantName = _variantAttributes = _variantDescription = null;
+        _variantDialog = true;
+    }
+
+    private void EditVariant(ProductVariantDto productVariant)
+    {
+        _variantId = productVariant.Id;
+        _variantCode = productVariant.Code;
+        _variantName = productVariant.Name;
+        _variantAttributes = productVariant.Attributes;
+        _variantDescription = productVariant.Description;
+        _variantDialog = true;
+    }
+
+    private Task SaveVariant(FormDialogResult dialogResult)
+    {
+        var request = new VariantRequest(
+            _variantCode ?? "",
+            _variantName ?? "",
+            _variantDescription,
+            _variantAttributes);
         return _variantId is { } id
-            ? Mutate(s => s.UpdateVariantAsync(Id, id, req), "Variant saved.", r)
-            : Mutate(s => s.AddVariantAsync(Id, req), "Variant added.", r);
+            ? Mutate(
+                productService => productService.UpdateVariantAsync(Id, id, request),
+                "Variant saved.",
+                dialogResult)
+            : Mutate(productService => productService.AddVariantAsync(Id, request), "Variant added.", dialogResult);
     }
 
-    private Task RemoveVariant(ProductVariantDto v) => Mutate(s => s.RemoveVariantAsync(Id, v.Id), $"Variant {v.Code} removed.");
+    private Task RemoveVariant(ProductVariantDto productVariant)
+    {
+        return Mutate(
+            productService => productService.RemoveVariantAsync(Id, productVariant.Id),
+            $"Variant {productVariant.Code} removed.");
+    }
 }

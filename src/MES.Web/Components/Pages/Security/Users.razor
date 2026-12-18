@@ -5,31 +5,63 @@
 <PageTitle>Users · SUDARASHAN-MES</PageTitle>
 <PageHeader Title="Users" Subtitle="Create accounts, assign roles, reset passwords and control access. Deactivating a user ends all of their sessions immediately.">
     <Actions>
-        @if (CanManage) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="New">New user</MudButton> }
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="New">New user</MudButton>
+        }
     </Actions>
 </PageHeader>
 
 <MudPaper Class="pa-3">
     <MudTextField T="string" Value="_search" ValueChanged="Search" Placeholder="Search user, email or name" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="300" Immediate="true" Style="max-width:320px" />
     <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-        <thead><tr><th>User</th><th>Name</th><th>Email</th><th>Roles</th><th>MFA</th><th>Last sign-in</th><th>Status</th><th></th></tr></thead>
+        <thead>
+            <tr>
+                <th>User</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Roles</th>
+                <th>MFA</th>
+                <th>Last sign-in</th>
+                <th>Status</th>
+                <th></th>
+            </tr>
+        </thead>
         <tbody>
-            @foreach (var u in _page?.Items ?? [])
+            @foreach (var user in _page?.Items ?? [])
             {
                 <tr>
-                    <td><b>@u.UserName</b></td><td>@u.DisplayName</td><td>@u.Email</td><td>@string.Join(", ", u.Roles)</td>
-                    <td>@(u.MfaEnabled ? "On" : "")</td><td>@Formatting.Local(u.LastLoginAtUtc)</td>
-                    <td><ActiveChip Active="u.IsActive" /> @if (u.IsLockedOut) { <MudChip T="string" Size="Size.Small" Color="Color.Error">Locked</MudChip> } @if (u.MustChangePassword) { <MudChip T="string" Size="Size.Small" Color="Color.Warning">Must change password</MudChip> }</td>
+                    <td><b>@user.UserName</b></td>
+                    <td>@user.DisplayName</td>
+                    <td>@user.Email</td>
+                    <td>@string.Join(", ", user.Roles)</td>
+                    <td>@(user.MfaEnabled ? "On" : "")</td><td>@Formatting.Local(user.LastLoginAtUtc)</td>
+                    <td><ActiveChip Active="user.IsActive" />
+                        @if (user.IsLockedOut)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Error">Locked</MudChip>
+                        }
+                    @if (user.MustChangePassword)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Warning">Must change password</MudChip>
+                    }
+                    </td>
                     <td style="white-space:nowrap">
                         @if (CanManage)
                         {
-                            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => Edit(u)" />
+                            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => Edit(user)" />
                             <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true">
-                                <MudMenuItem OnClick="() => StartRoles(u)">Roles…</MudMenuItem>
-                                <MudMenuItem OnClick="() => StartReset(u)">Reset password…</MudMenuItem>
-                                <MudMenuItem OnClick="() => SetActive(u, !u.IsActive)">@(u.IsActive ? "Deactivate" : "Activate")</MudMenuItem>
-                                @if (u.IsLockedOut) { <MudMenuItem OnClick="() => Unlock(u)">Unlock</MudMenuItem> }
-                                @if (u.MfaEnabled) { <MudMenuItem OnClick="() => ResetMfa(u)">Reset MFA</MudMenuItem> }
+                                <MudMenuItem OnClick="() => StartRoles(user)">Roles…</MudMenuItem>
+                                <MudMenuItem OnClick="() => StartReset(user)">Reset password…</MudMenuItem>
+                                <MudMenuItem OnClick="() => SetActive(user, !user.IsActive)">@(user.IsActive ? "Deactivate" : "Activate")</MudMenuItem>
+                                @if (user.IsLockedOut)
+                                {
+                                    <MudMenuItem OnClick="() => Unlock(user)">Unlock</MudMenuItem>
+                                }
+                                @if (user.MfaEnabled)
+                                {
+                                    <MudMenuItem OnClick="() => ResetMfa(user)">Reset MFA</MudMenuItem>
+                                }
                             </MudMenu>
                         }
                     </td>
@@ -37,7 +69,7 @@
             }
         </tbody>
     </MudSimpleTable>
-    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="25" PageChanged="GoTo" />
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNumber" PageSize="25" PageChanged="GoTo" />
 </MudPaper>
 
 <FormDialog @bind-Visible="_userDialog" Title="@(_userId is null ? "New user" : "Edit user")" OnSave="SaveUser">
@@ -70,7 +102,7 @@
     private PagedResult<UserDto>? _page;
     private IReadOnlyList<RoleDto> _roles = [];
     private string? _search;
-    private int _pageNo = 1;
+    private int _pageNumber = 1;
     private bool _userDialog, _rolesDialog, _resetDialog;
     private Guid? _userId;
     private UserDto? _target;
@@ -81,38 +113,140 @@
     {
         await Load();
         if (Permissions.Has(MES.Shared.Security.Permissions.Roles.Read))
-            (_, _roles) = await Backend.TryAsync<IRoleService, IReadOnlyList<RoleDto>>(s => s.ListAsync());
+        {
+            (_, _roles) = await Backend.TryAsync<IRoleService, IReadOnlyList<RoleDto>>(
+                roleService => roleService.ListAsync());
+        }
         _roles ??= [];
     }
 
-    private async Task Load() => (_, _page) = await Backend.TryAsync<IUserAdministrationService, PagedResult<UserDto>>(s => s.ListAsync(new PageRequest(_pageNo, 25, _search)));
-    private async Task Search(string? v) { _search = v; _pageNo = 1; await Load(); }
-    private async Task GoTo(int p) { _pageNo = p; await Load(); }
-
-    private void New() { _userId = null; _userName = _displayName = _email = _phone = _password = null; _selectedRoles = [SystemRoles.Operator]; _userDialog = true; }
-    private void Edit(UserDto u) { _userId = u.Id; _userName = u.UserName; _displayName = u.DisplayName; _email = u.Email; _phone = u.PhoneNumber; _userDialog = true; }
-
-    private async Task SaveUser(FormDialogResult r)
+    private async Task Load()
     {
-        var ok = _userId is { } id
-            ? await Backend.TryAsync<IUserAdministrationService>(s => s.UpdateAsync(id, new UpdateUserRequest(_email ?? "", _displayName ?? "", _phone)), "User saved.")
-            : await Backend.TryAsync<IUserAdministrationService>(s => s.CreateAsync(new CreateUserRequest(_userName ?? "", _email ?? "", _displayName ?? "", _phone, _password ?? "", _selectedRoles.ToList())), "User created.");
-        if (ok) { r.Saved = true; _password = null; await Load(); }
+        (_, _page) = await Backend.TryAsync<IUserAdministrationService, PagedResult<UserDto>>(
+            userAdministrationService => userAdministrationService.ListAsync(new PageRequest(
+                _pageNumber,
+                25,
+                _search)));
     }
 
-    private void StartRoles(UserDto u) { _target = u; _selectedRoles = u.Roles.ToList(); _rolesDialog = true; }
-    private async Task SaveRoles(FormDialogResult r)
+    private async Task Search(string? searchText)
     {
-        if (await Backend.TryAsync<IUserAdministrationService>(s => s.SetRolesAsync(_target!.Id, new SetRolesRequest(_selectedRoles.ToList())), "Roles updated.")) { r.Saved = true; await Load(); }
+        _search = searchText;
+        _pageNumber = 1;
+        await Load();
     }
 
-    private void StartReset(UserDto u) { _target = u; _password = null; _resetDialog = true; }
-    private async Task SaveReset(FormDialogResult r)
+    private async Task GoTo(int pageNumber)
     {
-        if (await Backend.TryAsync<IUserAdministrationService>(s => s.ResetPasswordAsync(_target!.Id, new ResetPasswordRequest(_password ?? "", true)), "Password reset.")) { r.Saved = true; _password = null; await Load(); }
+        _pageNumber = pageNumber;
+        await Load();
     }
 
-    private async Task SetActive(UserDto u, bool active) { if (await Backend.TryAsync<IUserAdministrationService>(s => s.SetActiveAsync(u.Id, active), active ? "User activated." : "User deactivated and signed out.")) await Load(); }
-    private async Task Unlock(UserDto u) { if (await Backend.TryAsync<IUserAdministrationService>(s => s.UnlockAsync(u.Id), "User unlocked.")) await Load(); }
-    private async Task ResetMfa(UserDto u) { if (await Backend.TryAsync<IUserAdministrationService>(s => s.ResetMfaAsync(u.Id), "MFA reset.")) await Load(); }
+    private void New()
+    {
+        _userId = null;
+        _userName = _displayName = _email = _phone = _password = null;
+        _selectedRoles = [SystemRoles.Operator];
+        _userDialog = true;
+    }
+
+    private void Edit(UserDto user)
+    {
+        _userId = user.Id;
+        _userName = user.UserName;
+        _displayName = user.DisplayName;
+        _email = user.Email;
+        _phone = user.PhoneNumber;
+        _userDialog = true;
+    }
+
+    private async Task SaveUser(FormDialogResult dialogResult)
+    {
+        var succeeded = _userId is { } id
+            ? await Backend.TryAsync<IUserAdministrationService>(
+                userAdministrationService => userAdministrationService.UpdateAsync(
+                    id,
+                    new UpdateUserRequest(_email ?? "", _displayName ?? "", _phone)),
+                "User saved.")
+            : await Backend.TryAsync<IUserAdministrationService>(
+                userAdministrationService => userAdministrationService.CreateAsync(
+                    new CreateUserRequest(
+                        _userName ?? "",
+                        _email ?? "",
+                        _displayName ?? "",
+                        _phone,
+                        _password ?? "",
+                        _selectedRoles.ToList())),
+                "User created.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            _password = null;
+            await Load();
+        }
+    }
+
+    private void StartRoles(UserDto user)
+    {
+        _target = user;
+        _selectedRoles = user.Roles.ToList();
+        _rolesDialog = true;
+    }
+
+    private async Task SaveRoles(FormDialogResult dialogResult)
+    {
+        if (await Backend.TryAsync<IUserAdministrationService>(
+            userAdministrationService => userAdministrationService.SetRolesAsync(
+                _target!.Id,
+                new SetRolesRequest(_selectedRoles.ToList())),
+            "Roles updated."))
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private void StartReset(UserDto user)
+    {
+        _target = user;
+        _password = null;
+        _resetDialog = true;
+    }
+
+    private async Task SaveReset(FormDialogResult dialogResult)
+    {
+        if (await Backend.TryAsync<IUserAdministrationService>(
+            userAdministrationService => userAdministrationService.ResetPasswordAsync(
+                _target!.Id,
+                new ResetPasswordRequest(_password ?? "", true)),
+            "Password reset."))
+        {
+            dialogResult.Saved = true;
+            _password = null;
+            await Load();
+        }
+    }
+
+    private async Task SetActive(
+        UserDto user,
+        bool active) { if (await Backend.TryAsync<IUserAdministrationService>(
+            userAdministrationService => userAdministrationService.SetActiveAsync(user.Id, active),
+            active ? "User activated." : "User deactivated and signed out."))
+    {
+        await Load();
+    } }
+
+    private async Task Unlock(UserDto user) { if (await Backend.TryAsync<IUserAdministrationService>(
+        userAdministrationService => userAdministrationService.UnlockAsync(user.Id),
+        "User unlocked."))
+    {
+        await Load();
+    } }
+
+    private async Task ResetMfa(UserDto user) { if (await Backend.TryAsync<IUserAdministrationService>(
+        userAdministrationService => userAdministrationService.ResetMfaAsync(user.Id),
+        "MFA reset."))
+    {
+        await Load();
+    } }
 }

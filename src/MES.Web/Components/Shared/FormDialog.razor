@@ -24,15 +24,30 @@
     /// <summary>Returns true when saved, which closes the dialog.</summary>
     [Parameter] public EventCallback<FormDialogResult> OnSave { get; set; }
 
-    private readonly DialogOptions _options = new() { MaxWidth = MaxWidth.Medium, CloseOnEscapeKey = true, BackdropClick = false };
+    private readonly DialogOptions _options = new()
+    {
+        MaxWidth = MaxWidth.Medium,
+        CloseOnEscapeKey = true,
+        BackdropClick = false
+    };
+
     private bool _busy;
 
     private async Task Save()
     {
         _busy = true;
         var result = new FormDialogResult();
-        try { await OnSave.InvokeAsync(result); }
-        finally { _busy = false; }
-        if (result.Saved) await VisibleChanged.InvokeAsync(false);
+        try
+        {
+            await OnSave.InvokeAsync(result);
+        }
+        finally
+        {
+            _busy = false;
+        }
+        if (result.Saved)
+        {
+            await VisibleChanged.InvokeAsync(false);
+        }
     }
 }

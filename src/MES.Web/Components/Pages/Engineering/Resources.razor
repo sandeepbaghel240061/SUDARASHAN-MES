@@ -4,7 +4,10 @@
 <PageTitle>Resources · SUDARASHAN-MES</PageTitle>
 <PageHeader Title="Manufacturing resources" Subtitle="Capacities that routing operations consume: machine groups, labour pools, tools and test bays, with units, shift hours, efficiency and cost rate.">
     <Actions>
-        @if (CanManage) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New resource</MudButton> }
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New resource</MudButton>
+        }
     </Actions>
 </PageHeader>
 
@@ -12,66 +15,108 @@
     <div class="d-flex gap-3 flex-wrap align-center">
         <MudTextField T="string" Value="_search" ValueChanged="Search" Placeholder="Search code or name" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="300" Immediate="true" Style="max-width:320px" />
         <MudSelect T="Guid?" Value="_plantFilter" ValueChanged="PlantFilter" Label="Plant" Clearable="true" Style="max-width:240px">
-            @foreach (var p in _plants) { <MudSelectItem T="Guid?" Value="p.Id">@p.Code · @p.Name</MudSelectItem> }
+            @foreach (var plant in _plants)
+            {
+                <MudSelectItem T="Guid?" Value="plant.Id">@plant.Code · @plant.Name</MudSelectItem>
+            }
         </MudSelect>
     </div>
     <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-        <thead><tr><th>Code</th><th>Name</th><th>Type</th><th>Plant</th><th>Work center</th><th>Equipment</th><th>Units</th><th>Hours/day</th><th>Efficiency</th><th>Capacity h/day</th><th>Cost/h</th><th>Status</th><th></th></tr></thead>
+        <thead>
+            <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Plant</th>
+                <th>Work center</th>
+                <th>Equipment</th>
+                <th>Units</th>
+                <th>Hours/day</th>
+                <th>Efficiency</th>
+                <th>Capacity h/day</th>
+                <th>Cost/h</th>
+                <th>Status</th>
+                <th></th>
+            </tr>
+        </thead>
         <tbody>
-            @foreach (var x in _page?.Items ?? [])
+            @foreach (var resource in _page?.Items ?? [])
             {
                 <tr>
-                    <td><b>@x.Code</b></td><td>@x.Name</td><td>@Formatting.Humanize(x.Type)</td><td>@x.PlantCode</td><td>@(x.WorkCenterCode ?? "—")</td><td>@(x.EquipmentCode ?? "—")</td>
-                    <td>@x.Units</td><td>@x.HoursPerDay.ToString("0.##")</td><td>@x.EfficiencyPercent.ToString("0.#")%</td><td><b>@x.CapacityHoursPerDay.ToString("0.##")</b></td>
-                    <td>@(x.CostRatePerHour is null ? "—" : $"{x.CostRatePerHour:0.##} {x.CurrencyCode}")</td>
-                    <td><ActiveChip Active="x.IsActive" /></td>
+                    <td><b>@resource.Code</b></td>
+                    <td>@resource.Name</td>
+                    <td>@Formatting.Humanize(resource.Type)</td>
+                    <td>@resource.PlantCode</td>
+                    <td>@(resource.WorkCenterCode ?? "—")</td>
+                    <td>@(resource.EquipmentCode ?? "—")</td>
+                    <td>@resource.Units</td>
+                    <td>@resource.HoursPerDay.ToString("0.##")</td>
+                    <td>@resource.EfficiencyPercent.ToString("0.#")%</td>
+                    <td><b>@resource.CapacityHoursPerDay.ToString("0.##")</b></td>
+                    <td>@(resource.CostRatePerHour is null ? "—" : $"{resource.CostRatePerHour:0.##} {resource.CurrencyCode}")</td>
+                    <td><ActiveChip Active="resource.IsActive" /></td>
                     <td>
                         @if (CanManage)
                         {
-                            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="@(() => Edit(x))" />
-                            <MudIconButton Size="Size.Small" Icon="@(x.IsActive ? Icons.Material.Filled.Block : Icons.Material.Filled.CheckCircle)" OnClick="@(() => Toggle(x))" />
+                            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="@(() => Edit(resource))" />
+                            <MudIconButton Size="Size.Small" Icon="@(resource.IsActive ? Icons.Material.Filled.Block : Icons.Material.Filled.CheckCircle)" OnClick="@(() => Toggle(resource))" />
                         }
                     </td>
                 </tr>
             }
         </tbody>
     </MudSimpleTable>
-    @if ((_page?.TotalCount ?? 0) == 0) { <MudText Typo="Typo.body2" Color="Color.Secondary" Class="pa-3">No resources defined.</MudText> }
-    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="25" PageChanged="GoTo" />
+    @if ((_page?.TotalCount ?? 0) == 0)
+    {
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="pa-3">No resources defined.</MudText>
+    }
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNumber" PageSize="25" PageChanged="GoTo" />
 </MudPaper>
 
 <FormDialog @bind-Visible="_dialog" Title="@(_editId is null ? "New resource" : "Edit resource")" OnSave="Save">
     <MudGrid Spacing="2">
-        <MudItem xs="4"><MudTextField @bind-Value="_f.Code" Label="Code" Disabled="_editId is not null" /></MudItem>
-        <MudItem xs="8"><MudTextField @bind-Value="_f.Name" Label="Name" /></MudItem>
-        <MudItem xs="12"><MudTextField @bind-Value="_f.Description" Label="Description" /></MudItem>
+        <MudItem xs="4"><MudTextField @bind-Value="_form.Code" Label="Code" Disabled="_editId is not null" /></MudItem>
+        <MudItem xs="8"><MudTextField @bind-Value="_form.Name" Label="Name" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_form.Description" Label="Description" /></MudItem>
         <MudItem xs="6">
-            <MudSelect T="ResourceType" @bind-Value="_f.Type" Label="Type">
-                @foreach (var t in Enum.GetValues<ResourceType>()) { <MudSelectItem T="ResourceType" Value="t">@Formatting.Humanize(t)</MudSelectItem> }
+            <MudSelect T="ResourceType" @bind-Value="_form.Type" Label="Type">
+                @foreach (var resourceType in Enum.GetValues<ResourceType>())
+                {
+                    <MudSelectItem T="ResourceType" Value="resourceType">@Formatting.Humanize(resourceType)</MudSelectItem>
+                }
             </MudSelect>
         </MudItem>
         <MudItem xs="6">
-            <MudSelect T="Guid" Value="_f.PlantId" ValueChanged="FormPlantChanged" Label="Plant">
-                @foreach (var p in _plants) { <MudSelectItem T="Guid" Value="p.Id">@p.Code · @p.Name</MudSelectItem> }
+            <MudSelect T="Guid" Value="_form.PlantId" ValueChanged="FormPlantChanged" Label="Plant">
+                @foreach (var plant in _plants)
+                {
+                    <MudSelectItem T="Guid" Value="plant.Id">@plant.Code · @plant.Name</MudSelectItem>
+                }
             </MudSelect>
         </MudItem>
         <MudItem xs="6">
-            <MudSelect T="Guid?" @bind-Value="_f.WorkCenterId" Label="Work center" Clearable="true" HelperText="Must belong to the plant">
-                @foreach (var w in _workCenters) { <MudSelectItem T="Guid?" Value="w.Id">@w.Code · @w.Name</MudSelectItem> }
+            <MudSelect T="Guid?" @bind-Value="_form.WorkCenterId" Label="Work center" Clearable="true" HelperText="Must belong to the plant">
+                @foreach (var workCenter in _workCenters)
+                {
+                    <MudSelectItem T="Guid?" Value="workCenter.Id">@workCenter.Code · @workCenter.Name</MudSelectItem>
+                }
             </MudSelect>
         </MudItem>
         <MudItem xs="6">
-            <MudSelect T="Guid?" @bind-Value="_f.EquipmentId" Label="Equipment" Clearable="true">
-                @foreach (var e in _equipment) { <MudSelectItem T="Guid?" Value="e.Id">@e.Code · @e.Name</MudSelectItem> }
+            <MudSelect T="Guid?" @bind-Value="_form.EquipmentId" Label="Equipment" Clearable="true">
+                @foreach (var lookup in _equipment)
+                {
+                    <MudSelectItem T="Guid?" Value="lookup.Id">@lookup.Code · @lookup.Name</MudSelectItem>
+                }
             </MudSelect>
         </MudItem>
-        <MudItem xs="4"><MudNumericField T="int" @bind-Value="_f.Units" Label="Units" Min="1" /></MudItem>
-        <MudItem xs="4"><MudNumericField T="decimal" @bind-Value="_f.HoursPerDay" Label="Hours per day" Min="0" Max="24" /></MudItem>
-        <MudItem xs="4"><MudNumericField T="decimal" @bind-Value="_f.Efficiency" Label="Efficiency %" Min="1" Max="200" /></MudItem>
-        <MudItem xs="6"><MudNumericField T="decimal?" @bind-Value="_f.CostRate" Label="Cost rate per hour" Min="0" /></MudItem>
-        <MudItem xs="6"><MudTextField @bind-Value="_f.Currency" Label="Currency (ISO code)" MaxLength="3" /></MudItem>
+        <MudItem xs="4"><MudNumericField T="int" @bind-Value="_form.Units" Label="Units" Min="1" /></MudItem>
+        <MudItem xs="4"><MudNumericField T="decimal" @bind-Value="_form.HoursPerDay" Label="Hours per day" Min="0" Max="24" /></MudItem>
+        <MudItem xs="4"><MudNumericField T="decimal" @bind-Value="_form.Efficiency" Label="Efficiency %" Min="1" Max="200" /></MudItem>
+        <MudItem xs="6"><MudNumericField T="decimal?" @bind-Value="_form.CostRate" Label="Cost rate per hour" Min="0" /></MudItem>
+        <MudItem xs="6"><MudTextField @bind-Value="_form.Currency" Label="Currency (ISO code)" MaxLength="3" /></MudItem>
     </MudGrid>
-    <MudText Typo="Typo.caption" Color="Color.Secondary">Capacity = units × hours per day × efficiency = @((_f.Units * _f.HoursPerDay * _f.Efficiency / 100m).ToString("0.##")) h/day</MudText>
+    <MudText Typo="Typo.caption" Color="Color.Secondary">Capacity = units × hours per day × efficiency = @((_form.Units * _form.HoursPerDay * _form.Efficiency / 100m).ToString("0.##")) h/day</MudText>
 </FormDialog>
 
 @code {
@@ -81,9 +126,9 @@
     private IReadOnlyList<LookupDto> _plants = [], _workCenters = [], _equipment = [];
     private string? _search;
     private Guid? _plantFilter, _editId;
-    private int _pageNo = 1;
+    private int _pageNumber = 1;
     private bool _dialog;
-    private ResourceForm _f = new();
+    private ResourceForm _form = new();
 
     private sealed class ResourceForm
     {
@@ -110,45 +155,111 @@
     }
 
     private Task<IReadOnlyList<LookupDto>> Lookup(string kind, Guid? parent = null)
-        => Backend.QueryAsync<IResourceService, IReadOnlyList<LookupDto>>(s => s.LookupAsync(kind, parent));
+    {
+        return Backend.QueryAsync<IResourceService, IReadOnlyList<LookupDto>>(
+            resourceService => resourceService.LookupAsync(kind, parent));
+    }
 
-    private async Task Load() => (_, _page) = await Backend.TryAsync<IResourceService, PagedResult<ResourceDto>>(s => s.ListResourcesAsync(new PageRequest(_pageNo, 25, _search), _plantFilter));
-    private async Task Search(string? v) { _search = v; _pageNo = 1; await Load(); }
-    private async Task PlantFilter(Guid? v) { _plantFilter = v; _pageNo = 1; await Load(); }
-    private async Task GoTo(int p) { _pageNo = p; await Load(); }
-    private async Task FormPlantChanged(Guid id) { _f.PlantId = id; _f.EquipmentId = null; _equipment = await Lookup("equipment", id); }
+    private async Task Load()
+    {
+        (_, _page) = await Backend.TryAsync<IResourceService, PagedResult<ResourceDto>>(
+            resourceService => resourceService.ListResourcesAsync(
+                new PageRequest(_pageNumber, 25, _search),
+                _plantFilter));
+    }
+
+    private async Task Search(string? searchText)
+    {
+        _search = searchText;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task PlantFilter(Guid? selectedValue)
+    {
+        _plantFilter = selectedValue;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task GoTo(int pageNumber)
+    {
+        _pageNumber = pageNumber;
+        await Load();
+    }
+
+    private async Task FormPlantChanged(Guid id)
+    {
+        _form.PlantId = id;
+        _form.EquipmentId = null;
+        _equipment = await Lookup("equipment", id);
+    }
 
     private async Task New()
     {
         _editId = null;
-        _f = new ResourceForm { PlantId = _plantFilter ?? _plants.FirstOrDefault()?.Id ?? Guid.Empty };
-        _equipment = _f.PlantId == Guid.Empty ? [] : await Lookup("equipment", _f.PlantId);
+        _form = new ResourceForm { PlantId = _plantFilter ?? _plants.FirstOrDefault()?.Id ?? Guid.Empty };
+        _equipment = _form.PlantId == Guid.Empty ? [] : await Lookup("equipment", _form.PlantId);
         _dialog = true;
     }
 
-    private async Task Edit(ResourceDto x)
+    private async Task Edit(ResourceDto resource)
     {
-        _editId = x.Id;
-        _f = new ResourceForm
+        _editId = resource.Id;
+        _form = new ResourceForm
         {
-            Code = x.Code, Name = x.Name, Description = x.Description, Type = x.Type, PlantId = x.PlantId, WorkCenterId = x.WorkCenterId, EquipmentId = x.EquipmentId,
-            Units = x.Units, HoursPerDay = x.HoursPerDay, Efficiency = x.EfficiencyPercent, CostRate = x.CostRatePerHour, Currency = x.CurrencyCode, Version = x.Version,
+            Code = resource.Code,
+            Name = resource.Name,
+            Description = resource.Description,
+            Type = resource.Type,
+            PlantId = resource.PlantId,
+            WorkCenterId = resource.WorkCenterId,
+            EquipmentId = resource.EquipmentId,
+            Units = resource.Units,
+            HoursPerDay = resource.HoursPerDay,
+            Efficiency = resource.EfficiencyPercent,
+            CostRate = resource.CostRatePerHour,
+            Currency = resource.CurrencyCode,
+            Version = resource.Version,
         };
-        _equipment = await Lookup("equipment", x.PlantId);
+        _equipment = await Lookup("equipment", resource.PlantId);
         _dialog = true;
     }
 
-    private async Task Save(FormDialogResult r)
+    private async Task Save(FormDialogResult dialogResult)
     {
-        var req = new ResourceRequest(_f.Code ?? "", _f.Name ?? "", _f.Description, _f.Type, _f.PlantId, _f.WorkCenterId, _f.EquipmentId, _f.Units, _f.HoursPerDay,
-            _f.Efficiency, _f.CostRate, _f.Currency, _f.Version);
+        var request = new ResourceRequest(
+            _form.Code ?? "",
+            _form.Name ?? "",
+            _form.Description,
+            _form.Type,
+            _form.PlantId,
+            _form.WorkCenterId,
+            _form.EquipmentId,
+            _form.Units,
+            _form.HoursPerDay,
+            _form.Efficiency,
+            _form.CostRate,
+            _form.Currency,
+            _form.Version);
         var id = _editId;
-        var (ok, _) = await Backend.TryAsync<IResourceService, ResourceDto>(s => s.SaveResourceAsync(id, req), "Resource saved.");
-        if (ok) { r.Saved = true; await Load(); }
+        var (succeeded, _) = await Backend.TryAsync<IResourceService, ResourceDto>(
+            resourceService => resourceService.SaveResourceAsync(id, request),
+            "Resource saved.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
     }
 
-    private async Task Toggle(ResourceDto x)
+    private async Task Toggle(ResourceDto resource)
     {
-        if (await Backend.TryAsync<IResourceService>(s => s.SetResourceActiveAsync(x.Id, !x.IsActive), x.IsActive ? "Resource deactivated." : "Resource activated.")) await Load();
+        if (await Backend.TryAsync<IResourceService>(
+            resourceService => resourceService.SetResourceActiveAsync(resource.Id, !resource.IsActive),
+            resource.IsActive ? "Resource deactivated." : "Resource activated."))
+        {
+            await Load();
+        }
     }
 }

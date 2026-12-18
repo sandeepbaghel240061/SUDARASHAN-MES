@@ -5,7 +5,10 @@
 <PageTitle>Roles and permissions · SUDARASHAN-MES</PageTitle>
 <PageHeader Title="Roles and permissions" Subtitle="Role-based access control. Changes apply to signed-in users within a minute.">
     <Actions>
-        @if (CanManage) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => { _name = _description = null; _dialog = true; }">New role</MudButton> }
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => { _name = _description = null; _dialog = true; }">New role</MudButton>
+        }
     </Actions>
 </PageHeader>
 
@@ -14,33 +17,33 @@
         <thead>
             <tr>
                 <th>Permission</th>
-                @foreach (var r in _roles)
+                @foreach (var role in _roles)
                 {
                     <th style="text-align:center; min-width:110px">
-                        @r.Name<br /><MudText Typo="Typo.caption">@r.UserCount user(s)</MudText>
-                        @if (CanManage && !r.IsSystemRole && r.UserCount == 0)
+                        @role.Name<br /><MudText Typo="Typo.caption">@role.UserCount user(s)</MudText>
+                        @if (CanManage && !role.IsSystemRole && role.UserCount == 0)
                         {
-                            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="() => Delete(r)" />
+                            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="() => Delete(role)" />
                         }
                     </th>
                 }
             </tr>
         </thead>
         <tbody>
-            @foreach (var group in MES.Shared.Security.Permissions.All.GroupBy(p => p.Group))
+            @foreach (var group in MES.Shared.Security.Permissions.All.GroupBy(permissionDescriptor => permissionDescriptor.Group))
             {
                 <tr><td colspan="@(_roles.Count + 1)" style="background:#eef1f6"><b>@group.Key</b></td></tr>
-                @foreach (var p in group)
+                @foreach (var permissionDescriptor in group)
                 {
                     <tr>
-                        <td>@p.Description<br /><span class="mes-mono">@p.Name</span></td>
-                        @foreach (var r in _roles)
+                        <td>@permissionDescriptor.Description<br /><span class="mes-mono">@permissionDescriptor.Name</span></td>
+                        @foreach (var currentRole in _roles)
                         {
-                            var role = r;
-                            var perm = p.Name;
+                            var role = currentRole;
+                            var permissionName = permissionDescriptor.Name;
                             <td style="text-align:center">
-                                <MudCheckBox T="bool" Value="role.Permissions.Contains(perm)" Disabled="@(!CanManage || role.Name == SystemRoles.Administrator)"
-                                             ValueChanged="v => Toggle(role, perm, v)" Dense="true" />
+                                <MudCheckBox T="bool" Value="role.Permissions.Contains(permissionName)" Disabled="@(!CanManage || role.Name == SystemRoles.Administrator)"
+                                             ValueChanged="isChecked => Toggle(role, permissionName, isChecked)" Dense="true" />
                             </td>
                         }
                     </tr>
@@ -63,19 +66,47 @@
     private string? _name, _description;
 
     protected override Task OnInitializedAsync() => Load();
-    private async Task Load() { var (_, roles) = await Backend.TryAsync<IRoleService, IReadOnlyList<RoleDto>>(s => s.ListAsync()); _roles = roles ?? []; }
+
+    private async Task Load()
+    {
+        var (_, roles) = await Backend.TryAsync<IRoleService, IReadOnlyList<RoleDto>>(
+            roleService => roleService.ListAsync());
+        _roles = roles ?? [];
+    }
 
     private async Task Toggle(RoleDto role, string permission, bool on)
     {
         var set = role.Permissions.ToHashSet();
-        if (on) set.Add(permission); else set.Remove(permission);
-        if (await Backend.TryAsync<IRoleService>(s => s.SetPermissionsAsync(role.Id, new SetPermissionsRequest(set.ToList())))) await Load();
+        if (on)
+        {
+            set.Add(permission);
+        }
+        else
+        {
+            set.Remove(permission);
+        }
+        if (await Backend.TryAsync<IRoleService>(
+            roleService => roleService.SetPermissionsAsync(role.Id, new SetPermissionsRequest(set.ToList()))))
+        {
+            await Load();
+        }
     }
 
-    private async Task Create(FormDialogResult r)
+    private async Task Create(FormDialogResult dialogResult)
     {
-        if (await Backend.TryAsync<IRoleService>(s => s.CreateAsync(new RoleRequest(_name ?? "", _description)), "Role created.")) { r.Saved = true; await Load(); }
+        if (await Backend.TryAsync<IRoleService>(
+            roleService => roleService.CreateAsync(new RoleRequest(_name ?? "", _description)),
+            "Role created."))
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
     }
 
-    private async Task Delete(RoleDto r) { if (await Backend.TryAsync<IRoleService>(s => s.DeleteAsync(r.Id), $"Role {r.Name} deleted.")) await Load(); }
+    private async Task Delete(RoleDto role) { if (await Backend.TryAsync<IRoleService>(
+        roleService => roleService.DeleteAsync(role.Id),
+        $"Role {role.Name} deleted."))
+    {
+        await Load();
+    } }
 }

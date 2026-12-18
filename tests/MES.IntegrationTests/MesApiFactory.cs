@@ -58,14 +58,19 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
-        if (_container is not null) await _container.DisposeAsync();
+        if (_container is not null)
+        {
+            await _container.DisposeAsync();
+        }
         if (_serverConnection is not null && _databaseName is not null)
         {
             NpgsqlConnection.ClearAllPools();
-            await using var conn = new NpgsqlConnection(_serverConnection);
-            await conn.OpenAsync();
-            await using var cmd = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{_databaseName}\" WITH (FORCE)", conn);
-            await cmd.ExecuteNonQueryAsync();
+            await using var connection = new NpgsqlConnection(_serverConnection);
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand(
+                $"DROP DATABASE IF EXISTS \"{_databaseName}\" WITH (FORCE)",
+                connection);
+            await command.ExecuteNonQueryAsync();
         }
     }
 
@@ -92,11 +97,17 @@ public sealed class ApiCollection : ICollectionFixture<MesApiFactory>;
 public static class HttpExtensions
 {
     public static async Task<JsonElement> JsonAsync(this HttpResponseMessage response)
-        => await response.Content.ReadFromJsonAsync<JsonElement>(MesApiFactory.Json);
+    {
+        return await response.Content.ReadFromJsonAsync<JsonElement>(MesApiFactory.Json);
+    }
 
     public static Task<HttpResponseMessage> PostJsonAsync<T>(this HttpClient client, string url, T body)
-        => client.PostAsJsonAsync(url, body, MesApiFactory.Json);
+    {
+        return client.PostAsJsonAsync(url, body, MesApiFactory.Json);
+    }
 
     public static Task<HttpResponseMessage> PutJsonAsync<T>(this HttpClient client, string url, T body)
-        => client.PutAsJsonAsync(url, body, MesApiFactory.Json);
+    {
+        return client.PutAsJsonAsync(url, body, MesApiFactory.Json);
+    }
 }

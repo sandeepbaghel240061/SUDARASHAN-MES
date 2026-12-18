@@ -7,7 +7,13 @@ public class Operator : TenantEntity
 {
     private Operator() { }
 
-    public Operator(string employeeNumber, string firstName, string lastName, Guid? plantId, string? badgeId, Guid? userId)
+    public Operator(
+        string employeeNumber,
+        string firstName,
+        string lastName,
+        Guid? plantId,
+        string? badgeId,
+        Guid? userId)
     {
         EmployeeNumber = Guard.Code(employeeNumber, "Employee number");
         Update(firstName, lastName, plantId, badgeId, userId);
@@ -50,7 +56,13 @@ public class Tool : TenantEntity
 {
     private Tool() { }
 
-    public Tool(string code, string name, string? toolType, string? serialNumber, Guid? plantId, DateOnly? calibrationDueOn)
+    public Tool(
+        string code,
+        string name,
+        string? toolType,
+        string? serialNumber,
+        Guid? plantId,
+        DateOnly? calibrationDueOn)
     {
         Code = Guard.Code(code, "Tool code");
         Status = ToolStatus.Available;
@@ -78,7 +90,10 @@ public class Tool : TenantEntity
 
     public void ChangeStatus(ToolStatus status)
     {
-        if (Status == ToolStatus.Retired) throw new DomainException($"Tool {Code} is retired.");
+        if (Status == ToolStatus.Retired)
+        {
+            throw new DomainException($"Tool {Code} is retired.");
+        }
         Status = status;
     }
 }
@@ -100,7 +115,15 @@ public class OperationDefinition : TenantEntity
 {
     private OperationDefinition() { }
 
-    public OperationDefinition(string code, string name, string? description, OperationType type, decimal setupTimeSeconds, decimal cycleTimeSeconds, Guid? defaultWorkCenterId, bool requiresQualityCheck)
+    public OperationDefinition(
+        string code,
+        string name,
+        string? description,
+        OperationType type,
+        decimal setupTimeSeconds,
+        decimal cycleTimeSeconds,
+        Guid? defaultWorkCenterId,
+        bool requiresQualityCheck)
     {
         Code = Guard.Code(code, "Operation code");
         Update(name, description, type, setupTimeSeconds, cycleTimeSeconds, defaultWorkCenterId, requiresQualityCheck);
@@ -116,7 +139,14 @@ public class OperationDefinition : TenantEntity
     public bool RequiresQualityCheck { get; private set; }
     public bool IsActive { get; private set; } = true;
 
-    public void Update(string name, string? description, OperationType type, decimal setupTimeSeconds, decimal cycleTimeSeconds, Guid? defaultWorkCenterId, bool requiresQualityCheck)
+    public void Update(
+        string name,
+        string? description,
+        OperationType type,
+        decimal setupTimeSeconds,
+        decimal cycleTimeSeconds,
+        Guid? defaultWorkCenterId,
+        bool requiresQualityCheck)
     {
         Name = Guard.Required(name, "Name");
         Description = Guard.Optional(description, "Description");
@@ -128,7 +158,10 @@ public class OperationDefinition : TenantEntity
     }
 
     /// <summary>Standard time to produce a quantity: setup + quantity x cycle.</summary>
-    public decimal StandardTimeSeconds(decimal quantity) => SetupTimeSeconds + Guard.NonNegative(quantity, "Quantity") * CycleTimeSeconds;
+    public decimal StandardTimeSeconds(decimal quantity)
+    {
+        return SetupTimeSeconds + Guard.NonNegative(quantity, "Quantity") * CycleTimeSeconds;
+    }
 
     public void Activate() => IsActive = true;
     public void Deactivate() => IsActive = false;

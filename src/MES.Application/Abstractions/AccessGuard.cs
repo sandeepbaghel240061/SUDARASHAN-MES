@@ -6,12 +6,18 @@ internal sealed class AccessGuard(ICurrentUser currentUser, IPermissionService p
 {
     public async Task DemandAsync(string permission, CancellationToken cancellationToken = default)
     {
-        if (!await HasAsync(permission, cancellationToken)) throw new ForbiddenException(permission);
+        if (!await HasAsync(permission, cancellationToken))
+        {
+            throw new ForbiddenException(permission);
+        }
     }
 
     public async Task<bool> HasAsync(string permission, CancellationToken cancellationToken = default)
     {
-        if (!currentUser.IsAuthenticated || currentUser.UserId is not { } userId) throw new UnauthenticatedException();
+        if (!currentUser.IsAuthenticated || currentUser.UserId is not { } userId)
+        {
+            throw new UnauthenticatedException();
+        }
         var granted = await permissions.GetPermissionsAsync(userId, cancellationToken);
         return granted.Contains(permission);
     }

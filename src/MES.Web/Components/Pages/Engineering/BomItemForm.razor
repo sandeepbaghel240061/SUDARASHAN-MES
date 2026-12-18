@@ -4,17 +4,20 @@
     <MudItem xs="12" sm="3"><MudNumericField T="int?" @bind-Value="Model.ItemNumber" Label="Item no." HelperText="Blank = next" /></MudItem>
     <MudItem xs="12" sm="9">
         <MudAutocomplete T="MaterialOptionDto" Value="Model.Material" ValueChanged="MaterialChanged" Label="Component material" SearchFunc="SearchMaterials"
-                         ToStringFunc="@(m => m is null ? "" : $"{m.Code} · {m.Name}")" DebounceInterval="300" ResetValueOnEmptyText="false" />
+                         ToStringFunc="@(materialOption => materialOption is null ? "" : $"{materialOption.Code} · {materialOption.Name}")" DebounceInterval="300" ResetValueOnEmptyText="false" />
     </MudItem>
     <MudItem xs="6" sm="3"><MudNumericField T="decimal" @bind-Value="Model.Quantity" Label="Quantity" Min="0" /></MudItem>
     <MudItem xs="6" sm="3">
         <MudSelect T="Guid?" @bind-Value="Model.UomId" Label="Unit" Clearable="true" HelperText="Blank = material base unit">
-            @foreach (var u in Units) { <MudSelectItem T="Guid?" Value="u.Id">@u.Code</MudSelectItem> }
+            @foreach (var unit in Units) { <MudSelectItem T="Guid?" Value="unit.Id">@unit.Code</MudSelectItem> }
         </MudSelect>
     </MudItem>
     <MudItem xs="6" sm="3">
         <MudSelect T="BomItemCategory" @bind-Value="Model.Category" Label="Category">
-            @foreach (var c in Enum.GetValues<BomItemCategory>()) { <MudSelectItem T="BomItemCategory" Value="c">@Formatting.Humanize(c)</MudSelectItem> }
+            @foreach (var bomItemCategory in Enum.GetValues<BomItemCategory>())
+            {
+                <MudSelectItem T="BomItemCategory" Value="bomItemCategory">@Formatting.Humanize(bomItemCategory)</MudSelectItem>
+            }
         </MudSelect>
     </MudItem>
     <MudItem xs="6" sm="3"><MudNumericField T="decimal" @bind-Value="Model.ScrapPercent" Label="Scrap %" Min="0" Max="99" /></MudItem>
@@ -57,26 +60,76 @@
         public bool IsBackflushed { get; set; }
         public string? Notes { get; set; }
 
-        public BomItemRequest ToRequest() => new(ItemNumber, Material?.Id ?? Guid.Empty, Quantity, UomId, Category, ScrapPercent, IsFixedQuantity, OperationNumber,
-            AlternateGroup, AlternatePriority, UsageProbabilityPercent, ReferenceDesignators, VariantCondition,
-            ValidFrom is null ? null : new DateTimeOffset(ValidFrom.Value), ValidTo is null ? null : new DateTimeOffset(ValidTo.Value), IsCritical, IsBackflushed, Notes);
-
-        public static FormModel From(BomItemDto i) => new()
+        public BomItemRequest ToRequest()
         {
-            ItemNumber = i.ItemNumber, Material = new MaterialOptionDto(i.MaterialId, i.MaterialCode, i.MaterialName, i.MaterialType, i.MaterialStatus, i.UomId, i.UomCode),
-            Quantity = i.Quantity, UomId = i.UomId, Category = i.Category, ScrapPercent = i.ScrapPercent, IsFixedQuantity = i.IsFixedQuantity, OperationNumber = i.OperationNumber,
-            AlternateGroup = i.AlternateGroup, AlternatePriority = i.AlternatePriority, UsageProbabilityPercent = i.UsageProbabilityPercent,
-            ReferenceDesignators = i.ReferenceDesignators, VariantCondition = i.VariantCondition, ValidFrom = i.ValidFrom?.LocalDateTime, ValidTo = i.ValidTo?.LocalDateTime,
-            IsCritical = i.IsCritical, IsBackflushed = i.IsBackflushed, Notes = i.Notes,
-        };
+            return new(
+                ItemNumber,
+                Material?.Id ?? Guid.Empty,
+                Quantity,
+                UomId,
+                Category,
+                ScrapPercent,
+                IsFixedQuantity,
+                OperationNumber,
+                AlternateGroup,
+                AlternatePriority,
+                UsageProbabilityPercent,
+                ReferenceDesignators,
+                VariantCondition,
+                ValidFrom is null ? null : new DateTimeOffset(ValidFrom.Value),
+                ValidTo is null ? null : new DateTimeOffset(ValidTo.Value),
+                IsCritical,
+                IsBackflushed,
+                Notes);
+        }
+
+        public static FormModel From(BomItemDto bomItem)
+        {
+            return new()
+            {
+                ItemNumber = bomItem.ItemNumber,
+                Material = new MaterialOptionDto(
+                    bomItem.MaterialId,
+                    bomItem.MaterialCode,
+                    bomItem.MaterialName,
+                    bomItem.MaterialType,
+                    bomItem.MaterialStatus,
+                    bomItem.UomId,
+                    bomItem.UomCode),
+                Quantity = bomItem.Quantity,
+                UomId = bomItem.UomId,
+                Category = bomItem.Category,
+                ScrapPercent = bomItem.ScrapPercent,
+                IsFixedQuantity = bomItem.IsFixedQuantity,
+                OperationNumber = bomItem.OperationNumber,
+                AlternateGroup = bomItem.AlternateGroup,
+                AlternatePriority = bomItem.AlternatePriority,
+                UsageProbabilityPercent = bomItem.UsageProbabilityPercent,
+                ReferenceDesignators = bomItem.ReferenceDesignators,
+                VariantCondition = bomItem.VariantCondition,
+                ValidFrom = bomItem.ValidFrom?.LocalDateTime,
+                ValidTo = bomItem.ValidTo?.LocalDateTime,
+                IsCritical = bomItem.IsCritical,
+                IsBackflushed = bomItem.IsBackflushed,
+                Notes = bomItem.Notes,
+            };
+        }
     }
 
-    private async Task<IEnumerable<MaterialOptionDto>> SearchMaterials(string? text, CancellationToken ct)
-        => await Backend.QueryAsync<IBomService, IReadOnlyList<MaterialOptionDto>>(s => s.SearchMaterialsAsync(text, 30, ct));
-
-    private void MaterialChanged(MaterialOptionDto? m)
+    private async Task<IEnumerable<MaterialOptionDto>> SearchMaterials(
+        string? text,
+        CancellationToken cancellationToken)
     {
-        Model.Material = m;
-        if (m is not null && Model.UomId is null) Model.UomId = m.BaseUomId;
+        return await Backend.QueryAsync<IBomService, IReadOnlyList<MaterialOptionDto>>(
+            bomService => bomService.SearchMaterialsAsync(text, 30, cancellationToken));
+    }
+
+    private void MaterialChanged(MaterialOptionDto? materialOption)
+    {
+        Model.Material = materialOption;
+        if (materialOption is not null && Model.UomId is null)
+        {
+            Model.UomId = materialOption.BaseUomId;
+        }
     }
 }

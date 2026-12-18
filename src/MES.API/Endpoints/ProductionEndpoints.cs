@@ -7,85 +7,365 @@ internal static class ProductionEndpoints
 {
     public static RouteGroupBuilder MapProductionEndpoints(this RouteGroupBuilder api)
     {
-        var g = api.MapGroup("/production");
-        MapOrders(g.MapGroup("/orders").WithTags("Production: orders"));
-        MapShopFloor(g.MapGroup("").WithTags("Production: shop floor"));
-        MapScheduling(g.MapGroup("/schedule").WithTags("Production: scheduling"));
-        MapMonitoring(g.MapGroup("").WithTags("Production: monitoring"));
+        var group = api.MapGroup("/production");
+        MapOrders(group.MapGroup("/orders").WithTags("Production: orders"));
+        MapShopFloor(group.MapGroup("").WithTags("Production: shop floor"));
+        MapScheduling(group.MapGroup("/schedule").WithTags("Production: scheduling"));
+        MapMonitoring(group.MapGroup("").WithTags("Production: monitoring"));
         return api;
     }
 
-    private static void MapOrders(RouteGroupBuilder g)
+    private static void MapOrders(RouteGroupBuilder group)
     {
-        g.MapGet("", ([AsParameters] PageQuery p, OrderStatus? status, Guid? plantId, Guid? productId, bool? openOnly, IProductionOrderService s, CancellationToken ct)
-            => s.ListAsync(p.ToRequest(), new OrderListFilter(status, plantId, productId, openOnly ?? false), ct));
-        g.MapGet("/{id:guid}", (Guid id, IProductionOrderService s, CancellationToken ct) => s.GetAsync(id, ct))
+        group.MapGet(
+            "",
+            (
+                [AsParameters] PageQuery pageQuery,
+                OrderStatus? status,
+                Guid? plantId,
+                Guid? productId,
+                bool? openOnly,
+                IProductionOrderService productionOrderService,
+                CancellationToken cancellationToken)
+            => productionOrderService.ListAsync(
+                pageQuery.ToRequest(),
+                new OrderListFilter(status, plantId, productId, openOnly ?? false),
+                cancellationToken));
+        group
+            .MapGet(
+                "/{id:guid}",
+                (
+                    Guid id,
+                    IProductionOrderService productionOrderService,
+                    CancellationToken cancellationToken) => productionOrderService.GetAsync(id, cancellationToken))
             .WithSummary("Order with operations (work orders), components, confirmations, history and related orders.");
-        g.MapGet("/source", (Guid productId, Guid plantId, Guid? variantId, Guid? lineId, decimal? quantity, DateTimeOffset? at, IProductionOrderService s, CancellationToken ct)
-                => s.PreviewSourceAsync(productId, plantId, variantId, lineId, quantity ?? 1, at, ct))
+        group
+            .MapGet(
+                "/source",
+                (
+                    Guid productId,
+                    Guid plantId,
+                    Guid? variantId,
+                    Guid? lineId,
+                    decimal? quantity,
+                    DateTimeOffset? at,
+                    IProductionOrderService productionOrderService,
+                    CancellationToken cancellationToken)
+                => productionOrderService.PreviewSourceAsync(
+                    productId,
+                    plantId,
+                    variantId,
+                    lineId,
+                    quantity ?? 1,
+                    at,
+                    cancellationToken))
             .WithSummary("The routing and BOM revisions a new order would use.");
-        g.MapPost("", (CreateOrderRequest r, IProductionOrderService s, CancellationToken ct) => s.CreateAsync(r, ct))
-            .WithSummary("Create a production or batch order. Routing and BOM are selected automatically unless given; set release=true to release at once.");
-        g.MapPut("/{id:guid}/planning", (Guid id, PlanningRequest r, IProductionOrderService s, CancellationToken ct) => s.UpdatePlanningAsync(id, r, ct));
-        g.MapPost("/{id:guid}/release", (Guid id, IProductionOrderService s, CancellationToken ct) => s.ReleaseAsync(id, ct));
-        g.MapPost("/{id:guid}/hold", (Guid id, ReasonBody r, IProductionOrderService s, CancellationToken ct) => s.HoldAsync(id, r.Reason, ct));
-        g.MapPost("/{id:guid}/resume", (Guid id, IProductionOrderService s, CancellationToken ct) => s.ResumeAsync(id, ct));
-        g.MapPost("/{id:guid}/cancel", (Guid id, ReasonBody r, IProductionOrderService s, CancellationToken ct) => s.CancelAsync(id, r.Reason, ct))
+        group
+            .MapPost(
+                "",
+                (
+                    CreateOrderRequest createOrderRequest,
+                    IProductionOrderService productionOrderService,
+                    CancellationToken cancellationToken) => productionOrderService.CreateAsync(
+                        createOrderRequest,
+                        cancellationToken))
+            .WithSummary(
+                "Create a production or batch order. Routing and BOM are selected automatically unless given; set release=true to release at once.");
+        group.MapPut(
+            "/{id:guid}/planning",
+            (
+                Guid id,
+                PlanningRequest planningRequest,
+                IProductionOrderService productionOrderService,
+                CancellationToken cancellationToken) => productionOrderService.UpdatePlanningAsync(
+                    id,
+                    planningRequest,
+                    cancellationToken));
+        group.MapPost(
+            "/{id:guid}/release",
+            (
+                Guid id,
+                IProductionOrderService productionOrderService,
+                CancellationToken cancellationToken) => productionOrderService.ReleaseAsync(id, cancellationToken));
+        group.MapPost(
+            "/{id:guid}/hold",
+            (
+                Guid id,
+                ReasonBody reasonBody,
+                IProductionOrderService productionOrderService,
+                CancellationToken cancellationToken) => productionOrderService.HoldAsync(
+                    id,
+                    reasonBody.Reason,
+                    cancellationToken));
+        group.MapPost(
+            "/{id:guid}/resume",
+            (
+                Guid id,
+                IProductionOrderService productionOrderService,
+                CancellationToken cancellationToken) => productionOrderService.ResumeAsync(id, cancellationToken));
+        group
+            .MapPost(
+                "/{id:guid}/cancel",
+                (
+                    Guid id,
+                    ReasonBody reasonBody,
+                    IProductionOrderService productionOrderService,
+                    CancellationToken cancellationToken) => productionOrderService.CancelAsync(
+                        id,
+                        reasonBody.Reason,
+                        cancellationToken))
             .WithSummary("Cancel an order on which no production has been reported.");
-        g.MapPost("/{id:guid}/split", (Guid id, QuantityRequest r, IProductionOrderService s, CancellationToken ct) => s.SplitAsync(id, r.Quantity, ct))
+        group
+            .MapPost(
+                "/{id:guid}/split",
+                (
+                    Guid id,
+                    QuantityRequest quantityRequest,
+                    IProductionOrderService productionOrderService,
+                    CancellationToken cancellationToken) => productionOrderService.SplitAsync(
+                        id,
+                        quantityRequest.Quantity,
+                        cancellationToken))
             .WithSummary("Move part of the open quantity to a new order (status Created).");
-        g.MapPost("/{id:guid}/merge", (Guid id, MergeRequest r, IProductionOrderService s, CancellationToken ct) => s.MergeAsync(id, r, ct))
-            .WithSummary("Merge other orders of the same product, plant, routing and BOM revision into this one; they are cancelled.");
-        g.MapPost("/{id:guid}/complete", (Guid id, CompleteOrderRequest r, IProductionOrderService s, CancellationToken ct) => s.CompleteAsync(id, r.ShortCloseReason, ct))
-            .WithSummary("Complete the order. With shortCloseReason (production.supervise) open operations are closed or skipped.");
-        g.MapPost("/{id:guid}/close", (Guid id, IProductionOrderService s, CancellationToken ct) => s.CloseAsync(id, ct));
-        g.MapPost("/{id:guid}/rework-orders", (Guid id, ReworkOrderRequest r, IProductionOrderService s, CancellationToken ct) => s.CreateReworkOrderAsync(id, r, ct))
-            .WithSummary("Create a rework order for rework quantity reported on this order, using the product's rework routing.");
-        g.MapPost("/{id:guid}/confirmations/{confirmationId:guid}/reverse", (Guid id, Guid confirmationId, ReasonBody r, IShopFloorService s, CancellationToken ct)
-                => s.ReverseConfirmationAsync(id, confirmationId, r.Reason, ct))
+        group
+            .MapPost(
+                "/{id:guid}/merge",
+                (
+                    Guid id,
+                    MergeRequest mergeRequest,
+                    IProductionOrderService productionOrderService,
+                    CancellationToken cancellationToken) => productionOrderService.MergeAsync(
+                        id,
+                        mergeRequest,
+                        cancellationToken))
+            .WithSummary(
+                "Merge other orders of the same product, plant, routing and BOM revision into this one; they are cancelled.");
+        group
+            .MapPost(
+                "/{id:guid}/complete",
+                (
+                    Guid id,
+                    CompleteOrderRequest completeOrderRequest,
+                    IProductionOrderService productionOrderService,
+                    CancellationToken cancellationToken) => productionOrderService.CompleteAsync(
+                        id,
+                        completeOrderRequest.ShortCloseReason,
+                        cancellationToken))
+            .WithSummary(
+                "Complete the order. With shortCloseReason (production.supervise) open operations are closed or skipped.");
+        group.MapPost(
+            "/{id:guid}/close",
+            (
+                Guid id,
+                IProductionOrderService productionOrderService,
+                CancellationToken cancellationToken) => productionOrderService.CloseAsync(id, cancellationToken));
+        group
+            .MapPost(
+                "/{id:guid}/rework-orders",
+                (
+                    Guid id,
+                    ReworkOrderRequest reworkOrderRequest,
+                    IProductionOrderService productionOrderService,
+                    CancellationToken cancellationToken) => productionOrderService.CreateReworkOrderAsync(
+                        id,
+                        reworkOrderRequest,
+                        cancellationToken))
+            .WithSummary(
+                "Create a rework order for rework quantity reported on this order, using the product's rework routing.");
+        group
+            .MapPost(
+                "/{id:guid}/confirmations/{confirmationId:guid}/reverse",
+                (
+                    Guid id,
+                    Guid confirmationId,
+                    ReasonBody reasonBody,
+                    IShopFloorService shopFloorService,
+                    CancellationToken cancellationToken)
+                => shopFloorService.ReverseConfirmationAsync(id, confirmationId, reasonBody.Reason, cancellationToken))
             .WithSummary("Cancel a confirmation by posting a reversal (production.supervise).");
-        g.MapPost("/{id:guid}/components/{componentId:guid}/consumption", (Guid id, Guid componentId, ConsumptionRequest r, IShopFloorService s, CancellationToken ct)
-                => s.RecordConsumptionAsync(id, componentId, r.Quantity, ct))
-            .WithSummary("Record consumption of a component that is not backflushed (negative to correct). No stock posting until the material module exists.");
+        group
+            .MapPost(
+                "/{id:guid}/components/{componentId:guid}/consumption",
+                (
+                    Guid id,
+                    Guid componentId,
+                    ConsumptionRequest consumptionRequest,
+                    IShopFloorService shopFloorService,
+                    CancellationToken cancellationToken)
+                => shopFloorService.RecordConsumptionAsync(
+                    id,
+                    componentId,
+                    consumptionRequest.Quantity,
+                    cancellationToken))
+            .WithSummary(
+                "Record consumption of a component that is not backflushed (negative to correct). No stock posting until the material module exists.");
     }
 
-    private static void MapShopFloor(RouteGroupBuilder g)
+    private static void MapShopFloor(RouteGroupBuilder group)
     {
-        g.MapGet("/work-centers", (Guid? plantId, IShopFloorService s, CancellationToken ct) => s.WorkCentersAsync(plantId, ct));
-        g.MapGet("/operators", (Guid? plantId, IShopFloorService s, CancellationToken ct) => s.OperatorsAsync(plantId, ct));
-        g.MapGet("/work-centers/{workCenterId:guid}/dispatch-list", (Guid workCenterId, bool? includePending, IShopFloorService s, CancellationToken ct)
-                => s.DispatchListAsync(workCenterId, includePending ?? false, ct))
-            .WithSummary("Operations of released orders at the work center: running, paused, then the queue in dispatch order.");
-        g.MapPost("/work-centers/{workCenterId:guid}/sequence", (Guid workCenterId, ResequenceRequest r, IShopFloorService s, CancellationToken ct)
-                => s.ResequenceAsync(workCenterId, r, ct))
+        group.MapGet(
+            "/work-centers",
+            (
+                Guid? plantId,
+                IShopFloorService shopFloorService,
+                CancellationToken cancellationToken) => shopFloorService.WorkCentersAsync(plantId, cancellationToken));
+        group.MapGet(
+            "/operators",
+            (
+                Guid? plantId,
+                IShopFloorService shopFloorService,
+                CancellationToken cancellationToken) => shopFloorService.OperatorsAsync(plantId, cancellationToken));
+        group
+            .MapGet(
+                "/work-centers/{workCenterId:guid}/dispatch-list",
+                (
+                    Guid workCenterId,
+                    bool? includePending,
+                    IShopFloorService shopFloorService,
+                    CancellationToken cancellationToken)
+                => shopFloorService.DispatchListAsync(workCenterId, includePending ?? false, cancellationToken))
+            .WithSummary(
+                "Operations of released orders at the work center: running, paused, then the queue in dispatch order.");
+        group
+            .MapPost(
+                "/work-centers/{workCenterId:guid}/sequence",
+                (
+                    Guid workCenterId,
+                    ResequenceRequest resequenceRequest,
+                    IShopFloorService shopFloorService,
+                    CancellationToken cancellationToken)
+                => shopFloorService.ResequenceAsync(workCenterId, resequenceRequest, cancellationToken))
             .WithSummary("Set the dispatch sequence of the given operations (10, 20, 30 …).");
-        var op = g.MapGroup("/operations/{operationId:guid}");
-        op.MapGet("", (Guid operationId, IShopFloorService s, CancellationToken ct) => s.GetOperationAsync(operationId, ct));
-        op.MapPost("/dispatch", (Guid operationId, DispatchRequest r, IShopFloorService s, CancellationToken ct) => s.DispatchAsync(operationId, r, ct))
+        var operation = group.MapGroup("/operations/{operationId:guid}");
+        operation.MapGet(
+            "",
+            (
+                Guid operationId,
+                IShopFloorService shopFloorService,
+                CancellationToken cancellationToken) => shopFloorService.GetOperationAsync(
+                    operationId,
+                    cancellationToken));
+        operation
+            .MapPost(
+                "/dispatch",
+                (
+                    Guid operationId,
+                    DispatchRequest dispatchRequest,
+                    IShopFloorService shopFloorService,
+                    CancellationToken cancellationToken) => shopFloorService.DispatchAsync(
+                        operationId,
+                        dispatchRequest,
+                        cancellationToken))
             .WithSummary("Allocate a machine (of the work center) and an operator, and set the queue position.");
-        op.MapPost("/start", (Guid operationId, StartRequest r, IShopFloorService s, CancellationToken ct) => s.StartAsync(operationId, r, ct));
-        op.MapPost("/pause", (Guid operationId, PauseRequest r, IShopFloorService s, CancellationToken ct) => s.PauseAsync(operationId, r.Reason, ct));
-        op.MapPost("/resume", (Guid operationId, IShopFloorService s, CancellationToken ct) => s.ResumeAsync(operationId, ct));
-        op.MapPost("/confirm", (Guid operationId, ConfirmRequest r, IShopFloorService s, CancellationToken ct) => s.ConfirmAsync(operationId, r, ct))
-            .WithSummary("Report good, scrap and rework (partial or final). Backflushed components of the operation are consumed.");
-        op.MapPost("/complete", (Guid operationId, IShopFloorService s, CancellationToken ct) => s.CompleteOperationAsync(operationId, ct));
+        operation.MapPost(
+            "/start",
+            (
+                Guid operationId,
+                StartRequest startRequest,
+                IShopFloorService shopFloorService,
+                CancellationToken cancellationToken) => shopFloorService.StartAsync(
+                    operationId,
+                    startRequest,
+                    cancellationToken));
+        operation.MapPost(
+            "/pause",
+            (
+                Guid operationId,
+                PauseRequest pauseRequest,
+                IShopFloorService shopFloorService,
+                CancellationToken cancellationToken) => shopFloorService.PauseAsync(
+                    operationId,
+                    pauseRequest.Reason,
+                    cancellationToken));
+        operation.MapPost(
+            "/resume",
+            (
+                Guid operationId,
+                IShopFloorService shopFloorService,
+                CancellationToken cancellationToken) => shopFloorService.ResumeAsync(operationId, cancellationToken));
+        operation
+            .MapPost(
+                "/confirm",
+                (
+                    Guid operationId,
+                    ConfirmRequest confirmRequest,
+                    IShopFloorService shopFloorService,
+                    CancellationToken cancellationToken) => shopFloorService.ConfirmAsync(
+                        operationId,
+                        confirmRequest,
+                        cancellationToken))
+            .WithSummary(
+                "Report good, scrap and rework (partial or final). Backflushed components of the operation are consumed.");
+        operation.MapPost(
+            "/complete",
+            (
+                Guid operationId,
+                IShopFloorService shopFloorService,
+                CancellationToken cancellationToken) => shopFloorService.CompleteOperationAsync(
+                    operationId,
+                    cancellationToken));
     }
 
-    private static void MapScheduling(RouteGroupBuilder g)
+    private static void MapScheduling(RouteGroupBuilder group)
     {
-        g.MapPost("/preview", (ScheduleRequest r, ISchedulingService s, CancellationToken ct) => s.PreviewAsync(r, ct))
-            .WithSummary("Simulate a finite or infinite capacity schedule for the plant's open orders without saving it.");
-        g.MapPost("/apply", (ScheduleRequest r, ISchedulingService s, CancellationToken ct) => s.ApplyAsync(r, ct))
+        group
+            .MapPost(
+                "/preview",
+                (
+                    ScheduleRequest scheduleRequest,
+                    ISchedulingService schedulingService,
+                    CancellationToken cancellationToken) => schedulingService.PreviewAsync(
+                        scheduleRequest,
+                        cancellationToken))
+            .WithSummary(
+                "Simulate a finite or infinite capacity schedule for the plant's open orders without saving it.");
+        group
+            .MapPost(
+                "/apply",
+                (
+                    ScheduleRequest scheduleRequest,
+                    ISchedulingService schedulingService,
+                    CancellationToken cancellationToken) => schedulingService.ApplyAsync(
+                        scheduleRequest,
+                        cancellationToken))
             .WithSummary("Calculate the schedule and store scheduled start and end on every operation and order.");
     }
 
-    private static void MapMonitoring(RouteGroupBuilder g)
+    private static void MapMonitoring(RouteGroupBuilder group)
     {
-        g.MapGet("/overview", (Guid? plantId, IProductionMonitoringService s, CancellationToken ct) => s.OverviewAsync(plantId, ct));
-        g.MapGet("/wip", (Guid? plantId, IProductionMonitoringService s, CancellationToken ct) => s.WipAsync(plantId, ct))
+        group.MapGet(
+            "/overview",
+            (
+                Guid? plantId,
+                IProductionMonitoringService productionMonitoringService,
+                CancellationToken cancellationToken) => productionMonitoringService.OverviewAsync(
+                    plantId,
+                    cancellationToken));
+        group
+            .MapGet(
+                "/wip",
+                (
+                    Guid? plantId,
+                    IProductionMonitoringService productionMonitoringService,
+                    CancellationToken cancellationToken) => productionMonitoringService.WipAsync(
+                        plantId,
+                        cancellationToken))
             .WithSummary("Work in process per work center.");
-        g.MapGet("/history", ([AsParameters] PageQuery p, DateTimeOffset? from, DateTimeOffset? to, Guid? workCenterId, Guid? orderId, Guid? productId,
-                IProductionMonitoringService s, CancellationToken ct) => s.HistoryAsync(p.ToRequest(), new HistoryFilter(from, to, workCenterId, orderId, productId), ct))
+        group
+            .MapGet(
+                "/history",
+                (
+                    [AsParameters] PageQuery pageQuery,
+                    DateTimeOffset? from,
+                    DateTimeOffset? to,
+                    Guid? workCenterId,
+                    Guid? orderId,
+                    Guid? productId,
+                    IProductionMonitoringService productionMonitoringService,
+                    CancellationToken cancellationToken) => productionMonitoringService.HistoryAsync(
+                        pageQuery.ToRequest(),
+                        new HistoryFilter(from, to, workCenterId, orderId, productId),
+                        cancellationToken))
             .WithSummary("Production confirmations (including reversals), newest first.");
     }
 }

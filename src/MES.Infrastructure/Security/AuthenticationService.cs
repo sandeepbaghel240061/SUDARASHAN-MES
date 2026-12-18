@@ -15,7 +15,7 @@ using Microsoft.Extensions.Caching.Memory;
 namespace MES.Infrastructure.Security;
 
 internal sealed class AuthenticationService(
-    MesDbContext db,
+    MesDbContext dbContext,
     UserManager<MesUser> users,
     ICurrentUser currentUser,
     IAuditTrail audit,
@@ -24,17 +24,37 @@ internal sealed class AuthenticationService(
 {
     private static readonly TimeSpan SessionCacheTtl = TimeSpan.FromSeconds(30);
 
-    public async Task<AuthenticationOutcome> AuthenticateAsync(LoginRequest request, ClientInfo client, TimeSpan sessionLifetime, CancellationToken ct = default)
+    public async Task<AuthenticationOutcome> AuthenticateAsync(
+        LoginRequest request,
+        ClientInfo client,
+        TimeSpan sessionLifetime,
+        CancellationToken cancellationToken = default)
     {
         var now = clock.UtcNow;
         var name = (request.UserName ?? "").Trim();
-        var user = await users.FindByNameAsync(name) ?? (name.Contains('@') ? await users.FindByEmailAsync(name) : null);
+        var user = await users.FindByNameAsync(name)
+            ?? (name.Contains('@') ? await users.FindByEmailAsync(name) : null);
 
         async Task<AuthenticationOutcome> Fail(LoginResult result)
         {
-            db.LoginAttempts.Add(new LoginAttempt(user?.TenantId, user?.Id, name, result, client.Client, client.IpAddress, client.UserAgent, now));
-            await db.SaveChangesAsync(ct);
-            return new AuthenticationOutcome(result, user?.Id, user?.TenantId, null, user?.UserName, user?.DisplayName, false);
+            dbContext.LoginAttempts.Add(new LoginAttempt(
+                user?.TenantId,
+                user?.Id,
+                name,
+                result,
+                client.Client,
+                client.IpAddress,
+                client.UserAgent,
+                now));
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return new AuthenticationOutcome(
+                result,
+                user?.Id,
+                user?.TenantId,
+                null,
+                user?.UserName,
+                user?.DisplayName,
+                false);
         }
 
         if (user is null)
@@ -43,18 +63,29 @@ internal sealed class AuthenticationService(
             new PasswordHasher<MesUser>().HashPassword(new MesUser(), request.Password ?? "");
             return await Fail(LoginResult.InvalidCredentials);
         }
-        if (!user.IsActive) return await Fail(LoginResult.Inactive);
-        if (await users.IsLockedOutAsync(user)) return await Fail(LoginResult.LockedOut);
+        if (!user.IsActive)
+        {
+            return await Fail(LoginResult.Inactive);
+        }
+        if (await users.IsLockedOutAsync(user))
+        {
+            return await Fail(LoginResult.LockedOut);
+        }
 
         if (!await users.CheckPasswordAsync(user, request.Password ?? ""))
         {
             await users.AccessFailedAsync(user);
-            return await Fail(await users.IsLockedOutAsync(user) ? LoginResult.LockedOut : LoginResult.InvalidCredentials);
+            return await Fail(await users.IsLockedOutAsync(user)
+                ? LoginResult.LockedOut
+                : LoginResult.InvalidCredentials);
         }
 
         if (await users.GetTwoFactorEnabledAsync(user))
         {
-            if (string.IsNullOrWhiteSpace(request.MfaCode)) return await Fail(LoginResult.MfaRequired);
+            if (string.IsNullOrWhiteSpace(request.MfaCode))
+            {
+                return await Fail(LoginResult.MfaRequired);
+            }
             var code = request.MfaCode.Replace(" ", "").Replace("-", "");
             if (!await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, code))
             {
@@ -67,59 +98,127 @@ internal sealed class AuthenticationService(
         user.LastLoginAtUtc = now;
         await users.UpdateAsync(user);
 
-        var session = new UserSession(user.TenantId, user.Id, client.Client, client.IpAddress, client.UserAgent, now, now.Add(sessionLifetime));
-        db.UserSessions.Add(session);
-        db.LoginAttempts.Add(new LoginAttempt(user.TenantId, user.Id, user.UserName!, LoginResult.Succeeded, client.Client, client.IpAddress, client.UserAgent, now));
-        await db.SaveChangesAsync(ct);
-        return new AuthenticationOutcome(LoginResult.Succeeded, user.Id, user.TenantId, session.Id, user.UserName, user.DisplayName, user.MustChangePassword);
+        var session = new UserSession(
+            user.TenantId,
+            user.Id,
+            client.Client,
+            client.IpAddress,
+            client.UserAgent,
+            now,
+            now.Add(sessionLifetime));
+        dbContext.UserSessions.Add(session);
+        dbContext.LoginAttempts.Add(new LoginAttempt(
+            user.TenantId,
+            user.Id,
+            user.UserName!,
+            LoginResult.Succeeded,
+            client.Client,
+            client.IpAddress,
+            client.UserAgent,
+            now));
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return new AuthenticationOutcome(
+            LoginResult.Succeeded,
+            user.Id,
+            user.TenantId,
+            session.Id,
+            user.UserName,
+            user.DisplayName,
+            user.MustChangePassword);
     }
 
-    public async Task<bool> IsSessionActiveAsync(Guid sessionId, CancellationToken ct = default)
+    public async Task<bool> IsSessionActiveAsync(Guid sessionId, CancellationToken cancellationToken = default)
     {
         var key = SessionKey(sessionId);
-        if (cache.TryGetValue(key, out bool active)) return active;
+        if (cache.TryGetValue(key, out bool active))
+        {
+            return active;
+        }
         var now = clock.UtcNow;
-        active = await (from s in db.UserSessions.AsNoTracking()
-                        join u in db.Users.AsNoTracking() on s.UserId equals u.Id
-                        where s.Id == sessionId && s.RevokedAtUtc == null && s.ExpiresAtUtc > now && u.IsActive
-                        select s.Id).AnyAsync(ct);
+        active = await (from userSession in dbContext.UserSessions.AsNoTracking()
+                        join mesUser in dbContext.Users.AsNoTracking() on userSession.UserId equals mesUser.Id
+                        where userSession.Id == sessionId
+                            && userSession.RevokedAtUtc == null
+                            && userSession.ExpiresAtUtc > now
+                            && mesUser.IsActive
+                        select userSession.Id).AnyAsync(cancellationToken);
         if (active)
         {
             // Record activity at most once per cache period.
-            await db.UserSessions.Where(s => s.Id == sessionId).ExecuteUpdateAsync(u => u.SetProperty(s => s.LastSeenAtUtc, now), ct);
+            await dbContext.UserSessions
+                .Where(userSession => userSession.Id == sessionId)
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(userSession => userSession.LastSeenAtUtc, now),
+                    cancellationToken);
         }
         cache.Set(key, active, SessionCacheTtl);
         return active;
     }
 
-    public async Task SignOutAsync(Guid sessionId, CancellationToken ct = default)
+    public async Task SignOutAsync(Guid sessionId, CancellationToken cancellationToken = default)
     {
-        var session = await db.UserSessions.FirstOrDefaultAsync(s => s.Id == sessionId, ct);
-        if (session is null) return;
+        var session = await dbContext.UserSessions.FirstOrDefaultAsync(
+            userSession => userSession.Id == sessionId,
+            cancellationToken);
+        if (session is null)
+        {
+            return;
+        }
         session.Revoke(currentUser.UserName ?? "self", "Signed out", clock.UtcNow);
-        await db.SaveChangesAsync(ct);
+        await dbContext.SaveChangesAsync(cancellationToken);
         cache.Remove(SessionKey(sessionId));
     }
 
-    public async Task SetRefreshTokenAsync(Guid sessionId, string refreshToken, DateTimeOffset expiresAtUtc, CancellationToken ct = default)
+    public async Task SetRefreshTokenAsync(
+        Guid sessionId,
+        string refreshToken,
+        DateTimeOffset expiresAtUtc,
+        CancellationToken cancellationToken = default)
     {
-        var session = await db.UserSessions.FirstOrDefaultAsync(s => s.Id == sessionId, ct) ?? throw new NotFoundException("Session", sessionId);
+        var session = await dbContext.UserSessions.FirstOrDefaultAsync(
+            userSession => userSession.Id == sessionId,
+            cancellationToken)
+            ?? throw new NotFoundException("Session", sessionId);
         session.RotateRefreshToken(Hash(refreshToken), expiresAtUtc);
-        await db.SaveChangesAsync(ct);
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<AuthenticationOutcome?> FindByRefreshTokenAsync(string refreshToken, CancellationToken ct = default)
+    public async Task<AuthenticationOutcome?> FindByRefreshTokenAsync(
+        string refreshToken,
+        CancellationToken cancellationToken = default)
     {
         var hash = Hash(refreshToken);
         var now = clock.UtcNow;
-        var row = await (from s in db.UserSessions.AsNoTracking()
-                         join u in db.Users.AsNoTracking() on s.UserId equals u.Id
-                         where s.RefreshTokenHash == hash && s.RevokedAtUtc == null && s.ExpiresAtUtc > now && u.IsActive
-                         select new { s.Id, UserId = u.Id, u.TenantId, u.UserName, u.DisplayName, u.MustChangePassword }).FirstOrDefaultAsync(ct);
-        return row is null ? null : new AuthenticationOutcome(LoginResult.Succeeded, row.UserId, row.TenantId, row.Id, row.UserName, row.DisplayName, row.MustChangePassword);
+        var row = await (from userSession in dbContext.UserSessions.AsNoTracking()
+                         join mesUser in dbContext.Users.AsNoTracking() on userSession.UserId equals mesUser.Id
+                         where userSession.RefreshTokenHash == hash
+                             && userSession.RevokedAtUtc == null
+                             && userSession.ExpiresAtUtc > now
+                             && mesUser.IsActive
+                         select new
+                         {
+                             userSession.Id,
+                             UserId = mesUser.Id,
+                             mesUser.TenantId,
+                             mesUser.UserName,
+                             mesUser.DisplayName,
+                             mesUser.MustChangePassword
+                         }).FirstOrDefaultAsync(cancellationToken);
+        return row is null
+            ? null
+            : new AuthenticationOutcome(
+                LoginResult.Succeeded,
+                row.UserId,
+                row.TenantId,
+                row.Id,
+                row.UserName,
+                row.DisplayName,
+                row.MustChangePassword);
     }
 
-    public async Task ChangeOwnPasswordAsync(ChangePasswordRequest request, CancellationToken ct = default)
+    public async Task ChangeOwnPasswordAsync(
+        ChangePasswordRequest request,
+        CancellationToken cancellationToken = default)
     {
         var user = await RequireUserAsync();
         var result = await users.ChangePasswordAsync(user, request.CurrentPassword ?? "", request.NewPassword ?? "");
@@ -128,10 +227,10 @@ internal sealed class AuthenticationService(
         user.PasswordChangedAtUtc = clock.UtcNow;
         await users.UpdateAsync(user);
         audit.Record(AuditAction.SecurityEvent, nameof(MesUser), user.Id.ToString(), "Password changed by user");
-        await db.SaveChangesAsync(ct);
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<MfaSetupDto> BeginMfaSetupAsync(CancellationToken ct = default)
+    public async Task<MfaSetupDto> BeginMfaSetupAsync(CancellationToken cancellationToken = default)
     {
         var user = await RequireUserAsync();
         var key = await users.GetAuthenticatorKeyAsync(user);
@@ -145,38 +244,53 @@ internal sealed class AuthenticationService(
         return new MfaSetupDto(FormatKey(key!), uri);
     }
 
-    public async Task EnableMfaAsync(MfaCodeRequest request, CancellationToken ct = default)
+    public async Task EnableMfaAsync(MfaCodeRequest request, CancellationToken cancellationToken = default)
     {
         var user = await RequireUserAsync();
         var code = (request.Code ?? "").Replace(" ", "").Replace("-", "");
         if (!await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, code))
+        {
             throw new ValidationFailedException("Code", "The verification code is not valid.");
+        }
         await users.SetTwoFactorEnabledAsync(user, true);
-        audit.Record(AuditAction.SecurityEvent, nameof(MesUser), user.Id.ToString(), "Multi-factor authentication enabled");
-        await db.SaveChangesAsync(ct);
+        audit.Record(
+            AuditAction.SecurityEvent,
+            nameof(MesUser),
+            user.Id.ToString(),
+            "Multi-factor authentication enabled");
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task DisableMfaAsync(MfaCodeRequest request, CancellationToken ct = default)
+    public async Task DisableMfaAsync(MfaCodeRequest request, CancellationToken cancellationToken = default)
     {
         var user = await RequireUserAsync();
         var code = (request.Code ?? "").Replace(" ", "").Replace("-", "");
         if (!await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, code))
+        {
             throw new ValidationFailedException("Code", "The verification code is not valid.");
+        }
         await users.SetTwoFactorEnabledAsync(user, false);
         await users.ResetAuthenticatorKeyAsync(user);
-        audit.Record(AuditAction.SecurityEvent, nameof(MesUser), user.Id.ToString(), "Multi-factor authentication disabled");
-        await db.SaveChangesAsync(ct);
+        audit.Record(
+            AuditAction.SecurityEvent,
+            nameof(MesUser),
+            user.Id.ToString(),
+            "Multi-factor authentication disabled");
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<UserDto> GetProfileAsync(CancellationToken ct = default)
+    public async Task<UserDto> GetProfileAsync(CancellationToken cancellationToken = default)
     {
         var user = await RequireUserAsync();
-        return await UserAdministrationService.ToDtoAsync(db, user, clock, ct);
+        return await UserAdministrationService.ToDtoAsync(dbContext, user, clock, cancellationToken);
     }
 
     private async Task<MesUser> RequireUserAsync()
     {
-        if (currentUser.UserId is not { } id) throw new UnauthenticatedException();
+        if (currentUser.UserId is not { } id)
+        {
+            throw new UnauthenticatedException();
+        }
         return await users.FindByIdAsync(id.ToString()) ?? throw new UnauthenticatedException();
     }
 
@@ -186,9 +300,12 @@ internal sealed class AuthenticationService(
 
     private static string FormatKey(string key)
     {
-        var sb = new StringBuilder();
-        for (var i = 0; i < key.Length; i += 4) sb.Append(key.AsSpan(i, Math.Min(4, key.Length - i))).Append(' ');
-        return sb.ToString().TrimEnd().ToLowerInvariant();
+        var builder = new StringBuilder();
+        for (var index = 0; index < key.Length; index += 4)
+        {
+            builder.Append(key.AsSpan(index, Math.Min(4, key.Length - index))).Append(' ');
+        }
+        return builder.ToString().TrimEnd().ToLowerInvariant();
     }
 }
 
@@ -196,7 +313,12 @@ internal static class IdentityErrors
 {
     public static void ThrowIfFailed(IdentityResult result, string field)
     {
-        if (result.Succeeded) return;
-        throw new ValidationFailedException(new Dictionary<string, string[]> { [field] = result.Errors.Select(e => e.Description).ToArray() });
+        if (result.Succeeded)
+        {
+            return;
+        }
+        throw new ValidationFailedException(new Dictionary<string, string[]> { [field] = result.Errors
+            .Select(identityError => identityError.Description)
+            .ToArray() });
     }
 }

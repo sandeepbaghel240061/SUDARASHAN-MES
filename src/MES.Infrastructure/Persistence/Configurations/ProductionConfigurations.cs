@@ -11,133 +11,279 @@ namespace MES.Infrastructure.Persistence.Configurations;
 
 internal sealed class ProductionOrderConfiguration : IEntityTypeConfiguration<ProductionOrder>
 {
-    public void Configure(EntityTypeBuilder<ProductionOrder> b)
+    public void Configure(EntityTypeBuilder<ProductionOrder> builder)
     {
-        b.ToTable("ProductionOrders", Schemas.Production);
-        Cfg.Auditable(b);
-        b.Property(x => x.Number).HasMaxLength(50).IsRequired();
-        b.Property(x => x.BatchNumber).HasMaxLength(50);
-        b.Property(x => x.ExternalReference).HasMaxLength(100);
-        b.Property(x => x.Notes).HasMaxLength(2000);
-        b.Property(x => x.StatusReason).HasMaxLength(500);
-        b.Property(x => x.Quantity).HasPrecision(18, 6);
-        b.Property(x => x.GoodQuantity).HasPrecision(18, 6);
-        b.Property(x => x.ScrapQuantity).HasPrecision(18, 6);
-        b.Property(x => x.ReworkQuantity).HasPrecision(18, 6);
-        b.Property(x => x.ReworkOrderedQuantity).HasPrecision(18, 6);
-        b.Property(x => x.OverDeliveryTolerancePercent).HasPrecision(7, 3);
-        b.Ignore(x => x.IsWholeUnits);
-        b.Ignore(x => x.IsTerminal);
-        b.Ignore(x => x.OpenQuantity);
-        b.Ignore(x => x.ReworkOpenQuantity);
-        b.Ignore(x => x.ProgressPercent);
+        builder.ToTable("ProductionOrders", Schemas.Production);
+        Cfg.Auditable(builder);
+        builder.Property(productionOrder => productionOrder.Number).HasMaxLength(50).IsRequired();
+        builder.Property(productionOrder => productionOrder.BatchNumber).HasMaxLength(50);
+        builder.Property(productionOrder => productionOrder.ExternalReference).HasMaxLength(100);
+        builder.Property(productionOrder => productionOrder.Notes).HasMaxLength(2000);
+        builder.Property(productionOrder => productionOrder.StatusReason).HasMaxLength(500);
+        builder.Property(productionOrder => productionOrder.Quantity).HasPrecision(18, 6);
+        builder.Property(productionOrder => productionOrder.GoodQuantity).HasPrecision(18, 6);
+        builder.Property(productionOrder => productionOrder.ScrapQuantity).HasPrecision(18, 6);
+        builder.Property(productionOrder => productionOrder.ReworkQuantity).HasPrecision(18, 6);
+        builder.Property(productionOrder => productionOrder.ReworkOrderedQuantity).HasPrecision(18, 6);
+        builder.Property(productionOrder => productionOrder.OverDeliveryTolerancePercent).HasPrecision(7, 3);
+        builder.Ignore(productionOrder => productionOrder.IsWholeUnits);
+        builder.Ignore(productionOrder => productionOrder.IsTerminal);
+        builder.Ignore(productionOrder => productionOrder.OpenQuantity);
+        builder.Ignore(productionOrder => productionOrder.ReworkOpenQuantity);
+        builder.Ignore(productionOrder => productionOrder.ProgressPercent);
 
-        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<ProductVariant>().WithMany().HasForeignKey(x => x.ProductVariantId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Plant>().WithMany().HasForeignKey(x => x.PlantId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<ProductionLine>().WithMany().HasForeignKey(x => x.ProductionLineId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Bom>().WithMany().HasForeignKey(x => x.BomId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<BomRevision>().WithMany().HasForeignKey(x => x.BomRevisionId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Routing>().WithMany().HasForeignKey(x => x.RoutingId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<RoutingRevision>().WithMany().HasForeignKey(x => x.RoutingRevisionId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.UomId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<ProductionOrder>().WithMany().HasForeignKey(x => x.ParentOrderId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<ProductionOrder>().WithMany().HasForeignKey(x => x.MergedIntoOrderId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<ProductionOrder>().WithMany().HasForeignKey(x => x.ReworkOfOrderId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Product>()
+            .WithMany()
+            .HasForeignKey(productionOrder => productionOrder.ProductId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<ProductVariant>()
+            .WithMany()
+            .HasForeignKey(productionOrder => productionOrder.ProductVariantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Plant>()
+            .WithMany()
+            .HasForeignKey(productionOrder => productionOrder.PlantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<ProductionLine>()
+            .WithMany()
+            .HasForeignKey(productionOrder => productionOrder.ProductionLineId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Bom>()
+            .WithMany()
+            .HasForeignKey(productionOrder => productionOrder.BomId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<BomRevision>()
+            .WithMany()
+            .HasForeignKey(productionOrder => productionOrder.BomRevisionId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Routing>()
+            .WithMany()
+            .HasForeignKey(productionOrder => productionOrder.RoutingId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<RoutingRevision>()
+            .WithMany()
+            .HasForeignKey(productionOrder => productionOrder.RoutingRevisionId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<UnitOfMeasure>()
+            .WithMany()
+            .HasForeignKey(productionOrder => productionOrder.UomId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Customer>()
+            .WithMany()
+            .HasForeignKey(productionOrder => productionOrder.CustomerId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<ProductionOrder>()
+            .WithMany()
+            .HasForeignKey(productionOrder => productionOrder.ParentOrderId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<ProductionOrder>()
+            .WithMany()
+            .HasForeignKey(productionOrder => productionOrder.MergedIntoOrderId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<ProductionOrder>()
+            .WithMany()
+            .HasForeignKey(productionOrder => productionOrder.ReworkOfOrderId)
+            .OnDelete(DeleteBehavior.Restrict);
 
-        b.HasMany(x => x.Operations).WithOne().HasForeignKey(x => x.ProductionOrderId).OnDelete(DeleteBehavior.Cascade);
-        b.HasMany(x => x.Components).WithOne().HasForeignKey(x => x.ProductionOrderId).OnDelete(DeleteBehavior.Cascade);
-        b.HasMany(x => x.Confirmations).WithOne().HasForeignKey(x => x.ProductionOrderId).OnDelete(DeleteBehavior.Cascade);
-        b.HasMany(x => x.Events).WithOne().HasForeignKey(x => x.ProductionOrderId).OnDelete(DeleteBehavior.Cascade);
-        b.Navigation(x => x.Operations).UsePropertyAccessMode(PropertyAccessMode.Field);
-        b.Navigation(x => x.Components).UsePropertyAccessMode(PropertyAccessMode.Field);
-        b.Navigation(x => x.Confirmations).UsePropertyAccessMode(PropertyAccessMode.Field);
-        b.Navigation(x => x.Events).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder
+            .HasMany(productionOrder => productionOrder.Operations)
+            .WithOne()
+            .HasForeignKey(orderOperation => orderOperation.ProductionOrderId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasMany(productionOrder => productionOrder.Components)
+            .WithOne()
+            .HasForeignKey(orderComponent => orderComponent.ProductionOrderId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasMany(productionOrder => productionOrder.Confirmations)
+            .WithOne()
+            .HasForeignKey(productionConfirmation => productionConfirmation.ProductionOrderId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasMany(productionOrder => productionOrder.Events)
+            .WithOne()
+            .HasForeignKey(orderEvent => orderEvent.ProductionOrderId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .Navigation(productionOrder => productionOrder.Operations)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder
+            .Navigation(productionOrder => productionOrder.Components)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder
+            .Navigation(productionOrder => productionOrder.Confirmations)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Navigation(productionOrder => productionOrder.Events).UsePropertyAccessMode(PropertyAccessMode.Field);
 
-        b.HasIndex(x => new { x.TenantId, x.Number }).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
-        b.HasIndex(x => new { x.TenantId, x.Status, x.PlantId });
-        b.HasIndex(x => new { x.TenantId, x.ProductId });
-        b.HasIndex(x => new { x.TenantId, x.DueDate });
+        builder
+            .HasIndex(productionOrder => new { productionOrder.TenantId, productionOrder.Number })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
+        builder.HasIndex(productionOrder => new
+        {
+            productionOrder.TenantId,
+            productionOrder.Status,
+            productionOrder.PlantId
+        });
+        builder.HasIndex(productionOrder => new { productionOrder.TenantId, productionOrder.ProductId });
+        builder.HasIndex(productionOrder => new { productionOrder.TenantId, productionOrder.DueDate });
     }
 }
 
 internal sealed class OrderOperationConfiguration : IEntityTypeConfiguration<OrderOperation>
 {
-    public void Configure(EntityTypeBuilder<OrderOperation> b)
+    public void Configure(EntityTypeBuilder<OrderOperation> builder)
     {
-        b.ToTable("OrderOperations", Schemas.Production);
-        b.Property(x => x.Name).HasMaxLength(200).IsRequired();
-        b.Property(x => x.Description).HasMaxLength(2000);
-        b.Property(x => x.SkillCode).HasMaxLength(50);
-        b.Property(x => x.WorkInstructions).HasMaxLength(4000);
-        b.Property(x => x.PredecessorNumbers).HasMaxLength(500).IsRequired();
-        foreach (var p in new[] { nameof(OrderOperation.SetupTimeSeconds), nameof(OrderOperation.CycleTimeSeconds), nameof(OrderOperation.TeardownTimeSeconds),
-                     nameof(OrderOperation.BaseQuantity), nameof(OrderOperation.GoodQuantity), nameof(OrderOperation.ScrapQuantity), nameof(OrderOperation.ReworkQuantity) })
-            b.Property(p).HasPrecision(18, 6);
-        b.Property(x => x.LaborCount).HasPrecision(9, 3);
-        b.Ignore(x => x.Predecessors);
-        b.Ignore(x => x.ProcessedQuantity);
-        b.Ignore(x => x.CycleTimePerUnitSeconds);
-        b.HasOne<WorkCenter>().WithMany().HasForeignKey(x => x.WorkCenterId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Machine>().WithMany().HasForeignKey(x => x.MachineId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Machine>().WithMany().HasForeignKey(x => x.AssignedMachineId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<ManufacturingResource>().WithMany().HasForeignKey(x => x.ResourceId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Operator>().WithMany().HasForeignKey(x => x.AssignedOperatorId).OnDelete(DeleteBehavior.Restrict);
-        b.HasIndex(x => new { x.ProductionOrderId, x.OperationNumber }).IsUnique();
+        builder.ToTable("OrderOperations", Schemas.Production);
+        builder.Property(orderOperation => orderOperation.Name).HasMaxLength(200).IsRequired();
+        builder.Property(orderOperation => orderOperation.Description).HasMaxLength(2000);
+        builder.Property(orderOperation => orderOperation.SkillCode).HasMaxLength(50);
+        builder.Property(orderOperation => orderOperation.WorkInstructions).HasMaxLength(4000);
+        builder.Property(orderOperation => orderOperation.PredecessorNumbers).HasMaxLength(500).IsRequired();
+        foreach (var propertyName in new[]
+        {
+            nameof(OrderOperation.SetupTimeSeconds),
+            nameof(OrderOperation.CycleTimeSeconds),
+            nameof(OrderOperation.TeardownTimeSeconds),
+            nameof(OrderOperation.BaseQuantity),
+            nameof(OrderOperation.GoodQuantity),
+            nameof(OrderOperation.ScrapQuantity),
+            nameof(OrderOperation.ReworkQuantity)
+        })
+        {
+            builder.Property(propertyName).HasPrecision(18, 6);
+        }
+        builder.Property(orderOperation => orderOperation.LaborCount).HasPrecision(9, 3);
+        builder.Ignore(orderOperation => orderOperation.Predecessors);
+        builder.Ignore(orderOperation => orderOperation.ProcessedQuantity);
+        builder.Ignore(orderOperation => orderOperation.CycleTimePerUnitSeconds);
+        builder
+            .HasOne<WorkCenter>()
+            .WithMany()
+            .HasForeignKey(orderOperation => orderOperation.WorkCenterId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Machine>()
+            .WithMany()
+            .HasForeignKey(orderOperation => orderOperation.MachineId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Machine>()
+            .WithMany()
+            .HasForeignKey(orderOperation => orderOperation.AssignedMachineId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<ManufacturingResource>()
+            .WithMany()
+            .HasForeignKey(orderOperation => orderOperation.ResourceId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Operator>()
+            .WithMany()
+            .HasForeignKey(orderOperation => orderOperation.AssignedOperatorId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(orderOperation => new { orderOperation.ProductionOrderId, orderOperation.OperationNumber })
+            .IsUnique();
         // Dispatch lists read operations by work center and status.
-        b.HasIndex(x => new { x.WorkCenterId, x.Status });
+        builder.HasIndex(orderOperation => new { orderOperation.WorkCenterId, orderOperation.Status });
     }
 }
 
 internal sealed class OrderComponentConfiguration : IEntityTypeConfiguration<OrderComponent>
 {
-    public void Configure(EntityTypeBuilder<OrderComponent> b)
+    public void Configure(EntityTypeBuilder<OrderComponent> builder)
     {
-        b.ToTable("OrderComponents", Schemas.Production);
-        b.Property(x => x.RequiredQuantity).HasPrecision(18, 6);
-        b.Property(x => x.ConsumedQuantity).HasPrecision(18, 6);
-        b.Property(x => x.QuantityPerUnit).HasPrecision(24, 10);
-        b.Ignore(x => x.OpenQuantity);
-        b.HasOne<Material>().WithMany().HasForeignKey(x => x.MaterialId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.UomId).OnDelete(DeleteBehavior.Restrict);
-        b.HasIndex(x => x.ProductionOrderId);
-        b.HasIndex(x => x.MaterialId);
+        builder.ToTable("OrderComponents", Schemas.Production);
+        builder.Property(orderComponent => orderComponent.RequiredQuantity).HasPrecision(18, 6);
+        builder.Property(orderComponent => orderComponent.ConsumedQuantity).HasPrecision(18, 6);
+        builder.Property(orderComponent => orderComponent.QuantityPerUnit).HasPrecision(24, 10);
+        builder.Ignore(orderComponent => orderComponent.OpenQuantity);
+        builder
+            .HasOne<Material>()
+            .WithMany()
+            .HasForeignKey(orderComponent => orderComponent.MaterialId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<UnitOfMeasure>()
+            .WithMany()
+            .HasForeignKey(orderComponent => orderComponent.UomId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(orderComponent => orderComponent.ProductionOrderId);
+        builder.HasIndex(orderComponent => orderComponent.MaterialId);
     }
 }
 
 internal sealed class ProductionConfirmationConfiguration : IEntityTypeConfiguration<ProductionConfirmation>
 {
-    public void Configure(EntityTypeBuilder<ProductionConfirmation> b)
+    public void Configure(EntityTypeBuilder<ProductionConfirmation> builder)
     {
-        b.ToTable("Confirmations", Schemas.Production);
-        b.Property(x => x.GoodQuantity).HasPrecision(18, 6);
-        b.Property(x => x.ScrapQuantity).HasPrecision(18, 6);
-        b.Property(x => x.ReworkQuantity).HasPrecision(18, 6);
-        b.Property(x => x.LaborMinutes).HasPrecision(12, 3);
-        b.Property(x => x.ScrapReason).HasMaxLength(200);
-        b.Property(x => x.Comment).HasMaxLength(1000);
-        b.Property(x => x.ConfirmedBy).HasMaxLength(256).IsRequired();
-        b.Ignore(x => x.IsReversal);
-        b.HasOne<OrderOperation>().WithMany().HasForeignKey(x => x.OperationId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<WorkCenter>().WithMany().HasForeignKey(x => x.WorkCenterId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Operator>().WithMany().HasForeignKey(x => x.OperatorId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Machine>().WithMany().HasForeignKey(x => x.MachineId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<ProductionConfirmation>().WithMany().HasForeignKey(x => x.ReversalOfId).OnDelete(DeleteBehavior.Restrict);
-        b.HasIndex(x => x.ProductionOrderId);
+        builder.ToTable("Confirmations", Schemas.Production);
+        builder.Property(productionConfirmation => productionConfirmation.GoodQuantity).HasPrecision(18, 6);
+        builder.Property(productionConfirmation => productionConfirmation.ScrapQuantity).HasPrecision(18, 6);
+        builder.Property(productionConfirmation => productionConfirmation.ReworkQuantity).HasPrecision(18, 6);
+        builder.Property(productionConfirmation => productionConfirmation.LaborMinutes).HasPrecision(12, 3);
+        builder.Property(productionConfirmation => productionConfirmation.ScrapReason).HasMaxLength(200);
+        builder.Property(productionConfirmation => productionConfirmation.Comment).HasMaxLength(1000);
+        builder.Property(productionConfirmation => productionConfirmation.ConfirmedBy).HasMaxLength(256).IsRequired();
+        builder.Ignore(productionConfirmation => productionConfirmation.IsReversal);
+        builder
+            .HasOne<OrderOperation>()
+            .WithMany()
+            .HasForeignKey(productionConfirmation => productionConfirmation.OperationId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<WorkCenter>()
+            .WithMany()
+            .HasForeignKey(productionConfirmation => productionConfirmation.WorkCenterId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Operator>()
+            .WithMany()
+            .HasForeignKey(productionConfirmation => productionConfirmation.OperatorId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Machine>()
+            .WithMany()
+            .HasForeignKey(productionConfirmation => productionConfirmation.MachineId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<ProductionConfirmation>()
+            .WithMany()
+            .HasForeignKey(productionConfirmation => productionConfirmation.ReversalOfId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(productionConfirmation => productionConfirmation.ProductionOrderId);
         // Production history and shift reports read confirmations by time and work center.
-        b.HasIndex(x => new { x.ConfirmedAtUtc, x.WorkCenterId });
+        builder.HasIndex(productionConfirmation => new
+        {
+            productionConfirmation.ConfirmedAtUtc,
+            productionConfirmation.WorkCenterId
+        });
     }
 }
 
 internal sealed class OrderEventConfiguration : IEntityTypeConfiguration<OrderEvent>
 {
-    public void Configure(EntityTypeBuilder<OrderEvent> b)
+    public void Configure(EntityTypeBuilder<OrderEvent> builder)
     {
-        b.ToTable("OrderEvents", Schemas.Production);
-        b.Property(x => x.Actor).HasMaxLength(256).IsRequired();
-        b.Property(x => x.Message).HasMaxLength(1000).IsRequired();
-        b.HasIndex(x => new { x.ProductionOrderId, x.OccurredAtUtc });
-        b.HasIndex(x => x.OccurredAtUtc);
+        builder.ToTable("OrderEvents", Schemas.Production);
+        builder.Property(orderEvent => orderEvent.Actor).HasMaxLength(256).IsRequired();
+        builder.Property(orderEvent => orderEvent.Message).HasMaxLength(1000).IsRequired();
+        builder.HasIndex(orderEvent => new { orderEvent.ProductionOrderId, orderEvent.OccurredAtUtc });
+        builder.HasIndex(orderEvent => orderEvent.OccurredAtUtc);
     }
 }

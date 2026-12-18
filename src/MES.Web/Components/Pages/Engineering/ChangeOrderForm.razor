@@ -4,18 +4,27 @@
     <MudItem xs="12"><MudTextField @bind-Value="Model.Description" Label="Description of the change" Lines="3" HelperText="Required before submission." /></MudItem>
     <MudItem xs="12" sm="4">
         <MudSelect T="ChangeReason" @bind-Value="Model.Reason" Label="Reason">
-            @foreach (var v in Enum.GetValues<ChangeReason>()) { <MudSelectItem T="ChangeReason" Value="v">@Formatting.Humanize(v)</MudSelectItem> }
+            @foreach (var changeReason in Enum.GetValues<ChangeReason>())
+            {
+                <MudSelectItem T="ChangeReason" Value="changeReason">@Formatting.Humanize(changeReason)</MudSelectItem>
+            }
         </MudSelect>
     </MudItem>
     <MudItem xs="12" sm="4">
         <MudSelect T="ChangePriority" @bind-Value="Model.Priority" Label="Priority">
-            @foreach (var v in Enum.GetValues<ChangePriority>()) { <MudSelectItem T="ChangePriority" Value="v">@v</MudSelectItem> }
+            @foreach (var changePriority in Enum.GetValues<ChangePriority>())
+            {
+                <MudSelectItem T="ChangePriority" Value="changePriority">@changePriority</MudSelectItem>
+            }
         </MudSelect>
     </MudItem>
     <MudItem xs="12" sm="4"><MudDatePicker @bind-Date="Model.Planned" Label="Planned effective date" DateFormat="yyyy-MM-dd" Clearable="true" HelperText="Blank = on implementation" /></MudItem>
     <MudItem xs="12" sm="4">
         <MudSelect T="StockDisposition" @bind-Value="Model.Disposition" Label="Stock disposition">
-            @foreach (var v in Enum.GetValues<StockDisposition>()) { <MudSelectItem T="StockDisposition" Value="v">@Formatting.Humanize(v)</MudSelectItem> }
+            @foreach (var stockDisposition in Enum.GetValues<StockDisposition>())
+            {
+                <MudSelectItem T="StockDisposition" Value="stockDisposition">@Formatting.Humanize(stockDisposition)</MudSelectItem>
+            }
         </MudSelect>
     </MudItem>
     <MudItem xs="12" sm="8"><MudTextField @bind-Value="Model.Impact" Label="Impact assessment" Lines="2" HelperText="Affected orders, stock, suppliers, documents, cost." /></MudItem>
@@ -35,13 +44,34 @@
         public StockDisposition Disposition { get; set; } = StockDisposition.NotApplicable;
         public Guid? Version { get; set; }
 
-        public ChangeOrderRequest ToRequest() => new(Title ?? "", Description, Reason, Priority,
-            Planned is null ? null : new DateTimeOffset(DateTime.SpecifyKind(Planned.Value.Date, DateTimeKind.Local)), Impact, Disposition, Version);
-
-        public static FormModel From(ChangeOrderDto d) => new()
+        public ChangeOrderRequest ToRequest()
         {
-            Title = d.Title, Description = d.Description, Reason = d.Reason, Priority = d.Priority, Planned = d.PlannedEffectiveDate?.LocalDateTime,
-            Impact = d.ImpactAssessment, Disposition = d.Disposition, Version = d.Version,
-        };
+            return new(
+                Title ?? "",
+                Description,
+                Reason,
+                Priority,
+                Planned is null
+                    ? null
+                    : new DateTimeOffset(DateTime.SpecifyKind(Planned.Value.Date, DateTimeKind.Local)),
+                Impact,
+                Disposition,
+                Version);
+        }
+
+        public static FormModel From(ChangeOrderDto changeOrder)
+        {
+            return new()
+            {
+                Title = changeOrder.Title,
+                Description = changeOrder.Description,
+                Reason = changeOrder.Reason,
+                Priority = changeOrder.Priority,
+                Planned = changeOrder.PlannedEffectiveDate?.LocalDateTime,
+                Impact = changeOrder.ImpactAssessment,
+                Disposition = changeOrder.Disposition,
+                Version = changeOrder.Version,
+            };
+        }
     }
 }

@@ -23,7 +23,15 @@ public class LoginAttempt : Entity
 {
     private LoginAttempt() { }
 
-    public LoginAttempt(Guid? tenantId, Guid? userId, string userName, LoginResult result, ClientType client, string? ipAddress, string? userAgent, DateTimeOffset occurredAtUtc)
+    public LoginAttempt(
+        Guid? tenantId,
+        Guid? userId,
+        string userName,
+        LoginResult result,
+        ClientType client,
+        string? ipAddress,
+        string? userAgent,
+        DateTimeOffset occurredAtUtc)
     {
         TenantId = tenantId;
         UserId = userId;
@@ -50,7 +58,14 @@ public class UserSession : Entity
 {
     private UserSession() { }
 
-    public UserSession(Guid tenantId, Guid userId, ClientType client, string? ipAddress, string? userAgent, DateTimeOffset createdAtUtc, DateTimeOffset expiresAtUtc)
+    public UserSession(
+        Guid tenantId,
+        Guid userId,
+        ClientType client,
+        string? ipAddress,
+        string? userAgent,
+        DateTimeOffset createdAtUtc,
+        DateTimeOffset expiresAtUtc)
     {
         TenantId = tenantId;
         UserId = userId;
@@ -88,7 +103,10 @@ public class UserSession : Entity
 
     public void Revoke(string by, string reason, DateTimeOffset now)
     {
-        if (RevokedAtUtc is not null) return;
+        if (RevokedAtUtc is not null)
+        {
+            return;
+        }
         RevokedAtUtc = now;
         RevokedBy = by;
         RevocationReason = reason.Length > 200 ? reason[..200] : reason;

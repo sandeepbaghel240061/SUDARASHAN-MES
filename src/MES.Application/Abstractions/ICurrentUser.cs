@@ -33,5 +33,10 @@ public interface IAccessGuard
 /// <summary>Writes business and security events to the audit trail (persisted with the next save).</summary>
 public interface IAuditTrail
 {
-    void Record(Domain.Audit.AuditAction action, string entityType, string entityId, string description, object? details = null);
+    void Record(
+        Domain.Audit.AuditAction action,
+        string entityType,
+        string entityId,
+        string description,
+        object? details = null);
 }

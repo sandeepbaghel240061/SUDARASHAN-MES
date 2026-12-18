@@ -14,22 +14,31 @@ namespace MES.Infrastructure.Security;
 /// Cached for a short time and invalidated whenever roles or role permissions change, so revocations
 /// take effect without the user signing out.
 /// </summary>
-internal sealed class PermissionService(MesDbContext db, IMemoryCache cache) : IPermissionService
+internal sealed class PermissionService(MesDbContext dbContext, IMemoryCache cache) : IPermissionService
 {
     private static readonly TimeSpan Ttl = TimeSpan.FromSeconds(60);
     private static CancellationTokenSource _resetAll = new();
 
-    public async Task<IReadOnlySet<string>> GetPermissionsAsync(Guid userId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlySet<string>> GetPermissionsAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
     {
-        if (cache.TryGetValue(Key(userId), out IReadOnlySet<string>? cached) && cached is not null) return cached;
+        if (cache.TryGetValue(Key(userId), out IReadOnlySet<string>? cached) && cached is not null)
+        {
+            return cached;
+        }
 
-        var active = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.IsActive).FirstOrDefaultAsync(cancellationToken);
+        var active = await dbContext.Users
+            .AsNoTracking()
+            .Where(mesUser => mesUser.Id == userId)
+            .Select(mesUser => mesUser.IsActive)
+            .FirstOrDefaultAsync(cancellationToken);
         IReadOnlySet<string> result = !active
             ? new HashSet<string>()
-            : (await (from ur in db.UserRoles.AsNoTracking()
-                      join rc in db.RoleClaims.AsNoTracking() on ur.RoleId equals rc.RoleId
-                      where ur.UserId == userId && rc.ClaimType == Permissions.ClaimType
-                      select rc.ClaimValue!).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+            : (await (from userRole in dbContext.UserRoles.AsNoTracking()
+                      join roleClaim in dbContext.RoleClaims.AsNoTracking() on userRole.RoleId equals roleClaim.RoleId
+                      where userRole.UserId == userId && roleClaim.ClaimType == Permissions.ClaimType
+                      select roleClaim.ClaimValue!).Distinct().ToListAsync(cancellationToken)).ToHashSet();
 
         cache.Set(Key(userId), result, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = Ttl }
             .AddExpirationToken(new Microsoft.Extensions.Primitives.CancellationChangeToken(_resetAll.Token)));
@@ -48,11 +57,30 @@ internal sealed class PermissionService(MesDbContext db, IMemoryCache cache) : I
     private static string Key(Guid userId) => $"mes:perm:{userId}";
 }
 
-internal sealed class AuditTrail(MesDbContext db, ICurrentUser user, ITenantContext tenant, IClock clock, ICorrelationIdAccessor? correlation = null) : IAuditTrail
+internal sealed class AuditTrail(
+    MesDbContext dbContext,
+    ICurrentUser user,
+    ITenantContext tenant,
+    IClock clock,
+    ICorrelationIdAccessor? correlation = null) : IAuditTrail
 {
-    public void Record(AuditAction action, string entityType, string entityId, string description, object? details = null)
+    public void Record(
+        AuditAction action,
+        string entityType,
+        string entityId,
+        string description,
+        object? details = null)
     {
-        db.AuditEntries.Add(new AuditEntry(tenant.TenantId, user.UserId?.ToString(), user.UserName ?? "system", action, entityType, entityId,
-            details is null ? null : JsonSerializer.Serialize(details), description, correlation?.CorrelationId, clock.UtcNow));
+        dbContext.AuditEntries.Add(new AuditEntry(
+            tenant.TenantId,
+            user.UserId?.ToString(),
+            user.UserName ?? "system",
+            action,
+            entityType,
+            entityId,
+            details is null ? null : JsonSerializer.Serialize(details),
+            description,
+            correlation?.CorrelationId,
+            clock.UtcNow));
     }
 }

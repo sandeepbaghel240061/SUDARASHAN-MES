@@ -5,30 +5,55 @@
 <PageTitle>Routings · SUDARASHAN-MES</PageTitle>
 <PageHeader Title="Routings" Subtitle="Operation sequences per product; standard, alternate and rework routings, scoped to plant, line, work center, variant and lot size.">
     <Actions>
-        @if (CanManage) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New routing</MudButton> }
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New routing</MudButton>
+        }
     </Actions>
 </PageHeader>
 
 <MudPaper Class="pa-3 mb-3">
     <div class="d-flex gap-3 flex-wrap align-center">
         <MudTextField T="string" Value="_search" ValueChanged="Search" Placeholder="Search routing or product" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="300" Immediate="true" Style="max-width:320px" />
-        @if (ProductId is not null) { <MudChip T="string" OnClose="ClearProduct" Color="Color.Primary" Variant="Variant.Outlined">Filtered to one product</MudChip> }
+        @if (ProductId is not null)
+        {
+            <MudChip T="string" OnClose="ClearProduct" Color="Color.Primary" Variant="Variant.Outlined">Filtered to one product</MudChip>
+        }
     </div>
     <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-        <thead><tr><th>Routing</th><th>Product</th><th>Type</th><th>Alt</th><th>Scope</th><th>Effective rev</th><th>Open rev</th><th>Status</th></tr></thead>
+        <thead>
+            <tr>
+                <th>Routing</th>
+                <th>Product</th>
+                <th>Type</th>
+                <th>Alt</th>
+                <th>Scope</th>
+                <th>Effective rev</th>
+                <th>Open rev</th>
+                <th>Status</th>
+            </tr>
+        </thead>
         <tbody>
-            @foreach (var r in _page?.Items ?? [])
+            @foreach (var routingSummary in _page?.Items ?? [])
             {
-                <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/engineering/routings/{r.Id}"))">
-                    <td><b>@r.Code</b><br /><MudText Typo="Typo.caption">@r.Name</MudText></td><td>@r.ProductCode</td><td>@r.Type</td><td>@r.Alternative</td>
-                    <td>@ScopeText(r)</td><td>@(r.EffectiveRevision ?? "—")</td>
-                    <td>@if (r.OpenRevision is not null) { <span>@r.OpenRevision </span><RevisionChip Status="r.OpenRevisionStatus!.Value" /> }</td>
-                    <td><ActiveChip Active="r.IsActive" /></td>
+                <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/engineering/routings/{routingSummary.Id}"))">
+                    <td><b>@routingSummary.Code</b><br /><MudText Typo="Typo.caption">@routingSummary.Name</MudText></td>
+                    <td>@routingSummary.ProductCode</td>
+                    <td>@routingSummary.Type</td>
+                    <td>@routingSummary.Alternative</td>
+                    <td>@ScopeText(routingSummary)</td><td>@(routingSummary.EffectiveRevision ?? "—")</td>
+                    <td>
+                        @if (routingSummary.OpenRevision is not null)
+                        {
+                            <span>@routingSummary.OpenRevision </span><RevisionChip Status="routingSummary.OpenRevisionStatus!.Value" />
+                        }
+                    </td>
+                    <td><ActiveChip Active="routingSummary.IsActive" /></td>
                 </tr>
             }
         </tbody>
     </MudSimpleTable>
-    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="25" PageChanged="GoTo" />
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNumber" PageSize="25" PageChanged="GoTo" />
 </MudPaper>
 
 <MudExpansionPanels>
@@ -42,8 +67,26 @@
             @if (_selection.Candidates.Count > 0)
             {
                 <MudSimpleTable Dense="true" Elevation="0">
-                    <thead><tr><th>Rank</th><th>Routing</th><th>Type</th><th>Alt</th><th>Revision</th><th>Specificity</th></tr></thead>
-                    <tbody>@foreach (var (c, i) in _selection.Candidates.Select((c, i) => (c, i))) { <tr><td>@(i + 1)</td><td>@c.Code</td><td>@c.Type</td><td>@c.Alternative</td><td>@c.RevisionCode</td><td>@c.Score</td></tr> }</tbody>
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>Routing</th>
+                            <th>Type</th>
+                            <th>Alt</th>
+                            <th>Revision</th>
+                            <th>Specificity</th>
+                        </tr>
+                    </thead>
+                    <tbody>@foreach (var (routingCandidate, index) in _selection.Candidates.Select((candidate, index) => (candidate, index))) {
+                        <tr>
+                            <td>@(index + 1)</td>
+                            <td>@routingCandidate.Code</td>
+                            <td>@routingCandidate.Type</td>
+                            <td>@routingCandidate.Alternative</td>
+                            <td>@routingCandidate.RevisionCode</td>
+                            <td>@routingCandidate.Score</td>
+                        </tr> }
+                    </tbody>
                 </MudSimpleTable>
             }
         }
@@ -55,7 +98,11 @@
         <MudItem xs="4"><MudTextField @bind-Value="_code" Label="Routing code" /></MudItem>
         <MudItem xs="8"><MudTextField @bind-Value="_name" Label="Name" /></MudItem>
         <MudItem xs="6"><MudSelect T="RoutingType" @bind-Value="_type" Label="Type">
-            @foreach (var t in Enum.GetValues<RoutingType>()) { <MudSelectItem T="RoutingType" Value="t">@t</MudSelectItem> }</MudSelect></MudItem>
+            @foreach (var routingType in Enum.GetValues<RoutingType>())
+            {
+                <MudSelectItem T="RoutingType" Value="routingType">@routingType</MudSelectItem>
+            }
+            </MudSelect></MudItem>
         <MudItem xs="6"><MudNumericField T="int" @bind-Value="_alternative" Label="Alternative (preference)" Min="1" Max="99" /></MudItem>
         <MudItem xs="12"><MudTextField @bind-Value="_description" Label="Description" /></MudItem>
     </MudGrid>
@@ -68,7 +115,7 @@
     private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Engineering.Manage);
     private PagedResult<RoutingSummaryDto>? _page;
     private string? _search, _code, _name, _description;
-    private int _pageNo = 1, _alternative = 1;
+    private int _pageNumber = 1, _alternative = 1;
     private bool _dialog;
     private RoutingType _type = RoutingType.Standard;
     private RoutingScopeForm.FormModel _scope = new(), _select = new();
@@ -76,44 +123,102 @@
 
     protected override Task OnParametersSetAsync()
     {
-        if (ProductId is { } p) _select.ProductId = p;
+        if (ProductId is { } productId)
+        {
+            _select.ProductId = productId;
+        }
         return Load();
     }
 
-    private async Task Load() => (_, _page) = await Backend.TryAsync<IRoutingService, PagedResult<RoutingSummaryDto>>(s => s.ListAsync(new PageRequest(_pageNo, 25, _search), ProductId));
-    private async Task Search(string? v) { _search = v; _pageNo = 1; await Load(); }
-    private async Task GoTo(int p) { _pageNo = p; await Load(); }
+    private async Task Load()
+    {
+        (_, _page) = await Backend.TryAsync<IRoutingService, PagedResult<RoutingSummaryDto>>(
+            routingService => routingService.ListAsync(new PageRequest(_pageNumber, 25, _search), ProductId));
+    }
+
+    private async Task Search(string? searchText)
+    {
+        _search = searchText;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task GoTo(int pageNumber)
+    {
+        _pageNumber = pageNumber;
+        await Load();
+    }
+
     private void ClearProduct() => Nav.NavigateTo("/engineering/routings");
 
-    private static string ScopeText(RoutingSummaryDto r)
+    private static string ScopeText(RoutingSummaryDto routingSummary)
     {
         var parts = new List<string>();
-        if (r.PlantCode is not null) parts.Add($"plant {r.PlantCode}");
-        if (r.LineCode is not null) parts.Add($"line {r.LineCode}");
-        if (r.WorkCenterCode is not null) parts.Add($"WC {r.WorkCenterCode}");
-        if (r.VariantCode is not null) parts.Add($"variant {r.VariantCode}");
+        if (routingSummary.PlantCode is not null)
+        {
+            parts.Add($"plant {routingSummary.PlantCode}");
+        }
+        if (routingSummary.LineCode is not null)
+        {
+            parts.Add($"line {routingSummary.LineCode}");
+        }
+        if (routingSummary.WorkCenterCode is not null)
+        {
+            parts.Add($"WC {routingSummary.WorkCenterCode}");
+        }
+        if (routingSummary.VariantCode is not null)
+        {
+            parts.Add($"variant {routingSummary.VariantCode}");
+        }
         return parts.Count == 0 ? "All plants" : string.Join(" · ", parts);
     }
 
     private void New()
     {
-        _code = _name = _description = null; _type = RoutingType.Standard; _alternative = 1;
+        _code = _name = _description = null;
+        _type = RoutingType.Standard;
+        _alternative = 1;
         _scope = new RoutingScopeForm.FormModel { ProductId = ProductId ?? Guid.Empty };
         _dialog = true;
     }
 
-    private async Task Save(FormDialogResult r)
+    private async Task Save(FormDialogResult dialogResult)
     {
-        var req = new RoutingRequest(_code ?? "", _scope.ProductId, _type, _alternative, _name ?? "", _description, _scope.PlantId, _scope.LineId, _scope.WorkCenterId,
-            _scope.VariantId, _scope.MinLotSize, _scope.MaxLotSize);
-        var (ok, x) = await Backend.TryAsync<IRoutingService, RoutingDto>(s => s.CreateAsync(req), "Routing created with Draft revision A.");
-        if (ok) { r.Saved = true; Nav.NavigateTo($"/engineering/routings/{x!.Id}"); }
+        var request = new RoutingRequest(
+            _code ?? "",
+            _scope.ProductId,
+            _type,
+            _alternative,
+            _name ?? "",
+            _description,
+            _scope.PlantId,
+            _scope.LineId,
+            _scope.WorkCenterId,
+            _scope.VariantId,
+            _scope.MinLotSize,
+            _scope.MaxLotSize);
+        var (succeeded, routing) = await Backend.TryAsync<IRoutingService, RoutingDto>(
+            routingService => routingService.CreateAsync(request),
+            "Routing created with Draft revision A.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            Nav.NavigateTo($"/engineering/routings/{routing!.Id}");
+        }
     }
 
     private async Task RunSelection()
     {
-        var req = new RoutingSelectionRequest(_select.ProductId, _select.At is null ? null : new DateTimeOffset(_select.At.Value), _select.PlantId, _select.LineId,
-            _select.WorkCenterId, _select.VariantId, _select.Quantity, _select.Type);
-        (_, _selection) = await Backend.TryAsync<IRoutingService, RoutingSelectionDto>(s => s.SelectAsync(req));
+        var request = new RoutingSelectionRequest(
+            _select.ProductId,
+            _select.At is null ? null : new DateTimeOffset(_select.At.Value),
+            _select.PlantId,
+            _select.LineId,
+            _select.WorkCenterId,
+            _select.VariantId,
+            _select.Quantity,
+            _select.Type);
+        (_, _selection) = await Backend.TryAsync<IRoutingService, RoutingSelectionDto>(
+            routingService => routingService.SelectAsync(request));
     }
 }

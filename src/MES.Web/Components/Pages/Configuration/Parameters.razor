@@ -6,7 +6,10 @@
 <PageTitle>Parameters · SUDARASHAN-MES</PageTitle>
 <PageHeader Title="Configuration parameters" Subtitle="Typed settings at global, plant, factory, line, work-center or machine scope. The most specific value wins.">
     <Actions>
-        @if (CanManage) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New parameter</MudButton> }
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New parameter</MudButton>
+        }
     </Actions>
 </PageHeader>
 
@@ -16,22 +19,41 @@
             <div class="d-flex gap-3">
                 <MudTextField T="string" Value="_search" ValueChanged="Search" Placeholder="Search key" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="300" Immediate="true" Style="max-width:320px" />
                 <MudSelect T="ConfigurationScope?" Value="_scope" ValueChanged="FilterScope" Label="Scope" Clearable="true" Style="max-width:200px">
-                    @foreach (var s in Enum.GetValues<ConfigurationScope>()) { <MudSelectItem T="ConfigurationScope?" Value="s">@s</MudSelectItem> }
+                    @foreach (var configurationScope in Enum.GetValues<ConfigurationScope>())
+                    {
+                        <MudSelectItem T="ConfigurationScope?" Value="configurationScope">@configurationScope</MudSelectItem>
+                    }
                 </MudSelect>
             </div>
             <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-                <thead><tr><th>Key</th><th>Scope</th><th>Scope id</th><th>Type</th><th>Value</th><th>Description</th><th></th></tr></thead>
+                <thead>
+                    <tr>
+                        <th>Key</th>
+                        <th>Scope</th>
+                        <th>Scope id</th>
+                        <th>Type</th>
+                        <th>Value</th>
+                        <th>Description</th>
+                        <th></th>
+                    </tr>
+                </thead>
                 <tbody>
-                    @foreach (var p in _page?.Items ?? [])
+                    @foreach (var parameter in _page?.Items ?? [])
                     {
-                        <tr><td class="mes-mono">@p.Key</td><td>@p.Scope</td><td class="mes-mono">@(p.ScopeId?.ToString()[..8])</td><td>@p.DataType</td><td class="mes-mono">@p.Value</td><td>@p.Description</td>
+                        <tr>
+                            <td class="mes-mono">@parameter.Key</td>
+                            <td>@parameter.Scope</td>
+                            <td class="mes-mono">@(parameter.ScopeId?.ToString()[..8])</td>
+                            <td>@parameter.DataType</td>
+                            <td class="mes-mono">@parameter.Value</td>
+                            <td>@parameter.Description</td>
                             <td style="white-space:nowrap">@if (CanManage) {
-                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => Edit(p)" />
-                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => Delete(p)" /> }</td></tr>
+                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => Edit(parameter)" />
+                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => Delete(parameter)" /> }</td></tr>
                     }
                 </tbody>
             </MudSimpleTable>
-            <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="50" PageChanged="GoTo" />
+            <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNumber" PageSize="50" PageChanged="GoTo" />
         </MudPaper>
     </MudItem>
     <MudItem xs="12" lg="4">
@@ -40,7 +62,10 @@
             <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">See which value applies to a machine, work center, line, factory or plant.</MudText>
             <MudTextField @bind-Value="_resolveKey" Label="Key" />
             <MudSelect T="ConfigurationScope" @bind-Value="_resolveScope" Label="Scope">
-                @foreach (var s in Enum.GetValues<ConfigurationScope>()) { <MudSelectItem T="ConfigurationScope" Value="s">@s</MudSelectItem> }
+                @foreach (var configurationScope in Enum.GetValues<ConfigurationScope>())
+                {
+                    <MudSelectItem T="ConfigurationScope" Value="configurationScope">@configurationScope</MudSelectItem>
+                }
             </MudSelect>
             @if (_resolveScope != ConfigurationScope.Global)
             {
@@ -59,14 +84,22 @@
     </MudItem>
 </MudGrid>
 
-<FormDialog @bind-Visible="_dialog" Title="@(_id is null ? "New parameter" : "Edit parameter")" OnSave="Save">
+<FormDialog @bind-Visible="_dialog" Title="@(_editingId is null ? "New parameter" : "Edit parameter")" OnSave="Save">
     <MudGrid Spacing="2">
-        <MudItem xs="12"><MudTextField @bind-Value="_key" Label="Key" Disabled="_id is not null" HelperText="Lower-case, dot separated, e.g. production.oee.target" /></MudItem>
-        <MudItem xs="6"><MudSelect T="ConfigurationScope" @bind-Value="_formScope" Label="Scope" Disabled="_id is not null">
-            @foreach (var s in Enum.GetValues<ConfigurationScope>()) { <MudSelectItem T="ConfigurationScope" Value="s">@s</MudSelectItem> }</MudSelect></MudItem>
-        <MudItem xs="6"><MudSelect T="ParameterDataType" @bind-Value="_type" Label="Data type" Disabled="_id is not null">
-            @foreach (var t in Enum.GetValues<ParameterDataType>()) { <MudSelectItem T="ParameterDataType" Value="t">@t</MudSelectItem> }</MudSelect></MudItem>
-        @if (_formScope != ConfigurationScope.Global && _id is null)
+        <MudItem xs="12"><MudTextField @bind-Value="_key" Label="Key" Disabled="_editingId is not null" HelperText="Lower-case, dot separated, e.g. production.oee.target" /></MudItem>
+        <MudItem xs="6"><MudSelect T="ConfigurationScope" @bind-Value="_formScope" Label="Scope" Disabled="_editingId is not null">
+            @foreach (var configurationScope in Enum.GetValues<ConfigurationScope>())
+            {
+                <MudSelectItem T="ConfigurationScope" Value="configurationScope">@configurationScope</MudSelectItem>
+            }
+            </MudSelect></MudItem>
+        <MudItem xs="6"><MudSelect T="ParameterDataType" @bind-Value="_type" Label="Data type" Disabled="_editingId is not null">
+            @foreach (var parameterDataType in Enum.GetValues<ParameterDataType>())
+            {
+                <MudSelectItem T="ParameterDataType" Value="parameterDataType">@parameterDataType</MudSelectItem>
+            }
+            </MudSelect></MudItem>
+        @if (_formScope != ConfigurationScope.Global && _editingId is null)
         {
             <MudItem xs="12"><OrgUnitPicker Scope="_formScope" @bind-Value="_formScopeId" /></MudItem>
         }
@@ -81,10 +114,10 @@
     private PagedResult<ParameterDto>? _page;
     private string? _search;
     private ConfigurationScope? _scope;
-    private int _pageNo = 1;
+    private int _pageNumber = 1;
 
     private bool _dialog;
-    private Guid? _id, _version, _formScopeId;
+    private Guid? _editingId, _version, _formScopeId;
     private string? _key, _value, _description;
     private ConfigurationScope _formScope;
     private ParameterDataType _type = ParameterDataType.String;
@@ -96,29 +129,97 @@
     private bool _resolvedMissing;
 
     protected override Task OnInitializedAsync() => Load();
-    private async Task Load() => (_, _page) = await Backend.TryAsync<IConfigurationService, PagedResult<ParameterDto>>(s => s.ListParametersAsync(_scope, null, new PageRequest(_pageNo, 50, _search)));
-    private async Task Search(string? v) { _search = v; _pageNo = 1; await Load(); }
-    private async Task FilterScope(ConfigurationScope? v) { _scope = v; _pageNo = 1; await Load(); }
-    private async Task GoTo(int p) { _pageNo = p; await Load(); }
 
-    private void New() { _id = _version = _formScopeId = null; _key = _value = _description = null; _formScope = ConfigurationScope.Global; _type = ParameterDataType.String; _dialog = true; }
-    private void Edit(ParameterDto p) { _id = p.Id; _version = p.Version; _key = p.Key; _value = p.Value; _description = p.Description; _formScope = p.Scope; _formScopeId = p.ScopeId; _type = p.DataType; _dialog = true; }
-
-    private async Task Save(FormDialogResult r)
+    private async Task Load()
     {
-        var req = new ParameterRequest(_key ?? "", _formScope, _formScope == ConfigurationScope.Global ? null : _formScopeId, _type, _value ?? "", _description, _version);
-        var ok = _id is { } id
-            ? await Backend.TryAsync<IConfigurationService>(s => s.UpdateParameterAsync(id, req), "Parameter saved.")
-            : await Backend.TryAsync<IConfigurationService>(s => s.CreateParameterAsync(req), "Parameter created.");
-        if (ok) { r.Saved = true; await Load(); }
+        (_, _page) = await Backend.TryAsync<IConfigurationService, PagedResult<ParameterDto>>(
+            configurationService => configurationService.ListParametersAsync(
+                _scope,
+                null,
+                new PageRequest(_pageNumber, 50, _search)));
     }
 
-    private async Task Delete(ParameterDto p) { if (await Backend.TryAsync<IConfigurationService>(s => s.DeleteParameterAsync(p.Id), "Parameter deleted.")) await Load(); }
+    private async Task Search(string? searchText)
+    {
+        _search = searchText;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task FilterScope(ConfigurationScope? configurationScope)
+    {
+        _scope = configurationScope;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task GoTo(int pageNumber)
+    {
+        _pageNumber = pageNumber;
+        await Load();
+    }
+
+    private void New()
+    {
+        _editingId = _version = _formScopeId = null;
+        _key = _value = _description = null;
+        _formScope = ConfigurationScope.Global;
+        _type = ParameterDataType.String;
+        _dialog = true;
+    }
+
+    private void Edit(ParameterDto parameter)
+    {
+        _editingId = parameter.Id;
+        _version = parameter.Version;
+        _key = parameter.Key;
+        _value = parameter.Value;
+        _description = parameter.Description;
+        _formScope = parameter.Scope;
+        _formScopeId = parameter.ScopeId;
+        _type = parameter.DataType;
+        _dialog = true;
+    }
+
+    private async Task Save(FormDialogResult dialogResult)
+    {
+        var request = new ParameterRequest(
+            _key ?? "",
+            _formScope,
+            _formScope == ConfigurationScope.Global ? null : _formScopeId,
+            _type,
+            _value ?? "",
+            _description,
+            _version);
+        var succeeded = _editingId is { } id
+            ? await Backend.TryAsync<IConfigurationService>(
+                configurationService => configurationService.UpdateParameterAsync(id, request),
+                "Parameter saved.")
+            : await Backend.TryAsync<IConfigurationService>(
+                configurationService => configurationService.CreateParameterAsync(request),
+                "Parameter created.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task Delete(ParameterDto parameter) { if (await Backend.TryAsync<IConfigurationService>(
+        configurationService => configurationService.DeleteParameterAsync(parameter.Id),
+        "Parameter deleted."))
+    {
+        await Load();
+    } }
 
     private async Task Resolve()
     {
-        var (ok, value) = await Backend.TryAsync<IConfigurationService, ResolvedParameter?>(s => s.ResolveAsync(_resolveKey ?? "", _resolveScope, _resolveScope == ConfigurationScope.Global ? null : _resolveScopeId));
-        _resolved = ok ? value : null;
-        _resolvedMissing = ok && value is null;
+        var (succeeded, value) = await Backend.TryAsync<IConfigurationService, ResolvedParameter?>(
+            configurationService => configurationService.ResolveAsync(
+                _resolveKey ?? "",
+                _resolveScope,
+                _resolveScope == ConfigurationScope.Global ? null : _resolveScopeId));
+        _resolved = succeeded ? value : null;
+        _resolvedMissing = succeeded && value is null;
     }
 }
