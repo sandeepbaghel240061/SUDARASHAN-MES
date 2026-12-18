@@ -231,7 +231,8 @@ public class ProductionApiTests(MesApiFactory factory)
         HttpClient approver,
         string prefix,
         bool isLotControlled = false,
-        bool withCheckpointOnFirstOperation = false)
+        bool withCheckpointOnFirstOperation = false,
+        string? skillCodeOnFirstOperation = null)
     {
         var eachUnitId = await Unit(admin, "EA");
         var finishedGood = await Material(admin, $"{prefix}-FG", "FinishedGood", eachUnitId, isLotControlled);
@@ -298,7 +299,8 @@ public class ProductionApiTests(MesApiFactory factory)
                 type = "Machining",
                 workCenterId = otherWorkCenterId,
                 setupTimeSeconds = 600,
-                cycleTimeSeconds = 60
+                cycleTimeSeconds = 60,
+                skillCode = skillCodeOnFirstOperation
             }));
         if (withCheckpointOnFirstOperation)
         {
