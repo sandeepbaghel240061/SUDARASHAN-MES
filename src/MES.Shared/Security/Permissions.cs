@@ -80,6 +80,22 @@ public static class Permissions
         public const string Read = "traceability.read";
     }
 
+    public static class Quality
+    {
+        /// <summary>View inspection plans, inspection lots, SPC charts, nonconformances and CAPAs.</summary>
+        public const string Read = "quality.read";
+        /// <summary>Maintain inspection plans, sampling plans and the defect catalog.</summary>
+        public const string Plan = "quality.plan";
+        /// <summary>Record inspection results and operation checkpoint results.</summary>
+        public const string Inspect = "quality.inspect";
+        /// <summary>Release inspection plans, make usage decisions and disposition nonconforming material.</summary>
+        public const string Decide = "quality.decide";
+        /// <summary>Report nonconformances.</summary>
+        public const string Report = "quality.report";
+        /// <summary>Open and work corrective and preventive actions (8D) and verify their effectiveness.</summary>
+        public const string Capa = "quality.capa";
+    }
+
     public static class Configuration
     {
         public const string Read = "configuration.read";
@@ -164,6 +180,15 @@ public static class Permissions
             "Inventory",
             "Release, block and reject lots and serial numbers and change expiry dates"),
         new(Traceability.Read, "Traceability", "View genealogy (backward and forward traces) and run recall analyses"),
+        new(Quality.Read, "Quality", "View inspection plans, inspections, SPC charts, nonconformances and CAPAs"),
+        new(Quality.Plan, "Quality", "Maintain inspection plans, sampling plans and defect codes"),
+        new(Quality.Inspect, "Quality", "Record inspection results and operation checkpoint results"),
+        new(
+            Quality.Decide,
+            "Quality",
+            "Release inspection plans, make usage decisions on inspection lots and disposition nonconformances"),
+        new(Quality.Report, "Quality", "Report nonconformances"),
+        new(Quality.Capa, "Quality", "Open and work corrective and preventive actions (8D) and verify their effectiveness"),
         new(Configuration.Read, "Configuration", "View parameters, shifts and calendars"),
         new(Configuration.Manage, "Configuration", "Change parameters, shifts and calendars"),
         new(Users.Read, "Users", "View users and login history"),

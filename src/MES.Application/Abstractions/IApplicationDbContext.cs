@@ -8,6 +8,7 @@ using MES.Domain.MasterData;
 using MES.Domain.Notifications;
 using MES.Domain.Organization;
 using MES.Domain.Production;
+using MES.Domain.Quality;
 using MES.Domain.Security;
 using Microsoft.EntityFrameworkCore;
 
@@ -61,6 +62,14 @@ public interface IApplicationDbContext
     DbSet<StockBalance> StockBalances { get; }
     DbSet<InventoryMovement> InventoryMovements { get; }
     DbSet<GenealogyLink> GenealogyLinks { get; }
+
+    DbSet<DefectCode> DefectCodes { get; }
+    DbSet<SamplingPlan> SamplingPlans { get; }
+    DbSet<InspectionPlan> InspectionPlans { get; }
+    DbSet<InspectionLot> InspectionLots { get; }
+    DbSet<QualityMeasurement> QualityMeasurements { get; }
+    DbSet<Nonconformance> Nonconformances { get; }
+    DbSet<CorrectiveAction> CorrectiveActions { get; }
 
     DbSet<EdgeGateway> EdgeGateways { get; }
     DbSet<EdgeGatewayStatus> EdgeGatewayStatuses { get; }

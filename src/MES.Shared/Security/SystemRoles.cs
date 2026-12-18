@@ -14,6 +14,7 @@ public static class SystemRoles
     public const string TeamLeader = "TeamLeader";
     public const string MaintenanceTechnician = "MaintenanceTechnician";
     public const string StoreKeeper = "StoreKeeper";
+    public const string QualityInspector = "QualityInspector";
 
     public static IReadOnlyDictionary<string, (string Description, string[] Permissions)> Defaults { get; } =
         new Dictionary<string, (string, string[])>
@@ -46,6 +47,9 @@ public static class SystemRoles
                 Permissions.Inventory.Move,
                 Permissions.Inventory.Adjust,
                 Permissions.Traceability.Read,
+                Permissions.Quality.Read,
+                Permissions.Quality.Report,
+                Permissions.Quality.Capa,
             ]),
             [Engineer] = ("Maintains master data, BOMs, routings and engineering changes",
             [
@@ -54,8 +58,9 @@ public static class SystemRoles
                 Permissions.Engineering.Read, Permissions.Engineering.Manage, Permissions.Production.Read,
                 Permissions.Machines.Read, Permissions.Machines.Configure, Permissions.Andon.Read,
                 Permissions.Inventory.Read, Permissions.Traceability.Read,
+                Permissions.Quality.Read, Permissions.Quality.Plan, Permissions.Quality.Capa,
             ]),
-            [QualityManager] = ("Approves product, BOM and routing revisions and engineering changes",
+            [QualityManager] = ("Approves revisions and changes; owns inspection plans, usage decisions, nonconformances and CAPA",
             [
                 Permissions.Organization.Read,
                 Permissions.MasterData.Read,
@@ -71,6 +76,12 @@ public static class SystemRoles
                 Permissions.Inventory.Read,
                 Permissions.Inventory.Release,
                 Permissions.Traceability.Read,
+                Permissions.Quality.Read,
+                Permissions.Quality.Plan,
+                Permissions.Quality.Inspect,
+                Permissions.Quality.Decide,
+                Permissions.Quality.Report,
+                Permissions.Quality.Capa,
             ]),
             [Auditor] = ("Read-only access including the audit trail",
             [
@@ -87,6 +98,7 @@ public static class SystemRoles
                 Permissions.Andon.Read,
                 Permissions.Inventory.Read,
                 Permissions.Traceability.Read,
+                Permissions.Quality.Read,
             ]),
             [Operator] = ("Shop-floor operator",
             [
@@ -94,6 +106,7 @@ public static class SystemRoles
                 Permissions.Production.Read, Permissions.Production.Execute,
                 Permissions.Machines.Read, Permissions.Andon.Read, Permissions.Andon.Raise,
                 Permissions.Inventory.Read, Permissions.Inventory.Move,
+                Permissions.Quality.Read, Permissions.Quality.Inspect, Permissions.Quality.Report,
             ]),
             [ProductionPlanner] = ("Plans, schedules and dispatches production orders",
             [
@@ -107,6 +120,7 @@ public static class SystemRoles
                 Permissions.Andon.Read,
                 Permissions.Inventory.Read,
                 Permissions.Traceability.Read,
+                Permissions.Quality.Read,
             ]),
             [ProductionSupervisor] = ("Runs the shift: dispatching, execution, holds, reversals, rework and order completion",
             [
@@ -127,6 +141,9 @@ public static class SystemRoles
                 Permissions.Inventory.Move,
                 Permissions.Inventory.Adjust,
                 Permissions.Traceability.Read,
+                Permissions.Quality.Read,
+                Permissions.Quality.Inspect,
+                Permissions.Quality.Report,
             ]),
             [TeamLeader] = ("First responder on the line: answers Andon calls and supports operators",
             [
@@ -142,6 +159,9 @@ public static class SystemRoles
                 Permissions.Andon.Respond,
                 Permissions.Inventory.Read,
                 Permissions.Inventory.Move,
+                Permissions.Quality.Read,
+                Permissions.Quality.Inspect,
+                Permissions.Quality.Report,
             ]),
             [MaintenanceTechnician] = ("Responds to machine alarms and maintenance Andon calls",
             [
@@ -154,6 +174,8 @@ public static class SystemRoles
                 Permissions.Andon.Read,
                 Permissions.Andon.Raise,
                 Permissions.Andon.Respond,
+                Permissions.Quality.Read,
+                Permissions.Quality.Report,
             ]),
             [StoreKeeper] = ("Receives, stores, moves and issues material and counts stock",
             [
@@ -167,6 +189,22 @@ public static class SystemRoles
                 Permissions.Traceability.Read,
                 Permissions.Andon.Read,
                 Permissions.Andon.Raise,
+                Permissions.Quality.Read,
+                Permissions.Quality.Report,
+            ]),
+            [QualityInspector] = ("Inspects incoming, in-process and final material and reports nonconformances",
+            [
+                Permissions.Organization.Read,
+                Permissions.MasterData.Read,
+                Permissions.Engineering.Read,
+                Permissions.Production.Read,
+                Permissions.Inventory.Read,
+                Permissions.Traceability.Read,
+                Permissions.Andon.Read,
+                Permissions.Andon.Raise,
+                Permissions.Quality.Read,
+                Permissions.Quality.Inspect,
+                Permissions.Quality.Report,
             ]),
         };
 }

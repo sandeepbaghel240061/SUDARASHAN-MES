@@ -42,7 +42,8 @@ internal sealed class InventoryService(
     MovementReader movementReader,
     IAccessGuard guard,
     IAuditTrail audit,
-    IClock clock) : IInventoryService
+    IClock clock,
+    IQualityInspectionRequests qualityInspectionRequests) : IInventoryService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -222,6 +223,13 @@ internal sealed class InventoryService(
                     cancellationToken);
                 firstMovement ??= movement;
             }
+        }
+        if (lot is not null)
+        {
+            // A lot received into quarantine gets an incoming inspection lot when an inspection plan applies.
+            await qualityInspectionRequests.LotReceivedAsync(
+                new LotReceipt(lot, request.Quantity, location.PlantId, request.SupplierId, null, request.Reference),
+                cancellationToken);
         }
         await Db.SaveChangesAsync(cancellationToken);
         return new ReceiptResultDto(firstMovement!.Id, lot?.Id, lot?.LotNumber, lot?.Status, serialNumbers);

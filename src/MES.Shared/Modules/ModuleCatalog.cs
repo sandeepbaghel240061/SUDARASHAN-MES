@@ -108,7 +108,12 @@ public static class ModuleCatalog
             6,
             ModuleStatus.Partial,
             "In development, not production-ready: genealogy links from order consumption to produced lots and serial numbers; backward and forward trace trees; order genealogy; recall analysis with stock on hand; block every affected lot and serial number in one step. Not yet: serial-to-serial assembly genealogy (links are per order), customer shipment trace, quality inspection results in the trace (Phase 7)."),
-        new("MES.Quality", "Quality management", 7, ModuleStatus.Planned, "Placeholder project."),
+        new(
+            "MES.Quality",
+            "Quality management",
+            7,
+            ModuleStatus.Partial,
+            "In development, not production-ready: defect catalog, sampling plans (fixed, percentage, 100 %, lot-size tables such as ISO 2859-1), versioned inspection plans with segregation of duties, incoming / in-process / final inspection lots created automatically for lots received into quarantine, usage decisions that release or reject the lot, routing checkpoint results with a completion gate in production, nonconformance reports with material review disposition, CAPA with 8D steps and an independent effectiveness check, SPC (I-MR, X̄-R, X̄-S, p-charts, Western Electric / Nelson rules, Cp/Cpk/Pp/Ppk), quality dashboard with defect Pareto and supplier scores. Measurements older than 180 days move to the historical database (ODS). Not yet: calibration and gauge management (Phase 7 maintenance), APQP / PPAP / FMEA / MSA, electronic signatures, defect images, pharmaceutical batch review (Phase 8)."),
         new("MES.Maintenance", "Maintenance and assets", 7, ModuleStatus.Planned, "Placeholder project."),
         new(
             "MES.Workforce",

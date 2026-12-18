@@ -119,6 +119,22 @@ internal sealed class LotService(
         {
             Db.ExpectVersion(lot, expectedVersion);
         }
+        if (request.Status == LotStatus.Released)
+        {
+            // While an inspection lot is open, the release is the usage decision of that inspection.
+            var openInspectionNumber = await Db.InspectionLots
+                .Where(inspectionLot => inspectionLot.MaterialLotId == lot.Id
+                    && inspectionLot.Status != MES.Domain.Quality.InspectionLotStatus.Decided
+                    && inspectionLot.Status != MES.Domain.Quality.InspectionLotStatus.Cancelled)
+                .Select(inspectionLot => inspectionLot.Number)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (openInspectionNumber is not null)
+            {
+                throw new ValidationFailedException(
+                    "status",
+                    $"Lot {lot.LotNumber} is being inspected in inspection lot {openInspectionNumber}; release it with the usage decision there.");
+            }
+        }
         var previousStatus = lot.Status;
         lot.ChangeStatus(request.Status, request.Reason, clock.UtcNow, guard.ActorName);
         audit.Record(

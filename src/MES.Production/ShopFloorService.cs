@@ -75,7 +75,8 @@ internal sealed class ShopFloorService(
     IAuditTrail audit,
     IClock clock,
     ICurrentUser user,
-    IOrderMaterialPosting materialPosting) : IShopFloorService
+    IOrderMaterialPosting materialPosting,
+    IOperationQualityGate qualityGate) : IShopFloorService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -308,6 +309,11 @@ internal sealed class ShopFloorService(
         var order = await LoadByOperationAsync(operationId, cancellationToken);
         var operation = order.GetOperation(operationId);
         await ValidateAllocationAsync(order, operation, request.MachineId, request.OperatorId, cancellationToken);
+        if (request.IsFinal)
+        {
+            // Blocking quality checkpoints must have passed before the operation can be finished.
+            await qualityGate.EnsureOperationCanFinishAsync(order, operation, cancellationToken);
+        }
         var consumptionBefore = BackflushedConsumption(order);
         order.Confirm(
             operationId,
@@ -340,6 +346,7 @@ internal sealed class ShopFloorService(
         await guard.DemandAsync(Permissions.Production.Execute, cancellationToken);
         var order = await LoadByOperationAsync(operationId, cancellationToken);
         var operation = order.GetOperation(operationId);
+        await qualityGate.EnsureOperationCanFinishAsync(order, operation, cancellationToken);
         order.CompleteOperation(operationId, clock.UtcNow, guard.ActorName);
         return await SaveAsync(
             order,

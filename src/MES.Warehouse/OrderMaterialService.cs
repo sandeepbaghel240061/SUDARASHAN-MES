@@ -40,7 +40,8 @@ internal sealed class OrderMaterialService(
     StockLedger ledger,
     IAccessGuard guard,
     IAuditTrail audit,
-    IClock clock) : IOrderMaterialService
+    IClock clock,
+    IQualityInspectionRequests qualityInspectionRequests) : IOrderMaterialService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -305,6 +306,10 @@ internal sealed class OrderMaterialService(
             nameof(ProductionOrder),
             order.Id.ToString(),
             $"Production order {order.Number}: {request.Quantity:0.######} received into stock as lot {lot.LotNumber} at {location.WarehouseCode}/{location.Code}");
+        // A produced lot received into quarantine gets a final inspection lot when an inspection plan applies.
+        await qualityInspectionRequests.LotReceivedAsync(
+            new LotReceipt(lot, baseQuantity, order.PlantId, null, order.Id, order.Number),
+            cancellationToken);
         await Db.SaveChangesAsync(cancellationToken);
         return await MaterialsAsync(order, cancellationToken);
     }

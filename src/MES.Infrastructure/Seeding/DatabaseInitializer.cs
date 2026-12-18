@@ -100,6 +100,7 @@ public sealed class DatabaseInitializer(IServiceProvider services, ILogger<Datab
         "andon.",
         "inventory.",
         "traceability.",
+        "quality.",
     ];
 
     private static async Task SeedRolesAsync(MesDbContext dbContext, Guid tenantId, CancellationToken cancellationToken)
@@ -150,7 +151,7 @@ public sealed class DatabaseInitializer(IServiceProvider services, ILogger<Datab
             else
             {
                 // Permission groups introduced by a later release (production in Phase 4, machines and Andon in
-                // Phase 5, inventory and traceability in Phase 6). A system role created by an earlier release gets its default permissions of such a
+                // Phase 5, inventory and traceability in Phase 6, quality in Phase 7). A system role created by an earlier release gets its default permissions of such a
                 // group once: only while it holds none of that group, so an administrator's later removal of some
                 // of them is respected.
                 var have = await dbContext.RoleClaims

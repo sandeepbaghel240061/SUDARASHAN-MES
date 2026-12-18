@@ -8,6 +8,7 @@
     <ProjectReference Include="..\MES.Production\MES.Production.csproj" />
     <ProjectReference Include="..\MES.Warehouse\MES.Warehouse.csproj" />
     <ProjectReference Include="..\MES.Traceability\MES.Traceability.csproj" />
+    <ProjectReference Include="..\MES.Quality\MES.Quality.csproj" />
     <ProjectReference Include="..\MES.MachineIntegration\MES.MachineIntegration.csproj" />
     <ProjectReference Include="..\..\database\Migrations\MES.Migrations.PostgreSql\MES.Migrations.PostgreSql.csproj" />
     <ProjectReference Include="..\..\database\Migrations\MES.Migrations.SqlServer\MES.Migrations.SqlServer.csproj" />
