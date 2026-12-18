@@ -5,7 +5,9 @@ using MES.MachineIntegration;
 using MES.MachineIntegration.Services;
 using MES.Notification;
 using MES.Production;
+using MES.Maintenance;
 using MES.Quality;
+using MES.Workforce;
 using MES.Traceability;
 using MES.Warehouse;
 using MES.Infrastructure;
@@ -38,6 +40,11 @@ builder.Services.Configure<QualityOptions>(builder.Configuration.GetSection(Qual
 builder.Services.AddMesQuality();
 builder.Services.AddMesQualityHousekeeping(
     builder.Configuration.GetValue($"{QualityOptions.Section}:RunHousekeeping", false));
+builder.Services.Configure<MaintenanceOptions>(builder.Configuration.GetSection(MaintenanceOptions.Section));
+builder.Services.AddMesMaintenance();
+builder.Services.AddMesMaintenanceHousekeeping(
+    builder.Configuration.GetValue($"{MaintenanceOptions.Section}:RunHousekeeping", false));
+builder.Services.AddMesWorkforce();
 builder.Services.Configure<MachineIntegrationOptions>(builder.Configuration.GetSection(MachineIntegrationOptions.Section));
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.Section));
 builder.Services.AddMesNotification();

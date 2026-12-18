@@ -9,7 +9,9 @@ using MES.MachineIntegration;
 using MES.MachineIntegration.Services;
 using MES.Notification;
 using MES.Production;
+using MES.Maintenance;
 using MES.Quality;
+using MES.Workforce;
 using MES.Traceability;
 using MES.Warehouse;
 using MES.Infrastructure;
@@ -39,6 +41,11 @@ builder.Services.Configure<QualityOptions>(builder.Configuration.GetSection(Qual
 builder.Services.AddMesQuality();
 builder.Services.AddMesQualityHousekeeping(
     builder.Configuration.GetValue($"{QualityOptions.Section}:RunHousekeeping", true));
+builder.Services.Configure<MaintenanceOptions>(builder.Configuration.GetSection(MaintenanceOptions.Section));
+builder.Services.AddMesMaintenance();
+builder.Services.AddMesMaintenanceHousekeeping(
+    builder.Configuration.GetValue($"{MaintenanceOptions.Section}:RunHousekeeping", true));
+builder.Services.AddMesWorkforce();
 builder.Services.AddSignalR();
 builder.Services.AddScoped<ILiveUpdatePublisher, SignalRLiveUpdates>();
 builder.Services.Configure<MachineIntegrationOptions>(builder.Configuration.GetSection(MachineIntegrationOptions.Section));
@@ -194,6 +201,8 @@ api.MapProductionEndpoints();
 api.MapMachineEndpoints();
 api.MapInventoryEndpoints();
 api.MapQualityEndpoints();
+api.MapMaintenanceEndpoints();
+api.MapWorkforceEndpoints();
 app.MapEdgeEndpoints();
 app.MapHub<ShopFloorHub>("/hubs/shopfloor");
 

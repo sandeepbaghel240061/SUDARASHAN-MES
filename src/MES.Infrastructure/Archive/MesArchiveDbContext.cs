@@ -112,6 +112,24 @@ public class QualityMeasurementRecord
     public DateTimeOffset ArchivedAtUtc { get; set; }
 }
 
+public class ToolUsageHistoryRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid ToolId { get; set; }
+    public decimal Quantity { get; set; }
+    public decimal UsageCountAfter { get; set; }
+    public Guid? ProductionOrderId { get; set; }
+    public string? OrderNumber { get; set; }
+    public Guid? OrderOperationId { get; set; }
+    public int? OperationNumber { get; set; }
+    public Guid? MachineId { get; set; }
+    public Guid? OperatorId { get; set; }
+    public DateTimeOffset RecordedAtUtc { get; set; }
+    public string RecordedBy { get; set; } = "";
+    public DateTimeOffset ArchivedAtUtc { get; set; }
+}
+
 /// <summary>
 /// The historical database (ODS). It holds only archived history, written by the archiving job and read by history
 /// queries; it is never the system of record for live data. Rows keep the ids they had in the production database.
@@ -126,6 +144,7 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
     public DbSet<MachineAlarmRecord> MachineAlarms => Set<MachineAlarmRecord>();
     public DbSet<InventoryMovementRecord> InventoryMovements => Set<InventoryMovementRecord>();
     public DbSet<QualityMeasurementRecord> QualityMeasurements => Set<QualityMeasurementRecord>();
+    public DbSet<ToolUsageHistoryRecord> ToolUsage => Set<ToolUsageHistoryRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -203,6 +222,18 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
             entity.HasIndex(record => new { record.QualityCheckpointId, record.RecordedAtUtc });
             entity.HasIndex(record => record.InspectionLotId);
             entity.HasIndex(record => record.OrderOperationId);
+        });
+
+        modelBuilder.Entity<ToolUsageHistoryRecord>(entity =>
+        {
+            entity.ToTable("ToolUsage");
+            entity.Property(record => record.Id).ValueGeneratedNever();
+            entity.Property(record => record.Quantity).HasPrecision(18, 4);
+            entity.Property(record => record.UsageCountAfter).HasPrecision(18, 4);
+            entity.Property(record => record.OrderNumber).HasMaxLength(50);
+            entity.Property(record => record.RecordedBy).HasMaxLength(256).IsRequired();
+            entity.HasIndex(record => new { record.TenantId, record.ToolId, record.RecordedAtUtc });
+            entity.HasIndex(record => record.ProductionOrderId);
         });
     }
 }
@@ -667,5 +698,103 @@ internal sealed class NoQualityHistoryArchive : IQualityHistoryArchive
         CancellationToken cancellationToken = default)
     {
         return Task.FromResult<IReadOnlyList<ArchivedQualityMeasurement>>([]);
+    }
+}
+
+internal sealed class ToolUsageArchive(MesArchiveDbContext archiveDbContext) : IToolUsageArchive
+{
+    public bool IsConfigured => true;
+
+    public async Task ArchiveAsync(
+        IReadOnlyList<ArchivedToolUsage> usageRecords,
+        CancellationToken cancellationToken = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var usageRecordIds = usageRecords.Select(usageRecord => usageRecord.Id).ToList();
+        var alreadyArchivedIds = (await archiveDbContext.ToolUsage
+            .Where(record => usageRecordIds.Contains(record.Id))
+            .Select(record => record.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        foreach (var usageRecord in usageRecords)
+        {
+            if (alreadyArchivedIds.Contains(usageRecord.Id))
+            {
+                continue;
+            }
+            archiveDbContext.ToolUsage.Add(new ToolUsageHistoryRecord
+            {
+                Id = usageRecord.Id,
+                TenantId = usageRecord.TenantId,
+                ToolId = usageRecord.ToolId,
+                Quantity = usageRecord.Quantity,
+                UsageCountAfter = usageRecord.UsageCountAfter,
+                ProductionOrderId = usageRecord.ProductionOrderId,
+                OrderNumber = usageRecord.OrderNumber,
+                OrderOperationId = usageRecord.OrderOperationId,
+                OperationNumber = usageRecord.OperationNumber,
+                MachineId = usageRecord.MachineId,
+                OperatorId = usageRecord.OperatorId,
+                RecordedAtUtc = usageRecord.RecordedAtUtc,
+                RecordedBy = usageRecord.RecordedBy,
+                ArchivedAtUtc = now,
+            });
+        }
+        await archiveDbContext.SaveChangesAsync(cancellationToken);
+        archiveDbContext.ChangeTracker.Clear();
+    }
+
+    public async Task<IReadOnlyList<ArchivedToolUsage>> UsageAsync(
+        Guid tenantId,
+        Guid toolId,
+        int maximumRows,
+        CancellationToken cancellationToken = default)
+    {
+        var records = await archiveDbContext.ToolUsage
+            .AsNoTracking()
+            .Where(record => record.TenantId == tenantId && record.ToolId == toolId)
+            .OrderByDescending(record => record.RecordedAtUtc)
+            .Take(maximumRows)
+            .ToListAsync(cancellationToken);
+        var usageRecords = new List<ArchivedToolUsage>();
+        foreach (var record in records)
+        {
+            usageRecords.Add(new ArchivedToolUsage(
+                record.Id,
+                record.TenantId,
+                record.ToolId,
+                record.Quantity,
+                record.UsageCountAfter,
+                record.ProductionOrderId,
+                record.OrderNumber,
+                record.OrderOperationId,
+                record.OperationNumber,
+                record.MachineId,
+                record.OperatorId,
+                record.RecordedAtUtc,
+                record.RecordedBy));
+        }
+        return usageRecords;
+    }
+}
+
+/// <summary>Used when no historical database is configured: the live database keeps all tool usage.</summary>
+internal sealed class NoToolUsageArchive : IToolUsageArchive
+{
+    public bool IsConfigured => false;
+
+    public Task ArchiveAsync(
+        IReadOnlyList<ArchivedToolUsage> usageRecords,
+        CancellationToken cancellationToken = default)
+    {
+        throw new InvalidOperationException("No historical database is configured (connection string MesArchive).");
+    }
+
+    public Task<IReadOnlyList<ArchivedToolUsage>> UsageAsync(
+        Guid tenantId,
+        Guid toolId,
+        int maximumRows,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<IReadOnlyList<ArchivedToolUsage>>([]);
     }
 }

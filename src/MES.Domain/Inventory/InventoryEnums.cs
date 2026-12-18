@@ -60,6 +60,8 @@ public enum MovementType
     AdjustmentIn = 9,
     /// <summary>Stock count correction that removes stock.</summary>
     AdjustmentOut = 10,
+    /// <summary>Spare parts issued from a location to a maintenance work order.</summary>
+    IssueToMaintenance = 11,
 }
 
 /// <summary>

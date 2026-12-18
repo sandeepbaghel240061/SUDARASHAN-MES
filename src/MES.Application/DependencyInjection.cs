@@ -27,6 +27,8 @@ public static class DependencyInjection
         // Replaced by the quality module (MES.Quality) when it is registered.
         services.TryAddScoped<IQualityInspectionRequests, NoQualityInspectionRequests>();
         services.TryAddScoped<IOperationQualityGate, NoOperationQualityGate>();
+        // Replaced by the inventory module (MES.Warehouse) when it is registered.
+        services.TryAddScoped<ISparePartStock, NoSparePartStock>();
         return services;
     }
 }

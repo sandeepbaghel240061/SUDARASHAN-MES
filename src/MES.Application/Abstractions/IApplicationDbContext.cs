@@ -1,3 +1,5 @@
+using MES.Domain.Maintenance;
+using MES.Domain.Workforce;
 using MES.Domain.Audit;
 using MES.Domain.Common;
 using MES.Domain.Configuration;
@@ -70,6 +72,14 @@ public interface IApplicationDbContext
     DbSet<QualityMeasurement> QualityMeasurements { get; }
     DbSet<Nonconformance> Nonconformances { get; }
     DbSet<CorrectiveAction> CorrectiveActions { get; }
+
+    DbSet<MaintenancePlan> MaintenancePlans { get; }
+    DbSet<MaintenanceWorkOrder> MaintenanceWorkOrders { get; }
+    DbSet<CalibrationRecord> CalibrationRecords { get; }
+    DbSet<ToolUsageRecord> ToolUsageRecords { get; }
+
+    DbSet<Skill> Skills { get; }
+    DbSet<OperatorQualification> OperatorQualifications { get; }
 
     DbSet<EdgeGateway> EdgeGateways { get; }
     DbSet<EdgeGatewayStatus> EdgeGatewayStatuses { get; }

@@ -13,7 +13,9 @@ using MES.Domain.MasterData;
 using MES.Domain.Notifications;
 using MES.Domain.Organization;
 using MES.Domain.Production;
+using MES.Domain.Maintenance;
 using MES.Domain.Quality;
+using MES.Domain.Workforce;
 using MES.Domain.Security;
 using MES.Infrastructure.Identity;
 using MES.Infrastructure.Security;
@@ -101,6 +103,12 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<InspectionPlan> InspectionPlans => Set<InspectionPlan>();
     public DbSet<InspectionLot> InspectionLots => Set<InspectionLot>();
     public DbSet<QualityMeasurement> QualityMeasurements => Set<QualityMeasurement>();
+    public DbSet<MaintenancePlan> MaintenancePlans => Set<MaintenancePlan>();
+    public DbSet<MaintenanceWorkOrder> MaintenanceWorkOrders => Set<MaintenanceWorkOrder>();
+    public DbSet<CalibrationRecord> CalibrationRecords => Set<CalibrationRecord>();
+    public DbSet<ToolUsageRecord> ToolUsageRecords => Set<ToolUsageRecord>();
+    public DbSet<Skill> Skills => Set<Skill>();
+    public DbSet<OperatorQualification> OperatorQualifications => Set<OperatorQualification>();
     public DbSet<Nonconformance> Nonconformances => Set<Nonconformance>();
     public DbSet<CorrectiveAction> CorrectiveActions => Set<CorrectiveAction>();
     public DbSet<EdgeGateway> EdgeGateways => Set<EdgeGateway>();
@@ -332,10 +340,10 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
         // Inventory movements are themselves the immutable stock ledger; stock balances and genealogy links only
         // change through movements, so they are not copied into the audit trail either.
         // Quality measurements are written once (high volume); the recording of a result is audited on its
-        // inspection lot or as a business event.
+        // inspection lot or as a business event. Tool usage records are high volume too; the tool keeps the counters.
         return entity is not (AuditEntry or LoginAttempt or UserSession or IdentityUserToken<Guid> or OrderEvent
             or IRuntimeRecord or UserNotification or InventoryMovement or StockBalance or GenealogyLink
-            or QualityMeasurement);
+            or QualityMeasurement or ToolUsageRecord);
     }
 
     private void WriteAudit(DateTimeOffset now, string actor)

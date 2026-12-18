@@ -96,6 +96,32 @@ public static class Permissions
         public const string Capa = "quality.capa";
     }
 
+    public static class Maintenance
+    {
+        /// <summary>View maintenance plans, work orders, calibrations, tools and reliability figures.</summary>
+        public const string Read = "maintenance.read";
+        /// <summary>Maintain maintenance plans, calibration intervals and tool settings; generate due work orders.</summary>
+        public const string Plan = "maintenance.plan";
+        /// <summary>Report breakdowns and request corrective maintenance.</summary>
+        public const string Request = "maintenance.request";
+        /// <summary>Work maintenance orders: start, record tasks, use spare parts, book labor, complete.</summary>
+        public const string Execute = "maintenance.execute";
+        /// <summary>Assign technicians, close (after checking), reopen and cancel maintenance work orders.</summary>
+        public const string Supervise = "maintenance.supervise";
+        /// <summary>Record calibrations of equipment and tools.</summary>
+        public const string Calibrate = "maintenance.calibrate";
+        /// <summary>Mount and unmount tools, reset tool life after regrinding.</summary>
+        public const string Tools = "maintenance.tools";
+    }
+
+    public static class Workforce
+    {
+        /// <summary>View skills, the skill matrix, qualifications and labor reports.</summary>
+        public const string Read = "workforce.read";
+        /// <summary>Maintain skills and grant, renew and revoke operator qualifications.</summary>
+        public const string Manage = "workforce.manage";
+    }
+
     public static class Configuration
     {
         public const string Read = "configuration.read";
@@ -189,6 +215,24 @@ public static class Permissions
             "Release inspection plans, make usage decisions on inspection lots and disposition nonconformances"),
         new(Quality.Report, "Quality", "Report nonconformances"),
         new(Quality.Capa, "Quality", "Open and work corrective and preventive actions (8D) and verify their effectiveness"),
+        new(Maintenance.Read, "Maintenance", "View maintenance plans, work orders, calibrations, tools and MTBF / MTTR"),
+        new(
+            Maintenance.Plan,
+            "Maintenance",
+            "Maintain maintenance plans, calibration intervals and tool settings and generate due work orders"),
+        new(Maintenance.Request, "Maintenance", "Report breakdowns and request corrective maintenance"),
+        new(
+            Maintenance.Execute,
+            "Maintenance",
+            "Work maintenance orders: start, record tasks, use spare parts, book labor and complete"),
+        new(
+            Maintenance.Supervise,
+            "Maintenance",
+            "Assign technicians and close, reopen or cancel maintenance work orders"),
+        new(Maintenance.Calibrate, "Maintenance", "Record calibrations of equipment and tools"),
+        new(Maintenance.Tools, "Maintenance", "Mount and unmount tools and reset tool life after regrinding"),
+        new(Workforce.Read, "Workforce", "View skills, the skill matrix, qualifications and labor reports"),
+        new(Workforce.Manage, "Workforce", "Maintain skills and grant, renew and revoke operator qualifications"),
         new(Configuration.Read, "Configuration", "View parameters, shifts and calendars"),
         new(Configuration.Manage, "Configuration", "Change parameters, shifts and calendars"),
         new(Users.Read, "Users", "View users and login history"),

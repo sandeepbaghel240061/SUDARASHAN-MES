@@ -54,6 +54,7 @@ public static class DependencyInjection
             services.AddScoped<IMachineHistoryArchive, NoMachineHistoryArchive>();
             services.AddScoped<IInventoryHistoryArchive, NoInventoryHistoryArchive>();
             services.AddScoped<IQualityHistoryArchive, NoQualityHistoryArchive>();
+            services.AddScoped<IToolUsageArchive, NoToolUsageArchive>();
         }
         else
         {
@@ -64,6 +65,7 @@ public static class DependencyInjection
             services.AddScoped<IMachineHistoryArchive, MachineHistoryArchive>();
             services.AddScoped<IInventoryHistoryArchive, InventoryHistoryArchive>();
             services.AddScoped<IQualityHistoryArchive, QualityHistoryArchive>();
+            services.AddScoped<IToolUsageArchive, ToolUsageArchive>();
         }
 
         services.AddMemoryCache();
