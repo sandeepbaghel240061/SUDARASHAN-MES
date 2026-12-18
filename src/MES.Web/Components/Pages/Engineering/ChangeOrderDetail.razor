@@ -1,0 +1,237 @@
+@page "/engineering/change-orders/{Id:guid}"
+@inject Backend Backend
+@inject NavigationManager Nav
+
+<PageTitle>@(_co?.Number ?? "Change order") · SUDARASHAN-MES</PageTitle>
+
+@if (_co is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <PageHeader Title="@($"{_co.Number} · {_co.Title}")" Subtitle="@($"{Formatting.Humanize(_co.Reason)} · {_co.Priority} priority · requested by {_co.RequestedBy}")">
+        <Actions>
+            <ChangeOrderStatusChip Status="_co.Status" />
+            @if (IsDraft && CanManage)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="Edit">Edit</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Submit">Submit for approval</MudButton>
+                <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => Decide(Action.Cancel))">Cancel ECO</MudButton>
+            }
+            @if (_co.Status == ChangeOrderStatus.InReview && CanApprove)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="@(() => Decide(Action.Approve))">Approve step</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Warning" OnClick="@(() => Decide(Action.Return))">Return for rework</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => Decide(Action.Reject))">Reject</MudButton>
+            }
+            @if (_co.Status == ChangeOrderStatus.Approved && CanApprove)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="OpenImplement">Implement and release</MudButton>
+            }
+            @if (_co.Status is ChangeOrderStatus.InReview or ChangeOrderStatus.Approved && CanManage)
+            {
+                <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => Decide(Action.Cancel))">Cancel ECO</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    <MudGrid>
+        <MudItem xs="12" md="7">
+            <MudPaper Class="pa-3 mb-3">
+                <MudText Typo="Typo.subtitle1"><b>Change</b></MudText>
+                <MudText Typo="Typo.body2" Style="white-space:pre-wrap">@(_co.Description ?? "No description yet.")</MudText>
+                <MudDivider Class="my-2" />
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        <tr><td>Impact assessment</td><td style="white-space:pre-wrap">@(_co.ImpactAssessment ?? "—")</td></tr>
+                        <tr><td>Stock disposition</td><td>@Formatting.Humanize(_co.Disposition)</td></tr>
+                        <tr><td>Planned effective</td><td>@(_co.PlannedEffectiveDate?.ToLocalTime().ToString("yyyy-MM-dd") ?? "On implementation")</td></tr>
+                        @if (_co.SubmittedBy is not null) { <tr><td>Submitted</td><td>@_co.SubmittedBy · @Formatting.Local(_co.SubmittedAtUtc)</td></tr> }
+                        @if (_co.ImplementedBy is not null) { <tr><td>Implemented</td><td>@_co.ImplementedBy · @Formatting.Local(_co.ImplementedAtUtc) · effective @Formatting.Local(_co.EffectiveFrom)</td></tr> }
+                        @if (_co.ClosedBy is not null) { <tr><td>Closed</td><td>@_co.ClosedBy · @Formatting.Local(_co.ClosedAtUtc) @(_co.ClosingComment is null ? "" : $"· {_co.ClosingComment}")</td></tr> }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+
+            <MudPaper Class="pa-3 mb-3">
+                <div class="d-flex align-center">
+                    <MudText Typo="Typo.subtitle1"><b>Affected revisions</b></MudText>
+                    <MudSpacer />
+                    @if (IsDraft && CanManage) { <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenAddItem">Add revision</MudButton> }
+                </div>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Revisions attached here are locked to this ECO: they are submitted with it and released together when it is implemented.</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>Type</th><th>Revision</th><th>Status</th><th>Note</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var i in _co.Items)
+                        {
+                            <tr>
+                                <td>@(i.ObjectType == ChangeObjectType.BomRevision ? "BOM" : "Routing")</td>
+                                <td><MudLink Href="@ObjectLink(i)">@i.Label</MudLink></td>
+                                <td>@if (i.RevisionStatus is { } rs) { <RevisionChip Status="rs" /> }</td>
+                                <td>@i.Description</td>
+                                <td>@if (IsDraft && CanManage) { <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="@(() => RemoveItem(i))" /> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @if (_co.Items.Count == 0) { <MudText Typo="Typo.body2" Color="Color.Secondary">No revisions attached yet.</MudText> }
+            </MudPaper>
+
+            @if (_co.NoticeNumber is not null)
+            {
+                <MudPaper Class="pa-3 mb-3">
+                    <MudText Typo="Typo.subtitle1"><b>Change notice @_co.NoticeNumber</b></MudText>
+                    <MudText Typo="Typo.body2" Style="white-space:pre-wrap">@_co.NoticeText</MudText>
+                </MudPaper>
+            }
+        </MudItem>
+
+        <MudItem xs="12" md="5">
+            <MudPaper Class="pa-3">
+                <div class="d-flex align-center">
+                    <MudText Typo="Typo.subtitle1"><b>Approval steps</b></MudText>
+                    <MudSpacer />
+                    @if (IsDraft && CanManage) { <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => { _stepName = null; _stepDialog = true; })">Add step</MudButton> }
+                </div>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Steps are approved in order. The requester or submitter cannot approve, and one person cannot approve two steps.</MudText>
+                <MudTimeline TimelinePosition="TimelinePosition.Start" Class="mt-2">
+                    @foreach (var a in _co.Approvals.OrderBy(a => a.Sequence))
+                    {
+                        <MudTimelineItem Color="@StepColor(a.Decision)" Size="Size.Small">
+                            <div class="d-flex align-center">
+                                <MudText Typo="Typo.body2"><b>@a.Sequence. @a.StepName</b> · @a.Decision</MudText>
+                                <MudSpacer />
+                                @if (IsDraft && CanManage) { <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Close" OnClick="@(() => RemoveStep(a))" /> }
+                            </div>
+                            @if (a.DecidedBy is not null) { <MudText Typo="Typo.caption">@a.DecidedBy · @Formatting.Local(a.DecidedAtUtc)</MudText> }
+                            @if (a.Comment is not null) { <MudText Typo="Typo.caption" Style="display:block">“@a.Comment”</MudText> }
+                        </MudTimelineItem>
+                    }
+                </MudTimeline>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <FormDialog @bind-Visible="_editDialog" Title="Edit change order" OnSave="SaveEdit">
+        <ChangeOrderForm Model="_form" />
+    </FormDialog>
+
+    <FormDialog @bind-Visible="_stepDialog" Title="Add approval step" OnSave="AddStep">
+        <MudTextField @bind-Value="_stepName" Label="Step name" HelperText="For example: Production review, Purchasing review" />
+    </FormDialog>
+
+    <FormDialog @bind-Visible="_itemDialog" Title="Attach revision" OnSave="AddItem" SaveText="Attach">
+        <MudTextField T="string" Value="_revSearch" ValueChanged="SearchRevisions" Label="Search product, BOM or routing" DebounceInterval="300" Immediate="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+        <MudText Typo="Typo.caption" Color="Color.Secondary">Only Draft or Rejected revisions not on another change order are listed. Create the new revision on the BOM or routing first.</MudText>
+        <MudList T="AffectedRevisionDto" @bind-SelectedValue="_selectedRev" Dense="true" Style="max-height:300px;overflow:auto">
+            @foreach (var r in _available)
+            {
+                <MudListItem T="AffectedRevisionDto" Value="r" Icon="@(r.ObjectType == ChangeObjectType.BomRevision ? Icons.Material.Filled.AccountTree : Icons.Material.Filled.Route)">@r.Label · @r.Status</MudListItem>
+            }
+        </MudList>
+        <MudTextField @bind-Value="_itemNote" Label="Note (optional)" />
+    </FormDialog>
+
+    <FormDialog @bind-Visible="_decisionDialog" Title="@DecisionTitle" OnSave="SaveDecision" SaveText="Confirm">
+        <MudTextField @bind-Value="_comment" Label="@(_action == Action.Approve ? "Comment (optional)" : "Reason")" Lines="3" />
+    </FormDialog>
+
+    <FormDialog @bind-Visible="_implementDialog" Title="Implement change order" OnSave="Implement" SaveText="Implement">
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">All attached revisions are released together, effective @EffectiveText. Released revisions they replace are superseded from that date. A change notice is issued.</MudAlert>
+        <MudTextField @bind-Value="_noticeText" Label="Change notice text" Lines="4" HelperText="Blank = generated from the ECO title, description and revisions." />
+    </FormDialog>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Engineering.Manage);
+    private bool CanApprove => Permissions.Has(MES.Shared.Security.Permissions.Engineering.Approve);
+    private bool IsDraft => _co?.Status == ChangeOrderStatus.Draft;
+
+    private enum Action { Approve, Reject, Return, Cancel }
+
+    private ChangeOrderDto? _co;
+    private ChangeOrderForm.FormModel _form = new();
+    private bool _editDialog, _stepDialog, _itemDialog, _decisionDialog, _implementDialog;
+    private string? _stepName, _revSearch, _itemNote, _comment, _noticeText;
+    private IReadOnlyList<AffectedRevisionDto> _available = [];
+    private AffectedRevisionDto? _selectedRev;
+    private Action _action;
+
+    protected override async Task OnParametersSetAsync() => (_, _co) = await Backend.TryAsync<IChangeOrderService, ChangeOrderDto>(s => s.GetAsync(Id));
+
+    private string DecisionTitle => _action switch
+    {
+        Action.Approve => $"Approve step: {_co?.Approvals.Where(a => a.Decision == ApprovalDecision.Pending).OrderBy(a => a.Sequence).FirstOrDefault()?.StepName}",
+        Action.Reject => "Reject change order",
+        Action.Return => "Return for rework",
+        _ => "Cancel change order",
+    };
+
+    private string EffectiveText => _co?.PlannedEffectiveDate is { } d && d > DateTimeOffset.UtcNow ? d.ToLocalTime().ToString("yyyy-MM-dd") : "immediately";
+
+    private static Color StepColor(ApprovalDecision d) => d switch
+    {
+        ApprovalDecision.Approved => Color.Success,
+        ApprovalDecision.Rejected => Color.Error,
+        ApprovalDecision.Pending => Color.Default,
+        _ => Color.Warning,
+    };
+
+    private static string ObjectLink(ChangeOrderItemDto i) => i.ObjectType == ChangeObjectType.BomRevision
+        ? $"/engineering/boms/{i.ObjectId}?revision={i.RevisionId}"
+        : $"/engineering/routings/{i.ObjectId}?revision={i.RevisionId}";
+
+    private async Task Run(Func<IChangeOrderService, Task<ChangeOrderDto>> call, string message, FormDialogResult? r = null)
+    {
+        var (ok, x) = await Backend.TryAsync(call, message);
+        if (ok) { _co = x; if (r is not null) r.Saved = true; }
+    }
+
+    private void Edit() { _form = ChangeOrderForm.FormModel.From(_co!); _editDialog = true; }
+    private Task SaveEdit(FormDialogResult r) => Run(s => s.UpdateAsync(Id, _form.ToRequest()), "Change order saved.", r);
+    private Task Submit() => Run(s => s.SubmitAsync(Id), "Submitted for approval.");
+    private Task AddStep(FormDialogResult r) => Run(s => s.AddApprovalStepAsync(Id, new ApprovalStepRequest(_stepName ?? "")), "Step added.", r);
+    private Task RemoveStep(ChangeOrderApprovalDto a) => Run(s => s.RemoveApprovalStepAsync(Id, a.Id), "Step removed.");
+    private Task RemoveItem(ChangeOrderItemDto i) => Run(s => s.RemoveItemAsync(Id, i.Id), "Revision detached and returned to Draft.");
+
+    private async Task OpenAddItem()
+    {
+        _revSearch = _itemNote = null; _selectedRev = null;
+        await SearchRevisions(null);
+        _itemDialog = true;
+    }
+
+    private async Task SearchRevisions(string? v)
+    {
+        _revSearch = v;
+        (_, var list) = await Backend.TryAsync<IChangeOrderService, IReadOnlyList<AffectedRevisionDto>>(s => s.AvailableRevisionsAsync(v));
+        _available = list ?? [];
+    }
+
+    private async Task AddItem(FormDialogResult r)
+    {
+        if (_selectedRev is not { } sel) return;
+        await Run(s => s.AddItemAsync(Id, new ChangeOrderItemRequest(sel.ObjectType, sel.ObjectId, sel.RevisionId, _itemNote)), "Revision attached.", r);
+    }
+
+    private void Decide(Action a) { _action = a; _comment = null; _decisionDialog = true; }
+
+    private Task SaveDecision(FormDialogResult r)
+    {
+        var req = new DecisionRequest(_comment);
+        return _action switch
+        {
+            Action.Approve => Run(s => s.ApproveAsync(Id, req), "Step approved.", r),
+            Action.Reject => Run(s => s.RejectAsync(Id, req), "Change order rejected.", r),
+            Action.Return => Run(s => s.ReturnForReworkAsync(Id, req), "Returned to Draft for rework.", r),
+            _ => Run(s => s.CancelAsync(Id, req), "Change order cancelled.", r),
+        };
+    }
+
+    private void OpenImplement() { _noticeText = null; _implementDialog = true; }
+    private Task Implement(FormDialogResult r) => Run(s => s.ImplementAsync(Id, new ImplementRequest(_noticeText)), "Implemented; revisions released.", r);
+}

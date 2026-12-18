@@ -6,6 +6,7 @@ using MES.Application.Common;
 using MES.Domain.Audit;
 using MES.Domain.Common;
 using MES.Domain.Configuration;
+using MES.Domain.Engineering;
 using MES.Domain.MasterData;
 using MES.Domain.Organization;
 using MES.Domain.Security;
@@ -74,6 +75,11 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<Operator> Operators => Set<Operator>();
     public DbSet<Tool> Tools => Set<Tool>();
     public DbSet<OperationDefinition> Operations => Set<OperationDefinition>();
+    public DbSet<Bom> Boms => Set<Bom>();
+    public DbSet<Routing> Routings => Set<Routing>();
+    public DbSet<ChangeOrder> ChangeOrders => Set<ChangeOrder>();
+    public DbSet<Equipment> Equipment => Set<Equipment>();
+    public DbSet<ManufacturingResource> Resources => Set<ManufacturingResource>();
     public DbSet<LoginAttempt> LoginAttempts => Set<LoginAttempt>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
@@ -89,7 +95,13 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
         // Unique indexes ignore soft-deleted rows; the filter SQL differs per provider.
         foreach (var index in builder.Model.GetEntityTypes().SelectMany(t => t.GetIndexes()))
         {
-            if (index.GetFilter() == Schemas.NotDeletedFilterToken) index.SetFilter(NotDeletedFilter);
+            var filter = index.GetFilter();
+            if (filter == Schemas.NotDeletedFilterToken) index.SetFilter(NotDeletedFilter);
+            else if (filter?.StartsWith(Schemas.NotDeletedFilterToken + "|", StringComparison.Ordinal) == true)
+            {
+                var column = filter[(Schemas.NotDeletedFilterToken.Length + 1)..];
+                index.SetFilter($"{NotDeletedFilter} AND {(IsSqlServer ? $"[{column}]" : $"\"{column}\"")} IS NOT NULL");
+            }
         }
 
         foreach (var entityType in builder.Model.GetEntityTypes().Where(t => !t.IsOwned()))
@@ -144,6 +156,18 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
 
     public void ExpectVersion(IVersioned entity, Guid expectedVersion)
         => Entry(entity).Property(nameof(IVersioned.Version)).OriginalValue = expectedVersion;
+
+    public async Task InTransactionAsync(Func<Task> work, CancellationToken cancellationToken = default)
+    {
+        if (Database.CurrentTransaction is not null)
+        {
+            await work();
+            return;
+        }
+        await using var tx = await Database.BeginTransactionAsync(cancellationToken);
+        await work();
+        await tx.CommitAsync(cancellationToken);
+    }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
         => SaveChangesAsync(acceptAllChangesOnSuccess).GetAwaiter().GetResult();

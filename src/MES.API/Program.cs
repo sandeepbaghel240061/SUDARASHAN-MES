@@ -4,6 +4,7 @@ using System.Threading.RateLimiting;
 using MES.API.Endpoints;
 using MES.API.Infrastructure;
 using MES.Application.Security;
+using MES.Engineering;
 using MES.Infrastructure;
 using MES.Infrastructure.Persistence;
 using MES.Infrastructure.Security;
@@ -20,6 +21,7 @@ var builder = WebApplication.CreateBuilder(args);
 // ---- services ---------------------------------------------------------------------------------
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMesInfrastructure(builder.Configuration);
+builder.Services.AddMesEngineering();
 builder.Services.AddScoped<IPrincipalAccessor, HttpPrincipalAccessor>();
 builder.Services.AddScoped<ICorrelationIdAccessor, HttpCorrelationIdAccessor>();
 builder.Services.AddScoped<TokenService>();
@@ -72,7 +74,7 @@ builder.Services.AddOpenApi("v1", o =>
     {
         doc.Info.Title = "SUDARASHAN-MES API";
         doc.Info.Version = "v1";
-        doc.Info.Description = "Phase 1 foundation: authentication, organization, configuration, master data, users, roles and audit. " +
+        doc.Info.Description = "Phase 1 foundation (authentication, organization, configuration, master data, users, roles, audit) and Phase 2 product engineering (BOMs, routings, engineering change orders, equipment and resources). " +
                                "Authenticate with POST /api/v1/auth/login and send the access token as 'Authorization: Bearer <token>'.";
         return Task.CompletedTask;
     });
@@ -128,6 +130,7 @@ api.MapOrganizationEndpoints();
 api.MapConfigurationEndpoints();
 api.MapMasterDataEndpoints();
 api.MapSecurityEndpoints();
+api.MapEngineeringEndpoints();
 
 if (!app.Configuration.GetValue("Database:SkipInitialization", false))
     await app.Services.GetRequiredService<DatabaseInitializer>().InitializeAsync();

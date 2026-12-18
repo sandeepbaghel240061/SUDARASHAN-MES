@@ -93,7 +93,10 @@ else
                     <tr><td>Id</td><td class="mes-mono">@_p.Id</td></tr>
                 </tbody>
             </MudSimpleTable>
-            <MudAlert Severity="Severity.Info" Class="mt-3">BOM and routing for this product will be managed here once Phase 2 (product engineering) is delivered.</MudAlert>
+            <div class="d-flex gap-2 mt-3">
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.AccountTree" Href="@($"/engineering/boms?productId={_p.Id}")">Bills of materials</MudButton>
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Route" Href="@($"/engineering/routings?productId={_p.Id}")">Routings</MudButton>
+            </div>
         </MudTabPanel>
     </MudTabs>
 }

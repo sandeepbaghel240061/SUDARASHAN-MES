@@ -1,0 +1,182 @@
+@page "/engineering/equipment"
+@inject Backend Backend
+
+<PageTitle>Equipment · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Equipment" Subtitle="Machines, robots, fixtures, molds, gauges and other physical assets, with hierarchy, location and technical properties.">
+    <Actions>
+        @if (CanManage) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New equipment</MudButton> }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <div class="d-flex gap-3 flex-wrap align-center">
+        <MudTextField T="string" Value="_search" ValueChanged="Search" Placeholder="Search code, name, serial or asset number" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="300" Immediate="true" Style="max-width:340px" />
+        <MudSelect T="Guid?" Value="_plantFilter" ValueChanged="PlantFilter" Label="Plant" Clearable="true" Style="max-width:240px">
+            @foreach (var p in _plants) { <MudSelectItem T="Guid?" Value="p.Id">@p.Code · @p.Name</MudSelectItem> }
+        </MudSelect>
+    </div>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Code</th><th>Name</th><th>Class</th><th>Plant</th><th>Parent</th><th>Work center / machine</th><th>Make / model</th><th>Serial / asset</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var e in _page?.Items ?? [])
+            {
+                <tr>
+                    <td><b>@e.Code</b></td><td>@e.Name</td><td>@Formatting.Humanize(e.Class)</td><td>@e.PlantCode</td><td>@(e.ParentCode ?? "—")</td>
+                    <td>@(e.WorkCenterCode ?? "—")@(e.MachineCode is null ? "" : $" / {e.MachineCode}")</td>
+                    <td>@e.Manufacturer @e.Model</td><td>@e.SerialNumber @(e.AssetNumber is null ? "" : $"· {e.AssetNumber}")</td>
+                    <td>
+                        @if (CanManage)
+                        {
+                            <MudSelect T="EquipmentStatus" Value="e.Status" ValueChanged="@(v => SetStatus(e, v))" Dense="true" Margin="Margin.Dense" Style="min-width:150px">
+                                @foreach (var s in Enum.GetValues<EquipmentStatus>()) { <MudSelectItem T="EquipmentStatus" Value="s">@Formatting.Humanize(s)</MudSelectItem> }
+                            </MudSelect>
+                        }
+                        else { @Formatting.Humanize(e.Status) }
+                    </td>
+                    <td>@if (CanManage) { <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="@(() => Edit(e))" /> }</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if ((_page?.TotalCount ?? 0) == 0) { <MudText Typo="Typo.body2" Color="Color.Secondary" Class="pa-3">No equipment registered.</MudText> }
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNo" PageSize="25" PageChanged="GoTo" />
+</MudPaper>
+
+<FormDialog @bind-Visible="_dialog" Title="@(_editId is null ? "New equipment" : "Edit equipment")" OnSave="Save">
+    <MudGrid Spacing="2">
+        <MudItem xs="4"><MudTextField @bind-Value="_m.Code" Label="Code" Disabled="_editId is not null" /></MudItem>
+        <MudItem xs="8"><MudTextField @bind-Value="_m.Name" Label="Name" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_m.Description" Label="Description" /></MudItem>
+        <MudItem xs="6">
+            <MudSelect T="EquipmentClass" @bind-Value="_m.Class" Label="Class">
+                @foreach (var c in Enum.GetValues<EquipmentClass>()) { <MudSelectItem T="EquipmentClass" Value="c">@Formatting.Humanize(c)</MudSelectItem> }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6">
+            <MudSelect T="Guid" Value="_m.PlantId" ValueChanged="FormPlantChanged" Label="Plant">
+                @foreach (var p in _plants) { <MudSelectItem T="Guid" Value="p.Id">@p.Code · @p.Name</MudSelectItem> }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="4">
+            <MudSelect T="Guid?" @bind-Value="_m.ParentId" Label="Parent equipment" Clearable="true">
+                @foreach (var p in _parents.Where(p => p.Id != _editId)) { <MudSelectItem T="Guid?" Value="p.Id">@p.Code · @p.Name</MudSelectItem> }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="4">
+            <MudSelect T="Guid?" Value="_m.WorkCenterId" ValueChanged="FormWorkCenterChanged" Label="Work center" Clearable="true" HelperText="Must belong to the plant">
+                @foreach (var w in _workCenters) { <MudSelectItem T="Guid?" Value="w.Id">@w.Code · @w.Name</MudSelectItem> }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="4">
+            <MudSelect T="Guid?" @bind-Value="_m.MachineId" Label="Machine" Clearable="true" Disabled="_m.WorkCenterId is null">
+                @foreach (var x in _machines) { <MudSelectItem T="Guid?" Value="x.Id">@x.Code · @x.Name</MudSelectItem> }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6"><MudTextField @bind-Value="_m.Manufacturer" Label="Manufacturer" /></MudItem>
+        <MudItem xs="6"><MudTextField @bind-Value="_m.ModelName" Label="Model" /></MudItem>
+        <MudItem xs="4"><MudTextField @bind-Value="_m.Serial" Label="Serial number" /></MudItem>
+        <MudItem xs="4"><MudTextField @bind-Value="_m.Asset" Label="Asset number" /></MudItem>
+        <MudItem xs="4"><MudDatePicker @bind-Date="_m.Commissioned" Label="Commissioned on" DateFormat="yyyy-MM-dd" Clearable="true" /></MudItem>
+    </MudGrid>
+    <MudText Typo="Typo.subtitle2" Class="mt-3">Technical properties</MudText>
+    @foreach (var p in _m.Properties)
+    {
+        <div class="d-flex gap-2 align-center">
+            <MudTextField @bind-Value="p.Name" Label="Property" Margin="Margin.Dense" />
+            <MudTextField @bind-Value="p.Value" Label="Value" Margin="Margin.Dense" />
+            <MudTextField @bind-Value="p.Unit" Label="Unit" Margin="Margin.Dense" Style="max-width:100px" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => _m.Properties.Remove(p))" />
+        </div>
+    }
+    <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => _m.Properties.Add(new Prop()))">Add property</MudButton>
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Engineering.Manage);
+    private PagedResult<EquipmentDto>? _page;
+    private IReadOnlyList<LookupDto> _plants = [], _parents = [], _workCenters = [], _machines = [];
+    private string? _search;
+    private Guid? _plantFilter, _editId;
+    private int _pageNo = 1;
+    private bool _dialog;
+    private EquipmentForm _m = new();
+
+    private sealed class Prop { public string? Name { get; set; } public string? Value { get; set; } public string? Unit { get; set; } }
+
+    private sealed class EquipmentForm
+    {
+        public string? Code { get; set; }
+        public string? Name { get; set; }
+        public string? Description { get; set; }
+        public string? Manufacturer { get; set; }
+        public string? ModelName { get; set; }
+        public string? Serial { get; set; }
+        public string? Asset { get; set; }
+        public EquipmentClass Class { get; set; } = EquipmentClass.Machine;
+        public Guid PlantId { get; set; }
+        public Guid? ParentId { get; set; }
+        public Guid? WorkCenterId { get; set; }
+        public Guid? MachineId { get; set; }
+        public DateTime? Commissioned { get; set; }
+        public Guid? Version { get; set; }
+        public List<Prop> Properties { get; } = [];
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _plants = await Lookup("plants");
+        _workCenters = await Lookup("workcenters");
+        await Load();
+    }
+
+    private Task<IReadOnlyList<LookupDto>> Lookup(string kind, Guid? parent = null)
+        => Backend.QueryAsync<IResourceService, IReadOnlyList<LookupDto>>(s => s.LookupAsync(kind, parent));
+
+    private async Task Load() => (_, _page) = await Backend.TryAsync<IResourceService, PagedResult<EquipmentDto>>(s => s.ListEquipmentAsync(new PageRequest(_pageNo, 25, _search), _plantFilter));
+    private async Task Search(string? v) { _search = v; _pageNo = 1; await Load(); }
+    private async Task PlantFilter(Guid? v) { _plantFilter = v; _pageNo = 1; await Load(); }
+    private async Task GoTo(int p) { _pageNo = p; await Load(); }
+
+    private async Task FormPlantChanged(Guid id) { _m.PlantId = id; _m.ParentId = null; _parents = await Lookup("equipment", id); }
+    private async Task FormWorkCenterChanged(Guid? id) { _m.WorkCenterId = id; _m.MachineId = null; _machines = id is null ? [] : await Lookup("machines", id); }
+
+    private async Task New()
+    {
+        _editId = null;
+        _m = new EquipmentForm { PlantId = _plantFilter ?? _plants.FirstOrDefault()?.Id ?? Guid.Empty };
+        _parents = _m.PlantId == Guid.Empty ? [] : await Lookup("equipment", _m.PlantId);
+        _machines = [];
+        _dialog = true;
+    }
+
+    private async Task Edit(EquipmentDto e)
+    {
+        _editId = e.Id;
+        _m = new EquipmentForm
+        {
+            Code = e.Code, Name = e.Name, Description = e.Description, Class = e.Class, PlantId = e.PlantId, ParentId = e.ParentEquipmentId,
+            WorkCenterId = e.WorkCenterId, MachineId = e.MachineId, Manufacturer = e.Manufacturer, ModelName = e.Model, Serial = e.SerialNumber,
+            Asset = e.AssetNumber, Commissioned = e.CommissionedOn?.ToDateTime(TimeOnly.MinValue), Version = e.Version,
+        };
+        _m.Properties.AddRange(e.Properties.Select(p => new Prop { Name = p.Name, Value = p.Value, Unit = p.Unit }));
+        _parents = await Lookup("equipment", e.PlantId);
+        _machines = e.WorkCenterId is { } w ? await Lookup("machines", w) : [];
+        _dialog = true;
+    }
+
+    private async Task Save(FormDialogResult r)
+    {
+        var req = new EquipmentRequest(_m.Code ?? "", _m.Name ?? "", _m.Description, _m.Class, _m.PlantId, _m.ParentId, _m.WorkCenterId, _m.MachineId,
+            _m.Manufacturer, _m.ModelName, _m.Serial, _m.Asset, _m.Commissioned is null ? null : DateOnly.FromDateTime(_m.Commissioned.Value),
+            _m.Properties.Where(p => !string.IsNullOrWhiteSpace(p.Name)).Select(p => new EquipmentPropertyDto(p.Name!.Trim(), p.Value ?? "", p.Unit)).ToList(), _m.Version);
+        var id = _editId;
+        var (ok, _) = await Backend.TryAsync<IResourceService, EquipmentDto>(s => s.SaveEquipmentAsync(id, req), "Equipment saved.");
+        if (ok) { r.Saved = true; await Load(); }
+    }
+
+    private async Task SetStatus(EquipmentDto e, EquipmentStatus v)
+    {
+        if (await Backend.TryAsync<IResourceService>(s => s.SetEquipmentStatusAsync(e.Id, v), $"{e.Code} is now {Formatting.Humanize(v)}.")) await Load();
+    }
+}

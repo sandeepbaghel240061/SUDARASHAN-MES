@@ -48,7 +48,10 @@
     {
         _families = (await Backend.QueryAsync<IReferenceDataService, PagedResult<ProductFamilyDto>>(s => s.ListFamiliesAsync(new PageRequest(1, 500, null, false)))).Items;
         _units = (await Backend.QueryAsync<IUomService, PagedResult<UomDto>>(s => s.ListAsync(new PageRequest(1, 500, null, false)))).Items;
-        _materials = (await Backend.QueryAsync<IMaterialService, PagedResult<MaterialDto>>(s => s.ListAsync(new PageRequest(1, 500, null, false), MES.Domain.MasterData.MaterialType.FinishedGood))).Items;
+        // Finished goods, and semi-finished materials so that sub-assemblies can have their own BOM (multi-level structures).
+        var finished = (await Backend.QueryAsync<IMaterialService, PagedResult<MaterialDto>>(s => s.ListAsync(new PageRequest(1, 500, null, false), MES.Domain.MasterData.MaterialType.FinishedGood))).Items;
+        var semi = (await Backend.QueryAsync<IMaterialService, PagedResult<MaterialDto>>(s => s.ListAsync(new PageRequest(1, 500, null, false), MES.Domain.MasterData.MaterialType.SemiFinished))).Items;
+        _materials = [.. finished, .. semi];
         if (Model.BaseUomId == Guid.Empty) Model.BaseUomId = _units.FirstOrDefault(u => u.Code == "EA")?.Id ?? _units.FirstOrDefault()?.Id ?? Guid.Empty;
     }
 }

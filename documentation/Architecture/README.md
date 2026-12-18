@@ -34,7 +34,7 @@ Rules:
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Foundation: platform core, security, organization, master data, configuration, audit, admin portal, API | **Delivered** (see gaps in the root README) |
-| 2 | Engineering: BOM, routing, engineering change, equipment and resource masters | Planned |
+| 2 | Engineering: BOM, routing, engineering change, equipment and resource masters | **In development**, not production-ready (see root README) |
 | 3 | Visual Process Builder, workflow engine, rule engine | Planned |
 | 4 | Production execution: work orders, dispatch, operator terminal | Planned |
 | 5 | Machine integration (OPC UA, Modbus, MQTT), edge gateway, notifications and Andon | Planned |

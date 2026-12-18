@@ -1,0 +1,15 @@
+@using MES.Domain.MasterData
+<MudChip T="string" Size="Size.Small" Color="ColorOf(Status)">@MES.Web.Services.Formatting.Humanize(Status)</MudChip>
+
+@code {
+    [Parameter] public RevisionStatus Status { get; set; }
+
+    public static Color ColorOf(RevisionStatus s) => s switch
+    {
+        RevisionStatus.Released => Color.Success,
+        RevisionStatus.InReview => Color.Warning,
+        RevisionStatus.Rejected => Color.Error,
+        RevisionStatus.Draft => Color.Info,
+        _ => Color.Default,
+    };
+}

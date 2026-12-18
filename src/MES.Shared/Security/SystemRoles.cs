@@ -18,23 +18,24 @@ public static class SystemRoles
             [
                 Permissions.Organization.Read, Permissions.Organization.Manage,
                 Permissions.Configuration.Read, Permissions.Configuration.Manage,
-                Permissions.MasterData.Read, Permissions.Users.Read, Permissions.System.Read,
+                Permissions.MasterData.Read, Permissions.Engineering.Read, Permissions.Users.Read, Permissions.System.Read,
             ]),
-            [Engineer] = ("Maintains master data",
+            [Engineer] = ("Maintains master data, BOMs, routings and engineering changes",
             [
                 Permissions.Organization.Read, Permissions.MasterData.Read, Permissions.MasterData.Manage,
                 Permissions.MasterData.Import, Permissions.Configuration.Read,
+                Permissions.Engineering.Read, Permissions.Engineering.Manage,
             ]),
-            [QualityManager] = ("Approves product revisions",
+            [QualityManager] = ("Approves product, BOM and routing revisions and engineering changes",
             [
                 Permissions.Organization.Read, Permissions.MasterData.Read, Permissions.MasterData.Approve,
-                Permissions.Audit.Read,
+                Permissions.Engineering.Read, Permissions.Engineering.Approve, Permissions.Audit.Read,
             ]),
             [Auditor] = ("Read-only access including the audit trail",
             [
-                Permissions.Organization.Read, Permissions.MasterData.Read, Permissions.Configuration.Read,
+                Permissions.Organization.Read, Permissions.MasterData.Read, Permissions.Engineering.Read, Permissions.Configuration.Read,
                 Permissions.Users.Read, Permissions.Roles.Read, Permissions.Audit.Read, Permissions.System.Read,
             ]),
-            [Operator] = ("Shop-floor operator", [Permissions.Organization.Read, Permissions.MasterData.Read]),
+            [Operator] = ("Shop-floor operator", [Permissions.Organization.Read, Permissions.MasterData.Read, Permissions.Engineering.Read]),
         };
 }

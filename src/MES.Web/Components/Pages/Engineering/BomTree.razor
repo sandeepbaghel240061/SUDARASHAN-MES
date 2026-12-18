@@ -1,0 +1,76 @@
+@* Graphical multi-level BOM tree built from an explosion result. Each node shows the component, the calculated
+   quantity and its flags; sub-assemblies with their own BOM can be expanded and collapsed. *@
+
+<div class="mes-bomtree">
+    <div class="mes-bomnode root">
+        <MudIcon Icon="@Icons.Material.Filled.Inventory" Size="Size.Small" />
+        <div>
+            <div class="title">@RootTitle</div>
+            <div class="sub">@RootSubtitle</div>
+        </div>
+    </div>
+    @RenderChildren(null)
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ExplodedLineDto> Lines { get; set; } = [];
+    [Parameter] public string RootTitle { get; set; } = "";
+    [Parameter] public string? RootSubtitle { get; set; }
+    [Parameter] public EventCallback<ExplodedLineDto> OnSelect { get; set; }
+
+    private readonly HashSet<string> _collapsed = [];
+
+    public void ExpandAll() { _collapsed.Clear(); StateHasChanged(); }
+    public void CollapseAll() { foreach (var l in Lines.Where(l => l.HasChildren)) _collapsed.Add(l.Path); StateHasChanged(); }
+
+    private RenderFragment RenderChildren(string? parentPath) => __builder =>
+    {
+        var children = Lines.Where(l => l.ParentPath == parentPath).ToList();
+        if (children.Count == 0) return;
+        <ul>
+            @foreach (var line in children)
+            {
+                var collapsed = _collapsed.Contains(line.Path);
+                <li>
+                    <div class="@NodeClass(line)" @onclick="() => OnSelect.InvokeAsync(line)" title="@line.MaterialName">
+                        @if (line.HasChildren)
+                        {
+                            <span @onclick:stopPropagation="true">
+                                <MudIconButton Size="Size.Small" Icon="@(collapsed ? Icons.Material.Filled.ChevronRight : Icons.Material.Filled.ExpandMore)"
+                                               OnClick="() => Toggle(line.Path)" Class="toggle" />
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="toggle-spacer"></span>
+                        }
+                        <span class="pos">@line.ItemNumber</span>
+                        <MudIcon Icon="@IconFor(line)" Size="Size.Small" Color="@(line.Category == BomItemCategory.Phantom ? Color.Secondary : Color.Default)" />
+                        <div class="body">
+                            <div class="title">@line.MaterialCode <span class="name">@line.MaterialName</span></div>
+                            <div class="sub">
+                                <b>@line.Quantity.ToString("0.######") @line.UomCode</b>
+                                @if (line.ScrapPercent > 0) { <span> · scrap @line.ScrapPercent.ToString("0.##")%</span> }
+                                @if (line.OperationNumber is not null) { <span> · op @line.OperationNumber</span> }
+                                @if (line.AlternateGroup is not null) { <span> · alt @line.AlternateGroup</span> }
+                                @if (line.ChildRevisionCode is not null) { <span> · BOM rev @line.ChildRevisionCode</span> }
+                                @if (line.ReferenceDesignators is not null) { <span> · @line.ReferenceDesignators</span> }
+                            </div>
+                        </div>
+                        @if (line.Category != BomItemCategory.Stock) { <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@Formatting.Humanize(line.Category)</MudChip> }
+                        @if (line.IsCritical) { <MudTooltip Text="Critical: lot or serial must be recorded"><MudIcon Icon="@Icons.Material.Filled.QrCode2" Size="Size.Small" Color="Color.Warning" /></MudTooltip> }
+                        @if (line.Warning is not null) { <MudTooltip Text="@line.Warning"><MudIcon Icon="@Icons.Material.Filled.WarningAmber" Size="Size.Small" Color="Color.Error" /></MudTooltip> }
+                    </div>
+                    @if (line.HasChildren && !collapsed) { @RenderChildren(line.Path) }
+                </li>
+            }
+        </ul>
+    };
+
+    private void Toggle(string path) { if (!_collapsed.Remove(path)) _collapsed.Add(path); }
+
+    private static string NodeClass(ExplodedLineDto l) => "mes-bomnode" + (l.HasChildren ? " assembly" : "") + (l.Category == BomItemCategory.Phantom ? " phantom" : "") + (l.Warning is not null ? " warn" : "");
+
+    private static string IconFor(ExplodedLineDto l) => l.HasChildren ? Icons.Material.Filled.AccountTree
+        : l.Category == BomItemCategory.Phantom ? Icons.Material.Outlined.Layers : Icons.Material.Outlined.Category;
+}

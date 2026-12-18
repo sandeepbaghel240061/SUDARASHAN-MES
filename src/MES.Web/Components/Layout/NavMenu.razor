@@ -16,7 +16,7 @@
 
     @if (Permissions.Has(MES.Shared.Security.Permissions.MasterData.Read))
     {
-        <MudNavGroup Title="Master data" Icon="@Icons.Material.Filled.Inventory2" Expanded="true">
+        <MudNavGroup Title="Master data" Icon="@Icons.Material.Filled.Inventory2" Expanded="false">
             <MudNavLink Href="/master-data/products">Products</MudNavLink>
             <MudNavLink Href="/master-data/materials">Materials</MudNavLink>
             <MudNavLink Href="/master-data/product-families">Product families</MudNavLink>
@@ -26,6 +26,19 @@
             <MudNavLink Href="/master-data/tools">Tools</MudNavLink>
             <MudNavLink Href="/master-data/suppliers">Suppliers</MudNavLink>
             <MudNavLink Href="/master-data/customers">Customers</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Engineering.Read))
+    {
+        <MudNavGroup Title="Engineering" Icon="@Icons.Material.Filled.Engineering" Expanded="true">
+            <MudNavLink Href="/engineering/boms">Bills of materials</MudNavLink>
+            <MudNavLink Href="/engineering/routings">Routings</MudNavLink>
+            <MudNavLink Href="/engineering/change-orders">Change orders</MudNavLink>
+            <MudNavLink Href="/engineering/notices">Change notices</MudNavLink>
+            <MudNavLink Href="/engineering/where-used">Where used</MudNavLink>
+            <MudNavLink Href="/engineering/equipment">Equipment</MudNavLink>
+            <MudNavLink Href="/engineering/resources">Resources</MudNavLink>
         </MudNavGroup>
     }
 

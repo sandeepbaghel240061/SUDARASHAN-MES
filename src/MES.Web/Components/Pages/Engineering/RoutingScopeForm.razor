@@ -1,0 +1,94 @@
+@* Product + plant → line → work center cascade, variant, lot sizes; used for routing scope and routing selection. *@
+@inject Backend Backend
+
+<MudGrid Spacing="2" Class="mt-1">
+    <MudItem xs="12" sm="6">
+        <MudSelect T="Guid" Value="Model.ProductId" ValueChanged="ProductChanged" Label="Product" Disabled="LockProduct">
+            @foreach (var p in _products) { <MudSelectItem T="Guid" Value="p.Id">@p.Code · @p.Name</MudSelectItem> }
+        </MudSelect>
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudSelect T="Guid?" @bind-Value="Model.VariantId" Label="Variant" Clearable="true" HelperText="Blank = all variants">
+            @foreach (var v in _variants) { <MudSelectItem T="Guid?" Value="v.Id">@v.Code · @v.Name</MudSelectItem> }
+        </MudSelect>
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <MudSelect T="Guid?" Value="Model.PlantId" ValueChanged="PlantChanged" Label="Plant" Clearable="true" HelperText="Blank = all plants">
+            @foreach (var p in _plants) { <MudSelectItem T="Guid?" Value="p.Id">@p.Code · @p.Name</MudSelectItem> }
+        </MudSelect>
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <MudSelect T="Guid?" Value="Model.LineId" ValueChanged="LineChanged" Label="Production line" Clearable="true" Disabled="Model.PlantId is null">
+            @foreach (var l in _lines) { <MudSelectItem T="Guid?" Value="l.Id">@l.Code · @l.Name</MudSelectItem> }
+        </MudSelect>
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <MudSelect T="Guid?" @bind-Value="Model.WorkCenterId" Label="Work center" Clearable="true" Disabled="Model.LineId is null">
+            @foreach (var w in _workCenters) { <MudSelectItem T="Guid?" Value="w.Id">@w.Code · @w.Name</MudSelectItem> }
+        </MudSelect>
+    </MudItem>
+    @if (ShowLotSizes)
+    {
+        <MudItem xs="6"><MudNumericField T="decimal?" @bind-Value="Model.MinLotSize" Label="Min lot size" /></MudItem>
+        <MudItem xs="6"><MudNumericField T="decimal?" @bind-Value="Model.MaxLotSize" Label="Max lot size" /></MudItem>
+    }
+    @if (ShowQuantity)
+    {
+        <MudItem xs="4"><MudNumericField T="decimal?" @bind-Value="Model.Quantity" Label="Order quantity" /></MudItem>
+        <MudItem xs="4"><MudDatePicker @bind-Date="Model.At" Label="Date" DateFormat="yyyy-MM-dd" Clearable="true" HelperText="Blank = today" /></MudItem>
+        <MudItem xs="4">
+            <MudSelect T="RoutingType?" @bind-Value="Model.Type" Label="Type" Clearable="true" HelperText="Blank = standard or alternate">
+                @foreach (var t in Enum.GetValues<RoutingType>()) { <MudSelectItem T="RoutingType?" Value="t">@t</MudSelectItem> }
+            </MudSelect>
+        </MudItem>
+    }
+</MudGrid>
+
+@code {
+    [Parameter] public FormModel Model { get; set; } = new();
+    [Parameter] public bool ShowQuantity { get; set; }
+    [Parameter] public bool ShowLotSizes { get; set; }
+    [Parameter] public bool LockProduct { get; set; }
+
+    private IReadOnlyList<LookupDto> _products = [], _plants = [], _lines = [], _workCenters = [], _variants = [];
+
+    public sealed class FormModel
+    {
+        public Guid ProductId { get; set; }
+        public Guid? VariantId { get; set; }
+        public Guid? PlantId { get; set; }
+        public Guid? LineId { get; set; }
+        public Guid? WorkCenterId { get; set; }
+        public decimal? MinLotSize { get; set; }
+        public decimal? MaxLotSize { get; set; }
+        public decimal? Quantity { get; set; }
+        public DateTime? At { get; set; }
+        public RoutingType? Type { get; set; }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _products = await Lookup("products");
+        _plants = await Lookup("plants");
+        if (Model.ProductId != Guid.Empty) _variants = await Lookup("variants", Model.ProductId);
+        if (Model.PlantId is { } p) _lines = await Lookup("lines", p);
+        if (Model.LineId is { } l) _workCenters = await Lookup("workcenters", l);
+    }
+
+    private Task<IReadOnlyList<LookupDto>> Lookup(string kind, Guid? parent = null)
+        => Backend.QueryAsync<IResourceService, IReadOnlyList<LookupDto>>(s => s.LookupAsync(kind, parent));
+
+    private async Task ProductChanged(Guid id) { Model.ProductId = id; Model.VariantId = null; _variants = await Lookup("variants", id); }
+
+    private async Task PlantChanged(Guid? id)
+    {
+        Model.PlantId = id; Model.LineId = null; Model.WorkCenterId = null; _workCenters = [];
+        _lines = id is null ? [] : await Lookup("lines", id);
+    }
+
+    private async Task LineChanged(Guid? id)
+    {
+        Model.LineId = id; Model.WorkCenterId = null;
+        _workCenters = id is null ? [] : await Lookup("workcenters", id);
+    }
+}

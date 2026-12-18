@@ -15,3 +15,36 @@ html, body { font-family: 'Roboto', 'Segoe UI', sans-serif; }
 .mes-tree .node.selected { background: rgba(30,90,168,.16); font-weight: 500; }
 .mes-tree .node.inactive { color: #999; text-decoration: line-through; }
 .mes-mono { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-size: .8rem; white-space: pre-wrap; word-break: break-all; }
+
+/* ---- Engineering: graphical BOM tree ---------------------------------------------------------- */
+.mes-bomtree { overflow-x: auto; padding: 4px 0 8px; }
+.mes-bomtree ul { list-style: none; margin: 0; padding-left: 28px; position: relative; }
+.mes-bomtree li { position: relative; padding: 4px 0 0 0; }
+.mes-bomtree li::before { content: ""; position: absolute; left: -16px; top: 0; bottom: 0; border-left: 1px solid #b8c2d3; }
+.mes-bomtree li:last-child::before { height: 24px; bottom: auto; }
+.mes-bomtree li::after { content: ""; position: absolute; left: -16px; top: 24px; width: 14px; border-top: 1px solid #b8c2d3; }
+.mes-bomnode { display: inline-flex; align-items: center; gap: 6px; min-width: 360px; max-width: 900px; padding: 4px 10px 4px 4px; border: 1px solid #d5dbe6;
+    border-left: 4px solid #1e5aa8; border-radius: 6px; background: #fff; cursor: pointer; }
+.mes-bomnode:hover { box-shadow: 0 1px 6px rgba(30,90,168,.18); }
+.mes-bomnode.root { border-left-color: #0b3d75; background: #f2f6fc; padding: 8px 12px; cursor: default; }
+.mes-bomnode.assembly { border-left-color: #2e7d32; }
+.mes-bomnode.phantom { border-left-color: #7b1fa2; border-style: dashed; border-left-style: solid; }
+.mes-bomnode.warn { border-color: #e57373; }
+.mes-bomnode .title { font-weight: 500; font-size: .875rem; }
+.mes-bomnode .title .name { font-weight: 400; color: #555; margin-left: 4px; }
+.mes-bomnode .sub { font-size: .75rem; color: #555; }
+.mes-bomnode .body { flex-grow: 1; }
+.mes-bomnode .pos { font-size: .7rem; color: #888; min-width: 26px; text-align: right; }
+.mes-bomnode .toggle-spacer { display: inline-block; width: 30px; }
+
+/* ---- Engineering: designer drop zones, Gantt bars ---------------------------------------------- */
+.mes-dropzone { min-height: 120px; border: 2px dashed #c7ccd6; border-radius: 6px; padding: 6px; }
+.mes-dropzone.palette { max-height: 520px; overflow-y: auto; }
+.mes-dragitem { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin: 4px 0; background: #fff; border: 1px solid #d5dbe6; border-radius: 4px; cursor: grab; }
+.mes-dragitem .num { width: 34px; color: #888; font-size: .75rem; text-align: right; }
+.mes-dragitem .grow { flex-grow: 1; }
+.mes-can-drop { border-color: #2e7d32; background: rgba(46,125,50,.05); }
+.mes-no-drop { border-color: #c62828; }
+.mes-gantt { position: relative; height: 22px; background: #f2f4f8; border-radius: 3px; }
+.mes-gantt .bar { position: absolute; top: 3px; bottom: 3px; background: #1e5aa8; border-radius: 3px; }
+.mes-gantt .bar.critical { background: #c62828; }

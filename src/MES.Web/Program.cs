@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using MES.Application.Security;
+using MES.Engineering;
 using MES.Infrastructure;
 using MES.Infrastructure.Security;
 using MES.Infrastructure.Seeding;
@@ -19,6 +20,7 @@ builder.Services.AddMudServices();
 builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddMesInfrastructure(builder.Configuration);
+builder.Services.AddMesEngineering();
 builder.Services.AddScoped<IPrincipalAccessor, WebPrincipalAccessor>();
 builder.Services.AddScoped<CircuitHandler, PrincipalCircuitHandler>();
 builder.Services.AddScoped<Backend>();

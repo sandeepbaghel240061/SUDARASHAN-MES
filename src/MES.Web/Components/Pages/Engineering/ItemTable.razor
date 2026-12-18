@@ -1,0 +1,29 @@
+@* Read-only table of BOM lines (released and in-review revisions). *@
+<MudSimpleTable Dense="true" Elevation="0">
+    <thead><tr><th>Item</th><th>Material</th><th style="text-align:right">Qty</th><th>Unit</th><th>Category</th><th>Scrap %</th><th>Op</th><th>Alternate</th><th>Condition / validity</th><th>Ref. designators</th><th>Substitutes</th><th>Flags</th></tr></thead>
+    <tbody>
+        @foreach (var i in Items)
+        {
+            <tr>
+                <td>@i.ItemNumber</td>
+                <td><b>@i.MaterialCode</b> @i.MaterialName @if (i.HasOwnBom) { <MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Small" Color="Color.Success" Title="Has its own BOM" /> }</td>
+                <td style="text-align:right">@i.Quantity.ToString("0.######")@(i.IsFixedQuantity ? " (fixed)" : "")</td>
+                <td>@i.UomCode</td>
+                <td>@Formatting.Humanize(i.Category)</td>
+                <td>@(i.ScrapPercent == 0 ? "" : i.ScrapPercent.ToString("0.##"))</td>
+                <td>@i.OperationNumber</td>
+                <td>@(i.AlternateGroup is null ? "" : $"{i.AlternateGroup} / {i.AlternatePriority} ({i.UsageProbabilityPercent:0.##}%)")</td>
+                <td>@i.VariantCondition @(i.ValidFrom is null && i.ValidTo is null ? "" : $" {i.ValidFrom:yyyy-MM-dd} → {i.ValidTo:yyyy-MM-dd}")</td>
+                <td>@i.ReferenceDesignators</td>
+                <td>@string.Join(", ", i.Substitutes.Select(s => $"{s.MaterialCode} ×{s.QuantityFactor:0.####}"))</td>
+                <td>@(i.IsCritical ? "Critical " : "")@(i.IsBackflushed ? "Backflush" : "")</td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+
+@code {
+    [Parameter] public IReadOnlyList<BomItemDto> Items { get; set; } = [];
+    [Parameter] public bool ReadOnly { get; set; }
+    [Parameter] public EventCallback<BomItemDto> OnEdit { get; set; }
+}
