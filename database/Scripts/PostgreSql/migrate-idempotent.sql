@@ -5684,3 +5684,459 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'processengine') THEN
+            CREATE SCHEMA processengine;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE TABLE processengine."BusinessRules" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(2000),
+        "TriggerPoint" character varying(100) NOT NULL,
+        "ConditionExpression" character varying(2000) NOT NULL,
+        "Action" character varying(50) NOT NULL,
+        "Message" character varying(500) NOT NULL,
+        "ActionTarget" character varying(100),
+        "Severity" character varying(50),
+        "Priority" integer NOT NULL,
+        "PlantId" uuid,
+        "Status" character varying(50) NOT NULL,
+        "RevisionNumber" integer NOT NULL,
+        "LastEditedBy" character varying(256) NOT NULL,
+        "ActivatedBy" character varying(256),
+        "ActivatedAtUtc" timestamp with time zone,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_BusinessRules" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_BusinessRules_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE TABLE processengine."ProcessDefinitions" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(2000),
+        "Category" character varying(100),
+        "IsTemplate" boolean NOT NULL,
+        "PlantId" uuid,
+        "ActiveVersionNumber" integer,
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_ProcessDefinitions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ProcessDefinitions_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE TABLE processengine."RuleEvaluations" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "BusinessRuleId" uuid NOT NULL,
+        "RuleCode" character varying(50) NOT NULL,
+        "RuleRevision" integer NOT NULL,
+        "TriggerPoint" character varying(100) NOT NULL,
+        "Action" character varying(50) NOT NULL,
+        "EntityType" character varying(100),
+        "EntityReference" character varying(200),
+        "Message" character varying(1000) NOT NULL,
+        "FactsJson" character varying(8000) NOT NULL,
+        "Result" character varying(500),
+        "EvaluatedAtUtc" timestamp with time zone NOT NULL,
+        "Actor" character varying(256) NOT NULL,
+        CONSTRAINT "PK_RuleEvaluations" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE TABLE processengine."ProcessDefinitionVersions" (
+        "Id" uuid NOT NULL,
+        "ProcessDefinitionId" uuid NOT NULL,
+        "VersionNumber" integer NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "GraphJson" text NOT NULL,
+        "ChangeNote" character varying(1000),
+        "LastEditedBy" character varying(256) NOT NULL,
+        "ReleasedBy" character varying(256),
+        "ReleasedAtUtc" timestamp with time zone,
+        "ReleaseNote" character varying(1000),
+        "RetiredAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_ProcessDefinitionVersions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ProcessDefinitionVersions_ProcessDefinitions_ProcessDefinit~" FOREIGN KEY ("ProcessDefinitionId") REFERENCES processengine."ProcessDefinitions" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE TABLE processengine."ProcessTriggers" (
+        "Id" uuid NOT NULL,
+        "ProcessDefinitionId" uuid NOT NULL,
+        "Kind" character varying(50) NOT NULL,
+        "IntervalMinutes" integer,
+        "DailyAtUtc" time without time zone,
+        "EventName" character varying(100),
+        "ConditionExpression" character varying(2000),
+        "InputJson" character varying(4000),
+        "IsActive" boolean NOT NULL,
+        "NextRunAtUtc" timestamp with time zone,
+        "LastRunAtUtc" timestamp with time zone,
+        "LastResult" character varying(500),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_ProcessTriggers" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ProcessTriggers_ProcessDefinitions_ProcessDefinitionId" FOREIGN KEY ("ProcessDefinitionId") REFERENCES processengine."ProcessDefinitions" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE TABLE processengine."ProcessInstances" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "Version" uuid NOT NULL,
+        "Number" character varying(50) NOT NULL,
+        "ProcessDefinitionId" uuid NOT NULL,
+        "ProcessCode" character varying(50) NOT NULL,
+        "ProcessName" character varying(200) NOT NULL,
+        "ProcessDefinitionVersionId" uuid NOT NULL,
+        "VersionNumber" integer NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "BusinessKey" character varying(200),
+        "PlantId" uuid,
+        "ParentInstanceId" uuid,
+        "ParentTaskId" uuid,
+        "TriggerId" uuid,
+        "VariablesJson" text NOT NULL,
+        "StateJson" text NOT NULL,
+        "StartedBy" character varying(256) NOT NULL,
+        "StartedAtUtc" timestamp with time zone NOT NULL,
+        "LastActivityAtUtc" timestamp with time zone NOT NULL,
+        "FinishedAtUtc" timestamp with time zone,
+        "ErrorMessage" character varying(2000),
+        "FailedNodeId" character varying(50),
+        "StepCount" integer NOT NULL,
+        "CancelledBy" character varying(256),
+        "CancelReason" character varying(500),
+        CONSTRAINT "PK_ProcessInstances" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ProcessInstances_Plants_PlantId" FOREIGN KEY ("PlantId") REFERENCES organization."Plants" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_ProcessInstances_ProcessDefinitionVersions_ProcessDefinitio~" FOREIGN KEY ("ProcessDefinitionVersionId") REFERENCES processengine."ProcessDefinitionVersions" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_ProcessInstances_ProcessDefinitions_ProcessDefinitionId" FOREIGN KEY ("ProcessDefinitionId") REFERENCES processengine."ProcessDefinitions" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE TABLE processengine."ProcessStepRecords" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "ProcessInstanceId" uuid NOT NULL,
+        "Sequence" integer NOT NULL,
+        "NodeId" character varying(50) NOT NULL,
+        "NodeName" character varying(200) NOT NULL,
+        "ActivityType" character varying(100) NOT NULL,
+        "Outcome" character varying(50) NOT NULL,
+        "OutcomeName" character varying(100),
+        "Message" character varying(2000),
+        "VariablesJson" text,
+        "Attempt" integer NOT NULL,
+        "StartedAtUtc" timestamp with time zone NOT NULL,
+        "FinishedAtUtc" timestamp with time zone NOT NULL,
+        "Actor" character varying(256) NOT NULL,
+        CONSTRAINT "PK_ProcessStepRecords" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ProcessStepRecords_ProcessInstances_ProcessInstanceId" FOREIGN KEY ("ProcessInstanceId") REFERENCES processengine."ProcessInstances" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE TABLE processengine."ProcessTasks" (
+        "Id" uuid NOT NULL,
+        "ProcessInstanceId" uuid NOT NULL,
+        "InstanceNumber" character varying(50) NOT NULL,
+        "NodeId" character varying(50) NOT NULL,
+        "TokenId" character varying(50) NOT NULL,
+        "Kind" character varying(50) NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "Title" character varying(200) NOT NULL,
+        "Instructions" character varying(2000),
+        "AssignedRole" character varying(100),
+        "InputVariable" character varying(100),
+        "InputPattern" character varying(500),
+        "DueAtUtc" timestamp with time zone,
+        "EscalateAtUtc" timestamp with time zone,
+        "EscalationRole" character varying(100),
+        "EscalatedAtUtc" timestamp with time zone,
+        "EventName" character varying(100),
+        "CorrelationKey" character varying(200),
+        "ChildInstanceId" uuid,
+        "InstanceStartedBy" character varying(256) NOT NULL,
+        "StarterMayNotComplete" boolean NOT NULL,
+        "Outcome" character varying(100),
+        "ResultValue" character varying(2000),
+        "Comment" character varying(2000),
+        "CompletedBy" character varying(256),
+        "CompletedAtUtc" timestamp with time zone,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_ProcessTasks" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ProcessTasks_ProcessInstances_ProcessInstanceId" FOREIGN KEY ("ProcessInstanceId") REFERENCES processengine."ProcessInstances" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_BusinessRules_PlantId" ON processengine."BusinessRules" ("PlantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE UNIQUE INDEX "IX_BusinessRules_TenantId_Code" ON processengine."BusinessRules" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_BusinessRules_TenantId_TriggerPoint_Status_Priority" ON processengine."BusinessRules" ("TenantId", "TriggerPoint", "Status", "Priority");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessDefinitions_PlantId" ON processengine."ProcessDefinitions" ("PlantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE UNIQUE INDEX "IX_ProcessDefinitions_TenantId_Code" ON processengine."ProcessDefinitions" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessDefinitions_TenantId_IsTemplate" ON processengine."ProcessDefinitions" ("TenantId", "IsTemplate");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE UNIQUE INDEX "IX_ProcessDefinitionVersions_ProcessDefinitionId_VersionNumber" ON processengine."ProcessDefinitionVersions" ("ProcessDefinitionId", "VersionNumber");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessInstances_ParentInstanceId" ON processengine."ProcessInstances" ("ParentInstanceId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessInstances_PlantId" ON processengine."ProcessInstances" ("PlantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessInstances_ProcessDefinitionId" ON processengine."ProcessInstances" ("ProcessDefinitionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessInstances_ProcessDefinitionVersionId" ON processengine."ProcessInstances" ("ProcessDefinitionVersionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessInstances_TenantId_BusinessKey" ON processengine."ProcessInstances" ("TenantId", "BusinessKey");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE UNIQUE INDEX "IX_ProcessInstances_TenantId_Number" ON processengine."ProcessInstances" ("TenantId", "Number");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessInstances_TenantId_ProcessDefinitionId_StartedAtUtc" ON processengine."ProcessInstances" ("TenantId", "ProcessDefinitionId", "StartedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessInstances_TenantId_Status_StartedAtUtc" ON processengine."ProcessInstances" ("TenantId", "Status", "StartedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE UNIQUE INDEX "IX_ProcessStepRecords_ProcessInstanceId_Sequence" ON processengine."ProcessStepRecords" ("ProcessInstanceId", "Sequence");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessStepRecords_TenantId_FinishedAtUtc" ON processengine."ProcessStepRecords" ("TenantId", "FinishedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessTasks_ChildInstanceId" ON processengine."ProcessTasks" ("ChildInstanceId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessTasks_ProcessInstanceId" ON processengine."ProcessTasks" ("ProcessInstanceId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessTasks_TenantId_Status_AssignedRole" ON processengine."ProcessTasks" ("TenantId", "Status", "AssignedRole");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessTasks_TenantId_Status_EventName_CorrelationKey" ON processengine."ProcessTasks" ("TenantId", "Status", "EventName", "CorrelationKey");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessTasks_TenantId_Status_Kind_DueAtUtc" ON processengine."ProcessTasks" ("TenantId", "Status", "Kind", "DueAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessTriggers_ProcessDefinitionId" ON processengine."ProcessTriggers" ("ProcessDefinitionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessTriggers_TenantId_EventName" ON processengine."ProcessTriggers" ("TenantId", "EventName");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_ProcessTriggers_TenantId_Kind_IsActive_NextRunAtUtc" ON processengine."ProcessTriggers" ("TenantId", "Kind", "IsActive", "NextRunAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_RuleEvaluations_TenantId_EvaluatedAtUtc" ON processengine."RuleEvaluations" ("TenantId", "EvaluatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    CREATE INDEX "IX_RuleEvaluations_TenantId_RuleCode_EvaluatedAtUtc" ON processengine."RuleEvaluations" ("TenantId", "RuleCode", "EvaluatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219040432_ProcessEngine') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261219040432_ProcessEngine', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

@@ -41,7 +41,8 @@ internal sealed class OrderMaterialService(
     IAccessGuard guard,
     IAuditTrail audit,
     IClock clock,
-    IQualityInspectionRequests qualityInspectionRequests) : IOrderMaterialService
+    IQualityInspectionRequests qualityInspectionRequests,
+    IBusinessRuleGate businessRuleGate) : IOrderMaterialService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -71,6 +72,22 @@ internal sealed class OrderMaterialService(
         }
         var baseQuantity = await data.ConvertAsync(request.Quantity, component.UomId, material.BaseUomId, cancellationToken);
         var now = clock.UtcNow;
+
+        // Business rules decide before anything is changed (a blocking rule refuses the issue).
+        await businessRuleGate.EnforceAsync(
+            new RuleSubject(
+                RuleTriggerPoints.MaterialConsumption,
+                order.PlantId,
+                order.Id,
+                null,
+                null,
+                null,
+                material.Id,
+                request.LotId,
+                new Dictionary<string, object?> { ["issue.quantity"] = request.Quantity },
+                "ProductionOrder",
+                order.Number),
+            cancellationToken);
 
         // The order records the consumption first: it refuses when the order is not executable.
         order.RecordConsumption(component.Id, request.Quantity, now, guard.ActorName);

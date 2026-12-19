@@ -6095,3 +6095,495 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    IF SCHEMA_ID(N'processengine') IS NULL EXEC(N'CREATE SCHEMA [processengine];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE TABLE [processengine].[BusinessRules] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Description] nvarchar(2000) NULL,
+        [TriggerPoint] nvarchar(100) NOT NULL,
+        [ConditionExpression] nvarchar(2000) NOT NULL,
+        [Action] nvarchar(50) NOT NULL,
+        [Message] nvarchar(500) NOT NULL,
+        [ActionTarget] nvarchar(100) NULL,
+        [Severity] nvarchar(50) NULL,
+        [Priority] int NOT NULL,
+        [PlantId] uniqueidentifier NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [RevisionNumber] int NOT NULL,
+        [LastEditedBy] nvarchar(256) NOT NULL,
+        [ActivatedBy] nvarchar(256) NULL,
+        [ActivatedAtUtc] datetimeoffset NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_BusinessRules] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_BusinessRules_Plants_PlantId] FOREIGN KEY ([PlantId]) REFERENCES [organization].[Plants] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE TABLE [processengine].[ProcessDefinitions] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Description] nvarchar(2000) NULL,
+        [Category] nvarchar(100) NULL,
+        [IsTemplate] bit NOT NULL,
+        [PlantId] uniqueidentifier NULL,
+        [ActiveVersionNumber] int NULL,
+        [IsActive] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_ProcessDefinitions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ProcessDefinitions_Plants_PlantId] FOREIGN KEY ([PlantId]) REFERENCES [organization].[Plants] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE TABLE [processengine].[RuleEvaluations] (
+        [Id] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        [BusinessRuleId] uniqueidentifier NOT NULL,
+        [RuleCode] nvarchar(50) NOT NULL,
+        [RuleRevision] int NOT NULL,
+        [TriggerPoint] nvarchar(100) NOT NULL,
+        [Action] nvarchar(50) NOT NULL,
+        [EntityType] nvarchar(100) NULL,
+        [EntityReference] nvarchar(200) NULL,
+        [Message] nvarchar(1000) NOT NULL,
+        [FactsJson] nvarchar(max) NOT NULL,
+        [Result] nvarchar(500) NULL,
+        [EvaluatedAtUtc] datetimeoffset NOT NULL,
+        [Actor] nvarchar(256) NOT NULL,
+        CONSTRAINT [PK_RuleEvaluations] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE TABLE [processengine].[ProcessDefinitionVersions] (
+        [Id] uniqueidentifier NOT NULL,
+        [ProcessDefinitionId] uniqueidentifier NOT NULL,
+        [VersionNumber] int NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [GraphJson] nvarchar(max) NOT NULL,
+        [ChangeNote] nvarchar(1000) NULL,
+        [LastEditedBy] nvarchar(256) NOT NULL,
+        [ReleasedBy] nvarchar(256) NULL,
+        [ReleasedAtUtc] datetimeoffset NULL,
+        [ReleaseNote] nvarchar(1000) NULL,
+        [RetiredAtUtc] datetimeoffset NULL,
+        CONSTRAINT [PK_ProcessDefinitionVersions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ProcessDefinitionVersions_ProcessDefinitions_ProcessDefinitionId] FOREIGN KEY ([ProcessDefinitionId]) REFERENCES [processengine].[ProcessDefinitions] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE TABLE [processengine].[ProcessTriggers] (
+        [Id] uniqueidentifier NOT NULL,
+        [ProcessDefinitionId] uniqueidentifier NOT NULL,
+        [Kind] nvarchar(50) NOT NULL,
+        [IntervalMinutes] int NULL,
+        [DailyAtUtc] time NULL,
+        [EventName] nvarchar(100) NULL,
+        [ConditionExpression] nvarchar(2000) NULL,
+        [InputJson] nvarchar(4000) NULL,
+        [IsActive] bit NOT NULL,
+        [NextRunAtUtc] datetimeoffset NULL,
+        [LastRunAtUtc] datetimeoffset NULL,
+        [LastResult] nvarchar(500) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_ProcessTriggers] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ProcessTriggers_ProcessDefinitions_ProcessDefinitionId] FOREIGN KEY ([ProcessDefinitionId]) REFERENCES [processengine].[ProcessDefinitions] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE TABLE [processengine].[ProcessInstances] (
+        [Id] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [Number] nvarchar(50) NOT NULL,
+        [ProcessDefinitionId] uniqueidentifier NOT NULL,
+        [ProcessCode] nvarchar(50) NOT NULL,
+        [ProcessName] nvarchar(200) NOT NULL,
+        [ProcessDefinitionVersionId] uniqueidentifier NOT NULL,
+        [VersionNumber] int NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [BusinessKey] nvarchar(200) NULL,
+        [PlantId] uniqueidentifier NULL,
+        [ParentInstanceId] uniqueidentifier NULL,
+        [ParentTaskId] uniqueidentifier NULL,
+        [TriggerId] uniqueidentifier NULL,
+        [VariablesJson] nvarchar(max) NOT NULL,
+        [StateJson] nvarchar(max) NOT NULL,
+        [StartedBy] nvarchar(256) NOT NULL,
+        [StartedAtUtc] datetimeoffset NOT NULL,
+        [LastActivityAtUtc] datetimeoffset NOT NULL,
+        [FinishedAtUtc] datetimeoffset NULL,
+        [ErrorMessage] nvarchar(2000) NULL,
+        [FailedNodeId] nvarchar(50) NULL,
+        [StepCount] int NOT NULL,
+        [CancelledBy] nvarchar(256) NULL,
+        [CancelReason] nvarchar(500) NULL,
+        CONSTRAINT [PK_ProcessInstances] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ProcessInstances_Plants_PlantId] FOREIGN KEY ([PlantId]) REFERENCES [organization].[Plants] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ProcessInstances_ProcessDefinitionVersions_ProcessDefinitionVersionId] FOREIGN KEY ([ProcessDefinitionVersionId]) REFERENCES [processengine].[ProcessDefinitionVersions] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ProcessInstances_ProcessDefinitions_ProcessDefinitionId] FOREIGN KEY ([ProcessDefinitionId]) REFERENCES [processengine].[ProcessDefinitions] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE TABLE [processengine].[ProcessStepRecords] (
+        [Id] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        [ProcessInstanceId] uniqueidentifier NOT NULL,
+        [Sequence] int NOT NULL,
+        [NodeId] nvarchar(50) NOT NULL,
+        [NodeName] nvarchar(200) NOT NULL,
+        [ActivityType] nvarchar(100) NOT NULL,
+        [Outcome] nvarchar(50) NOT NULL,
+        [OutcomeName] nvarchar(100) NULL,
+        [Message] nvarchar(2000) NULL,
+        [VariablesJson] nvarchar(max) NULL,
+        [Attempt] int NOT NULL,
+        [StartedAtUtc] datetimeoffset NOT NULL,
+        [FinishedAtUtc] datetimeoffset NOT NULL,
+        [Actor] nvarchar(256) NOT NULL,
+        CONSTRAINT [PK_ProcessStepRecords] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ProcessStepRecords_ProcessInstances_ProcessInstanceId] FOREIGN KEY ([ProcessInstanceId]) REFERENCES [processengine].[ProcessInstances] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE TABLE [processengine].[ProcessTasks] (
+        [Id] uniqueidentifier NOT NULL,
+        [ProcessInstanceId] uniqueidentifier NOT NULL,
+        [InstanceNumber] nvarchar(50) NOT NULL,
+        [NodeId] nvarchar(50) NOT NULL,
+        [TokenId] nvarchar(50) NOT NULL,
+        [Kind] nvarchar(50) NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [Title] nvarchar(200) NOT NULL,
+        [Instructions] nvarchar(2000) NULL,
+        [AssignedRole] nvarchar(100) NULL,
+        [InputVariable] nvarchar(100) NULL,
+        [InputPattern] nvarchar(500) NULL,
+        [DueAtUtc] datetimeoffset NULL,
+        [EscalateAtUtc] datetimeoffset NULL,
+        [EscalationRole] nvarchar(100) NULL,
+        [EscalatedAtUtc] datetimeoffset NULL,
+        [EventName] nvarchar(100) NULL,
+        [CorrelationKey] nvarchar(200) NULL,
+        [ChildInstanceId] uniqueidentifier NULL,
+        [InstanceStartedBy] nvarchar(256) NOT NULL,
+        [StarterMayNotComplete] bit NOT NULL,
+        [Outcome] nvarchar(100) NULL,
+        [ResultValue] nvarchar(2000) NULL,
+        [Comment] nvarchar(2000) NULL,
+        [CompletedBy] nvarchar(256) NULL,
+        [CompletedAtUtc] datetimeoffset NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_ProcessTasks] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ProcessTasks_ProcessInstances_ProcessInstanceId] FOREIGN KEY ([ProcessInstanceId]) REFERENCES [processengine].[ProcessInstances] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_BusinessRules_PlantId] ON [processengine].[BusinessRules] ([PlantId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_BusinessRules_TenantId_Code] ON [processengine].[BusinessRules] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_BusinessRules_TenantId_TriggerPoint_Status_Priority] ON [processengine].[BusinessRules] ([TenantId], [TriggerPoint], [Status], [Priority]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessDefinitions_PlantId] ON [processengine].[ProcessDefinitions] ([PlantId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_ProcessDefinitions_TenantId_Code] ON [processengine].[ProcessDefinitions] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessDefinitions_TenantId_IsTemplate] ON [processengine].[ProcessDefinitions] ([TenantId], [IsTemplate]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_ProcessDefinitionVersions_ProcessDefinitionId_VersionNumber] ON [processengine].[ProcessDefinitionVersions] ([ProcessDefinitionId], [VersionNumber]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessInstances_ParentInstanceId] ON [processengine].[ProcessInstances] ([ParentInstanceId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessInstances_PlantId] ON [processengine].[ProcessInstances] ([PlantId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessInstances_ProcessDefinitionId] ON [processengine].[ProcessInstances] ([ProcessDefinitionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessInstances_ProcessDefinitionVersionId] ON [processengine].[ProcessInstances] ([ProcessDefinitionVersionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessInstances_TenantId_BusinessKey] ON [processengine].[ProcessInstances] ([TenantId], [BusinessKey]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_ProcessInstances_TenantId_Number] ON [processengine].[ProcessInstances] ([TenantId], [Number]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessInstances_TenantId_ProcessDefinitionId_StartedAtUtc] ON [processengine].[ProcessInstances] ([TenantId], [ProcessDefinitionId], [StartedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessInstances_TenantId_Status_StartedAtUtc] ON [processengine].[ProcessInstances] ([TenantId], [Status], [StartedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_ProcessStepRecords_ProcessInstanceId_Sequence] ON [processengine].[ProcessStepRecords] ([ProcessInstanceId], [Sequence]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessStepRecords_TenantId_FinishedAtUtc] ON [processengine].[ProcessStepRecords] ([TenantId], [FinishedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessTasks_ChildInstanceId] ON [processengine].[ProcessTasks] ([ChildInstanceId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessTasks_ProcessInstanceId] ON [processengine].[ProcessTasks] ([ProcessInstanceId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessTasks_TenantId_Status_AssignedRole] ON [processengine].[ProcessTasks] ([TenantId], [Status], [AssignedRole]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessTasks_TenantId_Status_EventName_CorrelationKey] ON [processengine].[ProcessTasks] ([TenantId], [Status], [EventName], [CorrelationKey]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessTasks_TenantId_Status_Kind_DueAtUtc] ON [processengine].[ProcessTasks] ([TenantId], [Status], [Kind], [DueAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessTriggers_ProcessDefinitionId] ON [processengine].[ProcessTriggers] ([ProcessDefinitionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessTriggers_TenantId_EventName] ON [processengine].[ProcessTriggers] ([TenantId], [EventName]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_ProcessTriggers_TenantId_Kind_IsActive_NextRunAtUtc] ON [processengine].[ProcessTriggers] ([TenantId], [Kind], [IsActive], [NextRunAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_RuleEvaluations_TenantId_EvaluatedAtUtc] ON [processengine].[RuleEvaluations] ([TenantId], [EvaluatedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    CREATE INDEX [IX_RuleEvaluations_TenantId_RuleCode_EvaluatedAtUtc] ON [processengine].[RuleEvaluations] ([TenantId], [RuleCode], [EvaluatedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219040446_ProcessEngine'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261219040446_ProcessEngine', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

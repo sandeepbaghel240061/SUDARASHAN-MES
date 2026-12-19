@@ -10,6 +10,8 @@ using MES.MachineIntegration.Services;
 using MES.Notification;
 using MES.Production;
 using MES.Maintenance;
+using MES.ProcessEngine;
+using MES.RuleEngine;
 using MES.Quality;
 using MES.Workforce;
 using MES.Traceability;
@@ -46,6 +48,14 @@ builder.Services.AddMesMaintenance();
 builder.Services.AddMesMaintenanceHousekeeping(
     builder.Configuration.GetValue($"{MaintenanceOptions.Section}:RunHousekeeping", true));
 builder.Services.AddMesWorkforce();
+builder.Services.Configure<ProcessEngineOptions>(builder.Configuration.GetSection(ProcessEngineOptions.Section));
+builder.Services.AddMesProcessEngine();
+builder.Services.AddMesProcessEngineHousekeeping(
+    builder.Configuration.GetValue($"{ProcessEngineOptions.Section}:RunHousekeeping", true));
+builder.Services.Configure<RuleEngineOptions>(builder.Configuration.GetSection(RuleEngineOptions.Section));
+builder.Services.AddMesRuleEngine();
+builder.Services.AddMesRuleEngineHousekeeping(
+    builder.Configuration.GetValue($"{RuleEngineOptions.Section}:RunHousekeeping", true));
 builder.Services.AddSignalR();
 builder.Services.AddScoped<ILiveUpdatePublisher, SignalRLiveUpdates>();
 builder.Services.Configure<MachineIntegrationOptions>(builder.Configuration.GetSection(MachineIntegrationOptions.Section));
@@ -203,6 +213,7 @@ api.MapInventoryEndpoints();
 api.MapQualityEndpoints();
 api.MapMaintenanceEndpoints();
 api.MapWorkforceEndpoints();
+api.MapProcessEndpoints();
 app.MapEdgeEndpoints();
 app.MapHub<ShopFloorHub>("/hubs/shopfloor");
 

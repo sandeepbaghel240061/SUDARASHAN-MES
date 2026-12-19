@@ -79,7 +79,8 @@ internal sealed class ShopFloorService(
     IOrderMaterialPosting materialPosting,
     IOperationQualityGate qualityGate,
     IEnumerable<IOperationReadinessCheck> readinessChecks,
-    IEnumerable<IOperationUsageRecorder> usageRecorders) : IShopFloorService
+    IEnumerable<IOperationUsageRecorder> usageRecorders,
+    IBusinessRuleGate businessRuleGate) : IShopFloorService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -283,6 +284,14 @@ internal sealed class ShopFloorService(
         var resources = ResourcesOf(order, operation, request.MachineId, request.OperatorId);
         // Machine equipment, tools and the operator's qualification must allow the work.
         await EnsureResourcesReadyAsync(resources, cancellationToken);
+        await EnforceBusinessRulesAsync(
+            RuleTriggerPoints.OperationStart,
+            order,
+            operation,
+            request.MachineId,
+            request.OperatorId,
+            null,
+            cancellationToken);
         order.StartOperation(operationId, request.MachineId, request.OperatorId, clock.UtcNow, guard.ActorName);
         return await SaveAsync(order, operationId, null, cancellationToken);
     }
@@ -323,6 +332,32 @@ internal sealed class ShopFloorService(
         var resources = ResourcesOf(order, operation, request.MachineId, request.OperatorId) with { IsStart = false };
         // The operator who reports must be qualified; equipment and tools were checked at the start.
         await EnsureResourcesReadyAsync(resources, cancellationToken);
+        var reportFacts = new Dictionary<string, object?>
+        {
+            ["report.good"] = request.GoodQuantity,
+            ["report.scrap"] = request.ScrapQuantity,
+            ["report.rework"] = request.ReworkQuantity,
+            ["report.isFinal"] = request.IsFinal
+        };
+        await EnforceBusinessRulesAsync(
+            RuleTriggerPoints.ProductionReport,
+            order,
+            operation,
+            request.MachineId,
+            request.OperatorId,
+            reportFacts,
+            cancellationToken);
+        if (request.IsFinal)
+        {
+            await EnforceBusinessRulesAsync(
+                RuleTriggerPoints.OperationComplete,
+                order,
+                operation,
+                request.MachineId,
+                request.OperatorId,
+                reportFacts,
+                cancellationToken);
+        }
         var consumptionBefore = BackflushedConsumption(order);
         order.Confirm(
             operationId,
@@ -364,6 +399,14 @@ internal sealed class ShopFloorService(
         var order = await LoadByOperationAsync(operationId, cancellationToken);
         var operation = order.GetOperation(operationId);
         await qualityGate.EnsureOperationCanFinishAsync(order, operation, cancellationToken);
+        await EnforceBusinessRulesAsync(
+            RuleTriggerPoints.OperationComplete,
+            order,
+            operation,
+            operation.AssignedMachineId,
+            operation.AssignedOperatorId,
+            null,
+            cancellationToken);
         order.CompleteOperation(operationId, clock.UtcNow, guard.ActorName);
         return await SaveAsync(
             order,
@@ -455,6 +498,34 @@ internal sealed class ShopFloorService(
     }
 
     /// <summary>Asks every installed readiness check (maintenance, workforce) and refuses the action when one reports a problem.</summary>
+    /// <summary>
+    /// Asks the business rules of a trigger point whether the action may go ahead. Called before anything is
+    /// changed, because a blocking rule refuses the action with an error.
+    /// </summary>
+    private async Task EnforceBusinessRulesAsync(
+        string triggerPoint,
+        ProductionOrder order,
+        OrderOperation operation,
+        Guid? machineId,
+        Guid? operatorId,
+        IReadOnlyDictionary<string, object?>? extraFacts,
+        CancellationToken cancellationToken)
+    {
+        var subject = new RuleSubject(
+            triggerPoint,
+            order.PlantId,
+            order.Id,
+            operation.Id,
+            machineId,
+            operatorId,
+            null,
+            null,
+            extraFacts,
+            "ProductionOrder",
+            order.Number);
+        await businessRuleGate.EnforceAsync(subject, cancellationToken);
+    }
+
     private async Task EnsureResourcesReadyAsync(OperationResourceContext resources, CancellationToken cancellationToken)
     {
         var problems = new List<string>();
