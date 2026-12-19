@@ -32,6 +32,10 @@ public sealed class ProcessExecutionState
     /// <summary>Per joining parallel gateway: the incoming connections already arrived.</summary>
     public Dictionary<string, List<string>> JoinArrivals { get; set; } = [];
     public Dictionary<string, int> LoopCounters { get; set; } = [];
+    /// <summary>Set when a Stop or Abandon step ended the whole process: other paths were dropped.</summary>
+    public bool EndedByStopStep { get; set; }
+    /// <summary>Set by an Abandon step: the process ends as cancelled with this reason.</summary>
+    public string? AbandonReason { get; set; }
 
     public static ProcessExecutionState FromJson(string? json)
     {

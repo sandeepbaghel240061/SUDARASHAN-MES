@@ -8,6 +8,7 @@ builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddMudServices();
 
 // One session per browser tab (circuit): who is signed in and the access token of the MES API.
+builder.Services.AddSingleton<CollaborationHub>();
 builder.Services.AddScoped<BuilderSession>();
 builder.Services.AddScoped<MesApiClient>();
 builder.Services.AddHttpClient(

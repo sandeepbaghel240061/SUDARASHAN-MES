@@ -1,0 +1,66 @@
+@* The variables of the test run (the "session"): the current value of each one. While a run is paused you can change a
+   value and continue to see what the process does with it. *@
+
+@if (!HasRun)
+{
+    <p class="pb-empty">Start a run or a debug session to see its variables here.</p>
+}
+else
+{
+    <div class="pb-section">
+        <h3>Session variables @(IsPaused ? "· paused (values can be changed)" : "")</h3>
+        @if (_values.Count == 0)
+        {
+            <span class="pb-muted">The run has no variables yet.</span>
+        }
+        <table class="pb-table">
+            <tbody>
+                @foreach (var (name, value) in _values)
+                {
+                    <tr>
+                        <td>@name</td>
+                        <td>
+                            @if (IsPaused)
+                            {
+                                <input value="@value" @onchange="changeEvent => OnEdit.InvokeAsync((name, changeEvent.Value?.ToString() ?? string.Empty))" />
+                            }
+                            else
+                            {
+                                @value
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<(string Name, string Value)> _values = [];
+
+    [Parameter] public string VariablesJson { get; set; } = "{}";
+    [Parameter] public bool HasRun { get; set; }
+    [Parameter] public bool IsPaused { get; set; }
+    [Parameter] public EventCallback<(string Name, string Value)> OnEdit { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _values = [];
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(VariablesJson);
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                var text = property.Value.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? property.Value.GetString() ?? string.Empty
+                    : property.Value.ToString();
+                _values.Add((property.Name, text));
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // Not a list of values: show nothing.
+        }
+    }
+}

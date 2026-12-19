@@ -226,10 +226,11 @@ internal sealed class ProcessRuntime(
                 trace.FinishedAtUtc,
                 actor));
         }
+        var abandonReason = request.State.AbandonReason;
         instance.Apply(
             variables.Values,
             request.State,
-            outcome.Status,
+            abandonReason is not null ? ProcessInstanceStatus.Running : outcome.Status,
             outcome.StepsExecuted,
             outcome.ErrorMessage,
             outcome.FailedNodeId,
@@ -241,6 +242,36 @@ internal sealed class ProcessRuntime(
                 nameof(ProcessInstance),
                 instance.Id.ToString(),
                 $"Process instance {instance.Number} failed at step {outcome.FailedNodeId}: {outcome.ErrorMessage}");
+        }
+        if (request.State.EndedByStopStep)
+        {
+            // A Stop or Abandon step ended every path: tasks the other paths waited for are no longer needed.
+            var openTasks = await dbContext.ProcessTasks
+                .Where(task => task.ProcessInstanceId == instance.Id && task.Status == ProcessTaskStatus.Open)
+                .ToListAsync(cancellationToken);
+            foreach (var openTask in openTasks)
+            {
+                openTask.Cancel(clock.UtcNow, actor);
+            }
+        }
+        if (abandonReason is not null)
+        {
+            instance.Cancel(abandonReason, clock.UtcNow, actor);
+            audit.Record(
+                AuditAction.BusinessEvent,
+                nameof(ProcessInstance),
+                instance.Id.ToString(),
+                $"Process instance {instance.Number} abandoned by the process: {abandonReason}");
+            // A parent waiting for this subprocess continues on its failure path.
+            if (instance.ParentTaskId is { } parentTaskId)
+            {
+                var waitingParentTask = await dbContext.ProcessTasks.FindAsync([parentTaskId], cancellationToken);
+                if (waitingParentTask is { Status: ProcessTaskStatus.Open })
+                {
+                    waitingParentTask.CompleteBySystem("failed", null, clock.UtcNow, SystemActor);
+                    await ResumeAfterTaskAsync(waitingParentTask, null, actor, subprocessDepth, cancellationToken);
+                }
+            }
         }
         if (outcome.Status == ProcessInstanceStatus.Completed)
         {

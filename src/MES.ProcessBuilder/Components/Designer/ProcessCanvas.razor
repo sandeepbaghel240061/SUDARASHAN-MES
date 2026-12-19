@@ -8,7 +8,8 @@
          width="@(_width * Zoom)" height="@(_height * Zoom)" viewBox="0 0 @_width @_height"
          data-node-width="@GraphEditor.Width" data-node-height="@GraphEditor.Height"
          data-readonly="@(ReadOnly ? "1" : "0")"
-         @onclick="OnBackgroundClicked">
+         @onclick="OnBackgroundClicked"
+         @oncontextmenu="OnBackgroundContextMenu" @oncontextmenu:preventDefault="true">
         <defs>
             <marker id="pb-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
                 <path d="M0,0 L10,4 L0,8 z" fill="#9a9a9a" />
@@ -31,20 +32,46 @@
             </g>
         }
 
+        @foreach (var goBackNode in Editor.Graph.Nodes.Where(node => node.Type == ActivityTypes.GoBack))
+        {
+            var returnPath = Editor.GoBackPath(goBackNode);
+            if (returnPath.Length > 0)
+            {
+                <path class="pb-edge pb-edge-back" d="@returnPath" marker-end="url(#pb-arrow)" />
+            }
+        }
+
         @foreach (var node in Editor.Graph.Nodes)
         {
             var descriptor = DescriptorOf(node.Type);
-            var isTerminal = node.Type == ActivityTypes.Start || node.Type == ActivityTypes.End;
+            var isTerminal = node.Type == ActivityTypes.Start || ProcessGraph.IsTerminal(node.Type);
             <g class="pb-node @NodeClasses(node)" transform="translate(@node.X,@node.Y)"
                data-node-id="@node.Id" data-x="@node.X" data-y="@node.Y"
-               @onclick="() => SelectNode(node.Id)" @onclick:stopPropagation="true">
-                <rect width="@GraphEditor.Width" height="@GraphEditor.Height" rx="@(isTerminal ? 30 : 8)"
+               @onclick="() => SelectNode(node.Id)" @onclick:stopPropagation="true"
+               @oncontextmenu="args => OnNodeContextMenu(node.Id, args)" @oncontextmenu:preventDefault="true" @oncontextmenu:stopPropagation="true">
+                <rect width="@GraphEditor.Width" height="@GraphEditor.Height" rx="@(isTerminal ? 30 : 6)"
                       fill="@ColorOf(descriptor?.Category, node.Type)" />
-                <SvgText Class="pb-node-title" X="12" Y="26">@Shorten(node.Name, 22)</SvgText>
-                <SvgText Class="pb-node-type" X="12" Y="45">@(descriptor?.DisplayName ?? node.Type)</SvgText>
+                @if (!isTerminal)
+                {
+                    @* The information bar below the name bar, like a step in a flow diagram. *@
+                    <path d="M0,36 H@GraphEditor.Width V@(GraphEditor.Height - 6) a6,6 0 0 1 -6,6 H6 a6,6 0 0 1 -6,-6 Z" fill="rgba(0,0,0,0.3)" style="stroke:none" />
+                }
+                <SvgText Class="pb-node-title" X="12" Y="@(isTerminal ? 26 : 24)">@Shorten(node.Name, 22)</SvgText>
+                <SvgText Class="pb-node-type" X="12" Y="@(isTerminal ? 45 : 52)">@(descriptor?.DisplayName ?? node.Type)</SvgText>
                 @if (Breakpoints.Contains(node.Id))
                 {
                     <circle class="pb-breakpoint" cx="-6" cy="8" r="6" />
+                }
+                @if (PeerSelections.TryGetValue(node.Id, out var peer))
+                {
+                    <rect width="@GraphEditor.Width" height="@GraphEditor.Height" rx="6" fill="none" stroke="@peer.Color" stroke-width="3" stroke-dasharray="5 3" />
+                    <rect x="0" y="-18" width="@(peer.UserName.Length * 7 + 14)" height="16" rx="3" fill="@peer.Color" />
+                    <SvgText X="6" Y="-6" Fill="#000000" Style="font-size:11px;font-weight:600">@peer.UserName</SvgText>
+                }
+                @if (IssueSeverities.TryGetValue(node.Id, out var issueSeverity))
+                {
+                    <circle class="@(issueSeverity == "Error" ? "pb-issue-badge-error" : "pb-issue-badge-warning")" cx="@(GraphEditor.Width - 4)" cy="4" r="8" />
+                    <SvgText X="GraphEditor.Width - 7" Y="8" Fill="#ffffff" Style="font-size:11px;font-weight:700">!</SvgText>
                 }
                 @if (descriptor is { IsExecutable: false })
                 {
@@ -69,11 +96,21 @@
     [Parameter] public ISet<string> Breakpoints { get; set; } = new HashSet<string>();
     [Parameter] public ISet<string> VisitedNodeIds { get; set; } = new HashSet<string>();
     [Parameter] public string? PausedNodeId { get; set; }
+    /// <summary>Steps that other people have selected, with their colour: those steps are locked for this person.</summary>
+    [Parameter] public IReadOnlyDictionary<string, CollaborationPeer> PeerSelections { get; set; } = new Dictionary<string, CollaborationPeer>();
+    /// <summary>Step id to the worst problem found by the live check (Error or Warning).</summary>
+    [Parameter] public IReadOnlyDictionary<string, string> IssueSeverities { get; set; } = new Dictionary<string, string>();
     [Parameter] public string? FailedNodeId { get; set; }
     /// <summary>The step a connection is being drawn from (connect mode).</summary>
     [Parameter] public string? ConnectionSourceId { get; set; }
     [Parameter] public EventCallback<string> OnNodeClicked { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
+    /// <summary>Right click: client x, client y and the step under the pointer (null on the background).</summary>
+    [Parameter] public EventCallback<(double X, double Y, string? NodeId)> OnContextMenu { get; set; }
+
+    public ElementReference SvgElement => _svgElement;
+    /// <summary>An action was dragged from the toolbox and dropped: activity type, x, y.</summary>
+    [Parameter] public EventCallback<(string ActivityType, int X, int Y)> OnActivityDropped { get; set; }
 
     protected override void OnParametersSet()
     {
@@ -93,12 +130,21 @@
     [JSInvokable]
     public async Task NodeMoved(string nodeId, int x, int y)
     {
-        if (ReadOnly)
+        if (ReadOnly || PeerSelections.ContainsKey(nodeId))
         {
             return;
         }
         Editor.MoveNode(nodeId, x, y);
         await OnChanged.InvokeAsync();
+    }
+
+    [JSInvokable]
+    public async Task ActivityDropped(string activityType, int x, int y)
+    {
+        if (!ReadOnly)
+        {
+            await OnActivityDropped.InvokeAsync((activityType, x, y));
+        }
     }
 
     private async Task SelectNode(string nodeId)
@@ -110,6 +156,17 @@
     {
         Editor.SelectEdge(edgeId);
         await OnChanged.InvokeAsync();
+    }
+
+    private async Task OnBackgroundContextMenu(MouseEventArgs args)
+    {
+        await OnContextMenu.InvokeAsync((args.ClientX, args.ClientY, null));
+    }
+
+    private async Task OnNodeContextMenu(string nodeId, MouseEventArgs args)
+    {
+        Editor.SelectNode(nodeId);
+        await OnContextMenu.InvokeAsync((args.ClientX, args.ClientY, nodeId));
     }
 
     private async Task OnBackgroundClicked()
@@ -155,6 +212,9 @@
     {
         if (type == ActivityTypes.Start) return "#2e7d32";
         if (type == ActivityTypes.End) return "#8d2e2e";
+        if (type == ActivityTypes.Stop) return "#a33a1f";
+        if (type == ActivityTypes.Abandon) return "#6b2a4a";
+        if (type == ActivityTypes.GoBack) return "#5a5a8a";
         string[] colors = ["#1f6f8b", "#6a4c93", "#a05a2c", "#3d7a4a", "#8a3b6e", "#4a5d9a", "#7a6a1f", "#2f6f6f"];
         var hash = 17;
         foreach (var character in category ?? type)

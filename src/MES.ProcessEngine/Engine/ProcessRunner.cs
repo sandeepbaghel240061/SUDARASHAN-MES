@@ -147,6 +147,10 @@ internal sealed class ProcessRunner(ActivityLibrary library, IServiceProvider se
     private static RunOutcome Finished(ProcessExecutionState state, int stepsExecuted)
     {
         var status = state.Tokens.Count == 0 ? ProcessInstanceStatus.Completed : ProcessInstanceStatus.Waiting;
+        if (state.AbandonReason is not null)
+        {
+            status = ProcessInstanceStatus.Cancelled;
+        }
         return new RunOutcome(status, stepsExecuted, null, null, null);
     }
 
@@ -204,6 +208,26 @@ internal sealed class ProcessRunner(ActivityLibrary library, IServiceProvider se
             case ActivityTypes.End:
                 request.State.Tokens.Remove(token);
                 return Done(null, "end of path");
+            case ActivityTypes.Stop:
+                // Every other path is dropped: the whole process ends here.
+                request.State.Tokens.Clear();
+                request.State.EndedByStopStep = true;
+                return Done(null, "process stopped");
+            case ActivityTypes.Abandon:
+                request.State.Tokens.Clear();
+                request.State.EndedByStopStep = true;
+                request.State.AbandonReason = node.Setting("reason") ?? "Abandoned by the process";
+                return Done(null, $"process abandoned: {request.State.AbandonReason}");
+            case ActivityTypes.GoBack:
+            {
+                var targetStepId = node.Setting("targetStepId");
+                if (targetStepId is null || request.Graph.FindNode(targetStepId) is null)
+                {
+                    throw new DomainException($"Go-back step '{node.Name}' has no valid target step.");
+                }
+                token.NodeId = targetStepId;
+                return Done(null, $"went back to step {targetStepId}");
+            }
             case ActivityTypes.Decision:
                 return Decide(request, token, node);
             case ActivityTypes.ParallelGateway:
