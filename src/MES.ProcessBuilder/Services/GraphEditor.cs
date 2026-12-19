@@ -1,0 +1,324 @@
+using MES.Domain.ProcessEngine;
+using MES.ProcessEngine;
+
+namespace MES.ProcessBuilder.Services;
+
+/// <summary>
+/// The editing state of one process design: the graph, what is selected, undo and redo, and every change the
+/// designer can make (add, move, connect, delete). It has no user interface and does not call the API.
+/// </summary>
+public sealed class GraphEditor
+{
+    private const int MaximumUndoSteps = 100;
+    private const int NodeWidth = 168;
+    private const int NodeHeight = 60;
+
+    private readonly Stack<string> undoStack = new();
+    private readonly Stack<string> redoStack = new();
+
+    public GraphEditor(ProcessGraph graph)
+    {
+        Graph = graph;
+    }
+
+    public ProcessGraph Graph { get; private set; }
+
+    public string? SelectedNodeId { get; private set; }
+
+    public string? SelectedEdgeId { get; private set; }
+
+    public bool IsDirty { get; private set; }
+
+    public bool CanUndo => undoStack.Count > 0;
+
+    public bool CanRedo => redoStack.Count > 0;
+
+    public static int Width => NodeWidth;
+
+    public static int Height => NodeHeight;
+
+    public ProcessNode? SelectedNode => SelectedNodeId is null ? null : Graph.FindNode(SelectedNodeId);
+
+    public ProcessEdge? SelectedEdge => SelectedEdgeId is null ? null : Graph.Edges.FirstOrDefault(edge => edge.Id == SelectedEdgeId);
+
+    public void MarkSaved()
+    {
+        IsDirty = false;
+    }
+
+    public void Replace(ProcessGraph graph)
+    {
+        Graph = graph;
+        undoStack.Clear();
+        redoStack.Clear();
+        SelectedNodeId = null;
+        SelectedEdgeId = null;
+        IsDirty = false;
+    }
+
+    // ---- selection ------------------------------------------------------------------------------
+
+    public void SelectNode(string? nodeId)
+    {
+        SelectedNodeId = nodeId;
+        SelectedEdgeId = null;
+    }
+
+    public void SelectEdge(string? edgeId)
+    {
+        SelectedEdgeId = edgeId;
+        SelectedNodeId = null;
+    }
+
+    // ---- changes --------------------------------------------------------------------------------
+
+    /// <summary>Remembers the current design so the next change can be undone. Call before changing.</summary>
+    public void BeginChange()
+    {
+        undoStack.Push(Graph.ToJson());
+        while (undoStack.Count > MaximumUndoSteps)
+        {
+            // A stack cannot drop its oldest entry: rebuild it without the bottom entry.
+            var kept = undoStack.Take(MaximumUndoSteps).Reverse().ToList();
+            undoStack.Clear();
+            foreach (var snapshot in kept)
+            {
+                undoStack.Push(snapshot);
+            }
+        }
+        redoStack.Clear();
+        IsDirty = true;
+    }
+
+    public ProcessNode AddNode(ActivityDescriptorDto activity, int? x = null, int? y = null)
+    {
+        BeginChange();
+        var node = new ProcessNode
+        {
+            Id = NextNodeId(),
+            Type = activity.Type,
+            Name = activity.DisplayName,
+        };
+        foreach (var setting in activity.Settings)
+        {
+            if (!string.IsNullOrEmpty(setting.DefaultValue))
+            {
+                node.Settings[setting.Name] = setting.DefaultValue;
+            }
+        }
+        var position = FreePosition(x, y);
+        node.X = position.X;
+        node.Y = position.Y;
+        Graph.Nodes.Add(node);
+        SelectNode(node.Id);
+        return node;
+    }
+
+    public void MoveNode(string nodeId, int x, int y)
+    {
+        var node = Graph.FindNode(nodeId);
+        if (node is null)
+        {
+            return;
+        }
+        var newX = Math.Max(0, x);
+        var newY = Math.Max(0, y);
+        if (node.X == newX && node.Y == newY)
+        {
+            return;
+        }
+        BeginChange();
+        node.X = newX;
+        node.Y = newY;
+    }
+
+    public ProcessEdge? Connect(string fromNodeId, string toNodeId)
+    {
+        if (fromNodeId == toNodeId)
+        {
+            return null;
+        }
+        var from = Graph.FindNode(fromNodeId);
+        var to = Graph.FindNode(toNodeId);
+        if (from is null || to is null || from.Type == ActivityTypes.End || to.Type == ActivityTypes.Start)
+        {
+            return null;
+        }
+        if (Graph.Edges.Any(edge => edge.From == fromNodeId && edge.To == toNodeId && !edge.IsErrorPath))
+        {
+            return null;
+        }
+        BeginChange();
+        var edge = new ProcessEdge
+        {
+            Id = NextEdgeId(),
+            From = fromNodeId,
+            To = toNodeId,
+            Order = Graph.Outgoing(fromNodeId).Count + 1,
+        };
+        Graph.Edges.Add(edge);
+        SelectEdge(edge.Id);
+        return edge;
+    }
+
+    public void DeleteSelected()
+    {
+        if (SelectedNodeId is not null)
+        {
+            var node = Graph.FindNode(SelectedNodeId);
+            if (node is null || node.Type == ActivityTypes.Start)
+            {
+                return;
+            }
+            BeginChange();
+            Graph.Nodes.Remove(node);
+            Graph.Edges.RemoveAll(edge => edge.From == node.Id || edge.To == node.Id);
+            SelectedNodeId = null;
+        }
+        else if (SelectedEdgeId is not null)
+        {
+            BeginChange();
+            Graph.Edges.RemoveAll(edge => edge.Id == SelectedEdgeId);
+            SelectedEdgeId = null;
+        }
+    }
+
+    public void Undo()
+    {
+        if (undoStack.Count == 0)
+        {
+            return;
+        }
+        redoStack.Push(Graph.ToJson());
+        Graph = ProcessGraph.FromJson(undoStack.Pop());
+        KeepSelectionIfStillThere();
+        IsDirty = true;
+    }
+
+    public void Redo()
+    {
+        if (redoStack.Count == 0)
+        {
+            return;
+        }
+        undoStack.Push(Graph.ToJson());
+        Graph = ProcessGraph.FromJson(redoStack.Pop());
+        KeepSelectionIfStillThere();
+        IsDirty = true;
+    }
+
+    public void AddVariable()
+    {
+        BeginChange();
+        var number = 1;
+        while (Graph.Variables.Any(variable => variable.Name.Equals($"variable{number}", StringComparison.OrdinalIgnoreCase)))
+        {
+            number++;
+        }
+        Graph.Variables.Add(new ProcessVariableDefinition { Name = $"variable{number}" });
+    }
+
+    public void RemoveVariable(ProcessVariableDefinition variable)
+    {
+        BeginChange();
+        Graph.Variables.Remove(variable);
+    }
+
+    // ---- geometry -------------------------------------------------------------------------------
+
+    /// <summary>The path of a connection: from the right side of the source to the left side of the target.</summary>
+    public string EdgePath(ProcessEdge edge)
+    {
+        var from = Graph.FindNode(edge.From);
+        var to = Graph.FindNode(edge.To);
+        if (from is null || to is null)
+        {
+            return string.Empty;
+        }
+        return CurvePath(from.X, from.Y, to.X, to.Y);
+    }
+
+    public static string CurvePath(int fromX, int fromY, int toX, int toY)
+    {
+        var startX = fromX + NodeWidth;
+        var startY = fromY + NodeHeight / 2;
+        var endX = toX;
+        var endY = toY + NodeHeight / 2;
+        var reach = Math.Max(40, Math.Abs(endX - startX) / 2);
+        return FormattableString.Invariant(
+            $"M {startX} {startY} C {startX + reach} {startY}, {endX - reach} {endY}, {endX} {endY}");
+    }
+
+    public (int X, int Y) EdgeMiddle(ProcessEdge edge)
+    {
+        var from = Graph.FindNode(edge.From);
+        var to = Graph.FindNode(edge.To);
+        if (from is null || to is null)
+        {
+            return (0, 0);
+        }
+        var startX = from.X + NodeWidth;
+        var startY = from.Y + NodeHeight / 2;
+        var endX = to.X;
+        var endY = to.Y + NodeHeight / 2;
+        return ((startX + endX) / 2, (startY + endY) / 2);
+    }
+
+    public (int Width, int Height) CanvasSize()
+    {
+        var width = Graph.Nodes.Count == 0 ? 0 : Graph.Nodes.Max(node => node.X) + NodeWidth;
+        var height = Graph.Nodes.Count == 0 ? 0 : Graph.Nodes.Max(node => node.Y) + NodeHeight;
+        return (Math.Max(1400, width + 300), Math.Max(800, height + 300));
+    }
+
+    // ---- helpers --------------------------------------------------------------------------------
+
+    private string NextNodeId()
+    {
+        var number = Graph.Nodes.Count + 1;
+        while (Graph.Nodes.Any(node => node.Id == $"n{number}"))
+        {
+            number++;
+        }
+        return $"n{number}";
+    }
+
+    private string NextEdgeId()
+    {
+        var number = Graph.Edges.Count + 1;
+        while (Graph.Edges.Any(edge => edge.Id == $"e{number}"))
+        {
+            number++;
+        }
+        return $"e{number}";
+    }
+
+    private (int X, int Y) FreePosition(int? x, int? y)
+    {
+        if (x is not null && y is not null)
+        {
+            return (Math.Max(0, x.Value), Math.Max(0, y.Value));
+        }
+        // Next to the selected step, otherwise in the first free place of a grid.
+        var anchor = SelectedNode;
+        var candidateX = anchor is null ? 60 : anchor.X + NodeWidth + 60;
+        var candidateY = anchor?.Y ?? 60;
+        while (Graph.Nodes.Any(node => Math.Abs(node.X - candidateX) < NodeWidth && Math.Abs(node.Y - candidateY) < NodeHeight))
+        {
+            candidateY += NodeHeight + 30;
+        }
+        return (candidateX, candidateY);
+    }
+
+    private void KeepSelectionIfStillThere()
+    {
+        if (SelectedNodeId is not null && Graph.FindNode(SelectedNodeId) is null)
+        {
+            SelectedNodeId = null;
+        }
+        if (SelectedEdgeId is not null && Graph.Edges.All(edge => edge.Id != SelectedEdgeId))
+        {
+            SelectedEdgeId = null;
+        }
+    }
+}

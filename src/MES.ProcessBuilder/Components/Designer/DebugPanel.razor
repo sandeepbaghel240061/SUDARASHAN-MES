@@ -1,0 +1,170 @@
+@inject MesApiClient Api
+
+@* Runs the design in memory: test inputs, answers of the tester at steps, breakpoints, step by step. Nothing is saved. *@
+
+<div class="pb-toolbar" style="background:none;padding:0 0 6px 0">
+    <button class="pb-button pb-primary" disabled="@_busy" @onclick="() => StartAsync(false)">▶ Run</button>
+    <button class="pb-button" disabled="@_busy" @onclick="() => StartAsync(true)">⏭ Debug step by step</button>
+    <button class="pb-button" disabled="@(_busy || _session is null)" @onclick="() => ContinueAsync(false)">▶ Continue</button>
+    <button class="pb-button" disabled="@(_busy || _session is null)" @onclick="() => ContinueAsync(true)">⏭ Next step</button>
+    <button class="pb-button" disabled="@(_session is null && _steps.Count == 0)" @onclick="Stop">■ Stop</button>
+    <span class="pb-muted">Breakpoints: @(Breakpoints.Count == 0 ? "none (select a step and press the breakpoint button)" : string.Join(", ", Breakpoints))</span>
+</div>
+
+<div class="pb-columns">
+    <div>
+        <h3 class="pb-muted">Test inputs</h3>
+        @foreach (var variable in Editor.Graph.Variables.Where(variable => variable.Direction is ProcessVariableDirection.Input or ProcessVariableDirection.InputOutput))
+        {
+            <div class="pb-field">
+                <label>@variable.Name (@variable.Type)@(variable.IsRequired ? " *" : "")</label>
+                <input value="@(_inputs.TryGetValue(variable.Name, out var stored) ? stored : variable.DefaultValue)"
+                       @onchange="changeEvent => _inputs[variable.Name] = changeEvent.Value?.ToString() ?? string.Empty" />
+            </div>
+        }
+        <div class="pb-field">
+            <label>Answers at steps (one per line: stepId=value)</label>
+            <textarea rows="4" @bind="_stepAnswers" @bind:event="oninput" placeholder="n3=rejected&#10;n5=ABC-123"></textarea>
+            <span class="pb-help">approved / rejected for approvals, the scanned or read value, received / timeout for event waits.</span>
+        </div>
+    </div>
+    <div style="flex:2">
+        @if (_errorMessage is not null)
+        {
+            <div class="pb-error">@_errorMessage</div>
+        }
+        @if (_status is not null)
+        {
+            <div style="margin-bottom:4px">Status: <strong class="@(_status == ProcessInstanceStatus.Failed ? "pb-bad" : _status == ProcessInstanceStatus.Completed ? "pb-ok" : "")">@_status</strong>
+                @if (_session is not null) { <span> · paused before <strong>@_session.PausedAtNodeId</strong></span> }
+            </div>
+        }
+        @if (_steps.Count > 0)
+        {
+            <table class="pb-table">
+                <thead><tr><th>#</th><th>Step</th><th>Type</th><th>Result</th><th>Message</th></tr></thead>
+                <tbody>
+                    @foreach (var step in _steps)
+                    {
+                        <tr>
+                            <td>@step.Sequence</td>
+                            <td>@step.NodeName</td>
+                            <td>@step.ActivityType</td>
+                            <td>@(step.OutcomeName ?? step.Outcome)@(step.Attempt > 1 ? $" (try {step.Attempt})" : "")</td>
+                            <td>@step.Message</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+    <div>
+        <h3 class="pb-muted">Variables</h3>
+        <pre class="pb-code">@PrettyVariables()</pre>
+    </div>
+</div>
+
+@code {
+    private readonly Dictionary<string, string> _inputs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<SimulatedStepDto> _steps = [];
+    private string _stepAnswers = string.Empty;
+    private string? _errorMessage;
+    private string _variablesJson = "{}";
+    private ProcessInstanceStatus? _status;
+    private DebugSessionDto? _session;
+    private bool _busy;
+
+    [Parameter, EditorRequired] public GraphEditor Editor { get; set; } = default!;
+    [Parameter] public ISet<string> Breakpoints { get; set; } = new HashSet<string>();
+    [Parameter] public EventCallback<DebugState> OnStateChanged { get; set; }
+
+    private Task StartAsync(bool stepByStep)
+    {
+        _steps.Clear();
+        _session = null;
+        return RunAsync(stepByStep, null);
+    }
+
+    private Task ContinueAsync(bool stepByStep)
+    {
+        return RunAsync(stepByStep, _session);
+    }
+
+    private async Task RunAsync(bool stepByStep, DebugSessionDto? session)
+    {
+        _busy = true;
+        _errorMessage = null;
+        try
+        {
+            var request = new SimulateRequest(
+                Editor.Graph.ToJson(),
+                _inputs.Count == 0 ? null : new Dictionary<string, string>(_inputs),
+                ParseAnswers(),
+                Breakpoints.ToList(),
+                stepByStep,
+                session);
+            var result = await Api.SimulateAsync(request);
+            _steps.AddRange(result.Steps);
+            _status = result.Status;
+            _session = result.Session;
+            _variablesJson = result.VariablesJson;
+            _errorMessage = result.ErrorMessage ?? (result.Issues.Any(issue => issue.Severity == "Error")
+                ? string.Join(" ", result.Issues.Where(issue => issue.Severity == "Error").Select(issue => issue.Message))
+                : null);
+            await PublishStateAsync(result.PausedAtNodeId, result.FailedNodeId);
+        }
+        catch (MesApiException exception)
+        {
+            _errorMessage = exception.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task Stop()
+    {
+        _session = null;
+        _steps.Clear();
+        _status = null;
+        _errorMessage = null;
+        _variablesJson = "{}";
+        await OnStateChanged.InvokeAsync(DebugState.None);
+    }
+
+    private Task PublishStateAsync(string? pausedNodeId, string? failedNodeId)
+    {
+        var visited = new HashSet<string>(_steps.Select(step => step.NodeId));
+        return OnStateChanged.InvokeAsync(new DebugState(pausedNodeId, failedNodeId, visited));
+    }
+
+    private Dictionary<string, string> ParseAnswers()
+    {
+        var answers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in _stepAnswers.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var separator = line.IndexOf('=');
+            if (separator > 0)
+            {
+                answers[line[..separator].Trim()] = line[(separator + 1)..].Trim();
+            }
+        }
+        return answers;
+    }
+
+    private string PrettyVariables()
+    {
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(_variablesJson);
+            return System.Text.Json.JsonSerializer.Serialize(
+                document.RootElement,
+                new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return _variablesJson;
+        }
+    }
+}

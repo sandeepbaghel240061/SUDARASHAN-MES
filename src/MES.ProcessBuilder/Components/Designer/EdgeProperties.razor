@@ -1,0 +1,58 @@
+@* Properties of the selected connection: when it is taken. *@
+
+<div class="pb-section">
+    <h3>Connection @Edge.Id</h3>
+    <div class="pb-muted" style="margin-bottom:8px">@Edge.From → @Edge.To</div>
+    <div class="pb-field">
+        <label>Label</label>
+        <input value="@Edge.Label" disabled="@ReadOnly" @onchange="changeEvent => Change(() => Edge.Label = NullIfEmpty(changeEvent.Value))" />
+    </div>
+    <div class="pb-field">
+        <label>Only when the step ends with outcome</label>
+        <select value="@(Edge.Outcome ?? "")" disabled="@ReadOnly" @onchange="changeEvent => Change(() => Edge.Outcome = NullIfEmpty(changeEvent.Value))">
+            <option value="">any outcome</option>
+            @foreach (var outcome in SourceOutcomes)
+            {
+                <option value="@outcome" selected="@(outcome == Edge.Outcome)">@outcome</option>
+            }
+        </select>
+    </div>
+    <div class="pb-field">
+        <label>Condition (decisions)</label>
+        <textarea rows="2" disabled="@ReadOnly" value="@Edge.Condition"
+                  @onchange="changeEvent => Change(() => Edge.Condition = NullIfEmpty(changeEvent.Value))"></textarea>
+        <span class="pb-help">Taken when the expression is true, checked in order. Example: quantity &gt; 100 and status == "Open"</span>
+    </div>
+    <div class="pb-field">
+        <label>Order</label>
+        <input type="number" min="0" value="@Edge.Order" disabled="@ReadOnly"
+               @onchange="changeEvent => Change(() => Edge.Order = int.TryParse(changeEvent.Value?.ToString(), out var order) ? order : 0)" />
+    </div>
+    <div class="pb-row">
+        <label><input type="checkbox" checked="@Edge.IsDefault" disabled="@ReadOnly"
+                      @onchange="changeEvent => Change(() => Edge.IsDefault = changeEvent.Value is true)" /> Default branch</label>
+        <label><input type="checkbox" checked="@Edge.IsErrorPath" disabled="@ReadOnly"
+                      @onchange="changeEvent => Change(() => Edge.IsErrorPath = changeEvent.Value is true)" /> Error path</label>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public GraphEditor Editor { get; set; } = default!;
+    [Parameter, EditorRequired] public ProcessEdge Edge { get; set; } = default!;
+    [Parameter] public IReadOnlyList<string> SourceOutcomes { get; set; } = [];
+    [Parameter] public bool ReadOnly { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private static string? NullIfEmpty(object? value)
+    {
+        var text = value?.ToString();
+        return string.IsNullOrWhiteSpace(text) ? null : text;
+    }
+
+    private async Task Change(Action change)
+    {
+        Editor.BeginChange();
+        change();
+        await OnChanged.InvokeAsync();
+    }
+}
