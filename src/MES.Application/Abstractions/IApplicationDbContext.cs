@@ -1,3 +1,4 @@
+using MES.Domain.Integration;
 using MES.Domain.Maintenance;
 using MES.Domain.Workforce;
 using MES.Domain.Audit;
@@ -90,6 +91,10 @@ public interface IApplicationDbContext
     DbSet<BusinessRule> BusinessRules { get; }
     DbSet<RuleEvaluationRecord> RuleEvaluationRecords { get; }
 
+    DbSet<IntegrationConnection> IntegrationConnections { get; }
+    DbSet<IntegrationFlow> IntegrationFlows { get; }
+    DbSet<IntegrationMessage> IntegrationMessages { get; }
+
     DbSet<EdgeGateway> EdgeGateways { get; }
     DbSet<EdgeGatewayStatus> EdgeGatewayStatuses { get; }
     DbSet<MachineConnection> MachineConnections { get; }
@@ -114,6 +119,12 @@ public interface IApplicationDbContext
     void ExpectVersion(IVersioned entity, Guid expectedVersion);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Forgets every change that has not been saved and every loaded record. Used after a failed operation, so
+    /// that a half-finished change is not saved together with the record of the failure.
+    /// </summary>
+    void DiscardUnsavedChanges();
 
     /// <summary>Runs several saves in one database transaction (committed when the work completes, rolled back on error).</summary>
     Task InTransactionAsync(Func<Task> work, CancellationToken cancellationToken = default);

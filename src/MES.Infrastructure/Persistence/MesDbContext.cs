@@ -14,6 +14,7 @@ using MES.Domain.Notifications;
 using MES.Domain.Organization;
 using MES.Domain.Production;
 using MES.Domain.ProcessEngine;
+using MES.Domain.Integration;
 using MES.Domain.Maintenance;
 using MES.Domain.Quality;
 using MES.Domain.Workforce;
@@ -118,6 +119,9 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<ProcessTask> ProcessTasks => Set<ProcessTask>();
     public DbSet<BusinessRule> BusinessRules => Set<BusinessRule>();
     public DbSet<RuleEvaluationRecord> RuleEvaluationRecords => Set<RuleEvaluationRecord>();
+    public DbSet<IntegrationConnection> IntegrationConnections => Set<IntegrationConnection>();
+    public DbSet<IntegrationFlow> IntegrationFlows => Set<IntegrationFlow>();
+    public DbSet<IntegrationMessage> IntegrationMessages => Set<IntegrationMessage>();
     public DbSet<Nonconformance> Nonconformances => Set<Nonconformance>();
     public DbSet<CorrectiveAction> CorrectiveActions => Set<CorrectiveAction>();
     public DbSet<EdgeGateway> EdgeGateways => Set<EdgeGateway>();
@@ -236,6 +240,11 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
         Entry(entity).Property(nameof(IVersioned.Version)).OriginalValue = expectedVersion;
     }
 
+    public void DiscardUnsavedChanges()
+    {
+        ChangeTracker.Clear();
+    }
+
     public async Task InTransactionAsync(Func<Task> work, CancellationToken cancellationToken = default)
     {
         if (Database.CurrentTransaction is not null)
@@ -352,9 +361,11 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
         // inspection lot or as a business event. Tool usage records are high volume too; the tool keeps the counters.
         // Process instances change on every step; their step records are the immutable execution history, and
         // starting, cancelling and completing tasks are audited as business events. Rule evaluations are their own log.
+        // Integration messages are their own log (status, attempts and errors); changes to connections and flows are audited.
         return entity is not (AuditEntry or LoginAttempt or UserSession or IdentityUserToken<Guid> or OrderEvent
             or IRuntimeRecord or UserNotification or InventoryMovement or StockBalance or GenealogyLink
-            or QualityMeasurement or ToolUsageRecord or ProcessInstance or ProcessStepRecord or RuleEvaluationRecord);
+            or QualityMeasurement or ToolUsageRecord or ProcessInstance or ProcessStepRecord or RuleEvaluationRecord
+            or IntegrationMessage);
     }
 
     private void WriteAudit(DateTimeOffset now, string actor)

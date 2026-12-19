@@ -18,6 +18,8 @@ public static class SystemRoles
     public const string MaintenanceManager = "MaintenanceManager";
     public const string TrainingCoordinator = "TrainingCoordinator";
     public const string ProcessEngineer = "ProcessEngineer";
+    public const string IntegrationEngineer = "IntegrationEngineer";
+    public const string IntegrationService = "IntegrationService";
 
     public static IReadOnlyDictionary<string, (string Description, string[] Permissions)> Defaults { get; } =
         new Dictionary<string, (string, string[])>
@@ -105,6 +107,24 @@ public static class SystemRoles
                 Permissions.Rules.Read,
                 Permissions.Rules.Manage,
                 Permissions.Rules.Activate,
+            ]),
+            [IntegrationEngineer] = ("Sets up and monitors the connections to ERP, PLM and other systems",
+            [
+                Permissions.Organization.Read,
+                Permissions.MasterData.Read,
+                Permissions.Production.Read,
+                Permissions.Integration.Read,
+                Permissions.Integration.Manage,
+                Permissions.Integration.Operate,
+            ]),
+            [IntegrationService] = ("Service account of an external system that sends materials and orders to the MES",
+            [
+                Permissions.Organization.Read,
+                Permissions.MasterData.Read,
+                Permissions.MasterData.Manage,
+                Permissions.Production.Read,
+                Permissions.Production.Plan,
+                Permissions.Integration.Inbound,
             ]),
             [Auditor] = ("Read-only access including the audit trail",
             [

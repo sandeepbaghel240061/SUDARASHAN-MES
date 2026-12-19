@@ -9,6 +9,7 @@
     <ProjectReference Include="..\MES.Warehouse\MES.Warehouse.csproj" />
     <ProjectReference Include="..\MES.Traceability\MES.Traceability.csproj" />
     <ProjectReference Include="..\MES.Quality\MES.Quality.csproj" />
+    <ProjectReference Include="..\MES.Integration\MES.Integration.csproj" />
     <ProjectReference Include="..\MES.Maintenance\MES.Maintenance.csproj" />
     <ProjectReference Include="..\MES.ProcessEngine\MES.ProcessEngine.csproj" />
     <ProjectReference Include="..\MES.RuleEngine\MES.RuleEngine.csproj" />

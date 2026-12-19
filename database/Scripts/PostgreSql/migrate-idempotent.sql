@@ -6140,3 +6140,202 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219051006_IntegrationHub') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'integration') THEN
+            CREATE SCHEMA integration;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219051006_IntegrationHub') THEN
+    CREATE TABLE integration."SystemConnections" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "SystemType" character varying(50) NOT NULL,
+        "Description" character varying(1000),
+        "BaseUrl" character varying(500),
+        "AuthMode" character varying(50) NOT NULL,
+        "AuthHeaderName" character varying(100),
+        "SecretName" character varying(100),
+        "TimeoutSeconds" integer NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "LastTestedAtUtc" timestamp with time zone,
+        "LastTestSucceeded" boolean,
+        "LastTestMessage" character varying(500),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_SystemConnections" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219051006_IntegrationHub') THEN
+    CREATE TABLE integration."Flows" (
+        "Id" uuid NOT NULL,
+        "ConnectionId" uuid NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Direction" character varying(50) NOT NULL,
+        "EntityType" character varying(50) NOT NULL,
+        "RelativeUrl" character varying(300),
+        "HttpMethod" character varying(10) NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Flows" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Flows_SystemConnections_ConnectionId" FOREIGN KEY ("ConnectionId") REFERENCES integration."SystemConnections" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219051006_IntegrationHub') THEN
+    CREATE TABLE integration."Messages" (
+        "Id" uuid NOT NULL,
+        "ConnectionId" uuid NOT NULL,
+        "FlowId" uuid,
+        "Direction" character varying(50) NOT NULL,
+        "EntityType" character varying(50) NOT NULL,
+        "EventType" character varying(100) NOT NULL,
+        "BusinessKey" character varying(100),
+        "IdempotencyKey" character varying(200),
+        "Payload" text NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "AttemptCount" integer NOT NULL,
+        "ReceivedAtUtc" timestamp with time zone NOT NULL,
+        "NextAttemptAtUtc" timestamp with time zone,
+        "LastAttemptAtUtc" timestamp with time zone,
+        "CompletedAtUtc" timestamp with time zone,
+        "ResponseStatusCode" integer,
+        "ErrorMessage" character varying(2000),
+        "ContentHash" character varying(64),
+        "ResultReference" character varying(200),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Messages" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Messages_SystemConnections_ConnectionId" FOREIGN KEY ("ConnectionId") REFERENCES integration."SystemConnections" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219051006_IntegrationHub') THEN
+    CREATE TABLE integration."FlowFields" (
+        "Id" uuid NOT NULL,
+        "FlowId" uuid NOT NULL,
+        "Sequence" integer NOT NULL,
+        "SourcePath" character varying(200) NOT NULL,
+        "TargetField" character varying(200) NOT NULL,
+        "Transform" character varying(50) NOT NULL,
+        "IsRequired" boolean NOT NULL,
+        "DefaultValue" character varying(500),
+        "LookupTable" character varying(2000),
+        CONSTRAINT "PK_FlowFields" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_FlowFields_Flows_FlowId" FOREIGN KEY ("FlowId") REFERENCES integration."Flows" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219051006_IntegrationHub') THEN
+    CREATE INDEX "IX_FlowFields_FlowId_Sequence" ON integration."FlowFields" ("FlowId", "Sequence");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219051006_IntegrationHub') THEN
+    CREATE INDEX "IX_Flows_ConnectionId" ON integration."Flows" ("ConnectionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219051006_IntegrationHub') THEN
+    CREATE UNIQUE INDEX "IX_Flows_TenantId_ConnectionId_Direction_EntityType" ON integration."Flows" ("TenantId", "ConnectionId", "Direction", "EntityType") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219051006_IntegrationHub') THEN
+    CREATE INDEX "IX_Messages_ConnectionId" ON integration."Messages" ("ConnectionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219051006_IntegrationHub') THEN
+    CREATE INDEX "IX_Messages_TenantId_BusinessKey" ON integration."Messages" ("TenantId", "BusinessKey");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219051006_IntegrationHub') THEN
+    CREATE UNIQUE INDEX "IX_Messages_TenantId_ConnectionId_Direction_IdempotencyKey" ON integration."Messages" ("TenantId", "ConnectionId", "Direction", "IdempotencyKey") WHERE "IsDeleted" = false AND "IdempotencyKey" IS NOT NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219051006_IntegrationHub') THEN
+    CREATE INDEX "IX_Messages_TenantId_ConnectionId_ReceivedAtUtc" ON integration."Messages" ("TenantId", "ConnectionId", "ReceivedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219051006_IntegrationHub') THEN
+    CREATE INDEX "IX_Messages_TenantId_Status_NextAttemptAtUtc" ON integration."Messages" ("TenantId", "Status", "NextAttemptAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219051006_IntegrationHub') THEN
+    CREATE UNIQUE INDEX "IX_SystemConnections_TenantId_Code" ON integration."SystemConnections" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219051006_IntegrationHub') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261219051006_IntegrationHub', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

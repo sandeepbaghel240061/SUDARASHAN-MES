@@ -6587,3 +6587,216 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219051039_IntegrationHub'
+)
+BEGIN
+    IF SCHEMA_ID(N'integration') IS NULL EXEC(N'CREATE SCHEMA [integration];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219051039_IntegrationHub'
+)
+BEGIN
+    CREATE TABLE [integration].[SystemConnections] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [SystemType] nvarchar(50) NOT NULL,
+        [Description] nvarchar(1000) NULL,
+        [BaseUrl] nvarchar(500) NULL,
+        [AuthMode] nvarchar(50) NOT NULL,
+        [AuthHeaderName] nvarchar(100) NULL,
+        [SecretName] nvarchar(100) NULL,
+        [TimeoutSeconds] int NOT NULL,
+        [IsActive] bit NOT NULL,
+        [LastTestedAtUtc] datetimeoffset NULL,
+        [LastTestSucceeded] bit NULL,
+        [LastTestMessage] nvarchar(500) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_SystemConnections] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219051039_IntegrationHub'
+)
+BEGIN
+    CREATE TABLE [integration].[Flows] (
+        [Id] uniqueidentifier NOT NULL,
+        [ConnectionId] uniqueidentifier NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Direction] nvarchar(50) NOT NULL,
+        [EntityType] nvarchar(50) NOT NULL,
+        [RelativeUrl] nvarchar(300) NULL,
+        [HttpMethod] nvarchar(10) NOT NULL,
+        [IsActive] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Flows] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Flows_SystemConnections_ConnectionId] FOREIGN KEY ([ConnectionId]) REFERENCES [integration].[SystemConnections] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219051039_IntegrationHub'
+)
+BEGIN
+    CREATE TABLE [integration].[Messages] (
+        [Id] uniqueidentifier NOT NULL,
+        [ConnectionId] uniqueidentifier NOT NULL,
+        [FlowId] uniqueidentifier NULL,
+        [Direction] nvarchar(50) NOT NULL,
+        [EntityType] nvarchar(50) NOT NULL,
+        [EventType] nvarchar(100) NOT NULL,
+        [BusinessKey] nvarchar(100) NULL,
+        [IdempotencyKey] nvarchar(200) NULL,
+        [Payload] nvarchar(max) NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [AttemptCount] int NOT NULL,
+        [ReceivedAtUtc] datetimeoffset NOT NULL,
+        [NextAttemptAtUtc] datetimeoffset NULL,
+        [LastAttemptAtUtc] datetimeoffset NULL,
+        [CompletedAtUtc] datetimeoffset NULL,
+        [ResponseStatusCode] int NULL,
+        [ErrorMessage] nvarchar(2000) NULL,
+        [ContentHash] nvarchar(64) NULL,
+        [ResultReference] nvarchar(200) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Messages] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Messages_SystemConnections_ConnectionId] FOREIGN KEY ([ConnectionId]) REFERENCES [integration].[SystemConnections] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219051039_IntegrationHub'
+)
+BEGIN
+    CREATE TABLE [integration].[FlowFields] (
+        [Id] uniqueidentifier NOT NULL,
+        [FlowId] uniqueidentifier NOT NULL,
+        [Sequence] int NOT NULL,
+        [SourcePath] nvarchar(200) NOT NULL,
+        [TargetField] nvarchar(200) NOT NULL,
+        [Transform] nvarchar(50) NOT NULL,
+        [IsRequired] bit NOT NULL,
+        [DefaultValue] nvarchar(500) NULL,
+        [LookupTable] nvarchar(2000) NULL,
+        CONSTRAINT [PK_FlowFields] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_FlowFields_Flows_FlowId] FOREIGN KEY ([FlowId]) REFERENCES [integration].[Flows] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219051039_IntegrationHub'
+)
+BEGIN
+    CREATE INDEX [IX_FlowFields_FlowId_Sequence] ON [integration].[FlowFields] ([FlowId], [Sequence]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219051039_IntegrationHub'
+)
+BEGIN
+    CREATE INDEX [IX_Flows_ConnectionId] ON [integration].[Flows] ([ConnectionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219051039_IntegrationHub'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Flows_TenantId_ConnectionId_Direction_EntityType] ON [integration].[Flows] ([TenantId], [ConnectionId], [Direction], [EntityType]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219051039_IntegrationHub'
+)
+BEGIN
+    CREATE INDEX [IX_Messages_ConnectionId] ON [integration].[Messages] ([ConnectionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219051039_IntegrationHub'
+)
+BEGIN
+    CREATE INDEX [IX_Messages_TenantId_BusinessKey] ON [integration].[Messages] ([TenantId], [BusinessKey]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219051039_IntegrationHub'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Messages_TenantId_ConnectionId_Direction_IdempotencyKey] ON [integration].[Messages] ([TenantId], [ConnectionId], [Direction], [IdempotencyKey]) WHERE [IsDeleted] = 0 AND [IdempotencyKey] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219051039_IntegrationHub'
+)
+BEGIN
+    CREATE INDEX [IX_Messages_TenantId_ConnectionId_ReceivedAtUtc] ON [integration].[Messages] ([TenantId], [ConnectionId], [ReceivedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219051039_IntegrationHub'
+)
+BEGIN
+    CREATE INDEX [IX_Messages_TenantId_Status_NextAttemptAtUtc] ON [integration].[Messages] ([TenantId], [Status], [NextAttemptAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219051039_IntegrationHub'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_SystemConnections_TenantId_Code] ON [integration].[SystemConnections] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219051039_IntegrationHub'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261219051039_IntegrationHub', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

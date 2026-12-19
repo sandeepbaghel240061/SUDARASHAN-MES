@@ -56,7 +56,8 @@ internal sealed class ProductionOrderService(
     ProductionMapper mapper,
     IAccessGuard guard,
     IAuditTrail audit,
-    IClock clock) : IProductionOrderService
+    IClock clock,
+    IOutboundEventPublisher outboundEvents) : IProductionOrderService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -405,6 +406,7 @@ internal sealed class ProductionOrderService(
             $"Production order {order.Number} created for {product.Code}, {order.Quantity:0.###} units" + (request.Release
                 ? " and released"
                 : ""));
+        await outboundEvents.OrderChangedAsync(order, "created", cancellationToken);
         await Db.SaveChangesAsync(cancellationToken);
         return await mapper.OrderAsync(order, cancellationToken);
     }
@@ -606,6 +608,7 @@ internal sealed class ProductionOrderService(
             nameof(ProductionOrder),
             rework.Id.ToString(),
             $"Rework order {rework.Number} created for {request.Quantity:0.###} units of order {order.Number}");
+        await outboundEvents.OrderChangedAsync(rework, "rework order created", cancellationToken);
         await Db.SaveChangesAsync(cancellationToken);
         return await mapper.OrderAsync(rework, cancellationToken);
     }
@@ -636,6 +639,7 @@ internal sealed class ProductionOrderService(
                 order.Id.ToString(),
                 $"Production order {order.Number} {businessEvent}");
         }
+        await outboundEvents.OrderChangedAsync(order, businessEvent ?? "planning changed", cancellationToken);
         await Db.SaveChangesAsync(cancellationToken);
         return await mapper.OrderAsync(order, cancellationToken);
     }

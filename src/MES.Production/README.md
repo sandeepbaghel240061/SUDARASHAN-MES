@@ -29,5 +29,5 @@ and a confirmation is refused when line-side stock is short. Issues, returns and
 Known limits (not yet built): tool availability and operator qualification checks (Phase 7); milestone (reporting-point)
 auto-confirmation of preceding operations; phantom components are not exploded into the order; repetitive
 production is reported per order, not per period/rate schedule; the scheduler is a constructive forward
-heuristic (no optimisation, no backward scheduling, breaks taken off the end of each shift); ERP order
+heuristic (no optimisation, no backward scheduling, breaks taken off the end of each shift); ERP order (Phase 9 adds inbound orders and outbound status)
 synchronisation (Phase 9); live push to the operator screen uses periodic refresh, not SignalR events.

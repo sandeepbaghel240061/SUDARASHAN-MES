@@ -145,6 +145,18 @@ public static class Permissions
         public const string Activate = "rules.activate";
     }
 
+    public static class Integration
+    {
+        /// <summary>View connections, flows and the message log of the external integrations.</summary>
+        public const string Read = "integration.read";
+        /// <summary>Create and change connections and flows; test a connection.</summary>
+        public const string Manage = "integration.manage";
+        /// <summary>Send data into the MES (inbound messages). Meant for the service account of an external system.</summary>
+        public const string Inbound = "integration.inbound";
+        /// <summary>Retry, requeue and discard messages.</summary>
+        public const string Operate = "integration.operate";
+    }
+
     public static class Configuration
     {
         public const string Read = "configuration.read";
@@ -264,6 +276,10 @@ public static class Permissions
         new(Rules.Read, "Process engine", "View business rules and rule evaluations"),
         new(Rules.Manage, "Process engine", "Create and change business rules"),
         new(Rules.Activate, "Process engine", "Activate and deactivate business rules"),
+        new(Integration.Read, "Integration", "View connections, flows and the message log of external integrations"),
+        new(Integration.Manage, "Integration", "Create and change connections and flows; test connections"),
+        new(Integration.Inbound, "Integration", "Send data into the MES (service accounts of ERP and PLM systems)"),
+        new(Integration.Operate, "Integration", "Retry and discard integration messages"),
         new(Configuration.Read, "Configuration", "View parameters, shifts and calendars"),
         new(Configuration.Manage, "Configuration", "Change parameters, shifts and calendars"),
         new(Users.Read, "Users", "View users and login history"),

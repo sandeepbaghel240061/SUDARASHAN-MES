@@ -11,6 +11,7 @@
     <ProjectReference Include="..\..\src\MES.Warehouse\MES.Warehouse.csproj" />
     <ProjectReference Include="..\..\src\MES.Traceability\MES.Traceability.csproj" />
     <ProjectReference Include="..\..\src\MES.Quality\MES.Quality.csproj" />
+    <ProjectReference Include="..\..\src\MES.Integration\MES.Integration.csproj" />
     <ProjectReference Include="..\..\src\MES.Maintenance\MES.Maintenance.csproj" />
     <ProjectReference Include="..\..\src\MES.Workforce\MES.Workforce.csproj" />
     <ProjectReference Include="..\..\src\MES.ProcessEngine\MES.ProcessEngine.csproj" />

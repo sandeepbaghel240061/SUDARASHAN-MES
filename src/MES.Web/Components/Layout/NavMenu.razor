@@ -99,6 +99,15 @@
         </MudNavGroup>
     }
 
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Integration.Read))
+    {
+        <MudNavGroup Title="Integration" Icon="@Icons.Material.Filled.SyncAlt" Expanded="false">
+            <MudNavLink Href="/integration" Match="NavLinkMatch.All">Connections</MudNavLink>
+            <MudNavLink Href="/integration/flows">Flows and mapping</MudNavLink>
+            <MudNavLink Href="/integration/messages">Messages</MudNavLink>
+        </MudNavGroup>
+    }
+
     @if (Permissions.Has(MES.Shared.Security.Permissions.Traceability.Read))
     {
         <MudNavLink Href="/traceability" Icon="@Icons.Material.Filled.AccountTree">Traceability</MudNavLink>

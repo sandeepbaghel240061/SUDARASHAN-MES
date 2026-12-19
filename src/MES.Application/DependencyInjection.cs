@@ -34,6 +34,7 @@ public static class DependencyInjection
         services.TryAddScoped<IBusinessRuleGate, NoBusinessRuleGate>();
         services.TryAddScoped<IProcessLauncher, NoProcessLauncher>();
         services.TryAddScoped<IDeviationReporter, NoDeviationReporter>();
+        services.TryAddScoped<IOutboundEventPublisher, NoOutboundEventPublisher>();
         return services;
     }
 }

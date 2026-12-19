@@ -80,7 +80,8 @@ internal sealed class ShopFloorService(
     IOperationQualityGate qualityGate,
     IEnumerable<IOperationReadinessCheck> readinessChecks,
     IEnumerable<IOperationUsageRecorder> usageRecorders,
-    IBusinessRuleGate businessRuleGate) : IShopFloorService
+    IBusinessRuleGate businessRuleGate,
+    IOutboundEventPublisher outboundEvents) : IShopFloorService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -374,6 +375,7 @@ internal sealed class ShopFloorService(
             clock.UtcNow,
             guard.ActorName);
         await PostBackflushedStockAsync(order, operation.OperationNumber, consumptionBefore, cancellationToken);
+        await outboundEvents.ConfirmationReportedAsync(order, order.Confirmations.Last(), cancellationToken);
         var reportedQuantity = request.GoodQuantity + request.ScrapQuantity + request.ReworkQuantity;
         if (reportedQuantity > 0)
         {
@@ -428,6 +430,8 @@ internal sealed class ShopFloorService(
         await PostBackflushedStockAsync(order, reversal.OperationNumber, consumptionBefore, cancellationToken);
         audit.Record(AuditAction.BusinessEvent, nameof(ProductionOrder), order.Id.ToString(),
             $"Production order {order.Number}: confirmation at operation {reversal.OperationNumber} reversed ({reason})");
+        await outboundEvents.ConfirmationReportedAsync(order, reversal, cancellationToken);
+        await outboundEvents.OrderChangedAsync(order, "confirmation reversed", cancellationToken);
         await Db.SaveChangesAsync(cancellationToken);
         return await mapper.OrderAsync(order, cancellationToken);
     }
@@ -616,6 +620,7 @@ internal sealed class ShopFloorService(
                 order.Id.ToString(),
                 $"Production order {order.Number}: {businessEvent}");
         }
+        await outboundEvents.OrderChangedAsync(order, businessEvent ?? "operation changed", cancellationToken);
         await Db.SaveChangesAsync(cancellationToken);
         return await ItemAsync(order, operationId, cancellationToken);
     }

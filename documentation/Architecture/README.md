@@ -41,7 +41,7 @@ Rules:
 | 6 | Material, warehouse and traceability / genealogy | Partial (in development) |
 | 7 | Quality, maintenance, workforce | Partial: quality management (QMS, inspection, SPC, nonconformance, CAPA) and Phase 7b maintenance, calibration, tool management and workforce qualification in development |
 | 8 | Industry packages: automotive, pharmaceutical, electronics | Planned |
-| 9 | ERP / PLM / external integration | Planned |
+| 9 | ERP / PLM / external integration | Partial: connections, field-mapped flows, inbound materials and production orders, outbound order status and confirmations with retries and dead letters (BOM, goods receipt, file and queue adapters not yet) |
 | 10 | Reporting, analytics, AI and digital twin | Planned |
 | 11 | Hardening: performance, scale-out, high availability | Planned |
 

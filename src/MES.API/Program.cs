@@ -9,6 +9,7 @@ using MES.MachineIntegration;
 using MES.MachineIntegration.Services;
 using MES.Notification;
 using MES.Production;
+using MES.Integration;
 using MES.Maintenance;
 using MES.ProcessEngine;
 using MES.RuleEngine;
@@ -48,6 +49,10 @@ builder.Services.AddMesMaintenance();
 builder.Services.AddMesMaintenanceHousekeeping(
     builder.Configuration.GetValue($"{MaintenanceOptions.Section}:RunHousekeeping", true));
 builder.Services.AddMesWorkforce();
+builder.Services.Configure<IntegrationOptions>(builder.Configuration.GetSection(IntegrationOptions.Section));
+builder.Services.AddMesIntegration();
+builder.Services.AddMesIntegrationHousekeeping(
+    builder.Configuration.GetValue($"{IntegrationOptions.Section}:RunHousekeeping", true));
 builder.Services.Configure<ProcessEngineOptions>(builder.Configuration.GetSection(ProcessEngineOptions.Section));
 builder.Services.AddMesProcessEngine();
 builder.Services.AddMesProcessEngineHousekeeping(
@@ -214,6 +219,7 @@ api.MapQualityEndpoints();
 api.MapMaintenanceEndpoints();
 api.MapWorkforceEndpoints();
 api.MapProcessEndpoints();
+api.MapIntegrationEndpoints();
 app.MapEdgeEndpoints();
 app.MapHub<ShopFloorHub>("/hubs/shopfloor");
 

@@ -35,7 +35,7 @@ ASP.NET Core, Blazor (Interactive Server) with MudBlazor, Entity Framework Core,
 | Portal | BOM list, BOM designer with drag-and-drop palette and reordering, graphical multi-level structure tree, requirements, validation, comparison, where-used; routing editor with operations, links and lead-time chart; change orders, change notices, equipment and resources. |
 | Tests | 76 unit tests and 16 API integration tests (3 new end-to-end engineering scenarios) against PostgreSQL. |
 
-Not in Phase 2 yet: material availability checks (Phase 6 inventory), BOM cost roll-up, PLM / CAD import (Phase 9),
+Not in Phase 2 yet: material availability checks (Phase 6 inventory), BOM cost roll-up, PLM / CAD import (Phase 9 covers materials and orders only; BOM and CAD import remain open),
 document attachments on BOMs and routings, and capacity planning against resources (Phase 4).
 
 ## What Phase 4 adds (in development)
@@ -165,6 +165,24 @@ The SQL Server migrations (Phase 1 and Phase 2) are generated and compile, but t
 The engineering permissions (`engineering.read`, `engineering.manage`, `engineering.approve`) are granted to the seeded roles on a new
 database; on a database created before Phase 2 only the administrator role receives them automatically, so grant them to the other
 roles under **Security → Roles**.
+
+## What Phase 9 adds (ERP / PLM / external integration, in development)
+
+| Area | Delivered |
+|---|---|
+| Connections | Connections to ERP, PLM and other systems (address, authentication mode, timeout). Secrets are never stored in the database: a connection names its secret and the host configuration supplies the value (`Integration:Secrets:{name}`). Connection test, activate / deactivate. Only https unless `Integration:AllowInsecureHttp`; optional host allow-list `Integration:AllowedHosts`; redirects are not followed. |
+| Flows and field mapping | One flow per connection, direction and kind of data. Field mapping translates names (dotted paths), units and formats: trim, upper / lower case, number (decimal comma accepted), yes/no, date (also `20260131`), lookup table, default value, required. Mapping can be tried on a sample document before it is used. An active outbound flow is the subscription that makes the MES send that event. |
+| Inbound (ERP / PLM to MES) | `POST /api/v1/integration/inbound/{connection}/{Material\|ProductionOrder}` with a service account (role *IntegrationService*). Material master is created or updated; production orders are created from the ERP order (the ERP number is the identity: a repeated or changed order updates the planning of an order that is still *Created* and never creates a second order). Everything goes through the normal services, so every rule and permission applies. `Idempotency-Key` makes repeated deliveries harmless. A document that cannot be applied is kept as a failed message with the reason; a person fixes the cause and retries. |
+| Outbound (MES to ERP) | Production order status changes and production confirmations (also reversals) are written to an outbox in the same transaction as the production change. A sender in the API host delivers them with retries (1, 5, 15 minutes, 1 and 6 hours), `Idempotency-Key`, HMAC-SHA256 signature `X-Mes-Signature`, and in order per production order. Permanent errors (HTTP 4xx except 408 / 423 / 429) and exhausted retries become dead letters that a person retries or discards. Unchanged status is not sent twice. |
+| Live and historical database | Open and recent messages stay in sudarashanPDS. Finished messages older than 30 days move to SudarshanODS (`IntegrationMessages`); `GET /integration/messages/archived?businessKey=` reads them back. |
+| Portal | Integration > Connections (health, secret state, open and dead counts), Flows and mapping (with sample preview), Messages (filter, inspect, retry, discard, send due messages now). |
+| Security | New permissions `integration.read`, `integration.manage`, `integration.inbound`, `integration.operate`; new roles *IntegrationEngineer* and *IntegrationService*. |
+| Tests | 29 new unit tests and 2 end-to-end API tests (inbound materials and orders, outbound delivery against a fake external system with signature, retry, dead letter and manual retry) against PostgreSQL. |
+
+Not in Phase 9 yet: BOM / routing / CAD import from PLM, customers and suppliers, goods receipt and stock level exchange,
+file drop (CSV / XML / IDoc) and SFTP, SOAP and message queues, per-system adapters (SAP, Oracle, Dynamics), API-key
+authentication and signature check for senders (they sign in with a service account), a notification when a message becomes
+a dead letter. The SQL Server migrations are generated and compile but have not been run against a SQL Server instance.
 
 ## Quick start (local development)
 

@@ -170,6 +170,28 @@ public class RuleEvaluationHistoryRecord
     public DateTimeOffset ArchivedAtUtc { get; set; }
 }
 
+public class IntegrationMessageHistoryRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid ConnectionId { get; set; }
+    public string ConnectionCode { get; set; } = "";
+    public string Direction { get; set; } = "";
+    public string EntityType { get; set; } = "";
+    public string EventType { get; set; } = "";
+    public string? BusinessKey { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public string Payload { get; set; } = "";
+    public string Status { get; set; } = "";
+    public int AttemptCount { get; set; }
+    public DateTimeOffset ReceivedAtUtc { get; set; }
+    public DateTimeOffset? CompletedAtUtc { get; set; }
+    public int? ResponseStatusCode { get; set; }
+    public string? ErrorMessage { get; set; }
+    public string? ResultReference { get; set; }
+    public DateTimeOffset ArchivedAtUtc { get; set; }
+}
+
 /// <summary>
 /// The historical database (ODS). It holds only archived history, written by the archiving job and read by history
 /// queries; it is never the system of record for live data. Rows keep the ids they had in the production database.
@@ -187,6 +209,7 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
     public DbSet<ToolUsageHistoryRecord> ToolUsage => Set<ToolUsageHistoryRecord>();
     public DbSet<ProcessStepHistoryRecord> ProcessSteps => Set<ProcessStepHistoryRecord>();
     public DbSet<RuleEvaluationHistoryRecord> RuleEvaluations => Set<RuleEvaluationHistoryRecord>();
+    public DbSet<IntegrationMessageHistoryRecord> IntegrationMessages => Set<IntegrationMessageHistoryRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -293,6 +316,23 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
             entity.Property(record => record.Actor).HasMaxLength(256).IsRequired();
             entity.HasIndex(record => new { record.TenantId, record.ProcessInstanceId, record.Sequence });
             entity.HasIndex(record => new { record.TenantId, record.ProcessCode, record.FinishedAtUtc });
+        });
+
+        modelBuilder.Entity<IntegrationMessageHistoryRecord>(entity =>
+        {
+            entity.ToTable("IntegrationMessages");
+            entity.Property(record => record.Id).ValueGeneratedNever();
+            entity.Property(record => record.ConnectionCode).HasMaxLength(50).IsRequired();
+            entity.Property(record => record.Direction).HasMaxLength(20).IsRequired();
+            entity.Property(record => record.EntityType).HasMaxLength(50).IsRequired();
+            entity.Property(record => record.EventType).HasMaxLength(100).IsRequired();
+            entity.Property(record => record.BusinessKey).HasMaxLength(100);
+            entity.Property(record => record.IdempotencyKey).HasMaxLength(200);
+            entity.Property(record => record.Status).HasMaxLength(20).IsRequired();
+            entity.Property(record => record.ErrorMessage).HasMaxLength(2000);
+            entity.Property(record => record.ResultReference).HasMaxLength(200);
+            entity.HasIndex(record => new { record.TenantId, record.BusinessKey, record.ReceivedAtUtc });
+            entity.HasIndex(record => new { record.TenantId, record.ConnectionId, record.ReceivedAtUtc });
         });
 
         modelBuilder.Entity<RuleEvaluationHistoryRecord>(entity =>
@@ -1070,5 +1110,117 @@ internal sealed class NoProcessHistoryArchive : IProcessHistoryArchive
         CancellationToken cancellationToken = default)
     {
         return Task.FromResult<IReadOnlyList<ArchivedRuleEvaluation>>([]);
+    }
+}
+
+/// <summary>Finished integration messages in the historical database (ODS).</summary>
+internal sealed class IntegrationHistoryArchive(MesArchiveDbContext archiveDbContext) : IIntegrationHistoryArchive
+{
+    public bool IsConfigured => true;
+
+    public async Task ArchiveAsync(
+        IReadOnlyList<ArchivedIntegrationMessage> messages,
+        CancellationToken cancellationToken = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var messageIds = messages.Select(message => message.Id).ToList();
+        var alreadyArchivedIds = (await archiveDbContext.IntegrationMessages
+            .Where(record => messageIds.Contains(record.Id))
+            .Select(record => record.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        foreach (var message in messages)
+        {
+            if (alreadyArchivedIds.Contains(message.Id))
+            {
+                continue;
+            }
+            archiveDbContext.IntegrationMessages.Add(new IntegrationMessageHistoryRecord
+            {
+                Id = message.Id,
+                TenantId = message.TenantId,
+                ConnectionId = message.ConnectionId,
+                ConnectionCode = message.ConnectionCode,
+                Direction = message.Direction,
+                EntityType = message.EntityType,
+                EventType = message.EventType,
+                BusinessKey = message.BusinessKey,
+                IdempotencyKey = message.IdempotencyKey,
+                Payload = message.Payload,
+                Status = message.Status,
+                AttemptCount = message.AttemptCount,
+                ReceivedAtUtc = message.ReceivedAtUtc,
+                CompletedAtUtc = message.CompletedAtUtc,
+                ResponseStatusCode = message.ResponseStatusCode,
+                ErrorMessage = message.ErrorMessage,
+                ResultReference = message.ResultReference,
+                ArchivedAtUtc = now,
+            });
+        }
+        await archiveDbContext.SaveChangesAsync(cancellationToken);
+        archiveDbContext.ChangeTracker.Clear();
+    }
+
+    public async Task<IReadOnlyList<ArchivedIntegrationMessage>> MessagesAsync(
+        Guid tenantId,
+        string? businessKey,
+        int maximumRows,
+        CancellationToken cancellationToken = default)
+    {
+        var query = archiveDbContext.IntegrationMessages
+            .AsNoTracking()
+            .Where(record => record.TenantId == tenantId);
+        if (!string.IsNullOrWhiteSpace(businessKey))
+        {
+            query = query.Where(record => record.BusinessKey == businessKey);
+        }
+        var records = await query
+            .OrderByDescending(record => record.ReceivedAtUtc)
+            .Take(maximumRows)
+            .ToListAsync(cancellationToken);
+        var messages = new List<ArchivedIntegrationMessage>();
+        foreach (var record in records)
+        {
+            messages.Add(new ArchivedIntegrationMessage(
+                record.Id,
+                record.TenantId,
+                record.ConnectionId,
+                record.ConnectionCode,
+                record.Direction,
+                record.EntityType,
+                record.EventType,
+                record.BusinessKey,
+                record.IdempotencyKey,
+                record.Payload,
+                record.Status,
+                record.AttemptCount,
+                record.ReceivedAtUtc,
+                record.CompletedAtUtc,
+                record.ResponseStatusCode,
+                record.ErrorMessage,
+                record.ResultReference));
+        }
+        return messages;
+    }
+}
+
+/// <summary>Used when no historical database is configured: the live database keeps all integration messages.</summary>
+internal sealed class NoIntegrationHistoryArchive : IIntegrationHistoryArchive
+{
+    public bool IsConfigured => false;
+
+    public Task ArchiveAsync(
+        IReadOnlyList<ArchivedIntegrationMessage> messages,
+        CancellationToken cancellationToken = default)
+    {
+        throw new InvalidOperationException("No historical database is configured (connection string MesArchive).");
+    }
+
+    public Task<IReadOnlyList<ArchivedIntegrationMessage>> MessagesAsync(
+        Guid tenantId,
+        string? businessKey,
+        int maximumRows,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<IReadOnlyList<ArchivedIntegrationMessage>>([]);
     }
 }
