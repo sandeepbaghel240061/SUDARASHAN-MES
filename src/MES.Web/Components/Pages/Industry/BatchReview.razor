@@ -1,0 +1,274 @@
+@page "/pharmaceutical/batch-review"
+@inject Backend Backend
+
+<PageTitle>Batch review · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Batch record review" Subtitle="Review by exception: the checklist plus every open nonconformance and inspection lot without decision. The batch is released or rejected with an electronic signature by a different person than the reviewer.">
+    <Actions>
+        @if (CanReview)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenNew">Open review</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Number</th><th>Order</th><th>Batch</th><th>Status</th><th>Open items</th><th>Reviewer</th><th>Decided by</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var review in _page.Items)
+            {
+                <tr>
+                    <td>@review.Number</td>
+                    <td>@review.OrderNumber</td>
+                    <td>@review.BatchNumber</td>
+                    <td><MudChip T="string" Size="Size.Small" Color="@ColorOf(review.Status)">@Formatting.Humanize(review.Status)</MudChip></td>
+                    <td>@review.OpenItemCount / @review.ItemCount</td>
+                    <td>@review.ReviewedBy</td>
+                    <td>@review.DecidedBy</td>
+                    <td><MudButton Size="Size.Small" OnClick="@(() => OpenDetail(review.Id))">Open</MudButton></td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_page.Items.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No batch reviews.</MudText>
+    }
+</MudPaper>
+
+<FormDialog @bind-Visible="_newVisible" Title="Open batch review" SaveText="Open" OnSave="SaveNew">
+    <MudSelect T="Guid?" @bind-Value="_orderId" Label="Completed production order" Required="true">
+        @foreach (var order in _orders)
+        {
+            <MudSelectItem T="Guid?" Value="order.Id">@order.Number · @order.ProductCode · @order.BatchNumber</MudSelectItem>
+        }
+    </MudSelect>
+</FormDialog>
+
+<FormDialog @bind-Visible="_detailVisible" Title="@(_detail is null ? "Batch review" : $"Review {_detail.Review.Number} · order {_detail.Review.OrderNumber}")" SaveText="">
+    @if (_detail is not null)
+    {
+        <MudText Typo="Typo.body2">Status: @Formatting.Humanize(_detail.Review.Status)</MudText>
+        @if (_detail.DecisionSignature is { } signature)
+        {
+            <MudAlert Severity="@(signature.IsIntact ? Severity.Success : Severity.Error)" Dense="true" Class="my-2">
+                @signature.Manifest@(signature.IsIntact ? "" : " · SIGNATURE DOES NOT MATCH, record may have been altered")
+            </MudAlert>
+        }
+        <MudSimpleTable Dense="true" Elevation="0" Class="my-2">
+            <thead><tr><th>Item</th><th>Result</th><th>Comment</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var item in _detail.Items)
+                {
+                    <tr>
+                        <td>@(item.Kind == BatchReviewItemKind.Exception ? "⚠ " : "")@item.Description</td>
+                        <td>@item.Result</td>
+                        <td>@item.Comment</td>
+                        <td>
+                            @if (CanReview && _detail.Review.Status is BatchReviewStatus.Open or BatchReviewStatus.ReadyForRelease)
+                            {
+                                <MudButton Size="Size.Small" OnClick="@(() => OpenItem(item))">Record</MudButton>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        <div class="d-flex gap-2 flex-wrap">
+            @if (CanReview && _detail.Review.Status is BatchReviewStatus.Open or BatchReviewStatus.ReadyForRelease)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="Refresh">Look for new problems</MudButton>
+            }
+            @if (CanReview && _detail.Review.Status == BatchReviewStatus.Open)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CompleteReview">Complete review</MudButton>
+            }
+            @if (CanRelease && _detail.Review.Status == BatchReviewStatus.ReadyForRelease)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="@(() => OpenSign(true))">Release batch</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => OpenSign(false))">Reject batch</MudButton>
+            }
+        </div>
+    }
+</FormDialog>
+
+<FormDialog @bind-Visible="_itemVisible" Title="Record review item" OnSave="SaveItem">
+    <MudText Typo="Typo.body2">@_item?.Description</MudText>
+    <MudSelect T="BatchReviewItemResult" @bind-Value="_itemResult" Label="Result">
+        <MudSelectItem T="BatchReviewItemResult" Value="BatchReviewItemResult.Conforming">Conforming</MudSelectItem>
+        <MudSelectItem T="BatchReviewItemResult" Value="BatchReviewItemResult.Exception">Exception (problem)</MudSelectItem>
+        <MudSelectItem T="BatchReviewItemResult" Value="BatchReviewItemResult.Resolved">Resolved (explained and closed)</MudSelectItem>
+    </MudSelect>
+    <MudTextField @bind-Value="_itemComment" Label="Comment (required for a problem or resolution)" Lines="2" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_signVisible" Title="@(_releasing ? "Release batch" : "Reject batch")" SaveText="Sign" OnSave="Sign">
+    <MudAlert Severity="Severity.Info" Dense="true">Signing means: @(_releasing ? "I release this batch for distribution." : "I reject this batch.") Enter your password to sign.</MudAlert>
+    <MudTextField @bind-Value="_signComment" Label="@(_releasing ? "Comment" : "Reason (required)")" Lines="2" />
+    <MudTextField @bind-Value="_password" Label="Your password" InputType="InputType.Password" Required="true" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanReview => Permissions.Has(MES.Shared.Security.Permissions.Pharmaceutical.Review);
+    private bool CanRelease => Permissions.Has(MES.Shared.Security.Permissions.Pharmaceutical.Release);
+
+    private PagedResult<BatchReviewSummaryDto> _page = new([], 0, 1, 50);
+    private IReadOnlyList<OrderSummaryDto> _orders = [];
+    private bool _newVisible;
+    private Guid? _orderId;
+
+    private bool _detailVisible;
+    private BatchReviewDto? _detail;
+    private bool _itemVisible;
+    private BatchReviewItemDto? _item;
+    private BatchReviewItemResult _itemResult = BatchReviewItemResult.Conforming;
+    private string? _itemComment;
+    private bool _signVisible;
+    private bool _releasing;
+    private string? _signComment;
+    private string _password = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, page) = await Backend.TryAsync<IBatchReviewService, PagedResult<BatchReviewSummaryDto>>(
+            reviewService => reviewService.ListAsync(new PageRequest(1, 50), new BatchReviewFilter()));
+        _page = page ?? new([], 0, 1, 50);
+    }
+
+    private static Color ColorOf(BatchReviewStatus status) => status switch
+    {
+        BatchReviewStatus.Released => Color.Success,
+        BatchReviewStatus.Rejected => Color.Error,
+        BatchReviewStatus.ReadyForRelease => Color.Info,
+        _ => Color.Default,
+    };
+
+    private async Task OpenNew()
+    {
+        var (_, completed) = await Backend.TryAsync<IProductionOrderService, PagedResult<OrderSummaryDto>>(
+            orderService => orderService.ListAsync(new PageRequest(1, 100), new OrderListFilter(OrderStatus.Completed)));
+        _orders = completed?.Items ?? [];
+        _orderId = null;
+        _newVisible = true;
+    }
+
+    private async Task SaveNew(FormDialogResult dialogResult)
+    {
+        if (_orderId is not { } orderId)
+        {
+            Backend.Warn("Choose an order.");
+            return;
+        }
+        var (succeeded, review) = await Backend.TryAsync<IBatchReviewService, BatchReviewDto>(
+            reviewService => reviewService.OpenAsync(new OpenBatchReviewRequest(orderId)),
+            "Review opened.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            _detail = review;
+            _detailVisible = true;
+            await Load();
+        }
+    }
+
+    private async Task OpenDetail(Guid reviewId)
+    {
+        var (_, review) = await Backend.TryAsync<IBatchReviewService, BatchReviewDto>(
+            reviewService => reviewService.GetAsync(reviewId));
+        _detail = review;
+        _detailVisible = review is not null;
+    }
+
+    private async Task Run(Func<IBatchReviewService, Task<BatchReviewDto>> action, string message)
+    {
+        var (succeeded, review) = await Backend.TryAsync<IBatchReviewService, BatchReviewDto>(action, message);
+        if (succeeded)
+        {
+            _detail = review;
+            await Load();
+        }
+        else if (_detail is not null)
+        {
+            // A failed attempt may still have changed the review (new problems were added), so show it again.
+            var reviewId = _detail.Review.Id;
+            await OpenDetail(reviewId);
+            await Load();
+        }
+    }
+
+    private Task Refresh()
+    {
+        var reviewId = _detail!.Review.Id;
+        return Run(reviewService => reviewService.RefreshAsync(reviewId), "Checked for new problems.");
+    }
+
+    private Task CompleteReview()
+    {
+        var reviewId = _detail!.Review.Id;
+        return Run(reviewService => reviewService.CompleteReviewAsync(reviewId), "Review completed.");
+    }
+
+    private void OpenItem(BatchReviewItemDto item)
+    {
+        _item = item;
+        _itemResult = item.Kind == BatchReviewItemKind.Exception ? BatchReviewItemResult.Resolved : BatchReviewItemResult.Conforming;
+        _itemComment = item.Comment;
+        _itemVisible = true;
+    }
+
+    private async Task SaveItem(FormDialogResult dialogResult)
+    {
+        if (_detail is null || _item is null)
+        {
+            return;
+        }
+        var reviewId = _detail.Review.Id;
+        var itemId = _item.Id;
+        var request = new RecordReviewItemRequest(_itemResult, _itemComment);
+        var (succeeded, review) = await Backend.TryAsync<IBatchReviewService, BatchReviewDto>(
+            reviewService => reviewService.RecordItemAsync(reviewId, itemId, request),
+            "Item recorded.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            _detail = review;
+            await Load();
+        }
+    }
+
+    private void OpenSign(bool releasing)
+    {
+        _releasing = releasing;
+        _signComment = null;
+        _password = "";
+        _signVisible = true;
+    }
+
+    private async Task Sign(FormDialogResult dialogResult)
+    {
+        if (_detail is null)
+        {
+            return;
+        }
+        var reviewId = _detail.Review.Id;
+        var request = new SignedDecisionRequest(_password, _signComment);
+        var releasing = _releasing;
+        var (succeeded, review) = await Backend.TryAsync<IBatchReviewService, BatchReviewDto>(
+            reviewService => releasing ? reviewService.ReleaseAsync(reviewId, request) : reviewService.RejectAsync(reviewId, request),
+            releasing ? "Batch released and signed." : "Batch rejected and signed.");
+        _password = "";
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            _detail = review;
+            await Load();
+        }
+    }
+}

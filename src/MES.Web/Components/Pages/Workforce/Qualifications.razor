@@ -1,0 +1,143 @@
+@page "/workforce/qualifications"
+@inject Backend Backend
+
+<PageTitle>Qualifications · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Qualifications" Subtitle="Operator certifications and training: validity, renewal and revocation.">
+    <Actions>
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => _grantDialog.Open(null, null))">Grant qualification</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <div class="d-flex flex-wrap gap-3 align-center mb-2">
+        <MudCheckBox T="bool" Value="_activeOnly" ValueChanged="ActiveOnlyChanged" Label="Active only" />
+        <MudNumericField T="int?" Value="_expiringWithinDays" ValueChanged="ExpiringChanged" Label="Expiring within (days)" Clearable="true" Min="0" Style="max-width:180px" />
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+    </div>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Operator</th><th>Skill</th><th>Level</th><th>Status</th><th>Qualified</th><th>Valid until</th><th>Certificate</th><th>Work center</th><th>Granted by</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var qualification in _qualifications)
+            {
+                <tr>
+                    <td>@qualification.EmployeeNumber · @qualification.OperatorName</td>
+                    <td>@qualification.SkillCode · @qualification.SkillName</td>
+                    <td><MaintenanceChip Value="qualification.Level" /></td>
+                    <td>
+                        <MaintenanceChip Value="qualification.Status" />
+                        @if (qualification.IsExpired)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Error">Expired</MudChip>
+                        }
+                    </td>
+                    <td>@qualification.QualifiedOn.ToString("yyyy-MM-dd")</td>
+                    <td>
+                        @qualification.ValidUntil?.ToString("yyyy-MM-dd")
+                        @if (qualification.DaysUntilExpiry is { } daysLeft && daysLeft >= 0 && daysLeft <= 30)
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Warning">@daysLeft days left</MudText>
+                        }
+                    </td>
+                    <td>@qualification.CertificateNumber</td>
+                    <td>@qualification.WorkCenterCode</td>
+                    <td>@qualification.GrantedBy</td>
+                    <td style="white-space:nowrap">
+                        @if (CanManage)
+                        {
+                            <MudTooltip Text="Renew">
+                                <MudIconButton Icon="@Icons.Material.Filled.Autorenew" Size="Size.Small" OnClick="@(() => _grantDialog.Open(qualification.OperatorId, qualification.SkillId))" />
+                            </MudTooltip>
+                            @if (qualification.Status == QualificationStatus.Active)
+                            {
+                                <MudTooltip Text="Revoke">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Block" Size="Size.Small" Color="Color.Error" OnClick="@(() => OpenRevoke(qualification))" />
+                                </MudTooltip>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_qualifications.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No qualifications.</MudText>
+    }
+</MudPaper>
+
+<GrantQualificationDialog @ref="_grantDialog" OnGranted="Granted" />
+
+<FormDialog @bind-Visible="_revokeVisible" Title="Revoke qualification" SaveText="Revoke" OnSave="Revoke">
+    <MudText Class="mb-2">@_selected?.OperatorName will no longer be allowed to perform @_selected?.SkillName work.</MudText>
+    <MudTextField @bind-Value="_revokeReason" Label="Reason" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Workforce.Manage);
+
+    private IReadOnlyList<QualificationDto> _qualifications = [];
+    private bool _activeOnly = true;
+    private int? _expiringWithinDays;
+
+    private GrantQualificationDialog _grantDialog = default!;
+
+    private bool _revokeVisible;
+    private QualificationDto? _selected;
+    private string? _revokeReason;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var filter = new QualificationFilter(null, null, _activeOnly, _expiringWithinDays);
+        var (_, qualifications) = await Backend.TryAsync<IWorkforceService, IReadOnlyList<QualificationDto>>(
+            workforceService => workforceService.QualificationsAsync(filter));
+        _qualifications = qualifications ?? [];
+    }
+
+    private async Task ActiveOnlyChanged(bool activeOnly)
+    {
+        _activeOnly = activeOnly;
+        await Load();
+    }
+
+    private async Task ExpiringChanged(int? expiringWithinDays)
+    {
+        _expiringWithinDays = expiringWithinDays;
+        await Load();
+    }
+
+    private async Task Granted(QualificationDto qualification)
+    {
+        await Load();
+    }
+
+    private void OpenRevoke(QualificationDto qualification)
+    {
+        _selected = qualification;
+        _revokeReason = null;
+        _revokeVisible = true;
+    }
+
+    private async Task Revoke(FormDialogResult dialogResult)
+    {
+        var qualification = _selected!;
+        var request = new RevokeQualificationRequest(_revokeReason);
+        var (succeeded, _) = await Backend.TryAsync<IWorkforceService, QualificationDto>(
+            workforceService => workforceService.RevokeAsync(qualification.Id, request),
+            "Qualification revoked.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+}

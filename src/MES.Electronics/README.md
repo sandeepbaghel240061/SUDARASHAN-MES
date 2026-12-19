@@ -1,10 +1,14 @@
-# MES.Electronics: Electronics industry package
+# MES.Electronics: Electronics industry package (Phase 8)
 
-**Status: PLANNED (roadmap Phase 8). Not implemented. Do not use in production.**
+**Status: PARTIAL (in development).**
 
-This project is a placeholder created in Phase 1 so the solution matches the structure in the
-master specification (section 31). It contains no business logic yet.
+* **Moisture sensitive components** (`MoistureSensitiveItem`): MSL 1 to 6 floor life, clock while out of the bag, dry
+  storage pauses it, a bake (8 hours or more) resets it. `GET .../moisture-items/check/{code}` tells a line station
+  whether a package may be placed.
+* **Solder paste** (`SolderPasteJar`): refrigerator, warm-up before opening, time out of the refrigerator, time in use,
+  expiry. `GET .../solder-paste/check/{code}`.
 
-Placeholder project.
+Permissions: `electronics.read`, `electronics.operate`, `electronics.manage`. API: `/api/v1/electronics`.
 
-See `documentation/Architecture/README.md` for the roadmap and the order in which modules will be built.
+Not yet: board and panel serial traceability, feeder and stencil management, reflow profiles, automatic calls of the
+checks from production, IPC-CFX.

@@ -1,0 +1,347 @@
+@page "/quality/nonconformances/{NonconformanceId:guid}"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Nonconformance @_detail?.Nonconformance.Number · SUDARASHAN-MES</PageTitle>
+@if (_detail is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    var nonconformance = _detail.Nonconformance;
+    var isOpen = nonconformance.Status == NonconformanceStatus.Open;
+    <PageHeader Title="@($"Nonconformance {nonconformance.Number}")" Subtitle="@nonconformance.Title">
+        <Actions>
+            <MudButton Variant="Variant.Text" Href="/quality/nonconformances" StartIcon="@Icons.Material.Filled.ArrowBack">Nonconformances</MudButton>
+            @if (isOpen && CanReport)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="OpenUpdate">Edit</MudButton>
+            }
+            @if (isOpen && CanDecide)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="OpenDisposition">Disposition</MudButton>
+            }
+            @if (nonconformance.CorrectiveActionId is null && nonconformance.Status is not NonconformanceStatus.Cancelled && CanCapa)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="OpenCapa">Corrective action</MudButton>
+            }
+            @if (nonconformance.Status == NonconformanceStatus.Dispositioned && CanDecide)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="OpenClose">Close</MudButton>
+            }
+            @if (isOpen && CanDecide)
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="OpenCancel">Cancel</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    @if (_detail.RequiresCorrectiveAction && nonconformance.CorrectiveActionId is null && nonconformance.Status is NonconformanceStatus.Open or NonconformanceStatus.Dispositioned)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">A @nonconformance.Severity.ToString().ToLowerInvariant() nonconformance needs a corrective action (CAPA) before it can be closed.</MudAlert>
+    }
+
+    <MudGrid>
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-3">
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        <tr><td>Status</td><td><QualityChip Value="nonconformance.Status" /></td></tr>
+                        <tr><td>Severity</td><td><QualityChip Value="nonconformance.Severity" /></td></tr>
+                        <tr><td>Found in</td><td>@Formatting.Humanize(nonconformance.Source)</td></tr>
+                        <tr><td>Defect</td><td>@nonconformance.DefectCode</td></tr>
+                        <tr><td>Reported</td><td>@nonconformance.ReportedBy, @Formatting.Local(nonconformance.ReportedAtUtc)</td></tr>
+                        <tr><td>Description</td><td style="white-space:pre-wrap">@_detail.Description</td></tr>
+                        <tr><td>Containment</td><td style="white-space:pre-wrap">@_detail.ContainmentAction</td></tr>
+                        <tr><td>Affected quantity</td><td>@QualityLookups.Number(nonconformance.AffectedQuantity)</td></tr>
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-3 mb-3">
+                <MudText Typo="Typo.subtitle2" Class="mb-1">Affected objects</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        <tr><td>Material</td><td>@nonconformance.MaterialCode @_detail.MaterialName</td></tr>
+                        @if (nonconformance.MaterialLotId is { } lotId)
+                        {
+                            <tr><td>Lot</td><td><MudLink Href="@($"/inventory/lots/{lotId}")">@nonconformance.LotNumber</MudLink> @if (_detail.LotStatus is { } lotStatus) { <LotStatusChip Status="lotStatus" /> }</td></tr>
+                        }
+                        @if (_detail.SerialNumber is not null)
+                        {
+                            <tr><td>Serial number</td><td>@_detail.SerialNumber</td></tr>
+                        }
+                        @if (nonconformance.ProductionOrderId is { } orderId)
+                        {
+                            <tr><td>Order</td><td><MudLink Href="@($"/production/orders/{orderId}")">@nonconformance.OrderNumber</MudLink></td></tr>
+                        }
+                        @if (_detail.InspectionLotId is { } inspectionLotId)
+                        {
+                            <tr><td>Inspection lot</td><td><MudLink Href="@($"/quality/inspections/{inspectionLotId}")">@_detail.InspectionLotNumber</MudLink></td></tr>
+                        }
+                        <tr><td>Supplier</td><td>@nonconformance.SupplierName</td></tr>
+                        <tr><td>Customer</td><td>@_detail.CustomerName</td></tr>
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.subtitle2" Class="mb-1">Disposition and closure</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        <tr><td>Disposition</td><td>@(nonconformance.Disposition is null ? "" : Formatting.Humanize(nonconformance.Disposition)) @_detail.DispositionReason</td></tr>
+                        <tr><td>By</td><td>@_detail.DispositionedBy @Formatting.Local(_detail.DispositionedAtUtc)</td></tr>
+                        <tr>
+                            <td>Corrective action</td>
+                            <td>
+                                @if (nonconformance.CorrectiveActionId is { } correctiveActionId)
+                                {
+                                    <MudLink Href="@($"/quality/capa/{correctiveActionId}")">@nonconformance.CorrectiveActionNumber</MudLink>
+                                }
+                            </td>
+                        </tr>
+                        <tr><td>Closed</td><td>@_detail.ClosedBy @Formatting.Local(_detail.ClosedAtUtc) @_detail.ClosingComment</td></tr>
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+<FormDialog @bind-Visible="_updateVisible" Title="Edit nonconformance" OnSave="Update">
+    <MudTextField @bind-Value="_title" Label="Title" />
+    <MudTextField @bind-Value="_description" Label="Description" Lines="3" />
+    <MudSelect T="DefectSeverity" @bind-Value="_severity" Label="Severity">
+        @foreach (var severity in Enum.GetValues<DefectSeverity>())
+        {
+            <MudSelectItem T="DefectSeverity" Value="severity">@severity</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="Guid?" @bind-Value="_defectCodeId" Label="Defect code" Clearable="true">
+        @foreach (var defectCode in _defectCodes)
+        {
+            <MudSelectItem T="Guid?" Value="defectCode.Id">@defectCode.Code · @defectCode.Name</MudSelectItem>
+        }
+    </MudSelect>
+    <MudNumericField T="decimal?" @bind-Value="_affectedQuantity" Label="Affected quantity" Min="0" />
+    <MudTextField @bind-Value="_containmentAction" Label="Containment" Lines="2" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_dispositionVisible" Title="Disposition" SaveText="Decide" OnSave="Dispose">
+    <MudText Typo="Typo.body2" Class="mb-2">
+        Use as is releases a quarantined or blocked lot. Scrap and return to supplier reject the lot. Rework, repair and regrade keep it blocked until it is released again.
+    </MudText>
+    <MudSelect T="NonconformanceDisposition" @bind-Value="_disposition" Label="Disposition">
+        @foreach (var disposition in Enum.GetValues<NonconformanceDisposition>())
+        {
+            <MudSelectItem T="NonconformanceDisposition" Value="disposition">@Formatting.Humanize(disposition)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_reason" Label="Reason / instructions" Lines="2" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_capaVisible" Title="Corrective action" SaveText="@(_linkExisting ? "Link" : "Open CAPA")" OnSave="SaveCapa">
+    <MudRadioGroup T="bool" @bind-Value="_linkExisting">
+        <MudRadio T="bool" Value="false">Open a new CAPA for this nonconformance</MudRadio>
+        <MudRadio T="bool" Value="true">Link to an open CAPA</MudRadio>
+    </MudRadioGroup>
+    @if (_linkExisting)
+    {
+        <MudSelect T="Guid?" @bind-Value="_capaId" Label="Open CAPA">
+            @foreach (var capa in _openCapas)
+            {
+                <MudSelectItem T="Guid?" Value="capa.Id">@capa.Number · @capa.Title</MudSelectItem>
+            }
+        </MudSelect>
+    }
+    else
+    {
+        <MudTextField @bind-Value="_capaTitle" Label="Title" />
+        <MudTextField @bind-Value="_capaOwner" Label="Owner (empty = you)" />
+        <MudDatePicker @bind-Date="_capaDueDate" Label="Due date" Clearable="true" />
+    }
+</FormDialog>
+
+<FormDialog @bind-Visible="_closeVisible" Title="Close nonconformance" SaveText="Close" OnSave="Close">
+    <MudTextField @bind-Value="_reason" Label="Closing comment" Lines="2" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_cancelVisible" Title="Cancel nonconformance" SaveText="Cancel nonconformance" OnSave="Cancel">
+    <MudTextField @bind-Value="_reason" Label="Reason (for example raised by mistake)" />
+</FormDialog>
+
+@code {
+    [Parameter] public Guid NonconformanceId { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanReport => Permissions.Has(MES.Shared.Security.Permissions.Quality.Report);
+    private bool CanDecide => Permissions.Has(MES.Shared.Security.Permissions.Quality.Decide);
+    private bool CanCapa => Permissions.Has(MES.Shared.Security.Permissions.Quality.Capa);
+
+    private NonconformanceDetailDto? _detail;
+    private IReadOnlyList<DefectCodeDto> _defectCodes = [];
+    private IReadOnlyList<CapaSummaryDto> _openCapas = [];
+
+    private bool _updateVisible;
+    private bool _dispositionVisible;
+    private bool _capaVisible;
+    private bool _closeVisible;
+    private bool _cancelVisible;
+
+    private string _title = "";
+    private string? _description;
+    private DefectSeverity _severity;
+    private Guid? _defectCodeId;
+    private decimal? _affectedQuantity;
+    private string? _containmentAction;
+    private NonconformanceDisposition _disposition = NonconformanceDisposition.Rework;
+    private string? _reason;
+    private bool _linkExisting;
+    private Guid? _capaId;
+    private string _capaTitle = "";
+    private string? _capaOwner;
+    private DateTime? _capaDueDate;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, detail) = await Backend.TryAsync<INonconformanceService, NonconformanceDetailDto>(
+            nonconformanceService => nonconformanceService.GetAsync(NonconformanceId));
+        _detail = detail;
+    }
+
+    private async Task OpenUpdate()
+    {
+        if (_defectCodes.Count == 0)
+        {
+            _defectCodes = await Backend.ActiveDefectCodesAsync();
+        }
+        var nonconformance = _detail!.Nonconformance;
+        _title = nonconformance.Title;
+        _description = _detail.Description;
+        _severity = nonconformance.Severity;
+        _defectCodeId = nonconformance.DefectCodeId;
+        _affectedQuantity = nonconformance.AffectedQuantity;
+        _containmentAction = _detail.ContainmentAction;
+        _updateVisible = true;
+    }
+
+    private void OpenDisposition()
+    {
+        _reason = null;
+        _dispositionVisible = true;
+    }
+
+    private async Task OpenCapa()
+    {
+        var (_, capas) = await Backend.TryAsync<ICorrectiveActionService, PagedResult<CapaSummaryDto>>(
+            capaService => capaService.ListAsync(new PageRequest(1, 100), new CapaFilter(OpenOnly: true)));
+        _openCapas = capas?.Items ?? [];
+        _linkExisting = false;
+        _capaId = null;
+        _capaTitle = _detail!.Nonconformance.Title;
+        _capaOwner = null;
+        _capaDueDate = DateTime.Today.AddDays(30);
+        _capaVisible = true;
+    }
+
+    private void OpenClose()
+    {
+        _reason = null;
+        _closeVisible = true;
+    }
+
+    private void OpenCancel()
+    {
+        _reason = null;
+        _cancelVisible = true;
+    }
+
+    private async Task Update(FormDialogResult dialogResult)
+    {
+        var request = new UpdateNonconformanceRequest(
+            _title,
+            _description,
+            _severity,
+            _defectCodeId,
+            _affectedQuantity,
+            _containmentAction,
+            _detail!.Nonconformance.Version);
+        await Apply(nonconformanceService => nonconformanceService.UpdateAsync(NonconformanceId, request), "Nonconformance saved.", dialogResult);
+    }
+
+    private async Task Dispose(FormDialogResult dialogResult)
+    {
+        var request = new DispositionRequest(_disposition, _reason);
+        await Apply(nonconformanceService => nonconformanceService.DisposeAsync(NonconformanceId, request), "Disposition recorded.", dialogResult);
+    }
+
+    private async Task SaveCapa(FormDialogResult dialogResult)
+    {
+        Guid correctiveActionId;
+        if (_linkExisting)
+        {
+            if (_capaId is null)
+            {
+                Backend.Warn("Choose a CAPA.");
+                return;
+            }
+            correctiveActionId = _capaId.Value;
+        }
+        else
+        {
+            var createRequest = new CreateCapaRequest(
+                CorrectiveActionType.Corrective,
+                _capaTitle,
+                $"Nonconformance {_detail!.Nonconformance.Number}",
+                _detail.PlantId,
+                string.IsNullOrWhiteSpace(_capaOwner) ? null : _capaOwner,
+                _capaDueDate is { } dueDate ? DateOnly.FromDateTime(dueDate) : null,
+                [NonconformanceId]);
+            var (created, capa) = await Backend.TryAsync<ICorrectiveActionService, CapaDetailDto>(
+                capaService => capaService.CreateAsync(createRequest),
+                "Corrective action opened.");
+            if (created && capa is not null)
+            {
+                dialogResult.Saved = true;
+                Navigation.NavigateTo($"/quality/capa/{capa.Capa.Id}");
+            }
+            return;
+        }
+        var linkRequest = new LinkCorrectiveActionRequest(correctiveActionId);
+        await Apply(
+            nonconformanceService => nonconformanceService.LinkCorrectiveActionAsync(NonconformanceId, linkRequest),
+            "Corrective action linked.",
+            dialogResult);
+    }
+
+    private async Task Close(FormDialogResult dialogResult)
+    {
+        var comment = _reason;
+        await Apply(nonconformanceService => nonconformanceService.CloseAsync(NonconformanceId, comment), "Nonconformance closed.", dialogResult);
+    }
+
+    private async Task Cancel(FormDialogResult dialogResult)
+    {
+        var reason = _reason;
+        await Apply(nonconformanceService => nonconformanceService.CancelAsync(NonconformanceId, reason), "Nonconformance cancelled.", dialogResult);
+    }
+
+    private async Task Apply(
+        Func<INonconformanceService, Task<NonconformanceDetailDto>> call,
+        string successMessage,
+        FormDialogResult dialogResult)
+    {
+        var (succeeded, detail) = await Backend.TryAsync(call, successMessage);
+        if (succeeded && detail is not null)
+        {
+            _detail = detail;
+            dialogResult.Saved = true;
+        }
+    }
+}

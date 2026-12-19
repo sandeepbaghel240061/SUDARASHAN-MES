@@ -1,0 +1,172 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JavaScript
+
+@* The drawing surface of the designer: steps and connections as SVG. Steps are dragged with the mouse. *@
+
+<div class="pb-canvas-scroll">
+    <svg @ref="_svgElement"
+         width="@(_width * Zoom)" height="@(_height * Zoom)" viewBox="0 0 @_width @_height"
+         data-node-width="@GraphEditor.Width" data-node-height="@GraphEditor.Height"
+         data-readonly="@(ReadOnly ? "1" : "0")"
+         @onclick="OnBackgroundClicked">
+        <defs>
+            <marker id="pb-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+                <path d="M0,0 L10,4 L0,8 z" fill="#9a9a9a" />
+            </marker>
+        </defs>
+
+        @foreach (var edge in Editor.Graph.Edges)
+        {
+            var middle = Editor.EdgePath(edge) == string.Empty ? (0, 0) : Editor.EdgeMiddle(edge);
+            var label = EdgeLabel(edge);
+            <g>
+                <path class="pb-edge @(edge.IsErrorPath ? "pb-edge-error" : "") @(Editor.SelectedEdgeId == edge.Id ? "pb-edge-selected" : "")"
+                      d="@Editor.EdgePath(edge)" data-from="@edge.From" data-to="@edge.To" marker-end="url(#pb-arrow)" />
+                <path class="pb-edge-hit" d="@Editor.EdgePath(edge)" data-from="@edge.From" data-to="@edge.To"
+                      @onclick="() => SelectEdge(edge.Id)" @onclick:stopPropagation="true" />
+                @if (label.Length > 0)
+                {
+                    <SvgText Class="pb-edge-label" X="middle.Item1" Y="middle.Item2 - 6" Anchor="middle">@label</SvgText>
+                }
+            </g>
+        }
+
+        @foreach (var node in Editor.Graph.Nodes)
+        {
+            var descriptor = DescriptorOf(node.Type);
+            var isTerminal = node.Type == ActivityTypes.Start || node.Type == ActivityTypes.End;
+            <g class="pb-node @NodeClasses(node)" transform="translate(@node.X,@node.Y)"
+               data-node-id="@node.Id" data-x="@node.X" data-y="@node.Y"
+               @onclick="() => SelectNode(node.Id)" @onclick:stopPropagation="true">
+                <rect width="@GraphEditor.Width" height="@GraphEditor.Height" rx="@(isTerminal ? 30 : 8)"
+                      fill="@ColorOf(descriptor?.Category, node.Type)" />
+                <SvgText Class="pb-node-title" X="12" Y="26">@Shorten(node.Name, 22)</SvgText>
+                <SvgText Class="pb-node-type" X="12" Y="45">@(descriptor?.DisplayName ?? node.Type)</SvgText>
+                @if (Breakpoints.Contains(node.Id))
+                {
+                    <circle class="pb-breakpoint" cx="-6" cy="8" r="6" />
+                }
+                @if (descriptor is { IsExecutable: false })
+                {
+                    <SvgText X="GraphEditor.Width - 18" Y="18" Fill="#ffcc00" Style="font-size:14px">⚠</SvgText>
+                }
+            </g>
+        }
+    </svg>
+</div>
+
+@code {
+    private ElementReference _svgElement;
+    private DotNetObjectReference<ProcessCanvas>? _selfReference;
+    private bool _attached;
+    private int _width = 1400;
+    private int _height = 800;
+
+    [Parameter, EditorRequired] public GraphEditor Editor { get; set; } = default!;
+    [Parameter] public IReadOnlyDictionary<string, ActivityDescriptorDto> Descriptors { get; set; } = new Dictionary<string, ActivityDescriptorDto>();
+    [Parameter] public bool ReadOnly { get; set; }
+    [Parameter] public double Zoom { get; set; } = 1.0;
+    [Parameter] public ISet<string> Breakpoints { get; set; } = new HashSet<string>();
+    [Parameter] public ISet<string> VisitedNodeIds { get; set; } = new HashSet<string>();
+    [Parameter] public string? PausedNodeId { get; set; }
+    [Parameter] public string? FailedNodeId { get; set; }
+    /// <summary>The step a connection is being drawn from (connect mode).</summary>
+    [Parameter] public string? ConnectionSourceId { get; set; }
+    [Parameter] public EventCallback<string> OnNodeClicked { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        (_width, _height) = Editor.CanvasSize();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_attached)
+        {
+            _attached = true;
+            _selfReference = DotNetObjectReference.Create(this);
+            await JavaScript.InvokeVoidAsync("processCanvas.attach", _svgElement, _selfReference);
+        }
+    }
+
+    [JSInvokable]
+    public async Task NodeMoved(string nodeId, int x, int y)
+    {
+        if (ReadOnly)
+        {
+            return;
+        }
+        Editor.MoveNode(nodeId, x, y);
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task SelectNode(string nodeId)
+    {
+        await OnNodeClicked.InvokeAsync(nodeId);
+    }
+
+    private async Task SelectEdge(string edgeId)
+    {
+        Editor.SelectEdge(edgeId);
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task OnBackgroundClicked()
+    {
+        Editor.SelectNode(null);
+        await OnChanged.InvokeAsync();
+    }
+
+    private ActivityDescriptorDto? DescriptorOf(string type)
+    {
+        return Descriptors.TryGetValue(type, out var descriptor) ? descriptor : null;
+    }
+
+    private string NodeClasses(ProcessNode node)
+    {
+        var classes = new List<string>();
+        if (Editor.SelectedNodeId == node.Id) classes.Add("pb-node-selected");
+        if (ConnectionSourceId == node.Id) classes.Add("pb-node-source");
+        if (PausedNodeId == node.Id) classes.Add("pb-node-paused");
+        if (FailedNodeId == node.Id) classes.Add("pb-node-failed");
+        if (VisitedNodeIds.Contains(node.Id)) classes.Add("pb-node-visited");
+        return string.Join(' ', classes);
+    }
+
+    private static string EdgeLabel(ProcessEdge edge)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(edge.Label)) parts.Add(edge.Label);
+        if (!string.IsNullOrWhiteSpace(edge.Outcome)) parts.Add(edge.Outcome);
+        if (!string.IsNullOrWhiteSpace(edge.Condition)) parts.Add(Shorten(edge.Condition, 24));
+        if (edge.IsDefault) parts.Add("default");
+        if (edge.IsErrorPath) parts.Add("on error");
+        return string.Join(" · ", parts);
+    }
+
+    private static string Shorten(string text, int maximumLength)
+    {
+        return text.Length <= maximumLength ? text : text[..(maximumLength - 1)] + "…";
+    }
+
+    /// <summary>A stable colour per palette category.</summary>
+    private static string ColorOf(string? category, string type)
+    {
+        if (type == ActivityTypes.Start) return "#2e7d32";
+        if (type == ActivityTypes.End) return "#8d2e2e";
+        string[] colors = ["#1f6f8b", "#6a4c93", "#a05a2c", "#3d7a4a", "#8a3b6e", "#4a5d9a", "#7a6a1f", "#2f6f6f"];
+        var hash = 17;
+        foreach (var character in category ?? type)
+        {
+            hash = unchecked(hash * 31 + character);
+        }
+        return colors[Math.Abs(hash) % colors.Length];
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _selfReference?.Dispose();
+        await ValueTask.CompletedTask;
+    }
+}

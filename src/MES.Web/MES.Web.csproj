@@ -6,6 +6,17 @@
     <ProjectReference Include="..\MES.Infrastructure\MES.Infrastructure.csproj" />
     <ProjectReference Include="..\MES.Engineering\MES.Engineering.csproj" />
     <ProjectReference Include="..\MES.Production\MES.Production.csproj" />
+    <ProjectReference Include="..\MES.Warehouse\MES.Warehouse.csproj" />
+    <ProjectReference Include="..\MES.Traceability\MES.Traceability.csproj" />
+    <ProjectReference Include="..\MES.Quality\MES.Quality.csproj" />
+    <ProjectReference Include="..\MES.Integration\MES.Integration.csproj" />
+    <ProjectReference Include="..\MES.Automotive\MES.Automotive.csproj" />
+    <ProjectReference Include="..\MES.Pharmaceutical\MES.Pharmaceutical.csproj" />
+    <ProjectReference Include="..\MES.Electronics\MES.Electronics.csproj" />
+    <ProjectReference Include="..\MES.Maintenance\MES.Maintenance.csproj" />
+    <ProjectReference Include="..\MES.ProcessEngine\MES.ProcessEngine.csproj" />
+    <ProjectReference Include="..\MES.RuleEngine\MES.RuleEngine.csproj" />
+    <ProjectReference Include="..\MES.Workforce\MES.Workforce.csproj" />
     <ProjectReference Include="..\MES.MachineIntegration\MES.MachineIntegration.csproj" />
     <ProjectReference Include="..\..\database\Migrations\MES.Migrations.PostgreSql\MES.Migrations.PostgreSql.csproj" />
     <ProjectReference Include="..\..\database\Migrations\MES.Migrations.SqlServer\MES.Migrations.SqlServer.csproj" />

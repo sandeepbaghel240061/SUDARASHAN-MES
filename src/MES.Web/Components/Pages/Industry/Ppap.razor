@@ -1,0 +1,288 @@
+@page "/automotive/ppap"
+@inject Backend Backend
+
+<PageTitle>PPAP · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="PPAP submissions" Subtitle="Production part approval: the 18 elements required for the submission level, the submission to the customer and the customer's decision.">
+    <Actions>
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenNew">New submission</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Number</th><th>Product</th><th>Revision</th><th>Level</th><th>Reason</th><th>Status</th><th>Open required elements</th><th>May ship</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var submission in _page.Items)
+            {
+                <tr>
+                    <td>@submission.Number</td>
+                    <td>@submission.ProductCode</td>
+                    <td>@submission.PartRevision</td>
+                    <td>@((int)submission.Level)</td>
+                    <td>@submission.Reason</td>
+                    <td><MudChip T="string" Size="Size.Small" Color="@ColorOf(submission.Status)">@submission.Status</MudChip></td>
+                    <td>@submission.OpenRequiredElementCount</td>
+                    <td>@(submission.MayShip ? "Yes" : "No")</td>
+                    <td><MudButton Size="Size.Small" OnClick="@(() => OpenDetail(submission.Id))">Open</MudButton></td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_page.Items.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No PPAP submissions.</MudText>
+    }
+</MudPaper>
+
+<FormDialog @bind-Visible="_newVisible" Title="New PPAP submission" SaveText="Create" OnSave="SaveNew">
+    <MudSelect T="Guid?" @bind-Value="_productId" Label="Product" Required="true">
+        @foreach (var product in _products)
+        {
+            <MudSelectItem T="Guid?" Value="product.Id">@product.Code · @product.Name</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_partRevision" Label="Part revision" Required="true" />
+    <MudSelect T="PpapSubmissionLevel" @bind-Value="_level" Label="Submission level">
+        @foreach (var level in Enum.GetValues<PpapSubmissionLevel>())
+        {
+            <MudSelectItem T="PpapSubmissionLevel" Value="level">Level @((int)level)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="PpapReason" @bind-Value="_reason" Label="Reason">
+        @foreach (var reason in Enum.GetValues<PpapReason>())
+        {
+            <MudSelectItem T="PpapReason" Value="reason">@Formatting.Humanize(reason)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_notes" Label="Notes" Lines="2" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_detailVisible" Title="@(_detail is null ? "PPAP" : $"PPAP {_detail.Submission.Number}")" SaveText="">
+    @if (_detail is not null)
+    {
+        <MudText Typo="Typo.body2">Status: @_detail.Submission.Status · prepared by @_detail.PreparedBy@(_detail.Submission.SubmittedBy is null ? "" : $" · submitted by {_detail.Submission.SubmittedBy}")</MudText>
+        @if (_detail.DecisionComment is not null)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="my-2">@_detail.DecisionComment</MudAlert>
+        }
+        <MudSimpleTable Dense="true" Elevation="0" Class="my-2">
+            <thead><tr><th>Element</th><th>Required</th><th>Status</th><th>Reference</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var element in _detail.Elements)
+                {
+                    <tr>
+                        <td>@Formatting.Humanize(element.Type)</td>
+                        <td>@(element.IsRequired ? "Yes" : "")</td>
+                        <td>@element.Status</td>
+                        <td>@element.Reference @element.Comment</td>
+                        <td>
+                            @if (CanManage && _detail.Submission.Status is PpapStatus.Draft or PpapStatus.Submitted)
+                            {
+                                <MudButton Size="Size.Small" OnClick="@(() => OpenElement(element))">Edit</MudButton>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        <div class="d-flex gap-2">
+            @if (CanManage && _detail.Submission.Status == PpapStatus.Draft)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Submit">Submit to customer</MudButton>
+            }
+            @if (CanApprove && _detail.Submission.Status == PpapStatus.Submitted)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="OpenDecision">Record customer decision</MudButton>
+            }
+        </div>
+    }
+</FormDialog>
+
+<FormDialog @bind-Visible="_elementVisible" Title="@(_elementType is null ? "Element" : Formatting.Humanize(_elementType.Value))" OnSave="SaveElement">
+    <MudSelect T="PpapElementStatus" @bind-Value="_elementStatus" Label="Status">
+        @foreach (var status in Enum.GetValues<PpapElementStatus>().Where(status => status != PpapElementStatus.Pending))
+        {
+            <MudSelectItem T="PpapElementStatus" Value="status">@Formatting.Humanize(status)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_elementReference" Label="Where the evidence is kept (document number or link)" />
+    <MudTextField @bind-Value="_elementComment" Label="Comment (required when not applicable)" Lines="2" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_decisionVisible" Title="Customer decision" OnSave="SaveDecision">
+    <MudSelect T="PpapStatus" @bind-Value="_decision" Label="Decision">
+        <MudSelectItem T="PpapStatus" Value="PpapStatus.Approved">Approved</MudSelectItem>
+        <MudSelectItem T="PpapStatus" Value="PpapStatus.InterimApproved">Interim approved</MudSelectItem>
+        <MudSelectItem T="PpapStatus" Value="PpapStatus.Rejected">Rejected</MudSelectItem>
+    </MudSelect>
+    @if (_decision == PpapStatus.InterimApproved)
+    {
+        <MudDatePicker T="DateTime?" @bind-Date="_interimExpiry" Label="Interim approval expires" />
+    }
+    <MudTextField @bind-Value="_decisionComment" Label="Comment (required when rejected)" Lines="2" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Automotive.Manage);
+    private bool CanApprove => Permissions.Has(MES.Shared.Security.Permissions.Automotive.Approve);
+
+    private PagedResult<PpapSummaryDto> _page = new([], 0, 1, 50);
+    private IReadOnlyList<ProductSummaryDto> _products = [];
+
+    private bool _newVisible;
+    private Guid? _productId;
+    private string _partRevision = "";
+    private PpapSubmissionLevel _level = PpapSubmissionLevel.Level3;
+    private PpapReason _reason = PpapReason.NewPart;
+    private string? _notes;
+
+    private bool _detailVisible;
+    private PpapSubmissionDto? _detail;
+    private bool _elementVisible;
+    private PpapElementType? _elementType;
+    private PpapElementStatus _elementStatus = PpapElementStatus.Provided;
+    private string? _elementReference;
+    private string? _elementComment;
+    private bool _decisionVisible;
+    private PpapStatus _decision = PpapStatus.Approved;
+    private DateTime? _interimExpiry;
+    private string? _decisionComment;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, page) = await Backend.TryAsync<IPpapService, PagedResult<PpapSummaryDto>>(
+            ppapService => ppapService.ListAsync(new PageRequest(1, 50), new PpapFilter()));
+        _page = page ?? new([], 0, 1, 50);
+    }
+
+    private static Color ColorOf(PpapStatus status) => status switch
+    {
+        PpapStatus.Approved => Color.Success,
+        PpapStatus.InterimApproved => Color.Warning,
+        PpapStatus.Rejected => Color.Error,
+        PpapStatus.Submitted => Color.Info,
+        _ => Color.Default,
+    };
+
+    private async Task OpenNew()
+    {
+        var (_, products) = await Backend.TryAsync<IProductService, PagedResult<ProductSummaryDto>>(
+            productService => productService.ListAsync(new PageRequest(1, 200)));
+        _products = products?.Items ?? [];
+        _productId = null;
+        _partRevision = "";
+        _notes = null;
+        _newVisible = true;
+    }
+
+    private async Task SaveNew(FormDialogResult dialogResult)
+    {
+        if (_productId is not { } productId)
+        {
+            Backend.Warn("Choose a product.");
+            return;
+        }
+        var request = new PpapSubmissionRequest(productId, null, _partRevision, _level, _reason, _notes);
+        var (succeeded, created) = await Backend.TryAsync<IPpapService, PpapSubmissionDto>(
+            ppapService => ppapService.CreateAsync(request),
+            "PPAP submission created.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+            _detail = created;
+            _detailVisible = true;
+        }
+    }
+
+    private async Task OpenDetail(Guid submissionId)
+    {
+        var (_, detail) = await Backend.TryAsync<IPpapService, PpapSubmissionDto>(
+            ppapService => ppapService.GetAsync(submissionId));
+        _detail = detail;
+        _detailVisible = detail is not null;
+    }
+
+    private void OpenElement(PpapElementDto element)
+    {
+        _elementType = element.Type;
+        _elementStatus = element.Status == PpapElementStatus.Pending ? PpapElementStatus.Provided : element.Status;
+        _elementReference = element.Reference;
+        _elementComment = element.Comment;
+        _elementVisible = true;
+    }
+
+    private async Task SaveElement(FormDialogResult dialogResult)
+    {
+        if (_detail is null || _elementType is not { } elementType)
+        {
+            return;
+        }
+        var submissionId = _detail.Submission.Id;
+        var request = new PpapElementRequest(_elementStatus, _elementReference, _elementComment, null);
+        var (succeeded, detail) = await Backend.TryAsync<IPpapService, PpapSubmissionDto>(
+            ppapService => ppapService.RecordElementAsync(submissionId, elementType, request),
+            "Element saved.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            _detail = detail;
+            await Load();
+        }
+    }
+
+    private async Task Submit()
+    {
+        if (_detail is null)
+        {
+            return;
+        }
+        var submissionId = _detail.Submission.Id;
+        var (succeeded, detail) = await Backend.TryAsync<IPpapService, PpapSubmissionDto>(
+            ppapService => ppapService.SubmitAsync(submissionId),
+            "Submitted.");
+        if (succeeded)
+        {
+            _detail = detail;
+            await Load();
+        }
+    }
+
+    private void OpenDecision()
+    {
+        _decision = PpapStatus.Approved;
+        _interimExpiry = null;
+        _decisionComment = null;
+        _decisionVisible = true;
+    }
+
+    private async Task SaveDecision(FormDialogResult dialogResult)
+    {
+        if (_detail is null)
+        {
+            return;
+        }
+        var submissionId = _detail.Submission.Id;
+        DateOnly? expiry = _interimExpiry is { } date ? DateOnly.FromDateTime(date) : null;
+        var request = new PpapDecisionRequest(_decision, _decisionComment, expiry);
+        var (succeeded, detail) = await Backend.TryAsync<IPpapService, PpapSubmissionDto>(
+            ppapService => ppapService.DecideAsync(submissionId, request),
+            "Decision recorded.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            _detail = detail;
+            await Load();
+        }
+    }
+}

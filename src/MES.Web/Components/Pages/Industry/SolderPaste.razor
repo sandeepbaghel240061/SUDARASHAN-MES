@@ -1,0 +1,198 @@
+@page "/electronics/solder-paste"
+@inject Backend Backend
+
+<PageTitle>Solder paste · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Solder paste" Subtitle="Jars from the refrigerator to the printer: warm-up time before opening, time out of the refrigerator, time on the stencil and expiry.">
+    <Actions>
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenNew">Register jar</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Jar</th><th>Supplier lot</th><th>Expires</th><th>Status</th><th>Can be opened from</th><th>Use before</th><th>Used on</th><th>Usable</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var jar in _page.Items)
+            {
+                <tr>
+                    <td>@jar.Code</td>
+                    <td>@jar.SupplierLotNumber</td>
+                    <td>@jar.ExpiryDate.ToString("yyyy-MM-dd")</td>
+                    <td>@Formatting.Humanize(jar.Status)</td>
+                    <td>@Formatting.Local(jar.ReadyAtUtc)</td>
+                    <td>@Formatting.Local(jar.MustBeUsedBeforeUtc)</td>
+                    <td>@jar.UsedOn</td>
+                    <td>@(jar.IsUsable ? "Yes" : jar.ReasonNotUsable)</td>
+                    <td style="white-space:nowrap">
+                        @if (CanOperate)
+                        {
+                            @if (jar.Status == SolderPasteStatus.Refrigerated)
+                            {
+                                <MudButton Size="Size.Small" OnClick="@(() => Run(pasteService => pasteService.StartThawAsync(jar.Id), "Warm-up started."))">Take out</MudButton>
+                            }
+                            @if (jar.Status == SolderPasteStatus.Thawing)
+                            {
+                                <MudButton Size="Size.Small" OnClick="@(() => OpenJar(jar))">Open and load</MudButton>
+                            }
+                            @if (jar.Status == SolderPasteStatus.InUse)
+                            {
+                                <MudButton Size="Size.Small" OnClick="@(() => Run(pasteService => pasteService.ConsumeAsync(jar.Id), "Marked used up."))">Used up</MudButton>
+                            }
+                            @if (jar.Status is not (SolderPasteStatus.Consumed or SolderPasteStatus.Discarded))
+                            {
+                                <MudButton Size="Size.Small" Color="Color.Warning" OnClick="@(() => OpenDiscard(jar))">Discard</MudButton>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_page.Items.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No jars.</MudText>
+    }
+</MudPaper>
+
+<FormDialog @bind-Visible="_newVisible" Title="Register jar" SaveText="Register" OnSave="SaveNew">
+    <MudTextField @bind-Value="_code" Label="Jar code" Required="true" />
+    <MudTextField @bind-Value="_supplierLot" Label="Supplier lot" />
+    <MudDatePicker T="DateTime?" @bind-Date="_expiry" Label="Expiry date" Required="true" />
+    <MudNumericField T="decimal?" @bind-Value="_thawHours" Label="Minimum warm-up (hours, default 4)" />
+    <MudNumericField T="decimal?" @bind-Value="_outHours" Label="Maximum time out of the refrigerator (hours, default 72)" />
+    <MudNumericField T="decimal?" @bind-Value="_useHours" Label="Maximum time in use (hours, default 24)" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_openVisible" Title="Open and load jar" SaveText="Open" OnSave="SaveOpen">
+    <MudTextField @bind-Value="_usedOn" Label="Loaded on (printer or line)" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_discardVisible" Title="Discard jar" SaveText="Discard" OnSave="SaveDiscard">
+    <MudTextField @bind-Value="_discardReason" Label="Reason" Required="true" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Electronics.Manage);
+    private bool CanOperate => Permissions.Has(MES.Shared.Security.Permissions.Electronics.Operate);
+
+    private PagedResult<SolderPasteDto> _page = new([], 0, 1, 100);
+    private bool _newVisible;
+    private string _code = "";
+    private string? _supplierLot;
+    private DateTime? _expiry;
+    private decimal? _thawHours;
+    private decimal? _outHours;
+    private decimal? _useHours;
+
+    private SolderPasteDto? _target;
+    private bool _openVisible;
+    private string? _usedOn;
+    private bool _discardVisible;
+    private string _discardReason = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, page) = await Backend.TryAsync<ISolderPasteService, PagedResult<SolderPasteDto>>(
+            pasteService => pasteService.ListAsync(new PageRequest(1, 100), new SolderPasteFilter()));
+        _page = page ?? new([], 0, 1, 100);
+    }
+
+    private async Task Run(Func<ISolderPasteService, Task<SolderPasteDto>> action, string message)
+    {
+        var (succeeded, _) = await Backend.TryAsync<ISolderPasteService, SolderPasteDto>(action, message);
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    private void OpenNew()
+    {
+        _code = "";
+        _supplierLot = null;
+        _expiry = null;
+        _thawHours = null;
+        _outHours = null;
+        _useHours = null;
+        _newVisible = true;
+    }
+
+    private async Task SaveNew(FormDialogResult dialogResult)
+    {
+        if (_expiry is not { } expiry)
+        {
+            Backend.Warn("Enter the expiry date.");
+            return;
+        }
+        var request = new SolderPasteRequest(
+            _code, null, null, _supplierLot, DateOnly.FromDateTime(expiry), _thawHours, _outHours, _useHours, null);
+        var (succeeded, _) = await Backend.TryAsync<ISolderPasteService, SolderPasteDto>(
+            pasteService => pasteService.RegisterAsync(request),
+            "Jar registered.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private void OpenJar(SolderPasteDto jar)
+    {
+        _target = jar;
+        _usedOn = null;
+        _openVisible = true;
+    }
+
+    private async Task SaveOpen(FormDialogResult dialogResult)
+    {
+        if (_target is null)
+        {
+            return;
+        }
+        var jarId = _target.Id;
+        var request = new OpenJarRequest(_usedOn);
+        var (succeeded, _) = await Backend.TryAsync<ISolderPasteService, SolderPasteDto>(
+            pasteService => pasteService.OpenAsync(jarId, request),
+            "Jar opened.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private void OpenDiscard(SolderPasteDto jar)
+    {
+        _target = jar;
+        _discardReason = "";
+        _discardVisible = true;
+    }
+
+    private async Task SaveDiscard(FormDialogResult dialogResult)
+    {
+        if (_target is null)
+        {
+            return;
+        }
+        var jarId = _target.Id;
+        var request = new DiscardRequest(_discardReason);
+        var (succeeded, _) = await Backend.TryAsync<ISolderPasteService, SolderPasteDto>(
+            pasteService => pasteService.DiscardAsync(jarId, request),
+            "Jar discarded.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+}

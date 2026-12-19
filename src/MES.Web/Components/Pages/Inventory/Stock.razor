@@ -1,0 +1,394 @@
+@page "/inventory/stock"
+@inject Backend Backend
+
+<PageTitle>Stock · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Stock" Subtitle="Stock on hand per material, lot and storage location, in the material's base unit. Only released, unexpired lots in unblocked locations are usable.">
+    <Actions>
+        @if (CanMove)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.MoveToInbox" OnClick="OpenReceipt">Goods receipt</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <div class="d-flex flex-wrap gap-3 align-center mb-2">
+        <MudSelect T="Guid?" Value="_plantId" ValueChanged="PlantChanged" Label="Plant" Clearable="true" Style="max-width:220px">
+            @foreach (var plant in Plants)
+            {
+                <MudSelectItem T="Guid?" Value="plant.Id">@plant.Code</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="Guid?" Value="_locationId" ValueChanged="LocationChanged" Label="Location" Clearable="true" Style="max-width:280px">
+            @foreach (var location in LocationsOfPlant)
+            {
+                <MudSelectItem T="Guid?" Value="location.Id">@location.WarehouseCode/@location.Code · @Formatting.Humanize(location.Type)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" Label="Material or lot" DebounceInterval="400" Style="max-width:260px" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+        <MudCheckBox T="bool" Value="_usableOnly" ValueChanged="UsableOnlyChanged" Label="Usable only" />
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+    </div>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr>
+                <th>Material</th>
+                <th>Lot</th>
+                <th>Expires</th>
+                <th>Location</th>
+                <th class="text-right">Quantity</th>
+                <th>Usable</th>
+                <th>Last movement</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in _rows)
+            {
+                <tr>
+                    <td>@row.MaterialCode · @row.MaterialName</td>
+                    <td>
+                        @if (row.LotId is { } lotId)
+                        {
+                            <MudLink Href="@($"/inventory/lots/{lotId}")">@row.LotNumber</MudLink>
+                            <LotStatusChip Status="row.LotStatus!.Value" />
+                        }
+                    </td>
+                    <td>@row.ExpiresOn?.ToString("yyyy-MM-dd")</td>
+                    <td>@row.PlantCode / @row.WarehouseCode / @row.LocationCode @(row.LocationIsBlocked ? "(blocked)" : "")</td>
+                    <td class="text-right">@row.Quantity.ToString("0.######") @row.UomCode</td>
+                    <td>@(row.IsUsable ? "Yes" : "No")</td>
+                    <td><MudText Typo="Typo.caption">@Formatting.Local(row.LastMovementAtUtc)</MudText></td>
+                    <td style="white-space:nowrap">
+                        @if (CanMove)
+                        {
+                            <MudButton Size="Size.Small" OnClick="() => OpenTransfer(row)">Transfer</MudButton>
+                        }
+                        @if (CanAdjust)
+                        {
+                            <MudButton Size="Size.Small" OnClick="() => OpenCount(row)">Count</MudButton>
+                            <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => OpenScrap(row)">Scrap</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_rows.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No stock.</MudText>
+    }
+    <Pager Total="_total" Page="_page" PageSize="PageSize" PageChanged="PageChanged" />
+</MudPaper>
+
+<FormDialog @bind-Visible="_receiptVisible" Title="Goods receipt" SaveText="Receive" OnSave="Receive">
+    <MudAutocomplete T="MaterialOptionDto" Value="_receiptMaterial" ValueChanged="ReceiptMaterialChanged" SearchFunc="SearchMaterials" ToStringFunc="@(material => material is null ? "" : $"{material.Code} · {material.Name}")" Label="Material" ResetValueOnEmptyText="true" />
+    @if (_receiptMaterial is not null)
+    {
+        <MudText Typo="Typo.caption">
+            Base unit @_receiptMaterial.BaseUomCode
+            @(_receiptMaterial.IsLotControlled ? " · lot-controlled" : "")
+            @(_receiptMaterial.IsSerialControlled ? " · serial-controlled (one serial number per unit)" : "")
+            @(_receiptMaterial.ShelfLifeDays is { } shelfLife ? $" · shelf life {shelfLife} days" : "")
+        </MudText>
+    }
+    <MudSelect T="Guid?" @bind-Value="_receiptLocationId" Label="Into location">
+        @foreach (var location in _locations.Where(location => !location.IsBlocked))
+        {
+            <MudSelectItem T="Guid?" Value="location.Id">@location.PlantCode / @location.WarehouseCode / @location.Code · @Formatting.Humanize(location.Type)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudNumericField T="decimal" @bind-Value="_receiptQuantity" Label="Quantity (base unit)" Min="0" />
+    <MudTextField @bind-Value="_receiptLotNumber" Label="Lot number (empty = generated)" />
+    <MudTextField @bind-Value="_receiptSupplierLot" Label="Supplier lot number" />
+    <MudTextField @bind-Value="_receiptReference" Label="Delivery note / reference" />
+    <div class="d-flex gap-3">
+        <MudDatePicker @bind-Date="_receiptManufacturedOn" Label="Manufactured on" Clearable="true" />
+        <MudDatePicker @bind-Date="_receiptExpiresOn" Label="Expires on (empty = from shelf life)" Clearable="true" />
+    </div>
+    @if (_receiptMaterial?.IsSerialControlled == true)
+    {
+        <MudTextField @bind-Value="_receiptSerialNumbers" Label="Serial numbers (one per line)" Lines="4" />
+    }
+    <MudCheckBox @bind-Value="_receiptRelease" Label="Release at once (no incoming inspection)" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_transferVisible" Title="@($"Transfer {_selected?.MaterialCode} {_selected?.LotNumber}")" SaveText="Transfer" OnSave="Transfer">
+    <MudText Typo="Typo.body2">From @_selected?.WarehouseCode/@_selected?.LocationCode: @_selected?.Quantity.ToString("0.######") @_selected?.UomCode on hand.</MudText>
+    <MudSelect T="Guid?" @bind-Value="_transferTargetId" Label="To location">
+        @foreach (var location in _locations.Where(location => location.PlantId == _selected?.PlantId && location.Id != _selected?.StorageLocationId && !location.IsBlocked))
+        {
+            <MudSelectItem T="Guid?" Value="location.Id">@location.WarehouseCode / @location.Code · @Formatting.Humanize(location.Type)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudNumericField T="decimal" @bind-Value="_quantity" Label="Quantity" Min="0" />
+    @if (_selectedIsSerialControlled)
+    {
+        <SerialPicker MaterialId="_selected!.MaterialId" LotId="_selected.LotId" StorageLocationId="_selected.StorageLocationId" @bind-Selected="_serialUnitIds" />
+    }
+    <MudTextField @bind-Value="_reason" Label="Reason (optional)" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_countVisible" Title="@($"Count {_selected?.MaterialCode} {_selected?.LotNumber}")" SaveText="Post count" OnSave="Count">
+    <MudText Typo="Typo.body2">Book quantity at @_selected?.WarehouseCode/@_selected?.LocationCode: @_selected?.Quantity.ToString("0.######") @_selected?.UomCode. The difference is posted as a stock adjustment.</MudText>
+    <MudNumericField T="decimal" @bind-Value="_quantity" Label="Counted quantity" Min="0" />
+    <MudTextField @bind-Value="_reason" Label="Reason (count document, finding)" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_scrapVisible" Title="@($"Scrap {_selected?.MaterialCode} {_selected?.LotNumber}")" SaveText="Scrap" OnSave="Scrap">
+    <MudNumericField T="decimal" @bind-Value="_quantity" Label="Quantity to scrap" Min="0" />
+    @if (_selectedIsSerialControlled)
+    {
+        <SerialPicker MaterialId="_selected!.MaterialId" LotId="_selected.LotId" StorageLocationId="_selected.StorageLocationId" @bind-Selected="_serialUnitIds" />
+    }
+    <MudTextField @bind-Value="_reason" Label="Scrap reason" />
+</FormDialog>
+
+@code {
+    private const int PageSize = 50;
+
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanMove => Permissions.Has(MES.Shared.Security.Permissions.Inventory.Move);
+    private bool CanAdjust => Permissions.Has(MES.Shared.Security.Permissions.Inventory.Adjust);
+
+    private IReadOnlyList<LocationOptionDto> _locations = [];
+    private IReadOnlyList<StockRowDto> _rows = [];
+    private int _total;
+    private int _page = 1;
+    private Guid? _plantId;
+    private Guid? _locationId;
+    private string _search = "";
+    private bool _usableOnly;
+
+    private IEnumerable<(Guid Id, string Code)> Plants => _locations
+        .Select(location => (location.PlantId, location.PlantCode))
+        .Distinct();
+
+    private IEnumerable<LocationOptionDto> LocationsOfPlant => _locations
+        .Where(location => _plantId is null || location.PlantId == _plantId);
+
+    private bool _receiptVisible;
+    private MaterialOptionDto? _receiptMaterial;
+    private Guid? _receiptLocationId;
+    private decimal _receiptQuantity;
+    private string? _receiptLotNumber;
+    private string? _receiptSupplierLot;
+    private string? _receiptReference;
+    private DateTime? _receiptManufacturedOn;
+    private DateTime? _receiptExpiresOn;
+    private string? _receiptSerialNumbers;
+    private bool _receiptRelease;
+
+    private StockRowDto? _selected;
+    private bool _selectedIsSerialControlled;
+    private bool _transferVisible;
+    private bool _countVisible;
+    private bool _scrapVisible;
+    private Guid? _transferTargetId;
+    private decimal _quantity;
+    private string? _reason;
+    private IReadOnlyList<Guid> _serialUnitIds = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (_, locations) = await Backend.TryAsync<IInventoryService, IReadOnlyList<LocationOptionDto>>(
+            inventoryService => inventoryService.LocationsAsync(null));
+        _locations = locations ?? [];
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var pageRequest = new PageRequest(_page, PageSize, _search);
+        var filter = new StockFilter(_plantId, null, _locationId, null, null, _usableOnly);
+        var (_, result) = await Backend.TryAsync<IInventoryService, PagedResult<StockRowDto>>(
+            inventoryService => inventoryService.StockAsync(pageRequest, filter));
+        if (result is not null)
+        {
+            _rows = result.Items;
+            _total = result.TotalCount;
+        }
+    }
+
+    private async Task PlantChanged(Guid? plantId)
+    {
+        _plantId = plantId;
+        _locationId = null;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task LocationChanged(Guid? locationId)
+    {
+        _locationId = locationId;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task SearchChanged(string search)
+    {
+        _search = search;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task UsableOnlyChanged(bool usableOnly)
+    {
+        _usableOnly = usableOnly;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task PageChanged(int page)
+    {
+        _page = page;
+        await Load();
+    }
+
+    private async Task<IEnumerable<MaterialOptionDto>> SearchMaterials(string text, CancellationToken cancellationToken)
+    {
+        var (_, materials) = await Backend.TryAsync<IInventoryService, IReadOnlyList<MaterialOptionDto>>(
+            inventoryService => inventoryService.MaterialOptionsAsync(text, cancellationToken));
+        return materials ?? [];
+    }
+
+    private void OpenReceipt()
+    {
+        _receiptMaterial = null;
+        _receiptLocationId = _locationId;
+        _receiptQuantity = 0;
+        _receiptLotNumber = null;
+        _receiptSupplierLot = null;
+        _receiptReference = null;
+        _receiptManufacturedOn = null;
+        _receiptExpiresOn = null;
+        _receiptSerialNumbers = null;
+        _receiptRelease = false;
+        _receiptVisible = true;
+    }
+
+    private void ReceiptMaterialChanged(MaterialOptionDto? material)
+    {
+        _receiptMaterial = material;
+    }
+
+    private async Task Receive(FormDialogResult dialogResult)
+    {
+        if (_receiptMaterial is null || _receiptLocationId is null)
+        {
+            Backend.Warn("Choose a material and a location.");
+            return;
+        }
+        var serialNumbers = (_receiptSerialNumbers ?? "")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+        var request = new GoodsReceiptRequest(
+            _receiptMaterial.Id,
+            _receiptLocationId.Value,
+            _receiptQuantity,
+            _receiptLotNumber,
+            null,
+            _receiptSupplierLot,
+            _receiptReference,
+            _receiptManufacturedOn is { } manufacturedOn ? DateOnly.FromDateTime(manufacturedOn) : null,
+            _receiptExpiresOn is { } expiresOn ? DateOnly.FromDateTime(expiresOn) : null,
+            _receiptRelease,
+            serialNumbers,
+            null);
+        var (succeeded, result) = await Backend.TryAsync<IInventoryService, ReceiptResultDto>(
+            inventoryService => inventoryService.ReceiveGoodsAsync(request));
+        if (succeeded && result is not null)
+        {
+            Backend.Inform(result.LotNumber is null
+                ? "Goods received."
+                : $"Goods received as lot {result.LotNumber} ({result.LotStatus}).");
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task PrepareSelection(StockRowDto row)
+    {
+        _selected = row;
+        _quantity = row.Quantity;
+        _reason = null;
+        _serialUnitIds = [];
+        _transferTargetId = null;
+        var (_, materials) = await Backend.TryAsync<IInventoryService, IReadOnlyList<MaterialOptionDto>>(
+            inventoryService => inventoryService.MaterialOptionsAsync(row.MaterialCode));
+        _selectedIsSerialControlled = materials?.FirstOrDefault(material => material.Id == row.MaterialId)?.IsSerialControlled == true;
+    }
+
+    private async Task OpenTransfer(StockRowDto row)
+    {
+        await PrepareSelection(row);
+        _transferVisible = true;
+    }
+
+    private async Task OpenCount(StockRowDto row)
+    {
+        await PrepareSelection(row);
+        _countVisible = true;
+    }
+
+    private async Task OpenScrap(StockRowDto row)
+    {
+        await PrepareSelection(row);
+        _quantity = 0;
+        _scrapVisible = true;
+    }
+
+    private async Task Transfer(FormDialogResult dialogResult)
+    {
+        if (_transferTargetId is null)
+        {
+            Backend.Warn("Choose the target location.");
+            return;
+        }
+        var row = _selected!;
+        var request = new TransferRequest(
+            row.MaterialId,
+            row.LotId,
+            row.StorageLocationId,
+            _transferTargetId.Value,
+            _quantity,
+            _serialUnitIds,
+            _reason);
+        var succeeded = await Backend.TryAsync<IInventoryService>(
+            inventoryService => inventoryService.TransferAsync(request),
+            "Stock transferred.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task Count(FormDialogResult dialogResult)
+    {
+        var row = _selected!;
+        var request = new StockCountRequest(row.MaterialId, row.LotId, row.StorageLocationId, _quantity, _reason);
+        var succeeded = await Backend.TryAsync<IInventoryService>(
+            inventoryService => inventoryService.CountAsync(request),
+            "Stock count posted.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task Scrap(FormDialogResult dialogResult)
+    {
+        var row = _selected!;
+        var request = new ScrapRequest(row.MaterialId, row.LotId, row.StorageLocationId, _quantity, _reason, _serialUnitIds);
+        var succeeded = await Backend.TryAsync<IInventoryService>(
+            inventoryService => inventoryService.ScrapAsync(request),
+            "Stock scrapped.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+}
