@@ -76,6 +76,7 @@ internal sealed class ProcessRunner(ActivityLibrary library, IServiceProvider se
     {
         var state = request.State;
         var stepsExecuted = 0;
+        var skipBreakpointNodeId = request.SkipBreakpointNodeId;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -89,14 +90,11 @@ internal sealed class ProcessRunner(ActivityLibrary library, IServiceProvider se
             {
                 return Failed(stepsExecuted, $"Step '{token.NodeId}' no longer exists in the process.", token.NodeId);
             }
-            if (stepsExecuted > 0 && request.Breakpoints.Contains(node.Id) && request.SkipBreakpointNodeId != node.Id)
+            if (request.Breakpoints.Contains(node.Id) && skipBreakpointNodeId != node.Id)
             {
                 return Paused(state, stepsExecuted, node.Id);
             }
-            if (stepsExecuted == 0 && request.Breakpoints.Contains(node.Id) && request.SkipBreakpointNodeId != node.Id && request.Trace.Count == 0 && request.SkipBreakpointNodeId is null && request.StepOnce is false && request.IsSimulation)
-            {
-                return Paused(state, stepsExecuted, node.Id);
-            }
+            skipBreakpointNodeId = null;
             if (stepsExecuted >= request.MaximumSteps)
             {
                 return Failed(
