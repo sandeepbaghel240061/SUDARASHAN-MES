@@ -24,6 +24,8 @@ public enum ActivitySettingKind
     Choice = 8,
     /// <summary>The name of a process variable that receives a value.</summary>
     Variable = 9,
+    /// <summary>The id of another step of the same process.</summary>
+    Step = 11,
     /// <summary>Several lines, for example variable assignments.</summary>
     MultilineText = 10,
 }

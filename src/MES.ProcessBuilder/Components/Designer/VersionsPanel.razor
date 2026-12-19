@@ -44,16 +44,84 @@
         <button class="pb-button pb-danger pb-auto" disabled="@_busy" @onclick="DiscardDraftAsync">Discard draft</button>
     }
 </div>
+<div class="pb-row" style="margin-top:10px;max-width:640px;align-items:center">
+    <strong class="pb-auto">Compare</strong>
+    <select @bind="_compareFrom">
+        @foreach (var version in Definition.Versions.OrderBy(version => version.VersionNumber))
+        {
+            <option value="@version.VersionNumber">Version @version.VersionNumber</option>
+        }
+    </select>
+    <span class="pb-auto">with</span>
+    <select @bind="_compareTo">
+        @foreach (var version in Definition.Versions.OrderBy(version => version.VersionNumber))
+        {
+            <option value="@version.VersionNumber">Version @version.VersionNumber</option>
+        }
+    </select>
+    <button class="pb-button pb-auto" disabled="@_busy" @onclick="CompareAsync">Show differences</button>
+</div>
+@if (_differences is not null)
+{
+    @if (_differences.Count == 0)
+    {
+        <div class="pb-muted" style="margin-top:6px">No differences between version @_compareFrom and version @_compareTo.</div>
+    }
+    else
+    {
+        <div style="margin-top:6px">
+            <div class="pb-muted">@_differences.Count difference(s), from version @_compareFrom to version @_compareTo:</div>
+            @foreach (var difference in _differences)
+            {
+                <div class="@(difference.Kind == GraphDiff.Added ? "pb-diff-added" : difference.Kind == GraphDiff.Removed ? "pb-diff-removed" : "pb-diff-changed")">
+                    @(difference.Kind == GraphDiff.Added ? "＋" : difference.Kind == GraphDiff.Removed ? "－" : "≠") @difference.Description
+                </div>
+            }
+        </div>
+    }
+}
 <div class="pb-help pb-muted" style="margin-top:6px">The last person who edited a draft cannot release it: a second person with the release permission must do it.</div>
 
 @code {
     private string _note = string.Empty;
     private bool _busy;
+    private int _compareFrom;
+    private int _compareTo;
+    private List<GraphDifference>? _differences;
 
     [Parameter, EditorRequired] public ProcessDefinitionDto Definition { get; set; } = default!;
     [Parameter] public bool HasUnsavedChanges { get; set; }
     [Parameter] public EventCallback<int> OnOpenVersion { get; set; }
     [Parameter] public EventCallback<ProcessDefinitionDto> OnDefinitionChanged { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        var numbers = Definition.Versions.Select(version => version.VersionNumber).OrderBy(number => number).ToList();
+        if (numbers.Count > 0 && !numbers.Contains(_compareTo))
+        {
+            _compareTo = numbers[^1];
+            _compareFrom = numbers.Count > 1 ? numbers[^2] : numbers[^1];
+        }
+    }
+
+    private async Task CompareAsync()
+    {
+        _busy = true;
+        try
+        {
+            var older = await Api.GraphAsync(Definition.Code, _compareFrom);
+            var newer = await Api.GraphAsync(Definition.Code, _compareTo);
+            _differences = GraphDiff.Compare(ProcessGraph.FromJson(older.GraphJson), ProcessGraph.FromJson(newer.GraphJson));
+        }
+        catch (MesApiException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
 
     private async Task ReleaseAsync(int versionNumber)
     {

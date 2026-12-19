@@ -16,7 +16,7 @@
         <label>Name</label>
         <input value="@Node.Name" disabled="@ReadOnly" @onchange="ChangeName" />
     </div>
-    @if (Node.Type != ActivityTypes.Start && Node.Type != ActivityTypes.End)
+    @if (Node.Type != ActivityTypes.Start && !ProcessGraph.IsTerminal(Node.Type) && Node.Type != ActivityTypes.GoBack)
     {
         <div class="pb-row">
             <div class="pb-field">
@@ -52,6 +52,15 @@
                             @foreach (var choice in setting.Choices ?? [])
                             {
                                 <option value="@choice" selected="@(choice == currentValue)">@choice</option>
+                            }
+                        </select>
+                        break;
+                    case "Step":
+                        <select value="@currentValue" disabled="@ReadOnly" @onchange="changeEvent => ChangeSetting(setting.Name, changeEvent.Value?.ToString() ?? string.Empty)">
+                            <option value=""></option>
+                            @foreach (var otherNode in Editor.Graph.Nodes.Where(other => other.Id != Node.Id))
+                            {
+                                <option value="@otherNode.Id" selected="@(otherNode.Id == currentValue)">@otherNode.Name (@otherNode.Id)</option>
                             }
                         </select>
                         break;

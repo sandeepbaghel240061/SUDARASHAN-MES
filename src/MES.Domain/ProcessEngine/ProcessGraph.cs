@@ -10,6 +10,12 @@ public static class ActivityTypes
 {
     public const string Start = "start";
     public const string End = "end";
+    /// <summary>Ends the whole process at once (every other path is dropped); the process counts as completed.</summary>
+    public const string Stop = "stop";
+    /// <summary>Ends the whole process at once as cancelled, with a reason.</summary>
+    public const string Abandon = "abandon";
+    /// <summary>Sends the path back to an earlier step (setting targetStepId).</summary>
+    public const string GoBack = "go-back";
     public const string Operation = "operation";
     public const string MachineOperation = "machine-operation";
     public const string MaterialConsumption = "material-consumption";
@@ -233,9 +239,9 @@ public sealed class ProcessGraph
         {
             issues.Add(new GraphIssue(GraphIssueSeverity.Error, null, $"A process needs exactly one start step (found {startCount})."));
         }
-        if (!Nodes.Any(node => node.Type == ActivityTypes.End))
+        if (!Nodes.Any(node => IsTerminal(node.Type)))
         {
-            issues.Add(new GraphIssue(GraphIssueSeverity.Error, null, "A process needs at least one end step."));
+            issues.Add(new GraphIssue(GraphIssueSeverity.Error, null, "A process needs at least one end step (End, Stop or Abandon)."));
         }
         if (Nodes.Count(node => node.Type == ActivityTypes.ExceptionHandler) > 1)
         {
@@ -318,11 +324,30 @@ public sealed class ProcessGraph
                     }
                     break;
                 case ActivityTypes.End:
+                case ActivityTypes.Stop:
+                case ActivityTypes.Abandon:
                     if (outgoing.Count > 0)
                     {
                         issues.Add(new GraphIssue(GraphIssueSeverity.Error, node.Id, "An end step cannot lead anywhere."));
                     }
                     continue;
+                case ActivityTypes.GoBack:
+                {
+                    if (outgoing.Count > 0)
+                    {
+                        issues.Add(new GraphIssue(GraphIssueSeverity.Error, node.Id, "A go-back step cannot lead anywhere; it returns to its target step."));
+                    }
+                    var targetId = node.Setting("targetStepId");
+                    if (targetId is null || !nodeIds.Contains(targetId))
+                    {
+                        issues.Add(new GraphIssue(GraphIssueSeverity.Error, node.Id, $"Go-back step '{node.Name}' needs a target step that exists."));
+                    }
+                    else if (targetId == node.Id)
+                    {
+                        issues.Add(new GraphIssue(GraphIssueSeverity.Error, node.Id, "A go-back step cannot return to itself."));
+                    }
+                    continue;
+                }
                 case ActivityTypes.ExceptionHandler:
                     if (incoming.Any(edge => !edge.IsErrorPath))
                     {
@@ -369,6 +394,12 @@ public sealed class ProcessGraph
                     $"Step '{DisplayName(node)}' has several connections without an outcome; use a parallel gateway to split."));
             }
         }
+    }
+
+    /// <summary>Steps that end the path (End) or the whole process (Stop, Abandon).</summary>
+    public static bool IsTerminal(string type)
+    {
+        return type is ActivityTypes.End or ActivityTypes.Stop or ActivityTypes.Abandon;
     }
 
     private void ValidateVariables(List<GraphIssue> issues)
@@ -422,7 +453,7 @@ public sealed class ProcessGraph
             issues.Add(new GraphIssue(GraphIssueSeverity.Error, node.Id, $"Step '{DisplayName(node)}' cannot be reached from the start."));
         }
         var canReachEnd = Nodes
-            .Where(node => node.Type == ActivityTypes.End)
+            .Where(node => IsTerminal(node.Type))
             .Select(node => node.Id)
             .ToHashSet(StringComparer.Ordinal);
         var changed = true;
@@ -432,6 +463,15 @@ public sealed class ProcessGraph
             foreach (var edge in Edges)
             {
                 if (canReachEnd.Contains(edge.To) && canReachEnd.Add(edge.From))
+                {
+                    changed = true;
+                }
+            }
+            // A go-back step continues at its target step.
+            foreach (var goBack in Nodes.Where(node => node.Type == ActivityTypes.GoBack))
+            {
+                var targetId = goBack.Setting("targetStepId");
+                if (targetId is not null && canReachEnd.Contains(targetId) && canReachEnd.Add(goBack.Id))
                 {
                     changed = true;
                 }
