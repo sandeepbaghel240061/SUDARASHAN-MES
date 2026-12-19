@@ -35,7 +35,7 @@ Rules:
 |---|---|---|
 | 1 | Foundation: platform core, security, organization, master data, configuration, audit, admin portal, API | **Delivered** (see gaps in the root README) |
 | 2 | Engineering: BOM, routing, engineering change, equipment and resource masters | **In development**, not production-ready (see root README) |
-| 3 | Visual Process Builder, workflow engine, rule engine | Planned |
+| 3 | Visual Process Builder, workflow engine, rule engine | Partial: Process Builder as a separate application over the API, workflow engine with simulation and debugging, business rules in development (scripting and SQL activities not executable yet) |
 | 4 | Production execution: work orders, dispatch, operator terminal | Partial (in development) |
 | 5 | Machine integration (OPC UA, Modbus, MQTT), edge gateway, notifications and Andon | Partial (in development) |
 | 6 | Material, warehouse and traceability / genealogy | Partial (in development) |
@@ -46,3 +46,11 @@ Rules:
 | 11 | Hardening: performance, scale-out, high availability | Planned |
 
 Placeholder projects for later phases contain a `README.md` and a `ModuleInfo` class with `IsImplemented = false`.
+
+## Process Builder (Phase 3)
+
+The Process Builder is a separate Blazor application (`MES.ProcessBuilder`). It has no database access: it signs in to the
+MES API and uses `/api/v1/processes` and `/api/v1/rules`, so it can do what the signed-in user's roles allow and nothing
+more. The engine (`MES.ProcessEngine`) and rule engine (`MES.RuleEngine`) are libraries used by the API host; other modules
+call the rules through `IBusinessRuleGate` (production start, report and completion, material issue) and processes through
+`IProcessLauncher`, both defined in `MES.Application` with "do nothing" defaults so modules do not depend on the engine.

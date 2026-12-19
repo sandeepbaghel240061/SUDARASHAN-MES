@@ -10,14 +10,19 @@
     <link href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" rel="stylesheet" />
     <link rel="stylesheet" href="@Assets["builder.css"]" />
     <ImportMap />
-    <HeadOutlet @rendermode="InteractiveServer" />
+    <HeadOutlet @rendermode="_interactiveWithoutPrerendering" />
 </head>
 
 <body>
-    <Routes @rendermode="InteractiveServer" />
+    <Routes @rendermode="_interactiveWithoutPrerendering" />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
     <script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
     <script src="@Assets["builder.js"]"></script>
 </body>
 
 </html>
+
+@code {
+    // No server-side prerendering: the sign-in is read from the browser, which is only possible once the page is live.
+    private static readonly InteractiveServerRenderMode _interactiveWithoutPrerendering = new(prerender: false);
+}

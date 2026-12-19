@@ -105,5 +105,25 @@ or **Rejects** it with a reason. The submitter can never approve their own revis
 - **Operator terminal**: an operation that needs a skill can only be started and reported with a qualified operator.
 - **Labor report**: good, scrap and rework quantities and labor time per operator.
 
+## Process Builder (Phase 3, in development)
+
+The Process Builder is a separate application: open http://localhost:5102 and sign in with your MES account.
+
+- **Design**: pick or create a process on the left. Click an activity in the palette to add a step; drag steps to
+  arrange them; press *Connect*, click the first step and then the next to join them; select a step or connection to edit
+  it on the right. *Save* stores the draft. *Validate* lists problems (errors block release).
+- **Decisions**: give each outgoing connection a condition such as `quantity > 100`; exactly one connection is the default.
+  After an approval, set the outcome of each connection to *approved* or *rejected*.
+- **Run and debug**: enter test inputs and press *Run*, or *Debug step by step*. Select a step and press *Breakpoint* to stop
+  before it. Answers of the tester at steps are written as `stepId=value`. Nothing is saved and nothing outside is changed.
+- **Versions**: a released version cannot be changed; *New draft* continues from it. The person who last edited a draft
+  cannot release it: a second person with the release permission opens *Versions* and presses *Release*. *Make active*
+  rolls back to an earlier version.
+- **Triggers**: start a process every N minutes, daily, or when an event with a given name is published.
+- **Run**: instances with their steps and variables, cancel / suspend / resume, and your task inbox (approve, reject or
+  enter the requested value). The person who started a process cannot approve its approval step unless the step allows it.
+- **Rules**: a rule acts at a trigger point (for example operation start) when its condition is true. It starts as a draft;
+  a second person activates it. A *Block* rule stops the action with its message; the evaluation history shows what matched.
+
 ## What is not available yet
-Process builder, industry packages, ERP integration and reports are planned for later phases.
+Scripting and SQL activities in the Process Builder, industry packages, ERP integration and reports are planned for later phases.

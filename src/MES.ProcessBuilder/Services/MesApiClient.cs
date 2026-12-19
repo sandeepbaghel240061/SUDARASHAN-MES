@@ -51,7 +51,7 @@ public sealed class MesApiClient(IHttpClientFactory httpClientFactory, BuilderSe
             requiresSignIn: false,
             cancellationToken);
         var tokens = await ReadAsync<TokenResponseBody>(response, cancellationToken);
-        session.SignIn(userName, tokens.AccessToken, tokens.RefreshToken, tokens.AccessTokenExpiresAtUtc);
+        await session.SignInAsync(userName, tokens.AccessToken, tokens.RefreshToken, tokens.AccessTokenExpiresAtUtc);
     }
 
     // ---- designer -------------------------------------------------------------------------------
@@ -305,11 +305,11 @@ public sealed class MesApiClient(IHttpClientFactory httpClientFactory, BuilderSe
                 cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                session.SignOut();
+                await session.SignOutAsync();
                 return false;
             }
             var tokens = await ReadAsync<TokenResponseBody>(response, cancellationToken);
-            session.UpdateTokens(tokens.AccessToken, tokens.RefreshToken, tokens.AccessTokenExpiresAtUtc);
+            await session.UpdateTokensAsync(tokens.AccessToken, tokens.RefreshToken, tokens.AccessTokenExpiresAtUtc);
             return true;
         }
         catch (MesApiException)

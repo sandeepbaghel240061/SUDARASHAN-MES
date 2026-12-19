@@ -28,7 +28,10 @@
             </nav>
         }
         <main class="pb-main">
-            @Body
+            @if (_sessionChecked)
+            {
+                @Body
+            }
         </main>
     </div>
     <footer class="pb-statusbar">
@@ -49,15 +52,30 @@
         },
     };
 
+    private bool _sessionChecked;
+
     protected override void OnInitialized()
     {
         Session.Changed += OnSessionChanged;
-        RedirectWhenNotSignedIn();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Session.RestoreAsync();
+            _sessionChecked = true;
+            RedirectWhenNotSignedIn();
+            StateHasChanged();
+        }
     }
 
     protected override void OnParametersSet()
     {
-        RedirectWhenNotSignedIn();
+        if (_sessionChecked)
+        {
+            RedirectWhenNotSignedIn();
+        }
     }
 
     private void RedirectWhenNotSignedIn()
@@ -69,9 +87,9 @@
         }
     }
 
-    private void SignOut()
+    private async Task SignOut()
     {
-        Session.SignOut();
+        await Session.SignOutAsync();
         Navigation.NavigateTo("signin");
     }
 

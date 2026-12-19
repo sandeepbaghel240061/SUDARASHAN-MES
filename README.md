@@ -3,7 +3,7 @@
 An enterprise Manufacturing Execution System (MES / MOM) platform built on C# and .NET 10:
 ASP.NET Core, Blazor (Interactive Server) with MudBlazor, Entity Framework Core, and PostgreSQL or SQL Server.
 
-> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering), Phase 4 (Production execution), Phase 5 (Machine integration, Andon, notifications) Phase 6 (Material and traceability), Phase 7 (Quality management) and Phase 7b (Maintenance, calibration, tools, workforce) in development, not production-ready.**
+> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering), Phase 4 (Production execution), Phase 5 (Machine integration, Andon, notifications) Phase 6 (Material and traceability), Phase 7 (Quality management), Phase 7b (Maintenance, calibration, tools, workforce) and Phase 3 (Process engineering) in development, not production-ready.**
 > The platform core, administration portal and REST API are working. Quality, traceability and the other shop-floor modules are
 > **planned and not implemented**. Their projects exist only as labelled placeholders. Do not use this
 > release to run a production line. The in-app page *Modules and roadmap* shows the live status of every module.
@@ -138,6 +138,26 @@ Not in Phase 7b yet: condition-based maintenance from live machine signals, spar
 maintenance costs, a mobile technician app, calibration certificate attachments, training courses, attendance and time
 clock, skill-based shift allocation and labor cost. The SQL Server migrations for Phase 7b are generated and compile but
 have not been run against a SQL Server instance.
+
+## What Phase 3 adds (process engineering, in development)
+
+| Area | Delivered |
+|---|---|
+| Process Builder | A **separate application** (`src/MES.ProcessBuilder`, http://localhost:5102) that signs in to the MES API: drag-and-drop canvas, activity palette, property and variable editors, expression checking, validation, simulation and debugging (breakpoints, step by step, variable inspector), versions, triggers, instance and task monitor, rule editor. |
+| Workflow engine | Process designs as versioned JSON (draft, released, retired; the last editor cannot release). Token-based runner with decisions, parallel split and join, loops, retries, error paths, exception handler and subprocesses. Approval, input, timer and event tasks with due dates and escalation. Schedule and event triggers. |
+| Activities | 24 built-in activities (operation, machine operation, material consumption and verification, barcode / QR / RFID scan, operator authentication, product and work order validation, quality inspection, PLC communication, machine handshake, API request, condition, decision, delay, timer, notification, approval, subprocess, parallel gateway, exception handler, set variables, rule evaluation, wait for event, loop, user input) and a custom activity SDK (`AddProcessActivity<T>()`). |
+| Expression language | A small safe language (comparisons, and / or / not, arithmetic, text, 29 functions, dotted names) shared by processes and rules. No code is compiled. |
+| Business rules | Rules at operation start, production report, operation completion and material consumption with the actions block, warn, open a nonconformance, start a process and notify. Draft until a second person activates; test tool; evaluation history. |
+| Data split | Instances, tasks and variables stay in the live database (PDS). Step history and rule evaluations older than 30 days move to the historical database (ODS). |
+| API and security | `/api/v1/processes/...` and `/api/v1/rules/...`; permissions `process.read`, `.design`, `.release`, `.execute`, `.supervise`, `rules.read`, `.manage`, `.activate`; new role *ProcessEngineer*. |
+| Tests | 287 unit tests (38 new: expression language, definition versions and four-eyes, rules, simulation and debugging, graph validation) and 29 API integration tests (3 new: design, release by a second person and run; approval task with starter barred; blocking rule on operation start) against PostgreSQL. |
+
+Not in Phase 3 yet: scripting activities (C#, JavaScript) and SQL activities (a sandbox is planned), Python services
+(Phase 10), a mobile task app, copy and paste and a mini-map in the builder, live editing by several people, rule sets
+with effectivity. Steps that need a signed-in user (material, machine, notification activities) fail clearly when a
+process is started by a trigger without a user. The SQL Server migrations for Phase 3 are generated and compile but have
+not been run against a SQL Server instance in the cloud build. The Process Builder pages were checked in a browser
+(sign-in, designer, drag, connect, save, run) but not on every screen.
 
 Known gaps in Phase 1 (tracked for later phases): SSO / OpenID Connect / Active Directory, attribute-based access control,
 Redis caching, Dapper read models, reporting views and table partitioning, notification and integration settings.

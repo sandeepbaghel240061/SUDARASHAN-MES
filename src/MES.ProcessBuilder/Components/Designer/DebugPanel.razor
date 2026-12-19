@@ -24,7 +24,7 @@
         }
         <div class="pb-field">
             <label>Answers at steps (one per line: stepId=value)</label>
-            <textarea rows="4" @bind="_stepAnswers" @bind:event="oninput" placeholder="n3=rejected&#10;n5=ABC-123"></textarea>
+            <textarea rows="4" @bind="_stepAnswers" @bind:event="oninput" placeholder="@AnswerPlaceholder"></textarea>
             <span class="pb-help">approved / rejected for approvals, the scanned or read value, received / timeout for event waits.</span>
         </div>
     </div>
@@ -73,6 +73,7 @@
     private ProcessInstanceStatus? _status;
     private DebugSessionDto? _session;
     private bool _busy;
+    private const string AnswerPlaceholder = "n3=rejected\nn5=ABC-123";
 
     [Parameter, EditorRequired] public GraphEditor Editor { get; set; } = default!;
     [Parameter] public ISet<string> Breakpoints { get; set; } = new HashSet<string>();

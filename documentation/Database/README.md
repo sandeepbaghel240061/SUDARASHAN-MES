@@ -24,10 +24,11 @@ All 24 schemas from spec section 30 are created by the migrations. Phases 1, 2 a
 | traceability (Phase 6) | GenealogyLinks (consumed lot / serial → order → produced lot / serial) |
 | maintenance (Phase 7b) | MaintenancePlans, MaintenancePlanTasks, MaintenancePlanSpareParts, WorkOrders, WorkOrderTasks, WorkOrderSpareParts, WorkOrderLabor, CalibrationRecords, CalibrationPoints, ToolUsage (older than 180 days moved to the ODS); new maintenance columns on masterdata.Tools and masterdata.Equipment |
 | workforce (Phase 7b) | Skills, OperatorQualifications |
+| processengine (Phase 3) | ProcessDefinitions, ProcessDefinitionVersions, ProcessTriggers, ProcessInstances, ProcessStepRecords (older than 30 days moved to the ODS), ProcessTasks, BusinessRules, RuleEvaluations (older than 30 days moved to the ODS) |
 | quality (Phase 7) | DefectCodes, SamplingPlans, SamplingPlanRows, InspectionPlans, InspectionCharacteristics, InspectionLots, InspectionResults, Measurements (individual values; older than 180 days moved to the ODS), Nonconformances, CorrectiveActions, CapaActions, RootCauses |
 
 Historical database (ODS, connection string `MesArchive`, schema `archive`): machine history (Phase 5) and
-InventoryMovements (Phase 6), QualityMeasurements (Phase 7), ToolUsage (Phase 7b). Its migrations are under `ArchiveMigrations/` in each provider project.
+InventoryMovements (Phase 6), QualityMeasurements (Phase 7), ToolUsage (Phase 7b), ProcessSteps and RuleEvaluations (Phase 3). Its migrations are under `ArchiveMigrations/` in each provider project.
 
 Reserved for later phases (empty): processengine, machine, automation,
 automotive, pharmaceutical, electronics,

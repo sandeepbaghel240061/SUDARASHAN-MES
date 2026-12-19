@@ -69,9 +69,24 @@ public static class ModuleCatalog
             2,
             ModuleStatus.Partial,
             "In development, not production-ready: multi-level BOMs (EBOM/MBOM, alternates, substitutes, scrap, yield, effectivity, revisions, comparison, where-used), routings (parallel/alternate/rework, times, resources, tools, quality checkpoints, lead time), ECO/ECN approval workflow, equipment and resource masters. Not yet: material availability (Phase 6), PLM/CAD import (Phase 9), BOM cost roll-up, document attachments."),
-        new("MES.ProcessBuilder", "Visual Process Builder", 3, ModuleStatus.Planned, "Placeholder project."),
-        new("MES.ProcessEngine", "Workflow engine", 3, ModuleStatus.Planned, "Placeholder project."),
-        new("MES.RuleEngine", "Business rule engine", 3, ModuleStatus.Planned, "Placeholder project."),
+        new(
+            "MES.ProcessBuilder",
+            "Visual Process Builder",
+            3,
+            ModuleStatus.Partial,
+            "In development, not production-ready: a separate application (own sign-in and window, talks to the MES API) with a drag-and-drop canvas, activity palette, property and variable editors, expression checking, validation, simulation and debugging (breakpoints, step by step, variable inspector), versions with four-eyes release and rollback, triggers, an instance and task monitor and the business rule editor. Not yet: copy and paste, process templates gallery, mini-map, live editing by several people."),
+        new(
+            "MES.ProcessEngine",
+            "Workflow engine",
+            3,
+            ModuleStatus.Partial,
+            "In development, not production-ready: JSON process designs with versions, a safe expression language, a token-based runner (decisions, parallel split and join, loops, retries, error paths, exception handler, subprocesses), approval, input, timer and event tasks with escalation, triggers (schedule, event, rule), 24 built-in activities (operations, material, scans, machine and PLC, notifications, API requests, rules) and a custom activity SDK. Live history older than 30 days moves to the ODS. Not yet: scripting activities (C#, JavaScript) and SQL activities (sandbox planned), Python services (Phase 10), a mobile task app."),
+        new(
+            "MES.RuleEngine",
+            "Business rule engine",
+            3,
+            ModuleStatus.Partial,
+            "In development, not production-ready: rules with a condition over the facts of a trigger point (operation start, report, completion, material consumption) and an action (block, warn, open a nonconformance, start a process, notify). Draft, second-person activation, test tool and evaluation history (older than 30 days in the ODS). Not yet: rules on more trigger points, rule sets and versions with effectivity."),
         new(
             "MES.Production",
             "Production execution",
