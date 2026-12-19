@@ -207,6 +207,89 @@ public sealed class GraphEditor
         IsDirty = true;
     }
 
+    /// <summary>Adds a copy of a step (new id, placed beside the original). Start steps cannot be copied.</summary>
+    public ProcessNode? AddCopyOf(ProcessNode source)
+    {
+        if (source.Type == ActivityTypes.Start)
+        {
+            return null;
+        }
+        BeginChange();
+        var copy = new ProcessNode
+        {
+            Id = NextNodeId(),
+            Type = source.Type,
+            Name = source.Name + " (copy)",
+            X = source.X + 40,
+            Y = source.Y + NodeHeight + 30,
+            MaximumRetries = source.MaximumRetries,
+            RetryDelaySeconds = source.RetryDelaySeconds,
+        };
+        foreach (var setting in source.Settings)
+        {
+            copy.Settings[setting.Key] = setting.Value;
+        }
+        Graph.Nodes.Add(copy);
+        SelectNode(copy.Id);
+        return copy;
+    }
+
+    /// <summary>Arranges the steps in columns by their distance from the start, left to right.</summary>
+    public void AutoLayout()
+    {
+        BeginChange();
+        var depthByNode = new Dictionary<string, int>(StringComparer.Ordinal);
+        var queue = new Queue<string>();
+        var start = Graph.Nodes.FirstOrDefault(node => node.Type == ActivityTypes.Start);
+        if (start is not null)
+        {
+            depthByNode[start.Id] = 0;
+            queue.Enqueue(start.Id);
+        }
+        while (queue.Count > 0)
+        {
+            var nodeId = queue.Dequeue();
+            foreach (var edge in Graph.Outgoing(nodeId))
+            {
+                if (!depthByNode.ContainsKey(edge.To))
+                {
+                    depthByNode[edge.To] = depthByNode[nodeId] + 1;
+                    queue.Enqueue(edge.To);
+                }
+            }
+        }
+        // Steps that cannot be reached from the start go in a last column.
+        var lastDepth = depthByNode.Count == 0 ? 0 : depthByNode.Values.Max() + 1;
+        foreach (var node in Graph.Nodes.Where(node => !depthByNode.ContainsKey(node.Id)))
+        {
+            depthByNode[node.Id] = lastDepth;
+        }
+        foreach (var column in Graph.Nodes.GroupBy(node => depthByNode[node.Id]))
+        {
+            var row = 0;
+            foreach (var node in column.OrderBy(node => node.Y))
+            {
+                node.X = 60 + column.Key * (NodeWidth + 80);
+                node.Y = 60 + row * (NodeHeight + 40);
+                row++;
+            }
+        }
+    }
+
+    public IReadOnlyList<ProcessNode> FindNodes(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return [];
+        }
+        return Graph.Nodes
+            .Where(node => node.Name.Contains(text, StringComparison.OrdinalIgnoreCase)
+                || node.Id.Contains(text, StringComparison.OrdinalIgnoreCase)
+                || node.Type.Contains(text, StringComparison.OrdinalIgnoreCase)
+                || node.Settings.Values.Any(value => value.Contains(text, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+    }
+
     public void AddVariable()
     {
         BeginChange();

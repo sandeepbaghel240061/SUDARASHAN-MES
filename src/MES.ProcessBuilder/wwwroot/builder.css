@@ -129,3 +129,7 @@ pre.pb-code { background: #1b1b1b; padding: 8px; margin: 0; overflow: auto; font
 .pb-editor { display: flex; flex: 1; min-height: 0; }
 .pb-bottom { height: 240px; border-top: 1px solid #111; background: #252526; display: flex; flex-direction: column; flex: none; }
 .pb-docstatus { display: flex; gap: 16px; align-items: center; height: 22px; padding: 0 10px; background: #3a3d41; color: #ddd; flex: none; font-size: 12px; }
+
+.pb-findbar { display: flex; gap: 8px; align-items: center; padding: 4px 10px; background: #2d2d2d; border-bottom: 1px solid #111; flex: none; flex-wrap: wrap; }
+.pb-findbar input { width: 260px; }
+.pb-context { min-width: 200px; }

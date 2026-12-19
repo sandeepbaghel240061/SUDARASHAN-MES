@@ -5,12 +5,14 @@
 @inject ISnackbar Snackbar
 @inject IJSRuntime JavaScript
 @inject BuilderSession Session
+@implements IAsyncDisposable
 
 @* The Process Builder console: menu bar, toolbar, explorer and toolbox on the left, open processes as document tabs
    with the design canvas in the middle, properties on the right, output / problems / debugger / versions below. *@
 
 <div class="pb-console">
-    <MenuBar Groups="BuildMenus()" />
+    <MenuBar Groups="BuildMenus()" CommandExecuted="RefreshAfterCommand" />
+    <ContextMenu Commands="_contextCommands" X="_contextX" Y="_contextY" OnClose="CloseContextMenu" />
 
     <div class="pb-toolbar">
         <button class="pb-button pb-primary" title="Save the design" disabled="@(Active is null || !Active.IsDraft || !Active.Editor.IsDirty || _busy)" @onclick="SaveAsync">💾 Save</button>
@@ -21,6 +23,10 @@
         <button class="pb-button @(Active?.ConnectMode == false ? "pb-active" : "")" title="Select and move steps" disabled="@(Active is null)" @onclick="() => SetConnectMode(false)">↖ Select</button>
         <button class="pb-button @(Active?.ConnectMode == true ? "pb-active" : "")" title="Click a step, then the step it leads to" disabled="@(Active is null || !Active.IsDraft)" @onclick="() => SetConnectMode(true)">🔗 Connect</button>
         <button class="pb-button" title="Delete the selected step or connection" disabled="@(!CanDelete)" @onclick="DeleteSelected">🗑 Delete</button>
+        <button class="pb-button" title="Copy (Ctrl+C)" disabled="@(Active?.Editor.SelectedNode is null)" @onclick="CopySelected">⧉ Copy</button>
+        <button class="pb-button" title="Paste (Ctrl+V)" disabled="@(Active is null || !Active.IsDraft || _clipboard is null)" @onclick="PasteClipboard">📋 Paste</button>
+        <button class="pb-button" title="Arrange the steps" disabled="@(Active is null || !Active.IsDraft)" @onclick="AutoLayout">⇶ Autolayout</button>
+        <button class="pb-button" title="Find a step (Ctrl+F)" disabled="@(Active is null)" @onclick="() => _showFind = !_showFind">🔍 Find</button>
         <span class="pb-toolsep"></span>
         <button class="pb-button" title="Check the design" disabled="@(Active is null)" @onclick="ValidateAsync">✔ Validate</button>
         <button class="pb-button" title="Run in memory" disabled="@(Active is null)" @onclick="() => RunDebugAsync(false)">▶ Run</button>
@@ -36,9 +42,23 @@
         <button class="pb-button" disabled="@(Active is null)" @onclick="() => Zoom(0.1)">+</button>
     </div>
 
-    <div class="pb-workbench">
+    @if (_showFind && Active is not null)
+    {
+        <div class="pb-findbar">
+            <span>Find step</span>
+            <input @bind="_findText" @bind:event="oninput" placeholder="name, id, type or setting" />
+            @foreach (var found in Active.Editor.FindNodes(_findText).Take(12))
+            {
+                <button class="pb-button" @onclick="() => FocusNode(found.Id)">@found.Name <span class="pb-muted">@found.Id</span></button>
+            }
+            <span class="pb-spacer"></span>
+            <button class="pb-button" @onclick="() => _showFind = false">✕</button>
+        </div>
+    }
+
+    <div class="pb-workbench" style="grid-template-columns: @(_showLeft ? "270px" : "0px") minmax(0, 1fr) @(_showRight ? "320px" : "0px")">
         @* ---- left dock: explorer and toolbox ---- *@
-        <aside class="pb-dock pb-dock-left">
+        <aside class="pb-dock pb-dock-left" style="@(_showLeft ? "" : "display:none")">
             <div class="pb-tabs">
                 <button class="@(_leftTab == LeftTab.Explorer ? "pb-current" : "")" @onclick="() => _leftTab = LeftTab.Explorer">Process Explorer</button>
                 <button class="@(_leftTab == LeftTab.Toolbox ? "pb-current" : "")" @onclick="() => _leftTab = LeftTab.Toolbox">Toolbox</button>
@@ -156,7 +176,7 @@
                     <div class="pb-banner">Version @Active.OpenVersionNumber is @Active.OpenStatus and read-only. Use <strong>Check out</strong> to start a draft you can edit.</div>
                 }
                 <div class="pb-editor">
-                    <ProcessCanvas Editor="Active.Editor"
+                    <ProcessCanvas @ref="_canvas" Editor="Active.Editor"
                                    Descriptors="_descriptors"
                                    ReadOnly="!Active.IsDraft"
                                    Zoom="Active.Zoom"
@@ -167,11 +187,12 @@
                                    ConnectionSourceId="Active.ConnectionSourceId"
                                    OnNodeClicked="OnNodeClicked"
                                    OnActivityDropped="OnActivityDropped"
+                                   OnContextMenu="OnCanvasContextMenu"
                                    OnChanged="Refresh" />
                 </div>
             }
 
-            <div class="pb-bottom">
+            <div class="pb-bottom" style="@(_showBottom ? "" : "display:none")">
                 <div class="pb-tabs">
                     <button class="@(_bottomTab == BottomTab.Output ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Output">Output</button>
                     <button class="@(_bottomTab == BottomTab.Problems ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Problems">Problems @(Active is { Issues.Count: > 0 } ? $"({Active.Issues.Count})" : "")</button>
@@ -226,7 +247,7 @@
         </section>
 
         @* ---- right dock: properties ---- *@
-        <aside class="pb-dock pb-dock-right">
+        <aside class="pb-dock pb-dock-right" style="@(_showRight ? "" : "display:none")">
             <div class="pb-tabs">
                 <button class="@(_rightTab == RightTab.Properties ? "pb-current" : "")" @onclick="() => _rightTab = RightTab.Properties">Properties</button>
                 <button class="@(_rightTab == RightTab.Variables ? "pb-current" : "")" @onclick="() => _rightTab = RightTab.Variables">Variables</button>
@@ -268,11 +289,15 @@
     <div class="pb-docstatus">
         @if (Active is null)
         {
+            <span>● Connected as @Session.UserName</span>
             <span>Ready</span>
         }
         else
         {
+            <span title="Server connection">● Connected as @Session.UserName</span>
             <span>@Active.Code · version @Active.OpenVersionNumber · @(Active.IsDraft ? "checked out (draft)" : Active.OpenStatus.ToString())</span>
+            <span>@(Active.IsDraft ? "Editable" : "Read-only")</span>
+            <span>Zoom @((int)(Active.Zoom * 100))%</span>
             <span>@Active.Editor.Graph.Nodes.Count steps · @Active.Editor.Graph.Edges.Count connections</span>
             @if (Active.Editor.IsDirty) { <span class="pb-warning">unsaved changes</span> }
         }
@@ -309,6 +334,23 @@
     private string _newCopyFrom = string.Empty;
     private bool _newIsTemplate;
     private string? _routeCode;
+    private Task RefreshAfterCommand()
+    {
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private bool _showLeft = true;
+    private bool _showRight = true;
+    private bool _showBottom = true;
+    private bool _showFind;
+    private string _findText = string.Empty;
+    private ProcessCanvas? _canvas;
+    private ProcessNode? _clipboard;
+    private IReadOnlyList<MenuCommand> _contextCommands = [];
+    private double _contextX;
+    private double _contextY;
+    private DotNetObjectReference<Designer>? _selfReference;
 
     [Parameter] public string? ProcessCode { get; set; }
 
@@ -349,42 +391,59 @@
     {
         var hasDocument = Active is not null;
         var canEdit = Active is { IsDraft: true };
+        var hasSelectedNode = Active?.Editor.SelectedNode is not null;
         return
         [
             new MenuGroup("File",
             [
-                new MenuCommand("New process…", () => { _leftTab = LeftTab.Explorer; _showNew = true; return Task.CompletedTask; }),
-                new MenuCommand("Refresh process list", LoadDefinitionsAsync),
+                new MenuCommand("New…", () => { _showLeft = true; _leftTab = LeftTab.Explorer; _showNew = true; return Task.CompletedTask; }),
+                new MenuCommand("Open…", () => { _showLeft = true; _leftTab = LeftTab.Explorer; return Task.CompletedTask; }),
                 MenuCommand.Separator,
-                new MenuCommand("Save", SaveAsync, canEdit && Active!.Editor.IsDirty, "Save"),
-                new MenuCommand("Export design as JSON", ExportAsync, hasDocument),
-                MenuCommand.Separator,
+                new MenuCommand("Save", SaveAsync, canEdit && Active!.Editor.IsDirty, "Ctrl+S"),
+                new MenuCommand("Save All", SaveAllAsync, _documents.Any(document => document.IsDraft && document.Editor.IsDirty)),
                 new MenuCommand("Close", () => { CloseDocument(Active!); return Task.CompletedTask; }, hasDocument),
-                new MenuCommand("Sign out", SignOutAsync),
+                MenuCommand.Separator,
+                new MenuCommand("Export design as JSON", ExportAsync, hasDocument),
+                new MenuCommand("Save diagram as image", SaveImageAsync, hasDocument),
+                MenuCommand.Separator,
+                new MenuCommand("Connect (sign in again)", () => { Navigation.NavigateTo("signin"); return Task.CompletedTask; }),
+                new MenuCommand("Disconnect (sign out)", SignOutAsync),
             ]),
             new MenuGroup("Edit",
             [
-                new MenuCommand("Undo", () => { Undo(); return Task.CompletedTask; }, canEdit && Active!.Editor.CanUndo),
-                new MenuCommand("Redo", () => { Redo(); return Task.CompletedTask; }, canEdit && Active!.Editor.CanRedo),
+                new MenuCommand("Undo", () => { Undo(); return Task.CompletedTask; }, canEdit && Active!.Editor.CanUndo, "Ctrl+Z"),
+                new MenuCommand("Redo", () => { Redo(); return Task.CompletedTask; }, canEdit && Active!.Editor.CanRedo, "Ctrl+Y"),
                 MenuCommand.Separator,
-                new MenuCommand("Delete", () => { DeleteSelected(); return Task.CompletedTask; }, CanDelete),
+                new MenuCommand("Cut", () => { CutSelected(); return Task.CompletedTask; }, canEdit && hasSelectedNode, "Ctrl+X"),
+                new MenuCommand("Copy", () => { CopySelected(); return Task.CompletedTask; }, hasSelectedNode, "Ctrl+C"),
+                new MenuCommand("Paste", () => { PasteClipboard(); return Task.CompletedTask; }, canEdit && _clipboard is not null, "Ctrl+V"),
+                new MenuCommand("Delete", () => { DeleteSelected(); return Task.CompletedTask; }, CanDelete, "Del"),
+                new MenuCommand("Duplicate selection", () => { DuplicateSelected(); return Task.CompletedTask; }, canEdit && hasSelectedNode, "Ctrl+D"),
+                MenuCommand.Separator,
+                new MenuCommand("Advanced find…", () => { _showFind = true; return Task.CompletedTask; }, hasDocument, "Ctrl+F"),
+                new MenuCommand("Properties", () => { ShowProperties(); return Task.CompletedTask; }, hasDocument, "F4"),
                 new MenuCommand("Connection mode", () => { SetConnectMode(Active?.ConnectMode != true); return Task.CompletedTask; }, canEdit),
             ]),
             new MenuGroup("View",
             [
-                new MenuCommand("Process Explorer", () => { _leftTab = LeftTab.Explorer; return Task.CompletedTask; }),
-                new MenuCommand("Toolbox", () => { _leftTab = LeftTab.Toolbox; return Task.CompletedTask; }),
+                new MenuCommand((_showLeft && _leftTab == LeftTab.Explorer ? "✓ " : "") + "Process Explorer", () => { ShowLeft(LeftTab.Explorer); return Task.CompletedTask; }),
+                new MenuCommand((_showLeft && _leftTab == LeftTab.Toolbox ? "✓ " : "") + "Toolbox", () => { ShowLeft(LeftTab.Toolbox); return Task.CompletedTask; }),
+                new MenuCommand((_showRight && _rightTab == RightTab.Properties ? "✓ " : "") + "Properties", () => { _showRight = true; _rightTab = RightTab.Properties; return Task.CompletedTask; }),
+                new MenuCommand((_showRight && _rightTab == RightTab.Variables ? "✓ " : "") + "Variables", () => { _showRight = true; _rightTab = RightTab.Variables; return Task.CompletedTask; }),
                 MenuCommand.Separator,
-                new MenuCommand("Output", () => { _bottomTab = BottomTab.Output; return Task.CompletedTask; }),
-                new MenuCommand("Problems", () => { _bottomTab = BottomTab.Problems; return Task.CompletedTask; }),
-                new MenuCommand("Debugger", () => { _bottomTab = BottomTab.Debugger; return Task.CompletedTask; }),
-                MenuCommand.Separator,
-                new MenuCommand("Variables", () => { _rightTab = RightTab.Variables; return Task.CompletedTask; }),
-                new MenuCommand("Properties", () => { _rightTab = RightTab.Properties; return Task.CompletedTask; }),
+                new MenuCommand((_showBottom && _bottomTab == BottomTab.Output ? "✓ " : "") + "Output", () => { ShowBottom(BottomTab.Output); return Task.CompletedTask; }),
+                new MenuCommand((_showBottom && _bottomTab == BottomTab.Problems ? "✓ " : "") + "Validation messages", () => { ShowBottom(BottomTab.Problems); return Task.CompletedTask; }),
+                new MenuCommand((_showBottom && _bottomTab == BottomTab.Debugger ? "✓ " : "") + "Debugger (test run)", () => { ShowBottom(BottomTab.Debugger); return Task.CompletedTask; }),
+                new MenuCommand("Hide all tool panes", () => { _showLeft = _showRight = _showBottom = false; return Task.CompletedTask; }),
+                new MenuCommand("Show all tool panes", () => { _showLeft = _showRight = _showBottom = true; return Task.CompletedTask; }),
                 MenuCommand.Separator,
                 new MenuCommand("Zoom in", () => { Zoom(0.1); return Task.CompletedTask; }, hasDocument),
                 new MenuCommand("Zoom out", () => { Zoom(-0.1); return Task.CompletedTask; }, hasDocument),
                 new MenuCommand("Actual size", () => { if (Active is not null) Active.Zoom = 1.0; return Task.CompletedTask; }, hasDocument),
+                new MenuCommand("Autolayout", () => { AutoLayout(); return Task.CompletedTask; }, canEdit),
+                MenuCommand.Separator,
+                new MenuCommand("Full screen", async () => await JavaScript.InvokeVoidAsync("processCanvas.toggleFullScreen")),
+                new MenuCommand("Refresh", RefreshAllAsync),
             ]),
             new MenuGroup("Process",
             [
@@ -392,29 +451,217 @@
                 new MenuCommand("Undo check out (discard draft)", DiscardDraftAsync, hasDocument && Active!.Definition.HasDraft),
                 MenuCommand.Separator,
                 new MenuCommand("Validate", ValidateAsync, hasDocument),
-                new MenuCommand("Deploy…", () => { _bottomTab = BottomTab.Versions; return Task.CompletedTask; }, hasDocument && Active!.Definition.HasDraft),
-                new MenuCommand("Versions and roll back…", () => { _bottomTab = BottomTab.Versions; return Task.CompletedTask; }, hasDocument),
-                new MenuCommand("Triggers…", () => { _bottomTab = BottomTab.Triggers; return Task.CompletedTask; }, hasDocument),
+                new MenuCommand("Deploy…", () => { ShowBottom(BottomTab.Versions); return Task.CompletedTask; }, hasDocument && Active!.Definition.HasDraft),
+                new MenuCommand("Versions and roll back…", () => { ShowBottom(BottomTab.Versions); return Task.CompletedTask; }, hasDocument),
+                new MenuCommand("Triggers…", () => { ShowBottom(BottomTab.Triggers); return Task.CompletedTask; }, hasDocument),
             ]),
             new MenuGroup("Debug",
             [
-                new MenuCommand("Run", () => RunDebugAsync(false), hasDocument),
+                new MenuCommand("Test run", () => RunDebugAsync(false), hasDocument),
                 new MenuCommand("Start debugging (step by step)", () => RunDebugAsync(true), hasDocument),
                 new MenuCommand("Continue", ContinueDebugAsync, hasDocument),
                 new MenuCommand("Stop", StopDebugAsync, hasDocument),
                 MenuCommand.Separator,
-                new MenuCommand("Toggle breakpoint", () => { ToggleBreakpoint(); return Task.CompletedTask; }, Active?.Editor.SelectedNodeId is not null),
+                new MenuCommand("Toggle breakpoint", () => { ToggleBreakpoint(); return Task.CompletedTask; }, hasSelectedNode),
             ]),
-            new MenuGroup("Tools",
+            new MenuGroup("Managers",
             [
+                new MenuCommand("Process Manager (designer)", () => { Navigation.NavigateTo(""); return Task.CompletedTask; }),
                 new MenuCommand("Running processes and tasks", () => { Navigation.NavigateTo("monitor"); return Task.CompletedTask; }),
                 new MenuCommand("Business rules", () => { Navigation.NavigateTo("rules"); return Task.CompletedTask; }),
             ]),
             new MenuGroup("Help",
             [
-                new MenuCommand("About the Process Builder", () => { Notify("SUDARASHAN Process Builder: designs, simulates, debugs and deploys processes through the MES API.", Severity.Info); return Task.CompletedTask; }),
+                new MenuCommand("About the Process Builder", () => { Notify("SUDARASHAN Process Builder: designs, tests, debugs and deploys processes through the MES API.", Severity.Info); return Task.CompletedTask; }),
             ]),
         ];
+    }
+
+    private void ShowLeft(LeftTab tab)
+    {
+        _showLeft = true;
+        _leftTab = tab;
+    }
+
+    private void ShowBottom(BottomTab tab)
+    {
+        _showBottom = true;
+        _bottomTab = tab;
+    }
+
+    private void ShowProperties()
+    {
+        _showRight = true;
+        _rightTab = RightTab.Properties;
+    }
+
+    // ---- clipboard, find, layout, image -----------------------------------------------------------
+
+    private void CopySelected()
+    {
+        _clipboard = Active?.Editor.SelectedNode;
+        if (_clipboard is not null)
+        {
+            // Keep a detached copy so later edits of the original do not change what will be pasted.
+            _clipboard = System.Text.Json.JsonSerializer.Deserialize<ProcessNode>(System.Text.Json.JsonSerializer.Serialize(_clipboard));
+            Notify($"Copied step {_clipboard?.Name}.", Severity.Info);
+        }
+    }
+
+    private void CutSelected()
+    {
+        CopySelected();
+        DeleteSelected();
+    }
+
+    private void PasteClipboard()
+    {
+        if (Active is { IsDraft: true } document && _clipboard is not null)
+        {
+            document.Editor.AddCopyOf(_clipboard);
+        }
+    }
+
+    private void DuplicateSelected()
+    {
+        if (Active is { IsDraft: true } document && document.Editor.SelectedNode is { } node)
+        {
+            document.Editor.AddCopyOf(node);
+        }
+    }
+
+    private void AutoLayout()
+    {
+        if (Active is { IsDraft: true } document)
+        {
+            document.Editor.AutoLayout();
+            Notify("Steps arranged.", Severity.Info);
+        }
+    }
+
+    private void FocusNode(string nodeId)
+    {
+        if (Active is not null)
+        {
+            Active.Editor.SelectNode(nodeId);
+            ShowProperties();
+        }
+    }
+
+    private async Task SaveImageAsync()
+    {
+        if (Active is not null && _canvas is not null)
+        {
+            await JavaScript.InvokeVoidAsync("processCanvas.saveImage", _canvas.SvgElement, $"{Active.Code}-v{Active.OpenVersionNumber}.png");
+        }
+    }
+
+    private async Task SaveAllAsync()
+    {
+        var current = Active;
+        foreach (var document in _documents.Where(document => document.IsDraft && document.Editor.IsDirty).ToList())
+        {
+            _active = document;
+            await SaveAsync();
+        }
+        _active = current;
+    }
+
+    private async Task RefreshAllAsync()
+    {
+        await LoadDefinitionsAsync();
+        if (Active is not null && !Active.Editor.IsDirty)
+        {
+            Active.Definition = await Api.DefinitionAsync(Active.Code);
+            await LoadGraphIntoAsync(Active, Active.OpenVersionNumber);
+        }
+        Notify("Refreshed.", Severity.Info);
+    }
+
+    // ---- context menu and shortcuts ---------------------------------------------------------------
+
+    private Task OnCanvasContextMenu((double X, double Y, string? NodeId) request)
+    {
+        var canEdit = Active is { IsDraft: true };
+        var commands = new List<MenuCommand>();
+        if (request.NodeId is not null)
+        {
+            commands.Add(new MenuCommand("Properties", () => { ShowProperties(); return Task.CompletedTask; }, true, "F4"));
+            commands.Add(new MenuCommand("Toggle breakpoint", () => { ToggleBreakpoint(); return Task.CompletedTask; }));
+            commands.Add(MenuCommand.Separator);
+            commands.Add(new MenuCommand("Cut", () => { CutSelected(); return Task.CompletedTask; }, canEdit, "Ctrl+X"));
+            commands.Add(new MenuCommand("Copy", () => { CopySelected(); return Task.CompletedTask; }, true, "Ctrl+C"));
+            commands.Add(new MenuCommand("Duplicate", () => { DuplicateSelected(); return Task.CompletedTask; }, canEdit, "Ctrl+D"));
+            commands.Add(new MenuCommand("Delete", () => { DeleteSelected(); return Task.CompletedTask; }, CanDelete, "Del"));
+            commands.Add(MenuCommand.Separator);
+            commands.Add(new MenuCommand("Connect from here", () => { SetConnectMode(true); if (Active is not null) Active.ConnectionSourceId = request.NodeId; return Task.CompletedTask; }, canEdit));
+        }
+        else
+        {
+            foreach (var type in new[] { ActivityTypes.SetVariables, ActivityTypes.Decision, ActivityTypes.Approval, ActivityTypes.Operation, ActivityTypes.End })
+            {
+                if (_descriptors.TryGetValue(type, out var activity))
+                {
+                    var captured = activity;
+                    commands.Add(new MenuCommand($"Add {activity.DisplayName}", () => { AddNode(captured); return Task.CompletedTask; }, canEdit));
+                }
+            }
+            commands.Add(MenuCommand.Separator);
+            commands.Add(new MenuCommand("Paste", () => { PasteClipboard(); return Task.CompletedTask; }, canEdit && _clipboard is not null, "Ctrl+V"));
+            commands.Add(new MenuCommand("Autolayout", () => { AutoLayout(); return Task.CompletedTask; }, canEdit));
+            commands.Add(new MenuCommand("Save as image", SaveImageAsync));
+            commands.Add(new MenuCommand("Properties", () => { Active?.Editor.SelectNode(null); ShowProperties(); return Task.CompletedTask; }, true, "F4"));
+        }
+        _contextCommands = commands;
+        _contextX = request.X;
+        _contextY = request.Y;
+        return Task.CompletedTask;
+    }
+
+    private void CloseContextMenu()
+    {
+        _contextCommands = [];
+    }
+
+    [JSInvokable]
+    public async Task ShortcutPressed(string name)
+    {
+        switch (name)
+        {
+            case "save": await SaveAsync(); break;
+            case "undo": Undo(); break;
+            case "redo": Redo(); break;
+            case "copy": CopySelected(); break;
+            case "cut": CutSelected(); break;
+            case "paste": PasteClipboard(); break;
+            case "duplicate": DuplicateSelected(); break;
+            case "delete": DeleteSelected(); break;
+            case "properties": ShowProperties(); break;
+            case "find": _showFind = Active is not null; break;
+        }
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _selfReference = DotNetObjectReference.Create(this);
+            await JavaScript.InvokeVoidAsync("processShortcuts.register", _selfReference);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JavaScript.InvokeVoidAsync("processShortcuts.unregister");
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser is already gone.
+        }
+        _selfReference?.Dispose();
     }
 
     // ---- explorer and toolbox -------------------------------------------------------------------

@@ -131,3 +131,89 @@ document.addEventListener('dragstart', function (event) {
         event.dataTransfer.effectAllowed = 'copy';
     }
 });
+
+// Keyboard shortcuts of the designer (ignored while typing in a field, except Ctrl+S).
+window.processShortcuts = {
+    handler: null,
+    register: function (dotNetReference) {
+        this.unregister();
+        this.handler = function (event) {
+            const target = event.target;
+            const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
+            const control = event.ctrlKey || event.metaKey;
+            let name = null;
+            if (control && event.key.toLowerCase() === 's') name = 'save';
+            else if (event.key === 'F4') name = 'properties';
+            else if (!typing && control && event.key.toLowerCase() === 'z') name = 'undo';
+            else if (!typing && control && event.key.toLowerCase() === 'y') name = 'redo';
+            else if (!typing && control && event.key.toLowerCase() === 'c') name = 'copy';
+            else if (!typing && control && event.key.toLowerCase() === 'x') name = 'cut';
+            else if (!typing && control && event.key.toLowerCase() === 'v') name = 'paste';
+            else if (!typing && control && event.key.toLowerCase() === 'd') name = 'duplicate';
+            else if (control && event.key.toLowerCase() === 'f') name = 'find';
+            else if (!typing && event.key === 'Delete') name = 'delete';
+            if (name) {
+                event.preventDefault();
+                dotNetReference.invokeMethodAsync('ShortcutPressed', name);
+            }
+        };
+        document.addEventListener('keydown', this.handler);
+    },
+    unregister: function () {
+        if (this.handler) {
+            document.removeEventListener('keydown', this.handler);
+            this.handler = null;
+        }
+    },
+};
+
+window.processCanvas.toggleFullScreen = function () {
+    if (document.fullscreenElement) {
+        document.exitFullscreen();
+    } else {
+        document.documentElement.requestFullscreen();
+    }
+};
+
+// Saves the diagram as a PNG image (styles are copied into the SVG first so the picture looks like the screen).
+window.processCanvas.saveImage = function (svg, fileName) {
+    const clone = svg.cloneNode(true);
+    const originals = svg.querySelectorAll('*');
+    const copies = clone.querySelectorAll('*');
+    const properties = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'font-size', 'font-weight', 'font-family', 'paint-order'];
+    originals.forEach(function (element, index) {
+        const computed = getComputedStyle(element);
+        let style = '';
+        properties.forEach(function (property) {
+            style += property + ':' + computed.getPropertyValue(property) + ';';
+        });
+        copies[index].setAttribute('style', style);
+    });
+    const width = svg.viewBox.baseVal.width;
+    const height = svg.viewBox.baseVal.height;
+    clone.setAttribute('width', width);
+    clone.setAttribute('height', height);
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const markup = new XMLSerializer().serializeToString(clone);
+    const image = new Image();
+    image.onload = function () {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#1b1b1b';
+        context.fillRect(0, 0, width, height);
+        context.drawImage(image, 0, 0);
+        canvas.toBlob(function (blob) {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
+        });
+    };
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(markup);
+};

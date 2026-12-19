@@ -8,7 +8,8 @@
          width="@(_width * Zoom)" height="@(_height * Zoom)" viewBox="0 0 @_width @_height"
          data-node-width="@GraphEditor.Width" data-node-height="@GraphEditor.Height"
          data-readonly="@(ReadOnly ? "1" : "0")"
-         @onclick="OnBackgroundClicked">
+         @onclick="OnBackgroundClicked"
+         @oncontextmenu="OnBackgroundContextMenu" @oncontextmenu:preventDefault="true">
         <defs>
             <marker id="pb-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
                 <path d="M0,0 L10,4 L0,8 z" fill="#9a9a9a" />
@@ -37,11 +38,17 @@
             var isTerminal = node.Type == ActivityTypes.Start || node.Type == ActivityTypes.End;
             <g class="pb-node @NodeClasses(node)" transform="translate(@node.X,@node.Y)"
                data-node-id="@node.Id" data-x="@node.X" data-y="@node.Y"
-               @onclick="() => SelectNode(node.Id)" @onclick:stopPropagation="true">
-                <rect width="@GraphEditor.Width" height="@GraphEditor.Height" rx="@(isTerminal ? 30 : 8)"
+               @onclick="() => SelectNode(node.Id)" @onclick:stopPropagation="true"
+               @oncontextmenu="args => OnNodeContextMenu(node.Id, args)" @oncontextmenu:preventDefault="true" @oncontextmenu:stopPropagation="true">
+                <rect width="@GraphEditor.Width" height="@GraphEditor.Height" rx="@(isTerminal ? 30 : 6)"
                       fill="@ColorOf(descriptor?.Category, node.Type)" />
-                <SvgText Class="pb-node-title" X="12" Y="26">@Shorten(node.Name, 22)</SvgText>
-                <SvgText Class="pb-node-type" X="12" Y="45">@(descriptor?.DisplayName ?? node.Type)</SvgText>
+                @if (!isTerminal)
+                {
+                    @* The information bar below the name bar, like a step in a flow diagram. *@
+                    <path d="M0,36 H@GraphEditor.Width V@(GraphEditor.Height - 6) a6,6 0 0 1 -6,6 H6 a6,6 0 0 1 -6,-6 Z" fill="rgba(0,0,0,0.3)" style="stroke:none" />
+                }
+                <SvgText Class="pb-node-title" X="12" Y="@(isTerminal ? 26 : 24)">@Shorten(node.Name, 22)</SvgText>
+                <SvgText Class="pb-node-type" X="12" Y="@(isTerminal ? 45 : 52)">@(descriptor?.DisplayName ?? node.Type)</SvgText>
                 @if (Breakpoints.Contains(node.Id))
                 {
                     <circle class="pb-breakpoint" cx="-6" cy="8" r="6" />
@@ -74,6 +81,10 @@
     [Parameter] public string? ConnectionSourceId { get; set; }
     [Parameter] public EventCallback<string> OnNodeClicked { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
+    /// <summary>Right click: client x, client y and the step under the pointer (null on the background).</summary>
+    [Parameter] public EventCallback<(double X, double Y, string? NodeId)> OnContextMenu { get; set; }
+
+    public ElementReference SvgElement => _svgElement;
     /// <summary>An action was dragged from the toolbox and dropped: activity type, x, y.</summary>
     [Parameter] public EventCallback<(string ActivityType, int X, int Y)> OnActivityDropped { get; set; }
 
@@ -121,6 +132,17 @@
     {
         Editor.SelectEdge(edgeId);
         await OnChanged.InvokeAsync();
+    }
+
+    private async Task OnBackgroundContextMenu(MouseEventArgs args)
+    {
+        await OnContextMenu.InvokeAsync((args.ClientX, args.ClientY, null));
+    }
+
+    private async Task OnNodeContextMenu(string nodeId, MouseEventArgs args)
+    {
+        Editor.SelectNode(nodeId);
+        await OnContextMenu.InvokeAsync((args.ClientX, args.ClientY, nodeId));
     }
 
     private async Task OnBackgroundClicked()

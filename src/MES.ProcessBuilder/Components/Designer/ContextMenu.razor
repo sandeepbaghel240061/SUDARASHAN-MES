@@ -1,0 +1,36 @@
+@* A floating right-click menu at the pointer position. *@
+
+@if (Commands.Count > 0)
+{
+    <div class="pb-menu-backdrop" @onclick="OnClose" @oncontextmenu="OnClose" @oncontextmenu:preventDefault="true"></div>
+    <div class="pb-menu-items pb-context" style="position:fixed;left:@(X.ToString("0", System.Globalization.CultureInfo.InvariantCulture))px;top:@(Y.ToString("0", System.Globalization.CultureInfo.InvariantCulture))px;z-index:40">
+        @foreach (var command in Commands)
+        {
+            if (command.IsSeparator)
+            {
+                <div class="pb-menu-separator"></div>
+                continue;
+            }
+            <button class="pb-menu-item" disabled="@(!command.Enabled)" @onclick="() => RunAsync(command)">
+                <span>@command.Label</span>
+                <span class="pb-menu-shortcut">@command.Shortcut</span>
+            </button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<MenuCommand> Commands { get; set; } = [];
+    [Parameter] public double X { get; set; }
+    [Parameter] public double Y { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private async Task RunAsync(MenuCommand command)
+    {
+        await OnClose.InvokeAsync();
+        if (command.Execute is not null)
+        {
+            await command.Execute();
+        }
+    }
+}

@@ -38,6 +38,9 @@
 
     [Parameter, EditorRequired] public IReadOnlyList<MenuGroup> Groups { get; set; } = [];
 
+    /// <summary>Raised after a command ran so the page can redraw with the state the command changed.</summary>
+    [Parameter] public EventCallback CommandExecuted { get; set; }
+
     private void Toggle(int index)
     {
         _openIndex = _openIndex == index ? -1 : index;
@@ -63,6 +66,7 @@
         if (command.Execute is not null)
         {
             await command.Execute();
+            await CommandExecuted.InvokeAsync();
         }
     }
 }

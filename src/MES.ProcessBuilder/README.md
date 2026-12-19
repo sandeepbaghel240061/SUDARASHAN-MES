@@ -22,7 +22,9 @@ The window follows the layout of a classic process-builder console:
 | Menu bar and toolbar | File, Edit, View, Process, Debug, Tools, Help; Save, undo / redo, Select and Connect modes, Delete, Validate, Run, Debug, Breakpoint, Check out, Deploy, zoom. |
 | Process Explorer (left) | Processes in folders (their category; templates in their own folder), search, new process (empty, copy or template). Open several processes: each is a document tab. |
 | Toolbox (left) | Actions grouped by category with a filter. Drag an action onto the canvas, or double-click it. Actions that cannot run yet are marked. |
-| Designer (centre) | Canvas with steps and connections; drag steps, Connect mode, undo and redo, zoom, export as JSON. Versions that are not drafts are read-only. |
+| Designer (centre) | Canvas with steps (name bar and information bar) and connections; drag steps, Connect mode, undo and redo, cut / copy / paste / duplicate, Autolayout, find a step, right-click menus (step and background), zoom, full screen, save the diagram as an image, export as JSON. Versions that are not drafts are read-only. |
+| Keyboard | Ctrl+S save, Ctrl+Z / Ctrl+Y undo / redo, Ctrl+C / X / V / D copy, cut, paste, duplicate, Ctrl+F find, F4 properties, Delete. |
+| View menu | Show or hide each tool pane, hide all / show all, zoom, Autolayout, full screen, refresh. The status strip shows the connected user, process version, editable or read-only, zoom and unsaved changes. |
 | Properties (right) | Properties tab: name, retries and settings of the selected step (expressions are checked live), connection conditions and outcomes, process details. Variables tab: inputs, outputs and local variables. |
 | Output, Problems, Debugger, Versions, Triggers (bottom) | Messages of the builder; validation results; run and debug in memory with test inputs, breakpoints, step by step and a variable inspector; version list with check out, deploy, roll back and retire; schedule and event triggers. |
 | Check out and deploy | *Check out* creates a draft you can edit; *Deploy* releases it as the active version (a second person must deploy). *Undo check out* discards the draft. |
