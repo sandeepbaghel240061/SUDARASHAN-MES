@@ -61,6 +61,18 @@ public sealed class Backend(
         return QueryAsync<IAccessGuard, bool>(accessGuard => accessGuard.HasAsync(permission));
     }
 
+    /// <summary>Shows a warning to the user (for example a missing choice in a form).</summary>
+    public void Warn(string message)
+    {
+        snackbar.Add(message, Severity.Warning);
+    }
+
+    /// <summary>Shows a success message to the user.</summary>
+    public void Inform(string message)
+    {
+        snackbar.Add(message, Severity.Success);
+    }
+
     public void Report(Exception exception)
     {
         switch (exception)

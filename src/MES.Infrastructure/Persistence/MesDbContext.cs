@@ -7,11 +7,16 @@ using MES.Domain.Audit;
 using MES.Domain.Common;
 using MES.Domain.Configuration;
 using MES.Domain.Engineering;
+using MES.Domain.Inventory;
 using MES.Domain.Machines;
 using MES.Domain.MasterData;
 using MES.Domain.Notifications;
 using MES.Domain.Organization;
 using MES.Domain.Production;
+using MES.Domain.ProcessEngine;
+using MES.Domain.Maintenance;
+using MES.Domain.Quality;
+using MES.Domain.Workforce;
 using MES.Domain.Security;
 using MES.Infrastructure.Identity;
 using MES.Infrastructure.Security;
@@ -89,6 +94,32 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<Equipment> Equipment => Set<Equipment>();
     public DbSet<ManufacturingResource> Resources => Set<ManufacturingResource>();
     public DbSet<ProductionOrder> ProductionOrders => Set<ProductionOrder>();
+    public DbSet<MaterialLot> MaterialLots => Set<MaterialLot>();
+    public DbSet<SerialUnit> SerialUnits => Set<SerialUnit>();
+    public DbSet<StockBalance> StockBalances => Set<StockBalance>();
+    public DbSet<InventoryMovement> InventoryMovements => Set<InventoryMovement>();
+    public DbSet<GenealogyLink> GenealogyLinks => Set<GenealogyLink>();
+    public DbSet<DefectCode> DefectCodes => Set<DefectCode>();
+    public DbSet<SamplingPlan> SamplingPlans => Set<SamplingPlan>();
+    public DbSet<InspectionPlan> InspectionPlans => Set<InspectionPlan>();
+    public DbSet<InspectionLot> InspectionLots => Set<InspectionLot>();
+    public DbSet<QualityMeasurement> QualityMeasurements => Set<QualityMeasurement>();
+    public DbSet<MaintenancePlan> MaintenancePlans => Set<MaintenancePlan>();
+    public DbSet<MaintenanceWorkOrder> MaintenanceWorkOrders => Set<MaintenanceWorkOrder>();
+    public DbSet<CalibrationRecord> CalibrationRecords => Set<CalibrationRecord>();
+    public DbSet<ToolUsageRecord> ToolUsageRecords => Set<ToolUsageRecord>();
+    public DbSet<Skill> Skills => Set<Skill>();
+    public DbSet<OperatorQualification> OperatorQualifications => Set<OperatorQualification>();
+
+    public DbSet<ProcessDefinition> ProcessDefinitions => Set<ProcessDefinition>();
+    public DbSet<ProcessTrigger> ProcessTriggers => Set<ProcessTrigger>();
+    public DbSet<ProcessInstance> ProcessInstances => Set<ProcessInstance>();
+    public DbSet<ProcessStepRecord> ProcessStepRecords => Set<ProcessStepRecord>();
+    public DbSet<ProcessTask> ProcessTasks => Set<ProcessTask>();
+    public DbSet<BusinessRule> BusinessRules => Set<BusinessRule>();
+    public DbSet<RuleEvaluationRecord> RuleEvaluationRecords => Set<RuleEvaluationRecord>();
+    public DbSet<Nonconformance> Nonconformances => Set<Nonconformance>();
+    public DbSet<CorrectiveAction> CorrectiveActions => Set<CorrectiveAction>();
     public DbSet<EdgeGateway> EdgeGateways => Set<EdgeGateway>();
     public DbSet<EdgeGatewayStatus> EdgeGatewayStatuses => Set<EdgeGatewayStatus>();
     public DbSet<MachineConnection> MachineConnections => Set<MachineConnection>();
@@ -315,8 +346,15 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     {
         // Machine runtime rows (live values, samples, statuses) and notifications are high volume; business actions
         // on them (alarm acknowledgement, tag writes) are recorded in the audit trail explicitly.
+        // Inventory movements are themselves the immutable stock ledger; stock balances and genealogy links only
+        // change through movements, so they are not copied into the audit trail either.
+        // Quality measurements are written once (high volume); the recording of a result is audited on its
+        // inspection lot or as a business event. Tool usage records are high volume too; the tool keeps the counters.
+        // Process instances change on every step; their step records are the immutable execution history, and
+        // starting, cancelling and completing tasks are audited as business events. Rule evaluations are their own log.
         return entity is not (AuditEntry or LoginAttempt or UserSession or IdentityUserToken<Guid> or OrderEvent
-            or IRuntimeRecord or UserNotification);
+            or IRuntimeRecord or UserNotification or InventoryMovement or StockBalance or GenealogyLink
+            or QualityMeasurement or ToolUsageRecord or ProcessInstance or ProcessStepRecord or RuleEvaluationRecord);
     }
 
     private void WriteAudit(DateTimeOffset now, string actor)

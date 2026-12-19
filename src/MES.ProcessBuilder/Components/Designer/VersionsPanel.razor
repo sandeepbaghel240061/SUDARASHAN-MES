@@ -1,0 +1,185 @@
+@inject MesApiClient Api
+@inject ISnackbar Snackbar
+
+@* Versions of the process: open, make a draft, release (four eyes), roll back, retire. *@
+
+<table class="pb-table">
+    <thead><tr><th>Version</th><th>Status</th><th>Last edited by</th><th>Released</th><th>Note</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var version in Definition.Versions.OrderByDescending(version => version.VersionNumber))
+        {
+            <tr>
+                <td>@version.VersionNumber @(version.IsActive ? "· active" : "")</td>
+                <td><span class="pb-tag @(version.Status == ProcessVersionStatus.Draft ? "pb-draft" : version.Status == ProcessVersionStatus.Released ? "pb-released" : "")">@version.Status</span></td>
+                <td>@version.LastEditedBy</td>
+                <td>@(version.ReleasedAtUtc?.ToLocalTime().ToString("g")) @version.ReleasedBy</td>
+                <td>@(version.ReleaseNote ?? version.ChangeNote)</td>
+                <td style="white-space:nowrap">
+                    <button class="pb-button" @onclick="() => OnOpenVersion.InvokeAsync(version.VersionNumber)">Open</button>
+                    @if (version.Status == ProcessVersionStatus.Draft)
+                    {
+                        <button class="pb-button pb-primary" disabled="@_busy" @onclick="() => ReleaseAsync(version.VersionNumber)">Release</button>
+                    }
+                    @if (version.Status == ProcessVersionStatus.Released && !version.IsActive)
+                    {
+                        <button class="pb-button" disabled="@_busy" @onclick="() => RollbackAsync(version.VersionNumber)">Make active (roll back)</button>
+                    }
+                    @if (version.Status == ProcessVersionStatus.Released)
+                    {
+                        <button class="pb-button" disabled="@_busy" @onclick="() => CreateDraftFromAsync(version.VersionNumber)">New draft from this</button>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+<div class="pb-row" style="margin-top:8px;max-width:640px">
+    <input @bind="_note" @bind:event="oninput" placeholder="Release note or reason for a roll back" />
+    @if (!Definition.HasDraft)
+    {
+        <button class="pb-button pb-auto" disabled="@_busy" @onclick="CreateDraftAsync">New draft from latest</button>
+    }
+    else
+    {
+        <button class="pb-button pb-danger pb-auto" disabled="@_busy" @onclick="DiscardDraftAsync">Discard draft</button>
+    }
+</div>
+<div class="pb-row" style="margin-top:10px;max-width:640px;align-items:center">
+    <strong class="pb-auto">Compare</strong>
+    <select @bind="_compareFrom">
+        @foreach (var version in Definition.Versions.OrderBy(version => version.VersionNumber))
+        {
+            <option value="@version.VersionNumber">Version @version.VersionNumber</option>
+        }
+    </select>
+    <span class="pb-auto">with</span>
+    <select @bind="_compareTo">
+        @foreach (var version in Definition.Versions.OrderBy(version => version.VersionNumber))
+        {
+            <option value="@version.VersionNumber">Version @version.VersionNumber</option>
+        }
+    </select>
+    <button class="pb-button pb-auto" disabled="@_busy" @onclick="CompareAsync">Show differences</button>
+</div>
+@if (_differences is not null)
+{
+    @if (_differences.Count == 0)
+    {
+        <div class="pb-muted" style="margin-top:6px">No differences between version @_compareFrom and version @_compareTo.</div>
+    }
+    else
+    {
+        <div style="margin-top:6px">
+            <div class="pb-muted">@_differences.Count difference(s), from version @_compareFrom to version @_compareTo:</div>
+            @foreach (var difference in _differences)
+            {
+                <div class="@(difference.Kind == GraphDiff.Added ? "pb-diff-added" : difference.Kind == GraphDiff.Removed ? "pb-diff-removed" : "pb-diff-changed")">
+                    @(difference.Kind == GraphDiff.Added ? "＋" : difference.Kind == GraphDiff.Removed ? "－" : "≠") @difference.Description
+                </div>
+            }
+        </div>
+    }
+}
+<div class="pb-help pb-muted" style="margin-top:6px">The last person who edited a draft cannot release it: a second person with the release permission must do it.</div>
+
+@code {
+    private string _note = string.Empty;
+    private bool _busy;
+    private int _compareFrom;
+    private int _compareTo;
+    private List<GraphDifference>? _differences;
+
+    [Parameter, EditorRequired] public ProcessDefinitionDto Definition { get; set; } = default!;
+    [Parameter] public bool HasUnsavedChanges { get; set; }
+    [Parameter] public EventCallback<int> OnOpenVersion { get; set; }
+    [Parameter] public EventCallback<ProcessDefinitionDto> OnDefinitionChanged { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        var numbers = Definition.Versions.Select(version => version.VersionNumber).OrderBy(number => number).ToList();
+        if (numbers.Count > 0 && !numbers.Contains(_compareTo))
+        {
+            _compareTo = numbers[^1];
+            _compareFrom = numbers.Count > 1 ? numbers[^2] : numbers[^1];
+        }
+    }
+
+    private async Task CompareAsync()
+    {
+        _busy = true;
+        try
+        {
+            var older = await Api.GraphAsync(Definition.Code, _compareFrom);
+            var newer = await Api.GraphAsync(Definition.Code, _compareTo);
+            _differences = GraphDiff.Compare(ProcessGraph.FromJson(older.GraphJson), ProcessGraph.FromJson(newer.GraphJson));
+        }
+        catch (MesApiException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ReleaseAsync(int versionNumber)
+    {
+        if (HasUnsavedChanges)
+        {
+            Snackbar.Add("Save the design first.", Severity.Warning);
+            return;
+        }
+        await RunAsync(() => Api.ReleaseAsync(Definition.Code, versionNumber, new ReleaseRequest(NullIfEmpty(_note))), "Version released.");
+    }
+
+    private async Task RollbackAsync(int versionNumber)
+    {
+        if (string.IsNullOrWhiteSpace(_note))
+        {
+            Snackbar.Add("Write the reason for the roll back in the note field.", Severity.Warning);
+            return;
+        }
+        await RunAsync(() => Api.RollbackAsync(Definition.Code, versionNumber, new RollbackRequest(_note.Trim())), "Version is active again.");
+    }
+
+    private Task CreateDraftAsync()
+    {
+        return RunAsync(() => Api.CreateDraftAsync(Definition.Code, new CreateDraftRequest(null, NullIfEmpty(_note))), "Draft created.");
+    }
+
+    private Task DiscardDraftAsync()
+    {
+        return RunAsync(() => Api.DiscardDraftAsync(Definition.Code), "Draft discarded.");
+    }
+
+    private Task CreateDraftFromAsync(int versionNumber)
+    {
+        return RunAsync(() => Api.CreateDraftAsync(Definition.Code, new CreateDraftRequest(versionNumber, NullIfEmpty(_note))), "Draft created.");
+    }
+
+    private async Task RunAsync(Func<Task<ProcessDefinitionDto>> action, string successMessage)
+    {
+        _busy = true;
+        try
+        {
+            var definition = await action();
+            _note = string.Empty;
+            await OnDefinitionChanged.InvokeAsync(definition);
+            Snackbar.Add(successMessage, Severity.Success);
+        }
+        catch (MesApiException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string? NullIfEmpty(string text)
+    {
+        return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+    }
+}

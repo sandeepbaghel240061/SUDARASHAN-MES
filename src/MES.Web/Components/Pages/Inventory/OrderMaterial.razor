@@ -1,0 +1,323 @@
+@page "/inventory/orders/{OrderId:guid}"
+@using MES.Domain.Production
+@inject Backend Backend
+
+<PageTitle>Order material @_materials?.OrderNumber · SUDARASHAN-MES</PageTitle>
+@if (_materials is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <PageHeader Title="@($"Material of order {_materials.OrderNumber}")" Subtitle="@($"Plant {_materials.PlantCode} · {_materials.OrderStatus} · backflush: {Formatting.Humanize(_materials.BackflushMode)}")">
+        <Actions>
+            <MudButton Variant="Variant.Text" Href="@($"/production/orders/{OrderId}")" StartIcon="@Icons.Material.Filled.ArrowBack">Order</MudButton>
+            <MudButton Variant="Variant.Outlined" Href="@($"/traceability?kind=Order&id={OrderId}")" StartIcon="@Icons.Material.Filled.AccountTree">Genealogy</MudButton>
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+        </Actions>
+    </PageHeader>
+
+    @if (_materials.IsMaterialAvailable)
+    {
+        <MudAlert Severity="Severity.Success" Dense="true" Class="mb-3">All stocked components are available in the plant for the open quantity.</MudAlert>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">Some components are short in the plant (see the Short column).</MudAlert>
+    }
+    @if (_materials.BackflushMode == BackflushMode.PostStock)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">Backflushed components are taken from line-side locations when production is reported. Keep enough released stock line-side.</MudAlert>
+    }
+
+    <MudPaper Class="pa-3 mb-3">
+        <MudText Typo="Typo.h6" Class="mb-2">Components</MudText>
+        <MudSimpleTable Dense="true" Elevation="0">
+            <thead>
+                <tr>
+                    <th>Item</th>
+                    <th>Material</th>
+                    <th>Op</th>
+                    <th class="text-right">Required</th>
+                    <th class="text-right">Consumed</th>
+                    <th class="text-right">Open</th>
+                    <th class="text-right">Usable in plant</th>
+                    <th class="text-right">Line-side</th>
+                    <th class="text-right">Short</th>
+                    <th>Consumed lots / serial numbers</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var component in _materials.Components)
+                {
+                    <tr>
+                        <td>@component.ItemNumber</td>
+                        <td>
+                            @component.MaterialCode · @component.MaterialName @(component.IsCritical ? "⚠" : "")
+                            <br />
+                            <MudText Typo="Typo.caption">
+                                @(component.IsLotControlled ? "lot " : "")@(component.IsSerialControlled ? "serial " : "")@(component.IsBackflushed ? "backflush" : "")
+                            </MudText>
+                        </td>
+                        <td>@component.OperationNumber</td>
+                        <td class="text-right">@component.RequiredQuantity.ToString("0.###") @component.ComponentUomCode</td>
+                        <td class="text-right">@component.ConsumedQuantity.ToString("0.###")</td>
+                        <td class="text-right">@component.OpenQuantity.ToString("0.###")</td>
+                        <td class="text-right">@component.UsableInPlant.ToString("0.###") @component.BaseUomCode</td>
+                        <td class="text-right">@component.UsableLineSide.ToString("0.###")</td>
+                        <td class="text-right" style="@(component.ShortQuantity > 0 ? "color:var(--mud-palette-error)" : "")">@component.ShortQuantity.ToString("0.###")</td>
+                        <td>
+                            @foreach (var consumed in component.Consumed)
+                            {
+                                <div>
+                                    @if (consumed.LotId is { } lotId)
+                                    {
+                                        <MudLink Href="@($"/inventory/lots/{lotId}")">@consumed.LotNumber</MudLink>
+                                    }
+                                    @consumed.SerialNumber
+                                    @(consumed.LotId is null && consumed.SerialUnitId is null ? "(no lot)" : "")
+                                    : @consumed.Quantity.ToString("0.###") @consumed.BaseUomCode
+                                </div>
+                            }
+                        </td>
+                        <td style="white-space:nowrap">
+                            @if (CanMove && IsExecutable)
+                            {
+                                <MudButton Size="Size.Small" OnClick="() => OpenIssue(component)">Issue</MudButton>
+                                @if (component.ConsumedQuantity > 0)
+                                {
+                                    <MudButton Size="Size.Small" OnClick="() => OpenReturn(component)">Return</MudButton>
+                                }
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        @if (_materials.Components.Count == 0)
+        {
+            <MudText Color="Color.Secondary">The order has no components.</MudText>
+        }
+    </MudPaper>
+
+    <MudPaper Class="pa-3">
+        <div class="d-flex align-center mb-2">
+            <MudText Typo="Typo.h6" Class="flex-grow-1">Output</MudText>
+            @if (CanMove && _materials.Output.MaterialId is not null && _materials.Output.OpenToReceive > 0)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="OpenOutput">Receive output</MudButton>
+            }
+        </div>
+        @if (_materials.Output.MaterialId is null)
+        {
+            <MudText Color="Color.Secondary">The product has no inventory material, so output cannot be received into stock. Set the material on the product.</MudText>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2">
+                @_materials.Output.MaterialCode: good @_materials.Output.GoodQuantity.ToString("0.###") @_materials.Output.OrderUomCode,
+                received @_materials.Output.ReceivedQuantity.ToString("0.###"), open @_materials.Output.OpenToReceive.ToString("0.###").
+            </MudText>
+            <MudSimpleTable Dense="true" Elevation="0" Class="mt-2">
+                <thead><tr><th>Produced lot</th><th>Status</th><th class="text-right">Received</th><th class="text-right">Serial numbers</th></tr></thead>
+                <tbody>
+                    @foreach (var lot in _materials.Output.Lots)
+                    {
+                        <tr>
+                            <td><MudLink Href="@($"/inventory/lots/{lot.LotId}")">@lot.LotNumber</MudLink></td>
+                            <td><LotStatusChip Status="lot.Status" /></td>
+                            <td class="text-right">@lot.ReceivedQuantity.ToString("0.###")</td>
+                            <td class="text-right">@lot.SerialNumberCount</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+    </MudPaper>
+}
+
+<FormDialog @bind-Visible="_issueVisible" Title="@($"Issue {_component?.MaterialCode} to item {_component?.ItemNumber}")" SaveText="Issue" OnSave="Issue">
+    <MudSelect T="StockRowDto" Value="_stockRow" ValueChanged="StockRowChanged" Label="From stock" ToStringFunc="@(row => row is null ? "" : $"{row.WarehouseCode}/{row.LocationCode} · {(row.LotNumber ?? "no lot")} · {row.Quantity:0.###} {row.UomCode}")">
+        @foreach (var row in _component?.UsableStock ?? [])
+        {
+            <MudSelectItem T="StockRowDto" Value="row">@row.WarehouseCode/@row.LocationCode · @(row.LotNumber ?? "no lot") @(row.ExpiresOn is { } expiresOn ? $"(exp. {expiresOn:yyyy-MM-dd})" : "") · @row.Quantity.ToString("0.###") @row.UomCode</MudSelectItem>
+        }
+    </MudSelect>
+    <MudNumericField T="decimal" @bind-Value="_quantity" Label="@($"Quantity ({_component?.ComponentUomCode})")" Min="0" />
+    @if (_component?.IsSerialControlled == true && _stockRow is not null)
+    {
+        <SerialPicker MaterialId="_component.MaterialId" LotId="_stockRow.LotId" StorageLocationId="_stockRow.StorageLocationId" @bind-Selected="_serialUnitIds" />
+    }
+</FormDialog>
+
+<FormDialog @bind-Visible="_returnVisible" Title="@($"Return {_component?.MaterialCode} from item {_component?.ItemNumber}")" SaveText="Return" OnSave="Return">
+    <MudSelect T="ConsumedItemDto" @bind-Value="_consumedItem" Label="Lot or serial number" ToStringFunc="@(item => item is null ? "" : $"{item.LotNumber ?? item.SerialNumber ?? "no lot"} · {item.Quantity:0.###}")">
+        @foreach (var item in _component?.Consumed ?? [])
+        {
+            <MudSelectItem T="ConsumedItemDto" Value="item">@(item.SerialNumber ?? item.LotNumber ?? "no lot") · @item.Quantity.ToString("0.###") @item.BaseUomCode</MudSelectItem>
+        }
+    </MudSelect>
+    <MudNumericField T="decimal" @bind-Value="_quantity" Label="@($"Quantity ({_component?.ComponentUomCode})")" Min="0" />
+    <MudSelect T="Guid?" @bind-Value="_locationId" Label="Back to location">
+        @foreach (var location in _locations)
+        {
+            <MudSelectItem T="Guid?" Value="location.Id">@location.WarehouseCode / @location.Code · @Formatting.Humanize(location.Type)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_reason" Label="Reason (optional)" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_outputVisible" Title="Receive output into stock" SaveText="Receive" OnSave="ReceiveOutput">
+    <MudNumericField T="decimal" @bind-Value="_quantity" Label="@($"Quantity ({_materials?.Output.OrderUomCode})")" Min="0" />
+    <MudSelect T="Guid?" @bind-Value="_locationId" Label="Into location">
+        @foreach (var location in _locations)
+        {
+            <MudSelectItem T="Guid?" Value="location.Id">@location.WarehouseCode / @location.Code · @Formatting.Humanize(location.Type)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_lotNumber" Label="Lot number (empty = batch or order number)" />
+    @if (_materials?.Output.IsSerialControlled == true)
+    {
+        <MudTextField @bind-Value="_serialNumbersText" Label="Serial numbers, one per line (empty = generated from the order number)" Lines="4" />
+    }
+    <MudCheckBox @bind-Value="_release" Label="Release at once (no final inspection)" />
+</FormDialog>
+
+@code {
+    [Parameter] public Guid OrderId { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanMove => Permissions.Has(MES.Shared.Security.Permissions.Inventory.Move);
+    private bool IsExecutable => _materials?.OrderStatus is OrderStatus.Released or OrderStatus.InProgress;
+
+    private OrderMaterialsDto? _materials;
+    private IReadOnlyList<LocationOptionDto> _locations = [];
+    private ComponentMaterialDto? _component;
+    private StockRowDto? _stockRow;
+    private ConsumedItemDto? _consumedItem;
+    private decimal _quantity;
+    private Guid? _locationId;
+    private string? _reason;
+    private string? _lotNumber;
+    private string? _serialNumbersText;
+    private bool _release;
+    private IReadOnlyList<Guid> _serialUnitIds = [];
+    private bool _issueVisible;
+    private bool _returnVisible;
+    private bool _outputVisible;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+        if (_materials is not null)
+        {
+            var plantId = _materials.PlantId;
+            var (_, locations) = await Backend.TryAsync<IInventoryService, IReadOnlyList<LocationOptionDto>>(
+                inventoryService => inventoryService.LocationsAsync(plantId));
+            _locations = (locations ?? []).Where(location => !location.IsBlocked).ToList();
+        }
+    }
+
+    private async Task Load()
+    {
+        var (_, materials) = await Backend.TryAsync<IOrderMaterialService, OrderMaterialsDto>(
+            orderMaterialService => orderMaterialService.GetAsync(OrderId));
+        _materials = materials;
+    }
+
+    private void OpenIssue(ComponentMaterialDto component)
+    {
+        _component = component;
+        _stockRow = component.UsableStock
+            .OrderBy(row => row.LocationType == StorageLocationType.LineSide ? 0 : 1)
+            .ThenBy(row => row.ExpiresOn ?? DateOnly.MaxValue)
+            .FirstOrDefault();
+        _quantity = component.OpenQuantity;
+        _serialUnitIds = [];
+        _issueVisible = true;
+    }
+
+    private void StockRowChanged(StockRowDto row)
+    {
+        _stockRow = row;
+        _serialUnitIds = [];
+    }
+
+    private void OpenReturn(ComponentMaterialDto component)
+    {
+        _component = component;
+        _consumedItem = component.Consumed.FirstOrDefault();
+        _quantity = 0;
+        _locationId = _locations.FirstOrDefault(location => location.Type == StorageLocationType.LineSide)?.Id;
+        _reason = null;
+        _returnVisible = true;
+    }
+
+    private void OpenOutput()
+    {
+        _quantity = _materials!.Output.OpenToReceive;
+        _locationId = null;
+        _lotNumber = null;
+        _serialNumbersText = null;
+        _release = false;
+        _outputVisible = true;
+    }
+
+    private async Task Issue(FormDialogResult dialogResult)
+    {
+        if (_stockRow is null)
+        {
+            Backend.Warn("Choose the stock to issue from.");
+            return;
+        }
+        var request = new IssueRequest(_component!.ComponentId, _quantity, _stockRow.StorageLocationId, _stockRow.LotId, _serialUnitIds);
+        var (succeeded, materials) = await Backend.TryAsync<IOrderMaterialService, OrderMaterialsDto>(
+            orderMaterialService => orderMaterialService.IssueAsync(OrderId, request),
+            "Material issued to the order.");
+        if (succeeded)
+        {
+            _materials = materials;
+            dialogResult.Saved = true;
+        }
+    }
+
+    private async Task Return(FormDialogResult dialogResult)
+    {
+        if (_consumedItem is null || _locationId is null)
+        {
+            Backend.Warn("Choose what to return and the location.");
+            return;
+        }
+        IReadOnlyList<Guid> serialUnitIds = _consumedItem.SerialUnitId is { } serialUnitId ? [serialUnitId] : [];
+        var request = new ReturnRequest(_component!.ComponentId, _quantity, _locationId.Value, _consumedItem.LotId, serialUnitIds, _reason);
+        var (succeeded, materials) = await Backend.TryAsync<IOrderMaterialService, OrderMaterialsDto>(
+            orderMaterialService => orderMaterialService.ReturnAsync(OrderId, request),
+            "Material returned to stock.");
+        if (succeeded)
+        {
+            _materials = materials;
+            dialogResult.Saved = true;
+        }
+    }
+
+    private async Task ReceiveOutput(FormDialogResult dialogResult)
+    {
+        if (_locationId is null)
+        {
+            Backend.Warn("Choose the location.");
+            return;
+        }
+        var serialNumbers = (_serialNumbersText ?? "")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+        var request = new OutputReceiptRequest(_quantity, _locationId.Value, _lotNumber, null, _release, serialNumbers);
+        var (succeeded, materials) = await Backend.TryAsync<IOrderMaterialService, OrderMaterialsDto>(
+            orderMaterialService => orderMaterialService.ReceiveOutputAsync(OrderId, request),
+            "Output received into stock.");
+        if (succeeded)
+        {
+            _materials = materials;
+            dialogResult.Saved = true;
+        }
+    }
+}

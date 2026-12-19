@@ -1,6 +1,7 @@
 using MES.Application.Abstractions;
 using MES.Application.Common;
 using MES.Domain.Audit;
+using MES.Domain.Common;
 using MES.Domain.Production;
 using MES.Shared.Security;
 using MES.Shared.Time;
@@ -74,7 +75,12 @@ internal sealed class ShopFloorService(
     IAccessGuard guard,
     IAuditTrail audit,
     IClock clock,
-    ICurrentUser user) : IShopFloorService
+    ICurrentUser user,
+    IOrderMaterialPosting materialPosting,
+    IOperationQualityGate qualityGate,
+    IEnumerable<IOperationReadinessCheck> readinessChecks,
+    IEnumerable<IOperationUsageRecorder> usageRecorders,
+    IBusinessRuleGate businessRuleGate) : IShopFloorService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -275,6 +281,17 @@ internal sealed class ShopFloorService(
         var order = await LoadByOperationAsync(operationId, cancellationToken);
         var operation = order.GetOperation(operationId);
         await ValidateAllocationAsync(order, operation, request.MachineId, request.OperatorId, cancellationToken);
+        var resources = ResourcesOf(order, operation, request.MachineId, request.OperatorId);
+        // Machine equipment, tools and the operator's qualification must allow the work.
+        await EnsureResourcesReadyAsync(resources, cancellationToken);
+        await EnforceBusinessRulesAsync(
+            RuleTriggerPoints.OperationStart,
+            order,
+            operation,
+            request.MachineId,
+            request.OperatorId,
+            null,
+            cancellationToken);
         order.StartOperation(operationId, request.MachineId, request.OperatorId, clock.UtcNow, guard.ActorName);
         return await SaveAsync(order, operationId, null, cancellationToken);
     }
@@ -307,6 +324,41 @@ internal sealed class ShopFloorService(
         var order = await LoadByOperationAsync(operationId, cancellationToken);
         var operation = order.GetOperation(operationId);
         await ValidateAllocationAsync(order, operation, request.MachineId, request.OperatorId, cancellationToken);
+        if (request.IsFinal)
+        {
+            // Blocking quality checkpoints must have passed before the operation can be finished.
+            await qualityGate.EnsureOperationCanFinishAsync(order, operation, cancellationToken);
+        }
+        var resources = ResourcesOf(order, operation, request.MachineId, request.OperatorId) with { IsStart = false };
+        // The operator who reports must be qualified; equipment and tools were checked at the start.
+        await EnsureResourcesReadyAsync(resources, cancellationToken);
+        var reportFacts = new Dictionary<string, object?>
+        {
+            ["report.good"] = request.GoodQuantity,
+            ["report.scrap"] = request.ScrapQuantity,
+            ["report.rework"] = request.ReworkQuantity,
+            ["report.isFinal"] = request.IsFinal
+        };
+        await EnforceBusinessRulesAsync(
+            RuleTriggerPoints.ProductionReport,
+            order,
+            operation,
+            request.MachineId,
+            request.OperatorId,
+            reportFacts,
+            cancellationToken);
+        if (request.IsFinal)
+        {
+            await EnforceBusinessRulesAsync(
+                RuleTriggerPoints.OperationComplete,
+                order,
+                operation,
+                request.MachineId,
+                request.OperatorId,
+                reportFacts,
+                cancellationToken);
+        }
+        var consumptionBefore = BackflushedConsumption(order);
         order.Confirm(
             operationId,
             new ConfirmationData(
@@ -321,6 +373,15 @@ internal sealed class ShopFloorService(
                 request.Comment),
             clock.UtcNow,
             guard.ActorName);
+        await PostBackflushedStockAsync(order, operation.OperationNumber, consumptionBefore, cancellationToken);
+        var reportedQuantity = request.GoodQuantity + request.ScrapQuantity + request.ReworkQuantity;
+        if (reportedQuantity > 0)
+        {
+            foreach (var usageRecorder in usageRecorders)
+            {
+                await usageRecorder.ProductionReportedAsync(resources, reportedQuantity, cancellationToken);
+            }
+        }
         return await SaveAsync(
             order,
             operationId,
@@ -337,6 +398,15 @@ internal sealed class ShopFloorService(
         await guard.DemandAsync(Permissions.Production.Execute, cancellationToken);
         var order = await LoadByOperationAsync(operationId, cancellationToken);
         var operation = order.GetOperation(operationId);
+        await qualityGate.EnsureOperationCanFinishAsync(order, operation, cancellationToken);
+        await EnforceBusinessRulesAsync(
+            RuleTriggerPoints.OperationComplete,
+            order,
+            operation,
+            operation.AssignedMachineId,
+            operation.AssignedOperatorId,
+            null,
+            cancellationToken);
         order.CompleteOperation(operationId, clock.UtcNow, guard.ActorName);
         return await SaveAsync(
             order,
@@ -353,7 +423,9 @@ internal sealed class ShopFloorService(
     {
         await guard.DemandAsync(Permissions.Production.Supervise, cancellationToken);
         var order = await data.LoadAsync(orderId, cancellationToken);
+        var consumptionBefore = BackflushedConsumption(order);
         var reversal = order.Reverse(confirmationId, reason ?? "", clock.UtcNow, guard.ActorName);
+        await PostBackflushedStockAsync(order, reversal.OperationNumber, consumptionBefore, cancellationToken);
         audit.Record(AuditAction.BusinessEvent, nameof(ProductionOrder), order.Id.ToString(),
             $"Production order {order.Number}: confirmation at operation {reversal.OperationNumber} reversed ({reason})");
         await Db.SaveChangesAsync(cancellationToken);
@@ -371,6 +443,103 @@ internal sealed class ShopFloorService(
         order.RecordConsumption(componentId, quantity, clock.UtcNow, guard.ActorName);
         await Db.SaveChangesAsync(cancellationToken);
         return await mapper.OrderAsync(order, cancellationToken);
+    }
+
+    /// <summary>Consumed quantity of every backflushed component, to find what a report or reversal changed.</summary>
+    private static Dictionary<Guid, decimal> BackflushedConsumption(ProductionOrder order)
+    {
+        var consumedQuantityByComponent = new Dictionary<Guid, decimal>();
+        foreach (var component in order.Components)
+        {
+            if (component.IsBackflushed)
+            {
+                consumedQuantityByComponent[component.Id] = component.ConsumedQuantity;
+            }
+        }
+        return consumedQuantityByComponent;
+    }
+
+    /// <summary>Hands the backflush changes to the inventory module, which posts stock and genealogy when it is used.</summary>
+    private async Task PostBackflushedStockAsync(
+        ProductionOrder order,
+        int operationNumber,
+        Dictionary<Guid, decimal> consumptionBefore,
+        CancellationToken cancellationToken)
+    {
+        var changes = new List<ComponentConsumptionChange>();
+        foreach (var component in order.Components)
+        {
+            if (!consumptionBefore.TryGetValue(component.Id, out var quantityBefore))
+            {
+                continue;
+            }
+            var quantityChange = component.ConsumedQuantity - quantityBefore;
+            if (quantityChange != 0)
+            {
+                changes.Add(new ComponentConsumptionChange(component.Id, quantityChange));
+            }
+        }
+        if (changes.Count > 0)
+        {
+            await materialPosting.PostBackflushAsync(order, operationNumber, changes, cancellationToken);
+        }
+    }
+
+    /// <summary>The machine and operator of a start or report: as chosen, otherwise as allocated by dispatching.</summary>
+    private static OperationResourceContext ResourcesOf(
+        ProductionOrder order,
+        OrderOperation operation,
+        Guid? requestedMachineId,
+        Guid? requestedOperatorId)
+    {
+        var machineId = requestedMachineId ?? operation.AssignedMachineId ?? operation.MachineId;
+        var operatorId = requestedOperatorId ?? operation.AssignedOperatorId;
+        return new OperationResourceContext(order, operation, machineId, operatorId);
+    }
+
+    /// <summary>Asks every installed readiness check (maintenance, workforce) and refuses the action when one reports a problem.</summary>
+    /// <summary>
+    /// Asks the business rules of a trigger point whether the action may go ahead. Called before anything is
+    /// changed, because a blocking rule refuses the action with an error.
+    /// </summary>
+    private async Task EnforceBusinessRulesAsync(
+        string triggerPoint,
+        ProductionOrder order,
+        OrderOperation operation,
+        Guid? machineId,
+        Guid? operatorId,
+        IReadOnlyDictionary<string, object?>? extraFacts,
+        CancellationToken cancellationToken)
+    {
+        var subject = new RuleSubject(
+            triggerPoint,
+            order.PlantId,
+            order.Id,
+            operation.Id,
+            machineId,
+            operatorId,
+            null,
+            null,
+            extraFacts,
+            "ProductionOrder",
+            order.Number);
+        await businessRuleGate.EnforceAsync(subject, cancellationToken);
+    }
+
+    private async Task EnsureResourcesReadyAsync(OperationResourceContext resources, CancellationToken cancellationToken)
+    {
+        var problems = new List<string>();
+        foreach (var readinessCheck in readinessChecks)
+        {
+            var problemsOfCheck = await readinessCheck.ProblemsAsync(resources, cancellationToken);
+            problems.AddRange(problemsOfCheck);
+        }
+        if (problems.Count > 0)
+        {
+            throw new DomainException(
+                $"Operation {resources.Operation.OperationNumber} of order {resources.Order.Number} cannot run: "
+                + string.Join(" ", problems));
+        }
     }
 
     private async Task<ProductionOrder> LoadByOperationAsync(Guid operationId, CancellationToken cancellationToken)

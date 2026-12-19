@@ -1,0 +1,56 @@
+@page "/signin"
+@inject MesApiClient Api
+@inject NavigationManager Navigation
+
+<div class="pb-signin">
+    <h1>Process Builder</h1>
+    <p class="pb-muted">Sign in with your MES account. You can design and release processes only if your role allows it.</p>
+    <label>User name<input @bind="_userName" @bind:event="oninput" autocomplete="username" /></label>
+    <label>Password<input type="password" @bind="_password" @bind:event="oninput" autocomplete="current-password" @onkeydown="OnKeyDown" /></label>
+    @if (_needsMfaCode)
+    {
+        <label>Authenticator code<input @bind="_mfaCode" @bind:event="oninput" autocomplete="one-time-code" @onkeydown="OnKeyDown" /></label>
+    }
+    @if (_error is not null)
+    {
+        <div class="pb-error">@_error</div>
+    }
+    <button class="pb-button pb-primary" disabled="@_busy" @onclick="SignInAsync">@(_busy ? "Signing in…" : "Sign in")</button>
+</div>
+
+@code {
+    private string _userName = string.Empty;
+    private string _password = string.Empty;
+    private string _mfaCode = string.Empty;
+    private bool _needsMfaCode;
+    private bool _busy;
+    private string? _error;
+
+    private async Task OnKeyDown(KeyboardEventArgs eventArgs)
+    {
+        if (eventArgs.Key == "Enter")
+        {
+            await SignInAsync();
+        }
+    }
+
+    private async Task SignInAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Api.SignInAsync(_userName.Trim(), _password, _mfaCode);
+            Navigation.NavigateTo("");
+        }
+        catch (MesApiException exception)
+        {
+            _error = exception.Message;
+            _needsMfaCode = _needsMfaCode || exception.Message.Contains("authenticator", StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

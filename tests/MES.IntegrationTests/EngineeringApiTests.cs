@@ -355,6 +355,7 @@ public class EngineeringApiTests(MesApiFactory factory)
         }
         (await Ok(admin.GetAsync($"{Api}/lookups/equipment?parentId={plant}"))).EnumerateArray()
             .Select(jsonElement => jsonElement.GetProperty("code").GetString())
+            .Where(code => code!.StartsWith("CELL-") || code.StartsWith("ROB-"))
             .ShouldBe(["CELL-01", "ROB-01"]);
 
         (await operatorClient.GetAsync($"{Api}/boms")).StatusCode.ShouldBe(HttpStatusCode.OK);

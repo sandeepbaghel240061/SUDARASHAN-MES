@@ -1,0 +1,56 @@
+@inject IJSRuntime JavaScript
+
+@* A small overview of the whole design. Click it to jump to that part of the canvas. *@
+
+<div class="pb-minimap" title="Overview: click to jump">
+    <svg viewBox="0 0 @_width @_height" preserveAspectRatio="xMidYMid meet" @onclick="OnClicked">
+        @foreach (var edge in Editor.Graph.Edges)
+        {
+            var from = Editor.Graph.FindNode(edge.From);
+            var to = Editor.Graph.FindNode(edge.To);
+            if (from is not null && to is not null)
+            {
+                <line x1="@(from.X + GraphEditor.Width / 2)" y1="@(from.Y + GraphEditor.Height / 2)"
+                      x2="@(to.X + GraphEditor.Width / 2)" y2="@(to.Y + GraphEditor.Height / 2)" class="pb-minimap-edge" />
+            }
+        }
+        @foreach (var node in Editor.Graph.Nodes)
+        {
+            <rect x="@node.X" y="@node.Y" width="@GraphEditor.Width" height="@GraphEditor.Height" rx="8"
+                  class="pb-minimap-node @(Editor.SelectedNodeId == node.Id ? "pb-minimap-selected" : "") @IssueClass(node.Id)" />
+        }
+    </svg>
+</div>
+
+@code {
+    private int _width = 1400;
+    private int _height = 800;
+
+    [Parameter, EditorRequired] public GraphEditor Editor { get; set; } = default!;
+    [Parameter] public IReadOnlyDictionary<string, string> IssueSeverities { get; set; } = new Dictionary<string, string>();
+    [Parameter] public EventCallback<(int X, int Y)> OnJump { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        (_width, _height) = Editor.CanvasSize();
+    }
+
+    private string IssueClass(string nodeId)
+    {
+        if (!IssueSeverities.TryGetValue(nodeId, out var severity))
+        {
+            return string.Empty;
+        }
+        return severity == "Error" ? "pb-minimap-error" : "pb-minimap-warning";
+    }
+
+    private async Task OnClicked(MouseEventArgs args)
+    {
+        // The click position inside the small drawing is converted to a position on the canvas by the browser script.
+        var position = await JavaScript.InvokeAsync<double[]>("processCanvas.minimapPosition", args.ClientX, args.ClientY, _width, _height);
+        if (position.Length == 2)
+        {
+            await OnJump.InvokeAsync(((int)position[0], (int)position[1]));
+        }
+    }
+}

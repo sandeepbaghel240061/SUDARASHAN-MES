@@ -1,0 +1,103 @@
+@inject MesApiClient Api
+@inject ISnackbar Snackbar
+
+@* What starts the process on its own: a schedule or an event. *@
+
+<table class="pb-table">
+    <thead><tr><th>Kind</th><th>When</th><th>Condition</th><th>Next run</th><th>Last result</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var trigger in _triggers)
+        {
+            <tr>
+                <td>@trigger.Kind</td>
+                <td>@(trigger.Kind == ProcessTriggerKind.Event ? trigger.EventName : trigger.IntervalMinutes is not null ? $"every {trigger.IntervalMinutes} min" : $"daily {trigger.DailyAtUtc} UTC")</td>
+                <td>@trigger.ConditionExpression</td>
+                <td>@trigger.NextRunAtUtc?.ToLocalTime().ToString("g")</td>
+                <td>@trigger.LastResult</td>
+                <td><button class="pb-button" @onclick="() => ToggleAsync(trigger)">@(trigger.IsActive ? "Turn off" : "Turn on")</button></td>
+            </tr>
+        }
+    </tbody>
+</table>
+<div class="pb-row" style="margin-top:8px;max-width:760px">
+    <select @bind="_kind">
+        <option value="@ProcessTriggerKind.Schedule">Schedule</option>
+        <option value="@ProcessTriggerKind.Event">Event</option>
+    </select>
+    @if (_kind == ProcessTriggerKind.Schedule)
+    {
+        <input type="number" min="1" @bind="_intervalMinutes" placeholder="every N minutes" />
+        <input @bind="_dailyAtUtc" placeholder="or daily at HH:mm (UTC)" />
+    }
+    else
+    {
+        <input @bind="_eventName" placeholder="event name" />
+        <input @bind="_condition" placeholder="condition (optional)" />
+    }
+    <button class="pb-button pb-auto" @onclick="AddAsync">Add trigger</button>
+</div>
+<div class="pb-help pb-muted" style="margin-top:6px">The process must have a released version. Declared input variables without a value are filled from the event data.</div>
+
+@code {
+    private List<ProcessTriggerDto> _triggers = [];
+    private ProcessTriggerKind _kind = ProcessTriggerKind.Schedule;
+    private int? _intervalMinutes;
+    private string? _dailyAtUtc;
+    private string? _eventName;
+    private string? _condition;
+    private string? _loadedCode;
+
+    [Parameter, EditorRequired] public string ProcessCode { get; set; } = string.Empty;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedCode != ProcessCode)
+        {
+            _loadedCode = ProcessCode;
+            await ReloadAsync();
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            _triggers = await Api.TriggersAsync(ProcessCode);
+        }
+        catch (MesApiException exception)
+        {
+            _triggers = [];
+            Snackbar.Add(exception.Message, Severity.Warning);
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        try
+        {
+            var request = _kind == ProcessTriggerKind.Schedule
+                ? new TriggerRequest(_kind, _intervalMinutes, string.IsNullOrWhiteSpace(_dailyAtUtc) ? null : _dailyAtUtc.Trim(), null, null, null)
+                : new TriggerRequest(_kind, null, null, _eventName?.Trim(), string.IsNullOrWhiteSpace(_condition) ? null : _condition.Trim(), null);
+            await Api.AddTriggerAsync(ProcessCode, request);
+            await ReloadAsync();
+            Snackbar.Add("Trigger added.", Severity.Success);
+        }
+        catch (MesApiException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+    }
+
+    private async Task ToggleAsync(ProcessTriggerDto trigger)
+    {
+        try
+        {
+            await Api.SetTriggerActiveAsync(trigger.Id, !trigger.IsActive);
+            await ReloadAsync();
+        }
+        catch (MesApiException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+    }
+}

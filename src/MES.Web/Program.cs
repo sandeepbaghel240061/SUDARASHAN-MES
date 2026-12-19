@@ -5,6 +5,13 @@ using MES.MachineIntegration;
 using MES.MachineIntegration.Services;
 using MES.Notification;
 using MES.Production;
+using MES.Maintenance;
+using MES.ProcessEngine;
+using MES.RuleEngine;
+using MES.Quality;
+using MES.Workforce;
+using MES.Traceability;
+using MES.Warehouse;
 using MES.Infrastructure;
 using MES.Infrastructure.Security;
 using MES.Infrastructure.Seeding;
@@ -26,6 +33,28 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddMesInfrastructure(builder.Configuration);
 builder.Services.AddMesEngineering();
 builder.Services.AddMesProduction();
+builder.Services.Configure<InventoryOptions>(builder.Configuration.GetSection(InventoryOptions.Section));
+builder.Services.AddMesWarehouse();
+builder.Services.AddMesWarehouseHousekeeping(
+    builder.Configuration.GetValue($"{InventoryOptions.Section}:RunHousekeeping", false));
+builder.Services.AddMesTraceability();
+builder.Services.Configure<QualityOptions>(builder.Configuration.GetSection(QualityOptions.Section));
+builder.Services.AddMesQuality();
+builder.Services.AddMesQualityHousekeeping(
+    builder.Configuration.GetValue($"{QualityOptions.Section}:RunHousekeeping", false));
+builder.Services.Configure<MaintenanceOptions>(builder.Configuration.GetSection(MaintenanceOptions.Section));
+builder.Services.AddMesMaintenance();
+builder.Services.AddMesMaintenanceHousekeeping(
+    builder.Configuration.GetValue($"{MaintenanceOptions.Section}:RunHousekeeping", false));
+builder.Services.AddMesWorkforce();
+builder.Services.Configure<ProcessEngineOptions>(builder.Configuration.GetSection(ProcessEngineOptions.Section));
+builder.Services.AddMesProcessEngine();
+builder.Services.AddMesProcessEngineHousekeeping(
+    builder.Configuration.GetValue($"{ProcessEngineOptions.Section}:RunHousekeeping", false));
+builder.Services.Configure<RuleEngineOptions>(builder.Configuration.GetSection(RuleEngineOptions.Section));
+builder.Services.AddMesRuleEngine();
+builder.Services.AddMesRuleEngineHousekeeping(
+    builder.Configuration.GetValue($"{RuleEngineOptions.Section}:RunHousekeeping", false));
 builder.Services.Configure<MachineIntegrationOptions>(builder.Configuration.GetSection(MachineIntegrationOptions.Section));
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.Section));
 builder.Services.AddMesNotification();

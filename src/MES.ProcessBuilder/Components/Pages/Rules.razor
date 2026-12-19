@@ -1,0 +1,243 @@
+@page "/rules"
+@inject MesApiClient Api
+@inject ISnackbar Snackbar
+
+<div style="padding:12px;overflow:auto;width:100%">
+    <div class="pb-columns">
+        <div style="flex:3">
+            <h3 class="pb-muted">Business rules</h3>
+            <table class="pb-table">
+                <thead><tr><th>Code</th><th>Name</th><th>Where</th><th>Action</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var rule in _rules)
+                    {
+                        <tr class="pb-clickable" @onclick="() => Edit(rule)">
+                            <td>@rule.Code</td>
+                            <td>@rule.Name</td>
+                            <td>@rule.TriggerPoint</td>
+                            <td>@rule.Action</td>
+                            <td><span class="pb-tag @(rule.Status == RuleStatus.Active ? "pb-released" : "pb-draft")">@rule.Status</span></td>
+                            <td style="white-space:nowrap">
+                                @if (rule.Status == RuleStatus.Active)
+                                {
+                                    <button class="pb-button" @onclick="() => DeactivateAsync(rule)" @onclick:stopPropagation="true">Turn off</button>
+                                }
+                                else
+                                {
+                                    <button class="pb-button pb-primary" @onclick="() => ActivateAsync(rule)" @onclick:stopPropagation="true">Activate</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <h3 class="pb-muted" style="margin-top:16px">Recent evaluations</h3>
+            <table class="pb-table">
+                <thead><tr><th>When</th><th>Rule</th><th>Action</th><th>For</th><th>Message</th></tr></thead>
+                <tbody>
+                    @foreach (var evaluation in _evaluations)
+                    {
+                        <tr>
+                            <td>@evaluation.EvaluatedAtUtc.ToLocalTime().ToString("g")</td>
+                            <td>@evaluation.RuleCode</td>
+                            <td>@evaluation.Action</td>
+                            <td>@evaluation.EntityReference</td>
+                            <td>@evaluation.Message</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div style="flex:2">
+            <h3 class="pb-muted">@(_editing is null ? "New rule" : "Edit " + _editing.Code)</h3>
+            <div class="pb-field"><label>Code</label><input @bind="_code" disabled="@(_editing is not null)" /></div>
+            <div class="pb-field"><label>Name</label><input @bind="_name" /></div>
+            <div class="pb-field"><label>Description</label><input @bind="_description" /></div>
+            <div class="pb-field">
+                <label>Where does it act?</label>
+                <select @bind="_triggerPoint">
+                    @foreach (var triggerPoint in _triggerPoints)
+                    {
+                        <option value="@triggerPoint.Code">@triggerPoint.Title</option>
+                    }
+                </select>
+                <span class="pb-help">@_triggerPoints.FirstOrDefault(point => point.Code == _triggerPoint)?.Description</span>
+            </div>
+            <div class="pb-field">
+                <label>Condition (the rule acts when this is true)</label>
+                <textarea rows="3" @bind="_condition"></textarea>
+                <span class="pb-help">Facts: @string.Join(", ", _triggerPoints.FirstOrDefault(point => point.Code == _triggerPoint)?.Facts.Select(fact => fact.Name) ?? [])</span>
+            </div>
+            <div class="pb-row">
+                <div class="pb-field">
+                    <label>Action</label>
+                    <select @bind="_action">
+                        @foreach (var action in Enum.GetValues<RuleAction>())
+                        {
+                            <option value="@action">@action</option>
+                        }
+                    </select>
+                </div>
+                <div class="pb-field"><label>Priority</label><input type="number" @bind="_priority" /></div>
+            </div>
+            <div class="pb-field"><label>Message (use {{expression}} for values)</label><input @bind="_message" /></div>
+            @if (_action is RuleAction.StartProcess or RuleAction.Notify)
+            {
+                <div class="pb-field"><label>@(_action == RuleAction.StartProcess ? "Process code" : "Role to notify")</label><input @bind="_actionTarget" /></div>
+            }
+            <div class="pb-row">
+                <button class="pb-button pb-primary" @onclick="SaveAsync">Save as draft</button>
+                <button class="pb-button" @onclick="TestAsync">Test condition</button>
+                <button class="pb-button" @onclick="Clear">New</button>
+            </div>
+            <div class="pb-field" style="margin-top:8px">
+                <label>Test facts (one per line: name=value)</label>
+                <textarea rows="3" @bind="_testFacts"></textarea>
+            </div>
+            @if (_testResult is not null)
+            {
+                <div class="@(_testResult.IsValid ? "pb-ok" : "pb-bad")">@(_testResult.IsValid ? $"Result: {_testResult.Result}" : _testResult.Error)</div>
+            }
+            <div class="pb-help pb-muted" style="margin-top:8px">A rule only acts after it is activated, and the last editor cannot activate it: a second person must.</div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<BusinessRuleDto> _rules = [];
+    private List<TriggerPointDto> _triggerPoints = [];
+    private List<RuleEvaluationDto> _evaluations = [];
+    private BusinessRuleDto? _editing;
+    private RuleTestResultDto? _testResult;
+    private string _code = string.Empty;
+    private string _name = string.Empty;
+    private string? _description;
+    private string _triggerPoint = string.Empty;
+    private string _condition = string.Empty;
+    private RuleAction _action = RuleAction.Warn;
+    private string _message = string.Empty;
+    private string? _actionTarget;
+    private int _priority = 100;
+    private string _testFacts = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _triggerPoints = await Api.TriggerPointsAsync();
+            _triggerPoint = _triggerPoints.FirstOrDefault()?.Code ?? string.Empty;
+            await LoadAsync();
+        }
+        catch (MesApiException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        _rules = await Api.RulesAsync(null);
+        _evaluations = await Api.RuleEvaluationsAsync(null, 50);
+    }
+
+    private void Edit(BusinessRuleDto rule)
+    {
+        _editing = rule;
+        _code = rule.Code;
+        _name = rule.Name;
+        _description = rule.Description;
+        _triggerPoint = rule.TriggerPoint;
+        _condition = rule.ConditionExpression;
+        _action = rule.Action;
+        _message = rule.Message;
+        _actionTarget = rule.ActionTarget;
+        _priority = rule.Priority;
+        _testResult = null;
+    }
+
+    private void Clear()
+    {
+        _editing = null;
+        _code = _name = _condition = _message = string.Empty;
+        _description = _actionTarget = null;
+        _action = RuleAction.Warn;
+        _priority = 100;
+        _testResult = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        try
+        {
+            var request = new RuleRequest(
+                _code.Trim(),
+                _name.Trim(),
+                _description,
+                _triggerPoint,
+                _condition,
+                _action,
+                _message,
+                string.IsNullOrWhiteSpace(_actionTarget) ? null : _actionTarget.Trim(),
+                null,
+                _priority,
+                null,
+                _editing?.Version);
+            _editing = _editing is null
+                ? await Api.CreateRuleAsync(request)
+                : await Api.UpdateRuleAsync(_editing.Code, request);
+            await LoadAsync();
+            Snackbar.Add("Rule saved as a draft. Activate it to let it act.", Severity.Success);
+        }
+        catch (MesApiException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+    }
+
+    private async Task TestAsync()
+    {
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in _testFacts.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var separator = line.IndexOf('=');
+            if (separator > 0)
+            {
+                facts[line[..separator].Trim()] = line[(separator + 1)..].Trim();
+            }
+        }
+        try
+        {
+            _testResult = await Api.TestRuleAsync(new RuleTestRequest(_condition, facts));
+        }
+        catch (MesApiException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+    }
+
+    private async Task ActivateAsync(BusinessRuleDto rule)
+    {
+        await ChangeStatusAsync(() => Api.ActivateRuleAsync(rule.Code), "Rule is active.");
+    }
+
+    private async Task DeactivateAsync(BusinessRuleDto rule)
+    {
+        await ChangeStatusAsync(() => Api.DeactivateRuleAsync(rule.Code), "Rule is off.");
+    }
+
+    private async Task ChangeStatusAsync(Func<Task<BusinessRuleDto>> action, string successMessage)
+    {
+        try
+        {
+            await action();
+            await LoadAsync();
+            Snackbar.Add(successMessage, Severity.Success);
+        }
+        catch (MesApiException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+    }
+}
