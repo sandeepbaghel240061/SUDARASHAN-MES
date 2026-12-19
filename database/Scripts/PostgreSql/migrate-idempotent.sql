@@ -6339,3 +6339,432 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'pharmaceutical') THEN
+            CREATE SCHEMA pharmaceutical;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'automotive') THEN
+            CREATE SCHEMA automotive;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'electronics') THEN
+            CREATE SCHEMA electronics;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE TABLE pharmaceutical."BatchReviews" (
+        "Id" uuid NOT NULL,
+        "Number" character varying(50) NOT NULL,
+        "ProductionOrderId" uuid NOT NULL,
+        "OrderNumber" character varying(50) NOT NULL,
+        "BatchNumber" character varying(100),
+        "Status" character varying(50) NOT NULL,
+        "OpenedBy" character varying(256) NOT NULL,
+        "ReviewedBy" character varying(256),
+        "ReviewCompletedAtUtc" timestamp with time zone,
+        "DecidedBy" character varying(256),
+        "DecidedAtUtc" timestamp with time zone,
+        "DecisionComment" character varying(1000),
+        "DecisionSignatureId" uuid,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_BatchReviews" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_BatchReviews_ProductionOrders_ProductionOrderId" FOREIGN KEY ("ProductionOrderId") REFERENCES production."ProductionOrders" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE TABLE pharmaceutical."ElectronicSignatures" (
+        "Id" uuid NOT NULL,
+        "SignerUserId" uuid NOT NULL,
+        "SignerUserName" character varying(256) NOT NULL,
+        "Meaning" character varying(50) NOT NULL,
+        "EntityType" character varying(100) NOT NULL,
+        "EntityId" uuid NOT NULL,
+        "RecordDigest" character varying(100) NOT NULL,
+        "Comment" character varying(1000),
+        "SignedAtUtc" timestamp with time zone NOT NULL,
+        "PreviousSignatureHash" character varying(100),
+        "SignatureHash" character varying(100) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_ElectronicSignatures" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE TABLE automotive."FmeaStudies" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Type" character varying(50) NOT NULL,
+        "ProductId" uuid,
+        "Revision" integer NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "Team" character varying(500),
+        "Description" character varying(1000),
+        "ReleasedBy" character varying(256),
+        "ReleasedAtUtc" timestamp with time zone,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_FmeaStudies" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_FmeaStudies_Products_ProductId" FOREIGN KEY ("ProductId") REFERENCES masterdata."Products" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE TABLE electronics."MoistureItems" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "MaterialId" uuid,
+        "MaterialLotId" uuid,
+        "MoistureLevel" character varying(50) NOT NULL,
+        "LabelFloorLifeHours" numeric(10,2),
+        "BagSealedExpiryDate" date,
+        "StorageLocation" character varying(100),
+        "Status" character varying(50) NOT NULL,
+        "AccumulatedExposureHours" numeric(12,4) NOT NULL,
+        "ExposureStartedAtUtc" timestamp with time zone,
+        "LastBakedAtUtc" timestamp with time zone,
+        "BakeCount" integer NOT NULL,
+        "Notes" character varying(500),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_MoistureItems" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_MoistureItems_Materials_MaterialId" FOREIGN KEY ("MaterialId") REFERENCES masterdata."Materials" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE TABLE automotive."PpapSubmissions" (
+        "Id" uuid NOT NULL,
+        "Number" character varying(50) NOT NULL,
+        "ProductId" uuid NOT NULL,
+        "CustomerId" uuid,
+        "PartRevision" character varying(50) NOT NULL,
+        "Level" character varying(50) NOT NULL,
+        "Reason" character varying(50) NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "Notes" character varying(1000),
+        "PreparedBy" character varying(256) NOT NULL,
+        "SubmittedBy" character varying(256),
+        "SubmittedAtUtc" timestamp with time zone,
+        "DecidedBy" character varying(256),
+        "DecidedAtUtc" timestamp with time zone,
+        "DecisionComment" character varying(1000),
+        "InterimExpiresOn" date,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_PpapSubmissions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_PpapSubmissions_Products_ProductId" FOREIGN KEY ("ProductId") REFERENCES masterdata."Products" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE TABLE electronics."SolderPasteJars" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "MaterialId" uuid,
+        "MaterialLotId" uuid,
+        "SupplierLotNumber" character varying(100),
+        "ExpiryDate" date NOT NULL,
+        "MinimumThawHours" numeric(8,2) NOT NULL,
+        "MaximumOutOfRefrigeratorHours" numeric(8,2) NOT NULL,
+        "MaximumUseHours" numeric(8,2) NOT NULL,
+        "StorageLocation" character varying(100),
+        "Status" character varying(50) NOT NULL,
+        "ThawStartedAtUtc" timestamp with time zone,
+        "OpenedAtUtc" timestamp with time zone,
+        "OpenedBy" character varying(256),
+        "UsedOn" character varying(200),
+        "EndReason" character varying(500),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_SolderPasteJars" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_SolderPasteJars_Materials_MaterialId" FOREIGN KEY ("MaterialId") REFERENCES masterdata."Materials" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE TABLE pharmaceutical."BatchReviewItems" (
+        "Id" uuid NOT NULL,
+        "BatchRecordReviewId" uuid NOT NULL,
+        "Kind" character varying(50) NOT NULL,
+        "Description" character varying(500) NOT NULL,
+        "ReferenceType" character varying(50),
+        "ReferenceId" uuid,
+        "Result" character varying(50) NOT NULL,
+        "Comment" character varying(1000),
+        "ReviewedBy" character varying(256),
+        "ReviewedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_BatchReviewItems" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_BatchReviewItems_BatchReviews_BatchRecordReviewId" FOREIGN KEY ("BatchRecordReviewId") REFERENCES pharmaceutical."BatchReviews" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE TABLE automotive."FmeaLines" (
+        "Id" uuid NOT NULL,
+        "FmeaStudyId" uuid NOT NULL,
+        "LineNumber" integer NOT NULL,
+        "ItemOrStep" character varying(200) NOT NULL,
+        "FunctionOrRequirement" character varying(500),
+        "FailureMode" character varying(500) NOT NULL,
+        "Effect" character varying(500),
+        "Cause" character varying(500),
+        "Severity" integer NOT NULL,
+        "Occurrence" integer NOT NULL,
+        "Detection" integer NOT NULL,
+        "PreventionControl" character varying(500),
+        "DetectionControl" character varying(500),
+        "SpecialCharacteristic" character varying(20),
+        "RecommendedAction" character varying(500),
+        "Responsible" character varying(200),
+        "TargetDate" date,
+        "ActionTaken" character varying(500),
+        "ActionCompletedOn" date,
+        "NewSeverity" integer,
+        "NewOccurrence" integer,
+        "NewDetection" integer,
+        CONSTRAINT "PK_FmeaLines" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_FmeaLines_FmeaStudies_FmeaStudyId" FOREIGN KEY ("FmeaStudyId") REFERENCES automotive."FmeaStudies" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE TABLE automotive."PpapElements" (
+        "Id" uuid NOT NULL,
+        "PpapSubmissionId" uuid NOT NULL,
+        "Type" character varying(50) NOT NULL,
+        "IsRequired" boolean NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "Reference" character varying(500),
+        "Comment" character varying(1000),
+        "FmeaStudyId" uuid,
+        CONSTRAINT "PK_PpapElements" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_PpapElements_PpapSubmissions_PpapSubmissionId" FOREIGN KEY ("PpapSubmissionId") REFERENCES automotive."PpapSubmissions" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE INDEX "IX_BatchReviewItems_BatchRecordReviewId" ON pharmaceutical."BatchReviewItems" ("BatchRecordReviewId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE INDEX "IX_BatchReviews_ProductionOrderId" ON pharmaceutical."BatchReviews" ("ProductionOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE UNIQUE INDEX "IX_BatchReviews_TenantId_Number" ON pharmaceutical."BatchReviews" ("TenantId", "Number");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE INDEX "IX_BatchReviews_TenantId_ProductionOrderId" ON pharmaceutical."BatchReviews" ("TenantId", "ProductionOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE INDEX "IX_ElectronicSignatures_TenantId_EntityType_EntityId_SignedAtU~" ON pharmaceutical."ElectronicSignatures" ("TenantId", "EntityType", "EntityId", "SignedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE UNIQUE INDEX "IX_FmeaLines_FmeaStudyId_LineNumber" ON automotive."FmeaLines" ("FmeaStudyId", "LineNumber");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE INDEX "IX_FmeaStudies_ProductId" ON automotive."FmeaStudies" ("ProductId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE UNIQUE INDEX "IX_FmeaStudies_TenantId_Code" ON automotive."FmeaStudies" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE INDEX "IX_MoistureItems_MaterialId" ON electronics."MoistureItems" ("MaterialId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE UNIQUE INDEX "IX_MoistureItems_TenantId_Code" ON electronics."MoistureItems" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE INDEX "IX_MoistureItems_TenantId_Status" ON electronics."MoistureItems" ("TenantId", "Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE UNIQUE INDEX "IX_PpapElements_PpapSubmissionId_Type" ON automotive."PpapElements" ("PpapSubmissionId", "Type");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE INDEX "IX_PpapSubmissions_ProductId" ON automotive."PpapSubmissions" ("ProductId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE UNIQUE INDEX "IX_PpapSubmissions_TenantId_Number" ON automotive."PpapSubmissions" ("TenantId", "Number");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE INDEX "IX_PpapSubmissions_TenantId_ProductId" ON automotive."PpapSubmissions" ("TenantId", "ProductId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE INDEX "IX_SolderPasteJars_MaterialId" ON electronics."SolderPasteJars" ("MaterialId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE UNIQUE INDEX "IX_SolderPasteJars_TenantId_Code" ON electronics."SolderPasteJars" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    CREATE INDEX "IX_SolderPasteJars_TenantId_Status" ON electronics."SolderPasteJars" ("TenantId", "Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261219054205_IndustryPackages') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261219054205_IndustryPackages', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

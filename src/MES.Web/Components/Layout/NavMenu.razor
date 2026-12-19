@@ -108,6 +108,29 @@
         </MudNavGroup>
     }
 
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Automotive.Read))
+    {
+        <MudNavGroup Title="Automotive" Icon="@Icons.Material.Filled.DirectionsCar" Expanded="false">
+            <MudNavLink Href="/automotive/fmea">FMEA</MudNavLink>
+            <MudNavLink Href="/automotive/ppap">PPAP</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Pharmaceutical.Read))
+    {
+        <MudNavGroup Title="Pharmaceutical" Icon="@Icons.Material.Filled.Medication" Expanded="false">
+            <MudNavLink Href="/pharmaceutical/batch-review">Batch review</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Electronics.Read))
+    {
+        <MudNavGroup Title="Electronics" Icon="@Icons.Material.Filled.Memory" Expanded="false">
+            <MudNavLink Href="/electronics/moisture">Moisture sensitive parts</MudNavLink>
+            <MudNavLink Href="/electronics/solder-paste">Solder paste</MudNavLink>
+        </MudNavGroup>
+    }
+
     @if (Permissions.Has(MES.Shared.Security.Permissions.Traceability.Read))
     {
         <MudNavLink Href="/traceability" Icon="@Icons.Material.Filled.AccountTree">Traceability</MudNavLink>

@@ -5,7 +5,10 @@ using MES.MachineIntegration;
 using MES.MachineIntegration.Services;
 using MES.Notification;
 using MES.Production;
+using MES.Automotive;
+using MES.Electronics;
 using MES.Integration;
+using MES.Pharmaceutical;
 using MES.Maintenance;
 using MES.ProcessEngine;
 using MES.RuleEngine;
@@ -50,6 +53,9 @@ builder.Services.AddMesMaintenanceHousekeeping(
 builder.Services.AddMesWorkforce();
 builder.Services.Configure<IntegrationOptions>(builder.Configuration.GetSection(IntegrationOptions.Section));
 builder.Services.AddMesIntegration();
+builder.Services.AddMesAutomotive();
+builder.Services.AddMesPharmaceutical();
+builder.Services.AddMesElectronics();
 builder.Services.AddMesIntegrationHousekeeping(
     builder.Configuration.GetValue($"{IntegrationOptions.Section}:RunHousekeeping", false));
 builder.Services.Configure<ProcessEngineOptions>(builder.Configuration.GetSection(ProcessEngineOptions.Section));

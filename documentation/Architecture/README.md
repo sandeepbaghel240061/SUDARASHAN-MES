@@ -40,7 +40,7 @@ Rules:
 | 5 | Machine integration (OPC UA, Modbus, MQTT), edge gateway, notifications and Andon | Partial (in development) |
 | 6 | Material, warehouse and traceability / genealogy | Partial (in development) |
 | 7 | Quality, maintenance, workforce | Partial: quality management (QMS, inspection, SPC, nonconformance, CAPA) and Phase 7b maintenance, calibration, tool management and workforce qualification in development |
-| 8 | Industry packages: automotive, pharmaceutical, electronics | Planned |
+| 8 | Industry packages: automotive, pharmaceutical, electronics | Partial: automotive FMEA and PPAP, pharmaceutical batch record review with electronic signatures, electronics moisture sensitive parts and solder paste (APQP, control plans, MSA, batch record execution, board traceability not yet) |
 | 9 | ERP / PLM / external integration | Partial: connections, field-mapped flows, inbound materials and production orders, outbound order status and confirmations with retries and dead letters (BOM, goods receipt, file and queue adapters not yet) |
 | 10 | Reporting, analytics, AI and digital twin | Planned |
 | 11 | Hardening: performance, scale-out, high availability | Planned |

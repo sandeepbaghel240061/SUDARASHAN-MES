@@ -157,6 +157,36 @@ public static class Permissions
         public const string Operate = "integration.operate";
     }
 
+    public static class Automotive
+    {
+        /// <summary>View FMEA studies and PPAP submissions.</summary>
+        public const string Read = "automotive.read";
+        /// <summary>Write FMEA studies, plan actions, and prepare PPAP submissions.</summary>
+        public const string Manage = "automotive.manage";
+        /// <summary>Release an FMEA and record the customer decision on a PPAP submission.</summary>
+        public const string Approve = "automotive.approve";
+    }
+
+    public static class Pharmaceutical
+    {
+        /// <summary>View batch record reviews and electronic signatures.</summary>
+        public const string Read = "pharma.read";
+        /// <summary>Open a batch record review and work through its items.</summary>
+        public const string Review = "pharma.review";
+        /// <summary>Release or reject a batch with an electronic signature (quality assurance).</summary>
+        public const string Release = "pharma.release";
+    }
+
+    public static class Electronics
+    {
+        /// <summary>View moisture sensitive packages and solder paste jars.</summary>
+        public const string Read = "electronics.read";
+        /// <summary>Open, store, bake, scrap and use packages and paste jars.</summary>
+        public const string Operate = "electronics.operate";
+        /// <summary>Register packages and jars and set their limits.</summary>
+        public const string Manage = "electronics.manage";
+    }
+
     public static class Configuration
     {
         public const string Read = "configuration.read";
@@ -280,6 +310,15 @@ public static class Permissions
         new(Integration.Manage, "Integration", "Create and change connections and flows; test connections"),
         new(Integration.Inbound, "Integration", "Send data into the MES (service accounts of ERP and PLM systems)"),
         new(Integration.Operate, "Integration", "Retry and discard integration messages"),
+        new(Automotive.Read, "Automotive", "View FMEA studies and PPAP submissions"),
+        new(Automotive.Manage, "Automotive", "Write FMEA studies and prepare PPAP submissions"),
+        new(Automotive.Approve, "Automotive", "Release FMEA studies and record the PPAP decision"),
+        new(Pharmaceutical.Read, "Pharmaceutical", "View batch record reviews and electronic signatures"),
+        new(Pharmaceutical.Review, "Pharmaceutical", "Review batch records"),
+        new(Pharmaceutical.Release, "Pharmaceutical", "Release or reject batches with an electronic signature"),
+        new(Electronics.Read, "Electronics", "View moisture sensitive packages and solder paste"),
+        new(Electronics.Operate, "Electronics", "Open, bake, store and use packages and solder paste"),
+        new(Electronics.Manage, "Electronics", "Register packages and solder paste jars"),
         new(Configuration.Read, "Configuration", "View parameters, shifts and calendars"),
         new(Configuration.Manage, "Configuration", "Change parameters, shifts and calendars"),
         new(Users.Read, "Users", "View users and login history"),

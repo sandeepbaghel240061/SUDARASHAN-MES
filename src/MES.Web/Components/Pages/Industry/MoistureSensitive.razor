@@ -1,0 +1,207 @@
+@page "/electronics/moisture"
+@inject Backend Backend
+
+<PageTitle>Moisture sensitive components · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Moisture sensitive components" Subtitle="Floor life of reels and trays. The clock runs while a package is out of its dry bag; when it is used up the parts must be baked before they are placed.">
+    <Actions>
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenNew">Register package</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <MudSwitch T="bool" Value="_atRiskOnly" ValueChanged="AtRiskChanged" Label="Only packages running out within 8 hours" />
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Package</th><th>Name</th><th>MSL</th><th>Status</th><th>Floor life</th><th>Exposed</th><th>Remaining</th><th>Bakes</th><th>Usable</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var item in _page.Items)
+            {
+                <tr>
+                    <td>@item.Code</td>
+                    <td>@item.Name</td>
+                    <td>@Formatting.Humanize(item.Level)</td>
+                    <td>@Formatting.Humanize(item.Status)</td>
+                    <td>@(item.FloorLifeHours is { } hours ? $"{hours:0.#} h" : "unlimited")</td>
+                    <td>@($"{item.ExposureHours:0.#} h")</td>
+                    <td>@(item.RemainingHours is { } remaining ? $"{remaining:0.#} h" : "")</td>
+                    <td>@item.BakeCount</td>
+                    <td>@(item.IsUsable ? "Yes" : item.ReasonNotUsable)</td>
+                    <td style="white-space:nowrap">
+                        @if (CanOperate)
+                        {
+                            @if (item.Status is MoistureItemStatus.Sealed or MoistureItemStatus.DryStored)
+                            {
+                                <MudButton Size="Size.Small" OnClick="@(() => Run(moistureService => moistureService.OpenAsync(item.Id), "Opened, clock started."))">Open</MudButton>
+                            }
+                            @if (item.Status == MoistureItemStatus.Exposed)
+                            {
+                                <MudButton Size="Size.Small" OnClick="@(() => Run(moistureService => moistureService.StoreDryAsync(item.Id, new StoreDryRequest(null)), "Stored dry."))">Store dry</MudButton>
+                                <MudButton Size="Size.Small" OnClick="@(() => Run(moistureService => moistureService.ConsumeAsync(item.Id), "Marked used up."))">Used up</MudButton>
+                            }
+                            @if (item.Status is not (MoistureItemStatus.Scrapped or MoistureItemStatus.Consumed))
+                            {
+                                <MudButton Size="Size.Small" OnClick="@(() => OpenBake(item))">Bake</MudButton>
+                                <MudButton Size="Size.Small" Color="Color.Warning" OnClick="@(() => OpenScrap(item))">Scrap</MudButton>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_page.Items.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No packages.</MudText>
+    }
+</MudPaper>
+
+<FormDialog @bind-Visible="_newVisible" Title="Register package" SaveText="Register" OnSave="SaveNew">
+    <MudTextField @bind-Value="_code" Label="Reel or package code" Required="true" />
+    <MudTextField @bind-Value="_name" Label="Name" Required="true" />
+    <MudSelect T="MoistureSensitivityLevel" @bind-Value="_level" Label="Moisture sensitivity level">
+        @foreach (var level in Enum.GetValues<MoistureSensitivityLevel>())
+        {
+            <MudSelectItem T="MoistureSensitivityLevel" Value="level">@Formatting.Humanize(level)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudNumericField T="decimal?" @bind-Value="_labelHours" Label="Floor life on the bag label (hours; required for level 6)" />
+    <MudDatePicker T="DateTime?" @bind-Date="_bagExpiry" Label="Sealed bag shelf life ends" />
+    <MudTextField @bind-Value="_location" Label="Storage location" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_bakeVisible" Title="Record bake" SaveText="Record" OnSave="SaveBake">
+    <MudNumericField T="decimal" @bind-Value="_bakeHours" Label="Bake time (hours, at least 8)" />
+    <MudNumericField T="decimal?" @bind-Value="_bakeTemperature" Label="Temperature (°C)" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_scrapVisible" Title="Scrap package" SaveText="Scrap" OnSave="SaveScrap">
+    <MudTextField @bind-Value="_scrapReason" Label="Reason" Required="true" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Electronics.Manage);
+    private bool CanOperate => Permissions.Has(MES.Shared.Security.Permissions.Electronics.Operate);
+
+    private PagedResult<MoistureItemDto> _page = new([], 0, 1, 100);
+    private bool _atRiskOnly;
+
+    private bool _newVisible;
+    private string _code = "";
+    private string _name = "";
+    private MoistureSensitivityLevel _level = MoistureSensitivityLevel.Level3;
+    private decimal? _labelHours;
+    private DateTime? _bagExpiry;
+    private string? _location;
+
+    private bool _bakeVisible;
+    private MoistureItemDto? _target;
+    private decimal _bakeHours = 24;
+    private decimal? _bakeTemperature = 125;
+    private bool _scrapVisible;
+    private string _scrapReason = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var filter = new MoistureItemFilter(null, _atRiskOnly ? true : null);
+        var (_, page) = await Backend.TryAsync<IMoistureSensitiveService, PagedResult<MoistureItemDto>>(
+            moistureService => moistureService.ListAsync(new PageRequest(1, 100), filter));
+        _page = page ?? new([], 0, 1, 100);
+    }
+
+    private async Task AtRiskChanged(bool value)
+    {
+        _atRiskOnly = value;
+        await Load();
+    }
+
+    private async Task Run(Func<IMoistureSensitiveService, Task<MoistureItemDto>> action, string message)
+    {
+        var (succeeded, _) = await Backend.TryAsync<IMoistureSensitiveService, MoistureItemDto>(action, message);
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    private void OpenNew()
+    {
+        _code = "";
+        _name = "";
+        _labelHours = null;
+        _bagExpiry = null;
+        _location = null;
+        _newVisible = true;
+    }
+
+    private async Task SaveNew(FormDialogResult dialogResult)
+    {
+        DateOnly? bagExpiry = _bagExpiry is { } date ? DateOnly.FromDateTime(date) : null;
+        var request = new MoistureItemRequest(_code, _name, null, null, _level, _labelHours, bagExpiry, _location);
+        var (succeeded, _) = await Backend.TryAsync<IMoistureSensitiveService, MoistureItemDto>(
+            moistureService => moistureService.RegisterAsync(request),
+            "Package registered.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private void OpenBake(MoistureItemDto item)
+    {
+        _target = item;
+        _bakeVisible = true;
+    }
+
+    private async Task SaveBake(FormDialogResult dialogResult)
+    {
+        if (_target is null)
+        {
+            return;
+        }
+        var itemId = _target.Id;
+        var request = new BakeRequest(_bakeHours, _bakeTemperature);
+        var (succeeded, _) = await Backend.TryAsync<IMoistureSensitiveService, MoistureItemDto>(
+            moistureService => moistureService.BakeAsync(itemId, request),
+            "Bake recorded, floor life reset.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private void OpenScrap(MoistureItemDto item)
+    {
+        _target = item;
+        _scrapReason = "";
+        _scrapVisible = true;
+    }
+
+    private async Task SaveScrap(FormDialogResult dialogResult)
+    {
+        if (_target is null)
+        {
+            return;
+        }
+        var itemId = _target.Id;
+        var request = new ScrapRequest(_scrapReason);
+        var (succeeded, _) = await Backend.TryAsync<IMoistureSensitiveService, MoistureItemDto>(
+            moistureService => moistureService.ScrapAsync(itemId, request),
+            "Package scrapped.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+}

@@ -20,6 +20,7 @@ public static class SystemRoles
     public const string ProcessEngineer = "ProcessEngineer";
     public const string IntegrationEngineer = "IntegrationEngineer";
     public const string IntegrationService = "IntegrationService";
+    public const string QualifiedPerson = "QualifiedPerson";
 
     public static IReadOnlyDictionary<string, (string Description, string[] Permissions)> Defaults { get; } =
         new Dictionary<string, (string, string[])>
@@ -70,6 +71,8 @@ public static class SystemRoles
                 Permissions.Organization.Read, Permissions.MasterData.Read, Permissions.MasterData.Manage,
                 Permissions.MasterData.Import, Permissions.Configuration.Read,
                 Permissions.Engineering.Read, Permissions.Engineering.Manage, Permissions.Production.Read,
+                Permissions.Automotive.Read, Permissions.Automotive.Manage,
+                Permissions.Electronics.Read, Permissions.Electronics.Manage, Permissions.Electronics.Operate,
                 Permissions.Machines.Read, Permissions.Machines.Configure, Permissions.Andon.Read,
                 Permissions.Inventory.Read, Permissions.Traceability.Read,
                 Permissions.Quality.Read, Permissions.Quality.Plan, Permissions.Quality.Capa,
@@ -107,6 +110,23 @@ public static class SystemRoles
                 Permissions.Rules.Read,
                 Permissions.Rules.Manage,
                 Permissions.Rules.Activate,
+                Permissions.Automotive.Read,
+                Permissions.Automotive.Manage,
+                Permissions.Automotive.Approve,
+                Permissions.Pharmaceutical.Read,
+                Permissions.Pharmaceutical.Review,
+                Permissions.Electronics.Read,
+            ]),
+            [QualifiedPerson] = ("Releases or rejects pharmaceutical batches with an electronic signature",
+            [
+                Permissions.Organization.Read,
+                Permissions.MasterData.Read,
+                Permissions.Production.Read,
+                Permissions.Inventory.Read,
+                Permissions.Traceability.Read,
+                Permissions.Quality.Read,
+                Permissions.Pharmaceutical.Read,
+                Permissions.Pharmaceutical.Release,
             ]),
             [IntegrationEngineer] = ("Sets up and monitors the connections to ERP, PLM and other systems",
             [
@@ -156,6 +176,7 @@ public static class SystemRoles
                 Permissions.Quality.Read, Permissions.Quality.Inspect, Permissions.Quality.Report,
                 Permissions.Maintenance.Read, Permissions.Maintenance.Request,
                 Permissions.Process.Read, Permissions.Process.Execute,
+                Permissions.Electronics.Read, Permissions.Electronics.Operate,
             ]),
             [ProductionPlanner] = ("Plans, schedules and dispatches production orders",
             [

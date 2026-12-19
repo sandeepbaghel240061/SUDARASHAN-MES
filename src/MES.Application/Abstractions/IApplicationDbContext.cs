@@ -1,4 +1,7 @@
+using MES.Domain.Automotive;
+using MES.Domain.Electronics;
 using MES.Domain.Integration;
+using MES.Domain.Pharmaceutical;
 using MES.Domain.Maintenance;
 using MES.Domain.Workforce;
 using MES.Domain.Audit;
@@ -90,6 +93,13 @@ public interface IApplicationDbContext
     DbSet<ProcessTask> ProcessTasks { get; }
     DbSet<BusinessRule> BusinessRules { get; }
     DbSet<RuleEvaluationRecord> RuleEvaluationRecords { get; }
+
+    DbSet<FmeaStudy> FmeaStudies { get; }
+    DbSet<PpapSubmission> PpapSubmissions { get; }
+    DbSet<ElectronicSignature> ElectronicSignatures { get; }
+    DbSet<BatchRecordReview> BatchRecordReviews { get; }
+    DbSet<MoistureSensitiveItem> MoistureSensitiveItems { get; }
+    DbSet<SolderPasteJar> SolderPasteJars { get; }
 
     DbSet<IntegrationConnection> IntegrationConnections { get; }
     DbSet<IntegrationFlow> IntegrationFlows { get; }

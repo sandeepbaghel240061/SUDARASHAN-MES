@@ -166,6 +166,23 @@ The engineering permissions (`engineering.read`, `engineering.manage`, `engineer
 database; on a database created before Phase 2 only the administrator role receives them automatically, so grant them to the other
 roles under **Security → Roles**.
 
+## What Phase 8 adds (industry packages, in development)
+
+| Area | Delivered |
+|---|---|
+| Automotive: FMEA | Design and process FMEA studies. Each line has failure mode, effect, cause, severity / occurrence / detection (1 to 10), controls and special characteristic; RPN and an action priority (plant rule: severity 9 or 10 is looked at first; it is **not** the official AIAG-VDA table). Actions are planned and completed with new ratings (never worse than before). A study with an unaddressed high-priority line cannot be released; after release lines are frozen but actions can still be completed. |
+| Automotive: PPAP | Submissions per product and customer with the 18 PPAP elements; the submission level decides which are required. Elements record where the evidence is kept; the FMEA elements link a released FMEA of the right type and product. Submission needs every required element; the customer decision (approved, interim approved with expiry, rejected with reason) is recorded by a person other than the submitter. `GET /automotive/ppap/may-ship/{productId}` says whether an approved or unexpired interim PPAP exists. |
+| Pharmaceutical: batch review | Review of a completed production order: fixed checklist plus every open nonconformance and inspection lot without usage decision as an exception. Problems are resolved with an explanation; a problem reported later reopens the review and blocks release. |
+| Pharmaceutical: electronic signatures | Release or rejection of a batch is signed: the user types the password again (a wrong password counts toward lockout and signs nothing), the signature records the meaning, signer, time, a SHA-256 digest of the reviewed content and the hash of the previous signature. Signatures cannot be changed; `GET /pharmaceutical/batch-reviews/{id}/signatures` shows whether the chain is intact and the record is unchanged since signing. A person who took part in the review cannot release or reject. |
+| Electronics: moisture sensitive parts | Reels and trays with MSL 1 to 6 and the floor life of each level (the label time can shorten it, and is required for level 6). The clock runs while the package is out of its bag; dry storage pauses it; a bake of at least 8 hours resets it. Opened packages whose time is used up cannot be used; `GET /electronics/moisture-items/check/{code}` is the check a line station calls. List of packages running out within N hours. |
+| Electronics: solder paste | Jars from refrigerator to printer: minimum warm-up before opening, maximum time out of the refrigerator, maximum time in use (limits are per jar, with defaults of 4, 72 and 24 hours) and expiry date. Paste taken out is never put back; `GET /electronics/solder-paste/check/{code}` is the check for the printer. |
+| Live and historical database | These records are low volume and stay in sudarashanPDS. Nothing is moved to SudarshanODS in this phase. Changes are audited. |
+| Portal | Automotive > FMEA, PPAP; Pharmaceutical > Batch review; Electronics > Moisture sensitive parts, Solder paste. |
+| Security | New permissions `automotive.read / manage / approve`, `pharma.read / review / release`, `electronics.read / operate / manage`; new role *QualifiedPerson* (releases batches). *QualityManager*, *ManufacturingEngineer* and *Operator* receive the matching permissions on a new database; roles created earlier get each new group once at start-up. |
+| Tests | 43 new unit tests and 3 end-to-end API tests against PostgreSQL (FMEA release and PPAP approval, batch review with signature and tamper check, floor life and paste rules). |
+
+Not in Phase 8 yet: APQP, control plans, MSA, customer-specific requirements and IMDS (automotive); electronic batch record execution, master batch records, deviation management, serialization and a full 21 CFR Part 11 / Annex 11 validation package (pharmaceutical); board and panel serial traceability, feeder and stencil management, reflow profiles, automatic calls of the usability checks from production, IPC-CFX (electronics). The SQL Server migration is generated and compiles but has not been run against a SQL Server instance.
+
 ## What Phase 9 adds (ERP / PLM / external integration, in development)
 
 | Area | Delivered |

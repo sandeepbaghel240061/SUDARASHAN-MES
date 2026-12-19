@@ -86,6 +86,7 @@ public static class DependencyInjection
         services.AddScoped<IUserDirectory>(serviceProvider => serviceProvider.GetRequiredService<UserDirectory>());
         services.AddScoped<MES.Notification.IUserDirectoryEmails>(
             serviceProvider => serviceProvider.GetRequiredService<UserDirectory>());
+        services.AddScoped<IPasswordVerifier, MES.Infrastructure.Security.PasswordVerifier>();
         services.AddSingleton<DatabaseInitializer>();
 
         var password = configuration.GetSection("Security:Password");
