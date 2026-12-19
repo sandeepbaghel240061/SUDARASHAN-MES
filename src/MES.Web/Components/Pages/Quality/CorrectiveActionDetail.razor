@@ -1,0 +1,456 @@
+@page "/quality/capa/{CorrectiveActionId:guid}"
+@inject Backend Backend
+
+<PageTitle>CAPA @_detail?.Capa.Number · SUDARASHAN-MES</PageTitle>
+@if (_detail is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    var capa = _detail.Capa;
+    var isOpen = capa.Status is not (CorrectiveActionStatus.Closed or CorrectiveActionStatus.Cancelled);
+    var canEdit = isOpen && capa.Status != CorrectiveActionStatus.AwaitingVerification && CanCapa;
+    <PageHeader Title="@($"CAPA {capa.Number}")" Subtitle="@($"{capa.Type} action · {capa.Title}")">
+        <Actions>
+            <MudButton Variant="Variant.Text" Href="/quality/capa" StartIcon="@Icons.Material.Filled.ArrowBack">CAPA</MudButton>
+            @if (canEdit)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="OpenEdit">Edit 8D report</MudButton>
+            }
+            @if (capa.Status == CorrectiveActionStatus.Investigation && CanCapa)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="StartActions">Start actions</MudButton>
+            }
+            @if (capa.Status == CorrectiveActionStatus.ActionsInProgress && CanCapa)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="RequestVerification">Request verification</MudButton>
+            }
+            @if (capa.Status == CorrectiveActionStatus.AwaitingVerification && CanCapa)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="OpenVerify">Verify effectiveness</MudButton>
+            }
+            @if (isOpen && CanCapa)
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="OpenCancel">Cancel</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    <MudPaper Class="pa-3 mb-3">
+        <div class="d-flex flex-wrap gap-6">
+            <div><MudText Typo="Typo.caption">Status</MudText><div><QualityChip Value="capa.Status" /></div></div>
+            <div><MudText Typo="Typo.caption">Owner</MudText><MudText>@capa.Owner</MudText></div>
+            <div>
+                <MudText Typo="Typo.caption">Due</MudText>
+                <MudText Color="@(capa.IsOverdue ? Color.Error : Color.Default)">@capa.DueDate?.ToString("yyyy-MM-dd") @(capa.IsOverdue ? "(overdue)" : "")</MudText>
+            </div>
+            <div><MudText Typo="Typo.caption">Opened</MudText><MudText>@_detail.OpenedBy, @Formatting.Local(capa.OpenedAtUtc)</MudText></div>
+            <div><MudText Typo="Typo.caption">Source</MudText><MudText>@_detail.Source</MudText></div>
+            @if (_detail.VerifiedBy is not null)
+            {
+                <div><MudText Typo="Typo.caption">Verified</MudText><MudText>@_detail.VerifiedBy, @Formatting.Local(_detail.VerifiedAtUtc)</MudText></div>
+            }
+            @if (_detail.CancelReason is not null)
+            {
+                <div><MudText Typo="Typo.caption">Cancelled</MudText><MudText>@_detail.CancelReason</MudText></div>
+            }
+        </div>
+    </MudPaper>
+
+    <MudGrid>
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.h6" Class="mb-2">8D report</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        <tr><td style="width:30%">D1 Team</td><td style="white-space:pre-wrap">@_detail.TeamMembers</td></tr>
+                        <tr><td>D2 Problem</td><td style="white-space:pre-wrap">@_detail.ProblemStatement</td></tr>
+                        <tr><td>D3 Containment</td><td style="white-space:pre-wrap">@_detail.ContainmentSummary</td></tr>
+                        <tr><td>D4 Root cause</td><td style="white-space:pre-wrap">@_detail.RootCauseSummary</td></tr>
+                        <tr><td>D7 Prevent recurrence</td><td style="white-space:pre-wrap">@_detail.PreventRecurrence</td></tr>
+                        <tr><td>D8 Effectiveness</td><td style="white-space:pre-wrap">@_detail.EffectivenessEvidence</td></tr>
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-3 mb-3">
+                <div class="d-flex align-center mb-2">
+                    <MudText Typo="Typo.h6">Root causes (D4)</MudText>
+                    <MudSpacer />
+                    @if (canEdit)
+                    {
+                        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenRootCause">Add</MudButton>
+                    }
+                </div>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        @foreach (var rootCause in _detail.RootCauses)
+                        {
+                            <tr>
+                                <td>
+                                    @Formatting.Humanize(rootCause.Method) @(rootCause.Category is null ? "" : $"· {rootCause.Category}")
+                                    <MudText Typo="Typo.body2">@rootCause.Description</MudText>
+                                    @if (rootCause.WhyChain is not null)
+                                    {
+                                        <MudText Typo="Typo.caption" Style="white-space:pre-wrap;display:block">@rootCause.WhyChain</MudText>
+                                    }
+                                </td>
+                                <td>
+                                    @if (rootCause.IsConfirmed)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Success">Confirmed</MudChip>
+                                    }
+                                    else
+                                    {
+                                        <MudChip T="string" Size="Size.Small">Suspected</MudChip>
+                                    }
+                                </td>
+                                <td class="text-right" style="white-space:nowrap">
+                                    @if (canEdit)
+                                    {
+                                        <MudButton Size="Size.Small" OnClick="() => ConfirmRootCause(rootCause)">@(rootCause.IsConfirmed ? "Unconfirm" : "Confirm")</MudButton>
+                                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => RemoveRootCause(rootCause)" />
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+            <MudPaper Class="pa-3 mb-3">
+                <MudText Typo="Typo.h6" Class="mb-2">Nonconformances</MudText>
+                @foreach (var nonconformance in _detail.Nonconformances)
+                {
+                    <div class="d-flex gap-2 align-center">
+                        <MudLink Href="@($"/quality/nonconformances/{nonconformance.Id}")">@nonconformance.Number</MudLink>
+                        <MudText Typo="Typo.body2">@nonconformance.Title</MudText>
+                        <QualityChip Value="nonconformance.Status" />
+                    </div>
+                }
+                @if (_detail.Nonconformances.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">None linked. Link nonconformances from their own page.</MudText>
+                }
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12">
+            <MudPaper Class="pa-3">
+                <div class="d-flex align-center mb-2">
+                    <MudText Typo="Typo.h6">Actions (D3, D5–D7)</MudText>
+                    <MudSpacer />
+                    @if (canEdit)
+                    {
+                        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenAction">Add action</MudButton>
+                    }
+                </div>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>Type</th><th>Action</th><th>Responsible</th><th>Due</th><th>Status</th><th>Result</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var action in _detail.Actions)
+                        {
+                            <tr>
+                                <td>@action.Type</td>
+                                <td style="white-space:pre-wrap">@action.Description</td>
+                                <td>@action.Responsible</td>
+                                <td>
+                                    @action.DueDate?.ToString("yyyy-MM-dd")
+                                    @if (action.IsOverdue)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Error">Overdue</MudChip>
+                                    }
+                                </td>
+                                <td><QualityChip Value="action.Status" /></td>
+                                <td>@action.Result @(action.CompletedBy is null ? "" : $"({action.CompletedBy}, {Formatting.Local(action.CompletedAtUtc)})")</td>
+                                <td class="text-right" style="white-space:nowrap">
+                                    @if (canEdit && action.Status == CapaActionStatus.Open)
+                                    {
+                                        <MudButton Size="Size.Small" Color="Color.Success" OnClick="() => OpenActionResult(action, true)">Complete</MudButton>
+                                        <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => OpenActionResult(action, false)">Cancel</MudButton>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @if (_detail.Actions.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="pa-2">No actions yet.</MudText>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+<FormDialog @bind-Visible="_editVisible" Title="8D report" OnSave="SaveEdit">
+    <MudTextField @bind-Value="_title" Label="Title" />
+    <div class="d-flex gap-3">
+        <MudTextField @bind-Value="_owner" Label="Owner" />
+        <MudDatePicker @bind-Date="_dueDate" Label="Due date" Clearable="true" />
+    </div>
+    <MudTextField @bind-Value="_source" Label="Source" />
+    <MudTextField @bind-Value="_teamMembers" Label="D1 Team members" />
+    <MudTextField @bind-Value="_problemStatement" Label="D2 Problem description (what, where, when, how many)" Lines="3" />
+    <MudTextField @bind-Value="_containmentSummary" Label="D3 Containment" Lines="2" />
+    <MudTextField @bind-Value="_rootCauseSummary" Label="D4 Root cause summary" Lines="2" />
+    <MudTextField @bind-Value="_preventRecurrence" Label="D7 Prevent recurrence (standards, FMEA, control plan updated)" Lines="2" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_rootCauseVisible" Title="Add root cause" OnSave="SaveRootCause">
+    <div class="d-flex gap-3">
+        <MudSelect T="RootCauseMethod" @bind-Value="_rootCauseMethod" Label="Method">
+            @foreach (var method in Enum.GetValues<RootCauseMethod>())
+            {
+                <MudSelectItem T="RootCauseMethod" Value="method">@Formatting.Humanize(method)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="CauseCategory?" @bind-Value="_causeCategory" Label="Category (6M)" Clearable="true">
+            @foreach (var category in Enum.GetValues<CauseCategory>())
+            {
+                <MudSelectItem T="CauseCategory?" Value="category">@category</MudSelectItem>
+            }
+        </MudSelect>
+    </div>
+    <MudTextField @bind-Value="_rootCauseDescription" Label="Root cause" Lines="2" />
+    <MudTextField @bind-Value="_whyChain" Label="Why chain (one why per line)" Lines="5" />
+    <MudCheckBox T="bool" @bind-Value="_rootCauseConfirmed" Label="Confirmed (verified by test or data)" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_actionVisible" Title="Add action" OnSave="SaveAction">
+    <MudSelect T="CapaActionType" @bind-Value="_actionType" Label="Type">
+        @foreach (var actionType in Enum.GetValues<CapaActionType>())
+        {
+            <MudSelectItem T="CapaActionType" Value="actionType">@actionType</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_actionDescription" Label="Action" Lines="2" />
+    <MudTextField @bind-Value="_responsible" Label="Responsible" />
+    <MudDatePicker @bind-Date="_actionDueDate" Label="Due date" Clearable="true" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_actionResultVisible" Title="@(_completeAction ? "Complete action" : "Cancel action")" SaveText="@(_completeAction ? "Complete" : "Cancel action")" OnSave="SaveActionResult">
+    <MudTextField @bind-Value="_reason" Label="@(_completeAction ? "Result (what was done)" : "Reason")" Lines="2" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_verifyVisible" Title="Verify effectiveness (D8)" SaveText="Record verification" OnSave="Verify">
+    <MudText Typo="Typo.body2" Class="mb-2">Someone other than the owner verifies. Not effective sends the CAPA back to actions in progress.</MudText>
+    <MudRadioGroup T="bool" @bind-Value="_isEffective">
+        <MudRadio T="bool" Value="true">Effective, close the CAPA</MudRadio>
+        <MudRadio T="bool" Value="false">Not effective</MudRadio>
+    </MudRadioGroup>
+    <MudTextField @bind-Value="_reason" Label="Evidence (data, audit result, period without recurrence)" Lines="3" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_cancelVisible" Title="Cancel CAPA" SaveText="Cancel CAPA" OnSave="Cancel">
+    <MudTextField @bind-Value="_reason" Label="Reason" />
+</FormDialog>
+
+@code {
+    [Parameter] public Guid CorrectiveActionId { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanCapa => Permissions.Has(MES.Shared.Security.Permissions.Quality.Capa);
+
+    private CapaDetailDto? _detail;
+
+    private bool _editVisible;
+    private string _title = "";
+    private string _owner = "";
+    private DateTime? _dueDate;
+    private string? _source;
+    private string? _teamMembers;
+    private string? _problemStatement;
+    private string? _containmentSummary;
+    private string? _rootCauseSummary;
+    private string? _preventRecurrence;
+
+    private bool _rootCauseVisible;
+    private RootCauseMethod _rootCauseMethod = RootCauseMethod.FiveWhy;
+    private CauseCategory? _causeCategory;
+    private string _rootCauseDescription = "";
+    private string? _whyChain;
+    private bool _rootCauseConfirmed;
+
+    private bool _actionVisible;
+    private CapaActionType _actionType = CapaActionType.Corrective;
+    private string _actionDescription = "";
+    private string _responsible = "";
+    private DateTime? _actionDueDate;
+
+    private bool _actionResultVisible;
+    private CapaActionDto? _selectedAction;
+    private bool _completeAction;
+
+    private bool _verifyVisible;
+    private bool _isEffective = true;
+    private bool _cancelVisible;
+    private string? _reason;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, detail) = await Backend.TryAsync<ICorrectiveActionService, CapaDetailDto>(
+            capaService => capaService.GetAsync(CorrectiveActionId));
+        _detail = detail;
+    }
+
+    private void OpenEdit()
+    {
+        var capa = _detail!.Capa;
+        _title = capa.Title;
+        _owner = capa.Owner;
+        _dueDate = capa.DueDate?.ToDateTime(TimeOnly.MinValue);
+        _source = _detail.Source;
+        _teamMembers = _detail.TeamMembers;
+        _problemStatement = _detail.ProblemStatement;
+        _containmentSummary = _detail.ContainmentSummary;
+        _rootCauseSummary = _detail.RootCauseSummary;
+        _preventRecurrence = _detail.PreventRecurrence;
+        _editVisible = true;
+    }
+
+    private void OpenRootCause()
+    {
+        _rootCauseMethod = RootCauseMethod.FiveWhy;
+        _causeCategory = null;
+        _rootCauseDescription = "";
+        _whyChain = null;
+        _rootCauseConfirmed = false;
+        _rootCauseVisible = true;
+    }
+
+    private void OpenAction()
+    {
+        _actionType = CapaActionType.Corrective;
+        _actionDescription = "";
+        _responsible = _detail!.Capa.Owner;
+        _actionDueDate = _detail.Capa.DueDate?.ToDateTime(TimeOnly.MinValue);
+        _actionVisible = true;
+    }
+
+    private void OpenActionResult(CapaActionDto action, bool complete)
+    {
+        _selectedAction = action;
+        _completeAction = complete;
+        _reason = null;
+        _actionResultVisible = true;
+    }
+
+    private void OpenVerify()
+    {
+        _isEffective = true;
+        _reason = null;
+        _verifyVisible = true;
+    }
+
+    private void OpenCancel()
+    {
+        _reason = null;
+        _cancelVisible = true;
+    }
+
+    private async Task SaveEdit(FormDialogResult dialogResult)
+    {
+        var request = new UpdateCapaRequest(
+            _title,
+            _source,
+            _owner,
+            _dueDate is { } dueDate ? DateOnly.FromDateTime(dueDate) : null,
+            _teamMembers,
+            _problemStatement,
+            _containmentSummary,
+            _rootCauseSummary,
+            _preventRecurrence,
+            _detail!.Capa.Version);
+        await Apply(capaService => capaService.UpdateAsync(CorrectiveActionId, request), "8D report saved.", dialogResult);
+    }
+
+    private async Task SaveRootCause(FormDialogResult dialogResult)
+    {
+        var request = new RootCauseRequest(_rootCauseMethod, _causeCategory, _rootCauseDescription, _whyChain, _rootCauseConfirmed);
+        await Apply(capaService => capaService.AddRootCauseAsync(CorrectiveActionId, request), "Root cause added.", dialogResult);
+    }
+
+    private async Task ConfirmRootCause(RootCauseDto rootCause)
+    {
+        await Apply(
+            capaService => capaService.ConfirmRootCauseAsync(CorrectiveActionId, rootCause.Id, !rootCause.IsConfirmed),
+            rootCause.IsConfirmed ? "Root cause no longer confirmed." : "Root cause confirmed.",
+            null);
+    }
+
+    private async Task RemoveRootCause(RootCauseDto rootCause)
+    {
+        await Apply(capaService => capaService.RemoveRootCauseAsync(CorrectiveActionId, rootCause.Id), "Root cause removed.", null);
+    }
+
+    private async Task SaveAction(FormDialogResult dialogResult)
+    {
+        var request = new CapaActionRequest(
+            _actionType,
+            _actionDescription,
+            _responsible,
+            _actionDueDate is { } dueDate ? DateOnly.FromDateTime(dueDate) : null);
+        await Apply(capaService => capaService.AddActionAsync(CorrectiveActionId, request), "Action added.", dialogResult);
+    }
+
+    private async Task SaveActionResult(FormDialogResult dialogResult)
+    {
+        var actionId = _selectedAction!.Id;
+        var text = _reason;
+        if (_completeAction)
+        {
+            await Apply(capaService => capaService.CompleteActionAsync(CorrectiveActionId, actionId, text), "Action completed.", dialogResult);
+        }
+        else
+        {
+            await Apply(capaService => capaService.CancelActionAsync(CorrectiveActionId, actionId, text), "Action cancelled.", dialogResult);
+        }
+    }
+
+    private async Task StartActions()
+    {
+        await Apply(capaService => capaService.StartActionsAsync(CorrectiveActionId), "Actions started.", null);
+    }
+
+    private async Task RequestVerification()
+    {
+        await Apply(capaService => capaService.RequestVerificationAsync(CorrectiveActionId), "Verification requested.", null);
+    }
+
+    private async Task Verify(FormDialogResult dialogResult)
+    {
+        var request = new VerifyCapaRequest(_isEffective, _reason);
+        await Apply(
+            capaService => capaService.VerifyAsync(CorrectiveActionId, request),
+            _isEffective ? "CAPA verified and closed." : "CAPA sent back to actions.",
+            dialogResult);
+    }
+
+    private async Task Cancel(FormDialogResult dialogResult)
+    {
+        var reason = _reason;
+        await Apply(capaService => capaService.CancelAsync(CorrectiveActionId, reason), "CAPA cancelled.", dialogResult);
+    }
+
+    private async Task Apply(
+        Func<ICorrectiveActionService, Task<CapaDetailDto>> call,
+        string successMessage,
+        FormDialogResult? dialogResult)
+    {
+        var (succeeded, detail) = await Backend.TryAsync(call, successMessage);
+        if (succeeded && detail is not null)
+        {
+            _detail = detail;
+            if (dialogResult is not null)
+            {
+                dialogResult.Saved = true;
+            }
+        }
+    }
+}

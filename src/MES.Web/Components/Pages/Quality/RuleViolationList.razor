@@ -1,0 +1,38 @@
+@* Lists the run-rule signals of one or more control charts. *@
+@{
+    var signals = Charts.SelectMany(chart => chart.Violations.Select(violation => (chart.Title, Violation: violation))).ToList();
+}
+@if (signals.Count > 0)
+{
+    <MudPaper Class="pa-3 mb-3">
+        <MudText Typo="Typo.subtitle2" Class="mb-1">Out-of-control signals (@signals.Count)</MudText>
+        <MudSimpleTable Dense="true" Elevation="0">
+            <thead><tr><th>Chart</th><th>Point</th><th>Rule</th><th>Meaning</th></tr></thead>
+            <tbody>
+                @foreach (var signal in signals.Take(MaximumRows))
+                {
+                    <tr>
+                        <td>@signal.Title</td>
+                        <td>@signal.Violation.PointIndex</td>
+                        <td>@Formatting.Humanize(signal.Violation.Rule)</td>
+                        <td>@signal.Violation.Description</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        @if (signals.Count > MaximumRows)
+        {
+            <MudText Typo="Typo.caption">@(signals.Count - MaximumRows) more not shown.</MudText>
+        }
+    </MudPaper>
+}
+else
+{
+    <MudAlert Severity="Severity.Success" Dense="true" Class="mb-3">No run-rule signals: the process looks in statistical control.</MudAlert>
+}
+
+@code {
+    private const int MaximumRows = 50;
+
+    [Parameter] public IReadOnlyList<ControlChart> Charts { get; set; } = [];
+}

@@ -1,0 +1,232 @@
+@page "/integration"
+@inject Backend Backend
+
+<PageTitle>Integration · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Integration" Subtitle="Connections to ERP, PLM and other systems. Secrets are never stored here: name the secret and set its value in the server configuration (Integration:Secrets:name).">
+    <Actions>
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => OpenEdit(null))">New connection</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+@if (_summary is not null)
+{
+    <MudGrid Class="mb-3">
+        <MudItem xs="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Active connections</MudText><MudText Typo="Typo.h5">@_summary.ActiveConnections</MudText></MudPaper></MudItem>
+        <MudItem xs="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Active flows</MudText><MudText Typo="Typo.h5">@_summary.ActiveFlows</MudText></MudPaper></MudItem>
+        <MudItem xs="6" md="3">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.caption">Outbound waiting or failed</MudText>
+                <MudText Typo="Typo.h5">@CountOf(_summary.OutboundByStatus, IntegrationMessageStatus.Pending, IntegrationMessageStatus.Failed)</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="6" md="3">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.caption">Needs attention (dead or failed inbound)</MudText>
+                <MudText Typo="Typo.h5" Color="@(NeedsAttention > 0 ? Color.Error : Color.Default)">@NeedsAttention</MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+<MudPaper Class="pa-3">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Code</th><th>Name</th><th>System</th><th>Address</th><th>Secret</th><th>Last test</th><th>Open</th><th>Dead</th><th>State</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var connection in _connections)
+            {
+                <tr>
+                    <td><MudLink Href="@($"/integration/messages?connectionId={connection.Id}")">@connection.Code</MudLink></td>
+                    <td>@connection.Name</td>
+                    <td>@connection.SystemType</td>
+                    <td>@(connection.BaseUrl ?? "(receives only)")</td>
+                    <td>
+                        @if (connection.SecretName is null)
+                        {
+                            <span>none</span>
+                        }
+                        else
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="@(connection.SecretConfigured ? Color.Success : Color.Warning)">
+                                @connection.SecretName @(connection.SecretConfigured ? "" : "(not set)")
+                            </MudChip>
+                        }
+                    </td>
+                    <td>
+                        @if (connection.LastTestedAtUtc is { } testedAt)
+                        {
+                            <span title="@connection.LastTestMessage">@(connection.LastTestSucceeded == true ? "OK" : "Failed") · @testedAt.ToLocalTime().ToString("g")</span>
+                        }
+                    </td>
+                    <td>@connection.OpenMessages</td>
+                    <td>@connection.DeadMessages</td>
+                    <td>@(connection.IsActive ? "Active" : "Inactive")</td>
+                    <td style="white-space:nowrap">
+                        @if (CanManage)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEdit(connection))" />
+                            <MudButton Size="Size.Small" Disabled="@(connection.BaseUrl is null)" OnClick="@(() => Test(connection))">Test</MudButton>
+                            <MudButton Size="Size.Small" OnClick="@(() => ToggleActive(connection))">@(connection.IsActive ? "Deactivate" : "Activate")</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_connections.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No connections yet.</MudText>
+    }
+</MudPaper>
+
+<FormDialog @bind-Visible="_editVisible" Title="@(_editing is null ? "New connection" : $"Edit {_editing.Code}")" SaveText="Save" OnSave="Save">
+    <MudTextField @bind-Value="_code" Label="Code" Disabled="@(_editing is not null)" />
+    <MudTextField @bind-Value="_name" Label="Name" />
+    <MudSelect T="IntegrationSystemType" @bind-Value="_systemType" Label="System type">
+        @foreach (var systemType in Enum.GetValues<IntegrationSystemType>())
+        {
+            <MudSelectItem Value="systemType">@systemType</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_baseUrl" Label="Base address (https://..., empty if the system only sends to the MES)" />
+    <MudSelect T="IntegrationAuthMode" @bind-Value="_authMode" Label="How the MES signs in to that system">
+        @foreach (var authMode in Enum.GetValues<IntegrationAuthMode>())
+        {
+            <MudSelectItem Value="authMode">@authMode</MudSelectItem>
+        }
+    </MudSelect>
+    @if (_authMode == IntegrationAuthMode.ApiKeyHeader)
+    {
+        <MudTextField @bind-Value="_authHeaderName" Label="Header name (for example X-Api-Key)" />
+    }
+    <MudTextField @bind-Value="_secretName" Label="Secret name (the value is set in the server configuration)" />
+    <MudNumericField T="int" @bind-Value="_timeoutSeconds" Label="Timeout (seconds)" Min="1" Max="300" />
+    <MudTextField @bind-Value="_description" Label="Description" Lines="2" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Integration.Manage);
+
+    private IReadOnlyList<ConnectionDto> _connections = [];
+    private IntegrationSummaryDto? _summary;
+
+    private bool _editVisible;
+    private ConnectionDto? _editing;
+    private string _code = "";
+    private string _name = "";
+    private IntegrationSystemType _systemType = IntegrationSystemType.Erp;
+    private string? _baseUrl;
+    private IntegrationAuthMode _authMode = IntegrationAuthMode.None;
+    private string? _authHeaderName;
+    private string? _secretName;
+    private int _timeoutSeconds = 30;
+    private string? _description;
+
+    private int NeedsAttention => _summary is null
+        ? 0
+        : CountOf(_summary.OutboundByStatus, IntegrationMessageStatus.DeadLetter)
+            + CountOf(_summary.InboundByStatus, IntegrationMessageStatus.Failed, IntegrationMessageStatus.DeadLetter);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private static int CountOf(IReadOnlyList<StatusCountDto> counts, params IntegrationMessageStatus[] statuses)
+    {
+        return counts.Where(count => statuses.Contains(count.Status)).Sum(count => count.Count);
+    }
+
+    private async Task Load()
+    {
+        var (_, connections) = await Backend.TryAsync<IConnectionService, IReadOnlyList<ConnectionDto>>(
+            connectionService => connectionService.ListAsync());
+        _connections = connections ?? [];
+        var (_, summary) = await Backend.TryAsync<IMessageService, IntegrationSummaryDto>(
+            messageService => messageService.SummaryAsync());
+        _summary = summary;
+    }
+
+    private void OpenEdit(ConnectionDto? connection)
+    {
+        _editing = connection;
+        _code = connection?.Code ?? "";
+        _name = connection?.Name ?? "";
+        _systemType = connection?.SystemType ?? IntegrationSystemType.Erp;
+        _baseUrl = connection?.BaseUrl;
+        _authMode = connection?.AuthMode ?? IntegrationAuthMode.None;
+        _authHeaderName = connection?.AuthHeaderName;
+        _secretName = connection?.SecretName;
+        _timeoutSeconds = connection?.TimeoutSeconds ?? 30;
+        _description = connection?.Description;
+        _editVisible = true;
+    }
+
+    private async Task Save(FormDialogResult dialogResult)
+    {
+        var editing = _editing;
+        var request = new ConnectionRequest(
+            _code,
+            _name,
+            _systemType,
+            _description,
+            _baseUrl,
+            _authMode,
+            _authHeaderName,
+            _secretName,
+            _timeoutSeconds,
+            editing?.Version);
+        bool succeeded;
+        if (editing is null)
+        {
+            (succeeded, _) = await Backend.TryAsync<IConnectionService, ConnectionDto>(
+                connectionService => connectionService.CreateAsync(request),
+                "Connection created.");
+        }
+        else
+        {
+            (succeeded, _) = await Backend.TryAsync<IConnectionService, ConnectionDto>(
+                connectionService => connectionService.UpdateAsync(editing.Id, request),
+                "Connection saved.");
+        }
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task Test(ConnectionDto connection)
+    {
+        var (succeeded, result) = await Backend.TryAsync<IConnectionService, ConnectionTestResultDto>(
+            connectionService => connectionService.TestAsync(connection.Id));
+        if (succeeded && result is not null)
+        {
+            if (result.Succeeded)
+            {
+                Backend.Inform(result.Message);
+            }
+            else
+            {
+                Backend.Warn(result.Message);
+            }
+        }
+        await Load();
+    }
+
+    private async Task ToggleActive(ConnectionDto connection)
+    {
+        var activate = !connection.IsActive;
+        var (succeeded, _) = await Backend.TryAsync<IConnectionService, ConnectionDto>(
+            connectionService => connectionService.SetActiveAsync(connection.Id, activate),
+            activate ? "Connection activated." : "Connection deactivated.");
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+}

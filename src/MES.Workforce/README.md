@@ -1,10 +1,12 @@
 # MES.Workforce: Workforce and labor
 
-**Status: PLANNED (roadmap Phase 7). Not implemented. Do not use in production.**
+**Status: Partial (roadmap Phase 7b). In development, not production-ready.**
 
-This project is a placeholder created in Phase 1 so the solution matches the structure in the
-master specification (section 31). It contains no business logic yet.
+- `IWorkforceService`: skill catalog, operator qualifications (grant, renew, revoke; nobody can qualify their own
+  operator record), skill matrix, labor report from production reports, qualification check.
+- `WorkforceReadinessCheck`: an `IOperationReadinessCheck` that refuses starting and reporting an operation that needs a
+  skill (routing operation `SkillCode`) unless the operator holds a valid qualification of level Qualified or higher for
+  it, at that work center. Skills that are not in the catalog or inactive are not enforced, so the check can be rolled
+  out skill by skill.
 
-Operator master exists in MasterData; skills and qualifications are planned.
-
-See `documentation/Architecture/README.md` for the roadmap and the order in which modules will be built.
+The operator master itself stays in MasterData.

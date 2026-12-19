@@ -1,0 +1,166 @@
+@page "/quality"
+@inject Backend Backend
+
+<PageTitle>Quality · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Quality dashboard" Subtitle="Inspections waiting for results or a decision, nonconformances, corrective actions and the most frequent defects.">
+    <Actions>
+        <MudSelect T="int" Value="_periodDays" ValueChanged="PeriodChanged" Label="Period" Dense="true" Style="max-width:160px">
+            <MudSelectItem T="int" Value="7">Last 7 days</MudSelectItem>
+            <MudSelectItem T="int" Value="30">Last 30 days</MudSelectItem>
+            <MudSelectItem T="int" Value="90">Last 90 days</MudSelectItem>
+            <MudSelectItem T="int" Value="365">Last 365 days</MudSelectItem>
+        </MudSelect>
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+    </Actions>
+</PageHeader>
+
+@if (_dashboard is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <MudGrid>
+        <MudItem xs="6" md="3">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.caption">Open inspection lots</MudText>
+                <MudText Typo="Typo.h4">@_dashboard.OpenInspectionLots</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@_dashboard.AwaitingDecision waiting for a usage decision</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="6" md="3">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.caption">Acceptance rate</MudText>
+                <MudText Typo="Typo.h4">@Percent(_dashboard.AcceptanceRatePercent)</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@_dashboard.AcceptedInPeriod accepted, @_dashboard.RejectedInPeriod rejected of @_dashboard.DecidedInPeriod decided</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="6" md="3">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.caption">Open nonconformances</MudText>
+                <MudText Typo="Typo.h4" Color="@(_dashboard.OpenCriticalNonconformances > 0 ? Color.Error : Color.Default)">@_dashboard.OpenNonconformances</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@_dashboard.OpenCriticalNonconformances critical, @_dashboard.NonconformancesInPeriod raised in period</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="6" md="3">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.caption">Open corrective actions</MudText>
+                <MudText Typo="Typo.h4" Color="@(_dashboard.OverdueCapas > 0 ? Color.Warning : Color.Default)">@_dashboard.OpenCapas</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@_dashboard.OverdueCapas overdue · production good rate @Percent(_dashboard.GoodRatePercent)</MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="7">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.h6" Class="mb-2">Waiting inspections (oldest first)</MudText>
+                <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                    <thead>
+                        <tr><th>Inspection lot</th><th>Type</th><th>Material</th><th>Lot</th><th>Status</th><th>Results</th><th>Created</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var inspection in _dashboard.WaitingInspections)
+                        {
+                            <tr>
+                                <td><MudLink Href="@($"/quality/inspections/{inspection.Id}")">@inspection.Number</MudLink></td>
+                                <td>@Formatting.Humanize(inspection.InspectionType)</td>
+                                <td>@inspection.MaterialCode</td>
+                                <td>@inspection.LotNumber</td>
+                                <td><QualityChip Value="inspection.Status" /></td>
+                                <td>@inspection.RecordedCount / @inspection.CharacteristicCount</td>
+                                <td>@Formatting.Local(inspection.CreatedOnUtc)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @if (_dashboard.WaitingInspections.Count == 0)
+                {
+                    <MudText Color="Color.Secondary" Class="pa-2">Nothing is waiting for inspection.</MudText>
+                }
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="5">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.h6" Class="mb-2">Top defects (Pareto)</MudText>
+                @{
+                    var largestCount = _dashboard.TopDefects.Count == 0 ? 1 : _dashboard.TopDefects.Max(defect => defect.Count);
+                }
+                @foreach (var defect in _dashboard.TopDefects)
+                {
+                    var widthPercent = Math.Max(2, defect.Count * 100 / largestCount);
+                    <div class="mb-2">
+                        <div class="d-flex justify-space-between">
+                            <MudText Typo="Typo.body2">@defect.Code · @defect.Name</MudText>
+                            <MudText Typo="Typo.body2">@defect.Count</MudText>
+                        </div>
+                        <div style="height:8px;border-radius:4px;background:var(--mud-palette-error);width:@(widthPercent)%"></div>
+                    </div>
+                }
+                @if (_dashboard.TopDefects.Count == 0)
+                {
+                    <MudText Color="Color.Secondary">No defects recorded in this period.</MudText>
+                }
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.h6" Class="mb-2">Supplier quality</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead>
+                        <tr><th>Supplier</th><th class="text-right">Inspection lots</th><th class="text-right">Accepted</th><th class="text-right">Rejected</th><th class="text-right">Nonconformances</th><th class="text-right">Acceptance rate</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var supplier in _dashboard.Suppliers)
+                        {
+                            <tr>
+                                <td>@supplier.SupplierName</td>
+                                <td class="text-right">@supplier.InspectionLots</td>
+                                <td class="text-right">@supplier.Accepted</td>
+                                <td class="text-right">@supplier.Rejected</td>
+                                <td class="text-right">@supplier.Nonconformances</td>
+                                <td class="text-right">@Percent(supplier.AcceptanceRatePercent)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @if (_dashboard.Suppliers.Count == 0)
+                {
+                    <MudText Color="Color.Secondary" Class="pa-2">No incoming inspections in this period.</MudText>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    private QualityDashboardDto? _dashboard;
+    private int _periodDays = 30;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, dashboard) = await Backend.TryAsync<IQualityDashboardService, QualityDashboardDto>(
+            dashboardService => dashboardService.GetAsync(_periodDays));
+        _dashboard = dashboard;
+    }
+
+    private async Task PeriodChanged(int periodDays)
+    {
+        _periodDays = periodDays;
+        await Load();
+    }
+
+    private static string Percent(decimal? value)
+    {
+        if (value is null)
+        {
+            return "–";
+        }
+        return value.Value.ToString("0.#") + " %";
+    }
+}

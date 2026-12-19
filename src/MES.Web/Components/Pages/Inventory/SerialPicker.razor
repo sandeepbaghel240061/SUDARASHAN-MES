@@ -1,0 +1,55 @@
+@* Lets the user tick the serial numbers in stock at one location (for transfers, scrap and issues). *@
+@inject Backend Backend
+
+<MudText Typo="Typo.subtitle2" Class="mt-2">Serial numbers (@Selected.Count chosen)</MudText>
+@if (_serialNumbers.Count == 0)
+{
+    <MudText Typo="Typo.caption" Color="Color.Secondary">No serial numbers in stock here.</MudText>
+}
+<div style="max-height:200px; overflow:auto">
+    @foreach (var serialNumber in _serialNumbers)
+    {
+        <MudCheckBox T="bool" Value="Selected.Contains(serialNumber.Id)" ValueChanged="isChosen => Toggle(serialNumber.Id, isChosen)" Label="@($"{serialNumber.SerialNumber}{(serialNumber.LotNumber is null ? "" : " · lot " + serialNumber.LotNumber)}")" Dense="true" />
+    }
+</div>
+
+@code {
+    [Parameter] public Guid MaterialId { get; set; }
+    [Parameter] public Guid? LotId { get; set; }
+    [Parameter] public Guid StorageLocationId { get; set; }
+    [Parameter] public IReadOnlyList<Guid> Selected { get; set; } = [];
+    [Parameter] public EventCallback<IReadOnlyList<Guid>> SelectedChanged { get; set; }
+
+    private List<SerialDto> _serialNumbers = [];
+    private (Guid, Guid?, Guid)? _loadedFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = (MaterialId, LotId, StorageLocationId);
+        if (_loadedFor == key)
+        {
+            return;
+        }
+        _loadedFor = key;
+        var filter = new SerialFilter(MaterialId, LotId, SerialStatus.InStock);
+        var (_, result) = await Backend.TryAsync<ILotService, PagedResult<SerialDto>>(
+            lotService => lotService.ListSerialNumbersAsync(new PageRequest(1, 500), filter));
+        _serialNumbers = (result?.Items ?? [])
+            .Where(serialNumber => serialNumber.StorageLocationId == StorageLocationId)
+            .ToList();
+    }
+
+    private async Task Toggle(Guid serialUnitId, bool isChosen)
+    {
+        var chosen = Selected.ToList();
+        if (isChosen)
+        {
+            chosen.Add(serialUnitId);
+        }
+        else
+        {
+            chosen.Remove(serialUnitId);
+        }
+        await SelectedChanged.InvokeAsync(chosen);
+    }
+}

@@ -1,0 +1,69 @@
+@page "/workforce/labor"
+@inject Backend Backend
+
+<PageTitle>Labor report · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Labor report" Subtitle="Production reports per operator: quantities and labor time booked on operations.">
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <div class="d-flex flex-wrap gap-3 align-center mb-2">
+        <MudDatePicker @bind-Date="_fromDate" Label="From" Style="max-width:170px" />
+        <MudDatePicker @bind-Date="_toDate" Label="To" Style="max-width:170px" />
+        <MudButton Variant="Variant.Outlined" OnClick="Load">Show</MudButton>
+    </div>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Operator</th><th>Reports</th><th>Orders</th><th>Good</th><th>Scrap</th><th>Rework</th><th>Labor</th></tr></thead>
+        <tbody>
+            @foreach (var row in _rows)
+            {
+                <tr>
+                    <td>@row.EmployeeNumber · @row.OperatorName</td>
+                    <td>@row.ReportCount</td>
+                    <td>@row.OrderCount</td>
+                    <td>@QualityLookups.Number(row.GoodQuantity)</td>
+                    <td>@QualityLookups.Number(row.ScrapQuantity)</td>
+                    <td>@QualityLookups.Number(row.ReworkQuantity)</td>
+                    <td>@MaintenanceLookups.Minutes(row.LaborMinutes)</td>
+                </tr>
+            }
+        </tbody>
+        @if (_rows.Count > 0)
+        {
+            <tfoot>
+                <tr>
+                    <th>Total</th>
+                    <th>@_rows.Sum(row => row.ReportCount)</th>
+                    <th></th>
+                    <th>@QualityLookups.Number(_rows.Sum(row => row.GoodQuantity))</th>
+                    <th>@QualityLookups.Number(_rows.Sum(row => row.ScrapQuantity))</th>
+                    <th>@QualityLookups.Number(_rows.Sum(row => row.ReworkQuantity))</th>
+                    <th>@MaintenanceLookups.Minutes(_rows.Sum(row => row.LaborMinutes))</th>
+                </tr>
+            </tfoot>
+        }
+    </MudSimpleTable>
+    @if (_rows.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No production reports in the period.</MudText>
+    }
+</MudPaper>
+
+@code {
+    private DateTime? _fromDate = DateTime.Today.AddDays(-7);
+    private DateTime? _toDate = DateTime.Today;
+    private IReadOnlyList<LaborReportRowDto> _rows = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        DateTimeOffset? fromUtc = _fromDate is { } fromDate ? new DateTimeOffset(fromDate.Date, TimeSpan.Zero) : null;
+        DateTimeOffset? toUtc = _toDate is { } toDate ? new DateTimeOffset(toDate.Date.AddDays(1), TimeSpan.Zero) : null;
+        var (_, report) = await Backend.TryAsync<IWorkforceService, LaborReportDto>(
+            workforceService => workforceService.LaborReportAsync(fromUtc, toUtc, null));
+        _rows = report?.Rows ?? [];
+    }
+}

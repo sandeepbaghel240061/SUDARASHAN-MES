@@ -1,12 +1,18 @@
+using MES.Domain.Integration;
+using MES.Domain.Maintenance;
+using MES.Domain.Workforce;
 using MES.Domain.Audit;
 using MES.Domain.Common;
 using MES.Domain.Configuration;
 using MES.Domain.Engineering;
+using MES.Domain.Inventory;
 using MES.Domain.Machines;
 using MES.Domain.MasterData;
 using MES.Domain.Notifications;
 using MES.Domain.Organization;
+using MES.Domain.ProcessEngine;
 using MES.Domain.Production;
+using MES.Domain.Quality;
 using MES.Domain.Security;
 using Microsoft.EntityFrameworkCore;
 
@@ -55,6 +61,40 @@ public interface IApplicationDbContext
 
     DbSet<ProductionOrder> ProductionOrders { get; }
 
+    DbSet<MaterialLot> MaterialLots { get; }
+    DbSet<SerialUnit> SerialUnits { get; }
+    DbSet<StockBalance> StockBalances { get; }
+    DbSet<InventoryMovement> InventoryMovements { get; }
+    DbSet<GenealogyLink> GenealogyLinks { get; }
+
+    DbSet<DefectCode> DefectCodes { get; }
+    DbSet<SamplingPlan> SamplingPlans { get; }
+    DbSet<InspectionPlan> InspectionPlans { get; }
+    DbSet<InspectionLot> InspectionLots { get; }
+    DbSet<QualityMeasurement> QualityMeasurements { get; }
+    DbSet<Nonconformance> Nonconformances { get; }
+    DbSet<CorrectiveAction> CorrectiveActions { get; }
+
+    DbSet<MaintenancePlan> MaintenancePlans { get; }
+    DbSet<MaintenanceWorkOrder> MaintenanceWorkOrders { get; }
+    DbSet<CalibrationRecord> CalibrationRecords { get; }
+    DbSet<ToolUsageRecord> ToolUsageRecords { get; }
+
+    DbSet<Skill> Skills { get; }
+    DbSet<OperatorQualification> OperatorQualifications { get; }
+
+    DbSet<ProcessDefinition> ProcessDefinitions { get; }
+    DbSet<ProcessTrigger> ProcessTriggers { get; }
+    DbSet<ProcessInstance> ProcessInstances { get; }
+    DbSet<ProcessStepRecord> ProcessStepRecords { get; }
+    DbSet<ProcessTask> ProcessTasks { get; }
+    DbSet<BusinessRule> BusinessRules { get; }
+    DbSet<RuleEvaluationRecord> RuleEvaluationRecords { get; }
+
+    DbSet<IntegrationConnection> IntegrationConnections { get; }
+    DbSet<IntegrationFlow> IntegrationFlows { get; }
+    DbSet<IntegrationMessage> IntegrationMessages { get; }
+
     DbSet<EdgeGateway> EdgeGateways { get; }
     DbSet<EdgeGatewayStatus> EdgeGatewayStatuses { get; }
     DbSet<MachineConnection> MachineConnections { get; }
@@ -79,6 +119,12 @@ public interface IApplicationDbContext
     void ExpectVersion(IVersioned entity, Guid expectedVersion);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Forgets every change that has not been saved and every loaded record. Used after a failed operation, so
+    /// that a half-finished change is not saved together with the record of the failure.
+    /// </summary>
+    void DiscardUnsavedChanges();
 
     /// <summary>Runs several saves in one database transaction (committed when the work completes, rolled back on error).</summary>
     Task InTransactionAsync(Func<Task> work, CancellationToken cancellationToken = default);

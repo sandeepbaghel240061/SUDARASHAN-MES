@@ -306,6 +306,21 @@ internal sealed class ToolConfiguration : IEntityTypeConfiguration<Tool>
         builder.Property(tool => tool.Name).HasMaxLength(200);
         builder.Property(tool => tool.ToolType).HasMaxLength(100);
         builder.Property(tool => tool.SerialNumber).HasMaxLength(100);
+        builder.Property(tool => tool.LifeUnit).HasMaxLength(30);
+        builder.Property(tool => tool.LifeWarningPercent).HasDefaultValue(90);
+        builder.Property(tool => tool.TorqueMinimumNewtonMetres).HasPrecision(18, 4);
+        builder.Property(tool => tool.TorqueMaximumNewtonMetres).HasPrecision(18, 4);
+        builder
+            .HasOne<Machine>()
+            .WithMany()
+            .HasForeignKey(tool => tool.AssignedMachineId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<WorkCenter>()
+            .WithMany()
+            .HasForeignKey(tool => tool.AssignedWorkCenterId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(tool => new { tool.TenantId, tool.AssignedMachineId });
         builder
             .HasOne<Plant>()
             .WithMany()

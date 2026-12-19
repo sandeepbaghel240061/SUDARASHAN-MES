@@ -63,6 +63,100 @@ public static class Permissions
         public const string Configure = "andon.configure";
     }
 
+    public static class Inventory
+    {
+        public const string Read = "inventory.read";
+        /// <summary>Goods receipts, transfers, issues to and returns from production orders, production output receipts.</summary>
+        public const string Move = "inventory.move";
+        /// <summary>Stock count corrections and scrap.</summary>
+        public const string Adjust = "inventory.adjust";
+        /// <summary>Quality decisions on lots and serial numbers: release, block, reject, change expiry dates.</summary>
+        public const string Release = "inventory.release";
+    }
+
+    public static class Traceability
+    {
+        /// <summary>Backward and forward genealogy, order genealogy and recall analysis.</summary>
+        public const string Read = "traceability.read";
+    }
+
+    public static class Quality
+    {
+        /// <summary>View inspection plans, inspection lots, SPC charts, nonconformances and CAPAs.</summary>
+        public const string Read = "quality.read";
+        /// <summary>Maintain inspection plans, sampling plans and the defect catalog.</summary>
+        public const string Plan = "quality.plan";
+        /// <summary>Record inspection results and operation checkpoint results.</summary>
+        public const string Inspect = "quality.inspect";
+        /// <summary>Release inspection plans, make usage decisions and disposition nonconforming material.</summary>
+        public const string Decide = "quality.decide";
+        /// <summary>Report nonconformances.</summary>
+        public const string Report = "quality.report";
+        /// <summary>Open and work corrective and preventive actions (8D) and verify their effectiveness.</summary>
+        public const string Capa = "quality.capa";
+    }
+
+    public static class Maintenance
+    {
+        /// <summary>View maintenance plans, work orders, calibrations, tools and reliability figures.</summary>
+        public const string Read = "maintenance.read";
+        /// <summary>Maintain maintenance plans, calibration intervals and tool settings; generate due work orders.</summary>
+        public const string Plan = "maintenance.plan";
+        /// <summary>Report breakdowns and request corrective maintenance.</summary>
+        public const string Request = "maintenance.request";
+        /// <summary>Work maintenance orders: start, record tasks, use spare parts, book labor, complete.</summary>
+        public const string Execute = "maintenance.execute";
+        /// <summary>Assign technicians, close (after checking), reopen and cancel maintenance work orders.</summary>
+        public const string Supervise = "maintenance.supervise";
+        /// <summary>Record calibrations of equipment and tools.</summary>
+        public const string Calibrate = "maintenance.calibrate";
+        /// <summary>Mount and unmount tools, reset tool life after regrinding.</summary>
+        public const string Tools = "maintenance.tools";
+    }
+
+    public static class Workforce
+    {
+        /// <summary>View skills, the skill matrix, qualifications and labor reports.</summary>
+        public const string Read = "workforce.read";
+        /// <summary>Maintain skills and grant, renew and revoke operator qualifications.</summary>
+        public const string Manage = "workforce.manage";
+    }
+
+    public static class Process
+    {
+        /// <summary>View process designs, instances, tasks and the activity library.</summary>
+        public const string Read = "process.read";
+        /// <summary>Design processes and triggers; simulate and debug.</summary>
+        public const string Design = "process.design";
+        /// <summary>Release (deploy), roll back and retire process versions.</summary>
+        public const string Release = "process.release";
+        /// <summary>Start processes, complete tasks assigned to one's role and publish events.</summary>
+        public const string Execute = "process.execute";
+        /// <summary>Cancel, suspend, resume and retry instances; complete tasks of other roles.</summary>
+        public const string Supervise = "process.supervise";
+    }
+
+    public static class Rules
+    {
+        public const string Read = "rules.read";
+        /// <summary>Create and change business rules (a changed rule goes back to draft).</summary>
+        public const string Manage = "rules.manage";
+        /// <summary>Activate and deactivate rules (not the person who last changed the rule).</summary>
+        public const string Activate = "rules.activate";
+    }
+
+    public static class Integration
+    {
+        /// <summary>View connections, flows and the message log of the external integrations.</summary>
+        public const string Read = "integration.read";
+        /// <summary>Create and change connections and flows; test a connection.</summary>
+        public const string Manage = "integration.manage";
+        /// <summary>Send data into the MES (inbound messages). Meant for the service account of an external system.</summary>
+        public const string Inbound = "integration.inbound";
+        /// <summary>Retry, requeue and discard messages.</summary>
+        public const string Operate = "integration.operate";
+    }
+
     public static class Configuration
     {
         public const string Read = "configuration.read";
@@ -136,6 +230,56 @@ public static class Permissions
         new(Andon.Raise, "Andon", "Raise Andon calls"),
         new(Andon.Respond, "Andon", "Acknowledge and resolve Andon calls"),
         new(Andon.Configure, "Andon", "Change Andon escalation rules"),
+        new(Inventory.Read, "Inventory", "View stock, lots, serial numbers, material availability and stock movements"),
+        new(
+            Inventory.Move,
+            "Inventory",
+            "Receive goods, transfer stock, issue material to and return it from orders, receive production output"),
+        new(Inventory.Adjust, "Inventory", "Correct stock after a count and scrap stock"),
+        new(
+            Inventory.Release,
+            "Inventory",
+            "Release, block and reject lots and serial numbers and change expiry dates"),
+        new(Traceability.Read, "Traceability", "View genealogy (backward and forward traces) and run recall analyses"),
+        new(Quality.Read, "Quality", "View inspection plans, inspections, SPC charts, nonconformances and CAPAs"),
+        new(Quality.Plan, "Quality", "Maintain inspection plans, sampling plans and defect codes"),
+        new(Quality.Inspect, "Quality", "Record inspection results and operation checkpoint results"),
+        new(
+            Quality.Decide,
+            "Quality",
+            "Release inspection plans, make usage decisions on inspection lots and disposition nonconformances"),
+        new(Quality.Report, "Quality", "Report nonconformances"),
+        new(Quality.Capa, "Quality", "Open and work corrective and preventive actions (8D) and verify their effectiveness"),
+        new(Maintenance.Read, "Maintenance", "View maintenance plans, work orders, calibrations, tools and MTBF / MTTR"),
+        new(
+            Maintenance.Plan,
+            "Maintenance",
+            "Maintain maintenance plans, calibration intervals and tool settings and generate due work orders"),
+        new(Maintenance.Request, "Maintenance", "Report breakdowns and request corrective maintenance"),
+        new(
+            Maintenance.Execute,
+            "Maintenance",
+            "Work maintenance orders: start, record tasks, use spare parts, book labor and complete"),
+        new(
+            Maintenance.Supervise,
+            "Maintenance",
+            "Assign technicians and close, reopen or cancel maintenance work orders"),
+        new(Maintenance.Calibrate, "Maintenance", "Record calibrations of equipment and tools"),
+        new(Maintenance.Tools, "Maintenance", "Mount and unmount tools and reset tool life after regrinding"),
+        new(Workforce.Read, "Workforce", "View skills, the skill matrix, qualifications and labor reports"),
+        new(Workforce.Manage, "Workforce", "Maintain skills and grant, renew and revoke operator qualifications"),
+        new(Process.Read, "Process engine", "View process designs, instances, tasks and the activity library"),
+        new(Process.Design, "Process engine", "Design processes and triggers; simulate and debug processes"),
+        new(Process.Release, "Process engine", "Release (deploy), roll back and retire process versions"),
+        new(Process.Execute, "Process engine", "Start processes, complete tasks assigned to one's role and publish events"),
+        new(Process.Supervise, "Process engine", "Cancel, suspend, resume and retry process instances; complete tasks of any role"),
+        new(Rules.Read, "Process engine", "View business rules and rule evaluations"),
+        new(Rules.Manage, "Process engine", "Create and change business rules"),
+        new(Rules.Activate, "Process engine", "Activate and deactivate business rules"),
+        new(Integration.Read, "Integration", "View connections, flows and the message log of external integrations"),
+        new(Integration.Manage, "Integration", "Create and change connections and flows; test connections"),
+        new(Integration.Inbound, "Integration", "Send data into the MES (service accounts of ERP and PLM systems)"),
+        new(Integration.Operate, "Integration", "Retry and discard integration messages"),
         new(Configuration.Read, "Configuration", "View parameters, shifts and calendars"),
         new(Configuration.Manage, "Configuration", "Change parameters, shifts and calendars"),
         new(Users.Read, "Users", "View users and login history"),

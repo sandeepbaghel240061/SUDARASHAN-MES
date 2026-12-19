@@ -1,0 +1,123 @@
+@* Grants or renews an operator qualification. Open it with Open(operatorId, skillId). *@
+@inject Backend Backend
+
+<FormDialog @bind-Visible="_visible" Title="Grant or renew qualification" SaveText="Save" OnSave="Save">
+    <MudSelect T="Guid?" @bind-Value="_operatorId" Label="Operator">
+        @foreach (var operatorOption in _operators)
+        {
+            <MudSelectItem T="Guid?" Value="operatorOption.Id">@operatorOption.EmployeeNumber · @operatorOption.Name</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="Guid?" @bind-Value="_skillId" Label="Skill">
+        @foreach (var skill in _skills)
+        {
+            <MudSelectItem T="Guid?" Value="skill.Id">@skill.Code · @skill.Name</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="QualificationLevel" @bind-Value="_level" Label="Level">
+        @foreach (var level in Enum.GetValues<QualificationLevel>())
+        {
+            <MudSelectItem T="QualificationLevel" Value="level">@level</MudSelectItem>
+        }
+    </MudSelect>
+    <MudDatePicker @bind-Date="_qualifiedDate" Label="Qualified on" />
+    <MudDatePicker @bind-Date="_validUntilDate" Label="Valid until (empty: from the skill's validity)" Clearable="true" />
+    <MudTextField @bind-Value="_certificateNumber" Label="Certificate number" HelperText="@CertificateHelperText" />
+    <MudTextField @bind-Value="_trainingReference" Label="Training reference" />
+    <MudSelect T="Guid?" @bind-Value="_workCenterId" Label="Only at work center (empty: everywhere)" Clearable="true">
+        @foreach (var workCenter in _workCenters)
+        {
+            <MudSelectItem T="Guid?" Value="workCenter.Id">@workCenter.Code · @workCenter.Name</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_notes" Label="Notes" />
+    <MudText Typo="Typo.caption" Color="Color.Secondary">Trainees may not work alone: production needs Qualified or higher.</MudText>
+</FormDialog>
+
+@code {
+    [Parameter] public EventCallback<QualificationDto> OnGranted { get; set; }
+
+    private bool _visible;
+    private bool _loaded;
+    private IReadOnlyList<OperatorOptionDto> _operators = [];
+    private IReadOnlyList<SkillDto> _skills = [];
+    private IReadOnlyList<WorkCenterOptionDto> _workCenters = [];
+
+    private Guid? _operatorId;
+    private Guid? _skillId;
+    private QualificationLevel _level = QualificationLevel.Qualified;
+    private DateTime? _qualifiedDate;
+    private DateTime? _validUntilDate;
+    private string? _certificateNumber;
+    private string? _trainingReference;
+    private Guid? _workCenterId;
+    private string? _notes;
+
+    private string? CertificateHelperText
+    {
+        get
+        {
+            var skill = _skills.FirstOrDefault(candidate => candidate.Id == _skillId);
+            if (skill is not null && skill.RequiresCertificate)
+            {
+                return "This skill requires a certificate.";
+            }
+            return null;
+        }
+    }
+
+    public async Task Open(Guid? operatorId, Guid? skillId)
+    {
+        if (!_loaded)
+        {
+            var (_, operators) = await Backend.TryAsync<IShopFloorService, IReadOnlyList<OperatorOptionDto>>(
+                shopFloorService => shopFloorService.OperatorsAsync(null));
+            _operators = operators ?? [];
+            var (_, skills) = await Backend.TryAsync<IWorkforceService, IReadOnlyList<SkillDto>>(
+                workforceService => workforceService.SkillsAsync(false));
+            _skills = skills ?? [];
+            var (_, workCenters) = await Backend.TryAsync<IShopFloorService, IReadOnlyList<WorkCenterOptionDto>>(
+                shopFloorService => shopFloorService.WorkCentersAsync(null));
+            _workCenters = workCenters ?? [];
+            _loaded = true;
+        }
+        _operatorId = operatorId;
+        _skillId = skillId;
+        _level = QualificationLevel.Qualified;
+        _qualifiedDate = DateTime.Today;
+        _validUntilDate = null;
+        _certificateNumber = null;
+        _trainingReference = null;
+        _workCenterId = null;
+        _notes = null;
+        _visible = true;
+        StateHasChanged();
+    }
+
+    private async Task Save(FormDialogResult dialogResult)
+    {
+        if (_operatorId is not { } operatorId || _skillId is not { } skillId)
+        {
+            Backend.Warn("Choose the operator and the skill.");
+            return;
+        }
+        var request = new GrantQualificationRequest(
+            operatorId,
+            skillId,
+            _level,
+            _qualifiedDate is { } qualifiedDate ? DateOnly.FromDateTime(qualifiedDate) : null,
+            _validUntilDate is { } validUntilDate ? DateOnly.FromDateTime(validUntilDate) : null,
+            _certificateNumber,
+            _trainingReference,
+            _workCenterId,
+            _notes);
+        var (succeeded, qualification) = await Backend.TryAsync<IWorkforceService, QualificationDto>(
+            workforceService => workforceService.GrantAsync(request),
+            "Qualification saved.");
+        if (succeeded && qualification is not null)
+        {
+            dialogResult.Saved = true;
+            await OnGranted.InvokeAsync(qualification);
+        }
+    }
+}

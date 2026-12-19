@@ -1,0 +1,274 @@
+@page "/integration/flows"
+@inject Backend Backend
+
+<PageTitle>Integration flows · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Integration flows" Subtitle="Which data moves between the MES and each system, and how the field names and values are translated. An active outbound flow is the subscription that makes the MES send that kind of event.">
+    <Actions>
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => OpenEdit(null))">New flow</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Connection</th><th>Name</th><th>Direction</th><th>Data</th><th>Path</th><th>Fields</th><th>State</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var flow in _flows)
+            {
+                <tr>
+                    <td>@flow.ConnectionCode</td>
+                    <td>@flow.Name</td>
+                    <td>@flow.Direction</td>
+                    <td>@flow.EntityType</td>
+                    <td>@(flow.RelativeUrl is null ? "" : $"{flow.HttpMethod} {flow.RelativeUrl}")</td>
+                    <td>@(flow.Fields.Count == 0 ? "passed on unchanged" : flow.Fields.Count.ToString())</td>
+                    <td>@(flow.IsActive ? "Active" : "Inactive")</td>
+                    <td style="white-space:nowrap">
+                        @if (CanManage)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEdit(flow))" />
+                            <MudButton Size="Size.Small" OnClick="@(() => ToggleActive(flow))">@(flow.IsActive ? "Deactivate" : "Activate")</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_flows.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No flows yet. Create a connection first, then add flows to it.</MudText>
+    }
+</MudPaper>
+
+<FormDialog @bind-Visible="_editVisible" Title="@(_editing is null ? "New flow" : $"Edit {_editing.Name}")" SaveText="Save" OnSave="Save">
+    <MudSelect T="Guid" @bind-Value="_connectionId" Label="Connection" Disabled="@(_editing is not null)">
+        @foreach (var connection in _connections)
+        {
+            <MudSelectItem Value="connection.Id">@connection.Code · @connection.Name</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_name" Label="Name" />
+    <MudSelect T="IntegrationDirection" Value="_direction" ValueChanged="DirectionChanged" Label="Direction" Disabled="@(_editing is not null)">
+        <MudSelectItem Value="IntegrationDirection.Inbound">Inbound (external system sends to the MES)</MudSelectItem>
+        <MudSelectItem Value="IntegrationDirection.Outbound">Outbound (the MES sends to the external system)</MudSelectItem>
+    </MudSelect>
+    <MudSelect T="IntegrationEntityType" @bind-Value="_entityType" Label="Data" Disabled="@(_editing is not null)">
+        @foreach (var entityType in EntityTypesForDirection)
+        {
+            <MudSelectItem Value="entityType">@entityType</MudSelectItem>
+        }
+    </MudSelect>
+    @if (_direction == IntegrationDirection.Outbound)
+    {
+        <MudTextField @bind-Value="_relativeUrl" Label="URL path (added to the base address)" />
+        <MudSelect T="string" @bind-Value="_httpMethod" Label="HTTP method">
+            <MudSelectItem Value="@("POST")">POST</MudSelectItem>
+            <MudSelectItem Value="@("PUT")">PUT</MudSelectItem>
+            <MudSelectItem Value="@("PATCH")">PATCH</MudSelectItem>
+        </MudSelect>
+    }
+
+    <MudText Typo="Typo.subtitle2" Class="mt-3">
+        Field mapping @(_direction == IntegrationDirection.Inbound ? "(external name → MES name)" : "(MES name → external name)")
+    </MudText>
+    <MudText Typo="Typo.caption" Color="Color.Secondary">
+        Leave empty to pass the document on unchanged. Names may use dots to go into objects (header.orderNo).
+        MES names: @MesFieldHint
+    </MudText>
+    @foreach (var field in _fields)
+    {
+        <div class="d-flex gap-2 align-center">
+            <MudTextField @bind-Value="field.SourcePath" Label="From" Margin="Margin.Dense" />
+            <MudTextField @bind-Value="field.TargetField" Label="To" Margin="Margin.Dense" />
+            <MudSelect T="FieldTransform" @bind-Value="field.Transform" Label="Change" Margin="Margin.Dense">
+                @foreach (var transform in Enum.GetValues<FieldTransform>())
+                {
+                    <MudSelectItem Value="transform">@transform</MudSelectItem>
+                }
+            </MudSelect>
+            <MudCheckBox T="bool" @bind-Value="field.IsRequired" Label="Required" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => _fields.Remove(field))" />
+        </div>
+        @if (field.Transform == FieldTransform.Lookup)
+        {
+            <MudTextField @bind-Value="field.LookupTable" Label="Lookup table (for example PCS=EA;KG=KGM)" Margin="Margin.Dense" />
+        }
+        <MudTextField @bind-Value="field.DefaultValue" Label="Default when empty (optional)" Margin="Margin.Dense" />
+    }
+    <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => _fields.Add(new FieldRow()))">Add field</MudButton>
+
+    <MudText Typo="Typo.subtitle2" Class="mt-3">Try the mapping on a sample document</MudText>
+    <MudTextField @bind-Value="_sample" Label="@SampleLabel" Lines="4" />
+    <MudButton Size="Size.Small" OnClick="Preview">Try it</MudButton>
+    @if (_preview is not null)
+    {
+        @if (!_preview.IsValid)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true">@string.Join(" ", _preview.Errors)</MudAlert>
+        }
+        <pre style="white-space:pre-wrap">@_preview.Result</pre>
+    }
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Integration.Manage);
+
+    private sealed class FieldRow
+    {
+        public string SourcePath { get; set; } = "";
+        public string TargetField { get; set; } = "";
+        public FieldTransform Transform { get; set; } = FieldTransform.None;
+        public bool IsRequired { get; set; }
+        public string? DefaultValue { get; set; }
+        public string? LookupTable { get; set; }
+    }
+
+    private IReadOnlyList<FlowDto> _flows = [];
+    private IReadOnlyList<ConnectionDto> _connections = [];
+
+    private bool _editVisible;
+    private FlowDto? _editing;
+    private Guid _connectionId;
+    private string _name = "";
+    private IntegrationDirection _direction = IntegrationDirection.Inbound;
+    private IntegrationEntityType _entityType = IntegrationEntityType.Material;
+    private string? _relativeUrl;
+    private string _httpMethod = "POST";
+    private List<FieldRow> _fields = [];
+    private string _sample = "";
+    private MappingPreviewDto? _preview;
+
+    private IEnumerable<IntegrationEntityType> EntityTypesForDirection => _direction == IntegrationDirection.Inbound
+        ? [IntegrationEntityType.Material, IntegrationEntityType.ProductionOrder]
+        : [IntegrationEntityType.ProductionOrderStatus, IntegrationEntityType.ProductionConfirmation];
+
+    private string SampleLabel => _direction == IntegrationDirection.Inbound
+        ? "Sample (JSON, in the names of the external system)"
+        : "Sample (JSON, in the names of the MES)";
+
+    private string MesFieldHint => _entityType switch
+    {
+        IntegrationEntityType.Material => "code, name, description, type, baseUom, lotControlled, serialControlled, shelfLifeDays, erpReference, status",
+        IntegrationEntityType.ProductionOrder => "externalReference, productCode, plantCode, quantity, uomCode, plannedStart, dueDate, priority, batchNumber, customerCode, mode, release, notes",
+        IntegrationEntityType.ProductionOrderStatus => "orderNumber, externalReference, status, type, productCode, plantCode, quantity, goodQuantity, scrapQuantity, reworkQuantity, progressPercent, plannedStart, dueDate, actualStart, actualEnd, reason, changedAtUtc",
+        IntegrationEntityType.ProductionConfirmation => "confirmationId, orderNumber, externalReference, operationNumber, goodQuantity, scrapQuantity, reworkQuantity, scrapReason, laborMinutes, isFinal, isReversal, confirmedBy, confirmedAtUtc",
+        _ => "",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, flows) = await Backend.TryAsync<IFlowService, IReadOnlyList<FlowDto>>(
+            flowService => flowService.ListAsync(null));
+        _flows = flows ?? [];
+        var (_, connections) = await Backend.TryAsync<IConnectionService, IReadOnlyList<ConnectionDto>>(
+            connectionService => connectionService.ListAsync());
+        _connections = connections ?? [];
+    }
+
+    private void DirectionChanged(IntegrationDirection direction)
+    {
+        _direction = direction;
+        _entityType = EntityTypesForDirection.First();
+    }
+
+    private void OpenEdit(FlowDto? flow)
+    {
+        _editing = flow;
+        _connectionId = flow?.ConnectionId ?? _connections.FirstOrDefault()?.Id ?? Guid.Empty;
+        _name = flow?.Name ?? "";
+        _direction = flow?.Direction ?? IntegrationDirection.Inbound;
+        _entityType = flow?.EntityType ?? IntegrationEntityType.Material;
+        _relativeUrl = flow?.RelativeUrl;
+        _httpMethod = flow?.HttpMethod ?? "POST";
+        _fields = flow is null
+            ? []
+            : flow.Fields.Select(field => new FieldRow
+            {
+                SourcePath = field.SourcePath,
+                TargetField = field.TargetField,
+                Transform = field.Transform,
+                IsRequired = field.IsRequired,
+                DefaultValue = field.DefaultValue,
+                LookupTable = field.LookupTable,
+            }).ToList();
+        _sample = "";
+        _preview = null;
+        _editVisible = true;
+    }
+
+    private List<FlowFieldRequest> FieldRequests()
+    {
+        return _fields
+            .Where(field => !string.IsNullOrWhiteSpace(field.SourcePath) || !string.IsNullOrWhiteSpace(field.TargetField))
+            .Select(field => new FlowFieldRequest(
+                field.SourcePath,
+                field.TargetField,
+                field.Transform,
+                field.IsRequired,
+                field.DefaultValue,
+                field.LookupTable))
+            .ToList();
+    }
+
+    private async Task Preview()
+    {
+        var fieldRequests = FieldRequests();
+        var sample = _sample;
+        var (succeeded, preview) = await Backend.TryAsync<IFlowService, MappingPreviewDto>(
+            flowService => flowService.PreviewAsync(fieldRequests, sample));
+        _preview = succeeded ? preview : null;
+    }
+
+    private async Task Save(FormDialogResult dialogResult)
+    {
+        var editing = _editing;
+        var request = new FlowRequest(
+            _connectionId,
+            _name,
+            _direction,
+            _entityType,
+            _direction == IntegrationDirection.Outbound ? _relativeUrl : null,
+            _httpMethod,
+            FieldRequests(),
+            editing?.Version);
+        bool succeeded;
+        if (editing is null)
+        {
+            (succeeded, _) = await Backend.TryAsync<IFlowService, FlowDto>(
+                flowService => flowService.CreateAsync(request),
+                "Flow created.");
+        }
+        else
+        {
+            (succeeded, _) = await Backend.TryAsync<IFlowService, FlowDto>(
+                flowService => flowService.UpdateAsync(editing.Id, request),
+                "Flow saved.");
+        }
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task ToggleActive(FlowDto flow)
+    {
+        var activate = !flow.IsActive;
+        var (succeeded, _) = await Backend.TryAsync<IFlowService, FlowDto>(
+            flowService => flowService.SetActiveAsync(flow.Id, activate),
+            activate ? "Flow activated." : "Flow deactivated.");
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+}

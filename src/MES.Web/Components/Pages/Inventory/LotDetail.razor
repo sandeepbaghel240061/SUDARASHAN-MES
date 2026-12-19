@@ -1,0 +1,230 @@
+@page "/inventory/lots/{LotId:guid}"
+@inject Backend Backend
+
+<PageTitle>Lot @_lot?.Lot.LotNumber · SUDARASHAN-MES</PageTitle>
+@if (_lot is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    var lot = _lot.Lot;
+    <PageHeader Title="@($"Lot {lot.LotNumber}")" Subtitle="@($"{lot.MaterialCode} · {lot.MaterialName}")">
+        <Actions>
+            <MudButton Variant="Variant.Text" Href="/inventory/lots" StartIcon="@Icons.Material.Filled.ArrowBack">Lots</MudButton>
+            <MudButton Variant="Variant.Outlined" Href="@($"/traceability?kind=Lot&id={lot.Id}")" StartIcon="@Icons.Material.Filled.AccountTree">Trace</MudButton>
+            @if (CanRelease)
+            {
+                @if (lot.Status is LotStatus.Quarantine or LotStatus.Blocked)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="() => OpenStatus(LotStatus.Released)">Release</MudButton>
+                }
+                @if (lot.Status is LotStatus.Quarantine or LotStatus.Released)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Warning" OnClick="() => OpenStatus(LotStatus.Blocked)">Block</MudButton>
+                }
+                @if (lot.Status is not LotStatus.Rejected)
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="() => OpenStatus(LotStatus.Rejected)">Reject</MudButton>
+                }
+                @if (lot.Status is not (LotStatus.Rejected or LotStatus.Expired))
+                {
+                    <MudButton Variant="Variant.Outlined" OnClick="OpenExpiry">Change expiry</MudButton>
+                }
+            }
+        </Actions>
+    </PageHeader>
+
+    <MudGrid>
+        <MudItem xs="12" md="4">
+            <MudPaper Class="pa-3">
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        <tr><td>Status</td><td><LotStatusChip Status="lot.Status" /> @lot.StatusReason</td></tr>
+                        <tr><td>Changed</td><td>@_lot.StatusChangedBy, @Formatting.Local(_lot.StatusChangedAtUtc)</td></tr>
+                        <tr><td>Origin</td><td>@lot.Origin</td></tr>
+                        @if (lot.ProductionOrderId is { } orderId)
+                        {
+                            <tr><td>Produced by</td><td><MudLink Href="@($"/production/orders/{orderId}")">@lot.OrderNumber</MudLink></td></tr>
+                        }
+                        <tr><td>Supplier</td><td>@lot.SupplierName @lot.SupplierLotNumber</td></tr>
+                        <tr><td>Reference</td><td>@_lot.ReceiptReference</td></tr>
+                        <tr><td>Manufactured</td><td>@lot.ManufacturedOn?.ToString("yyyy-MM-dd")</td></tr>
+                        <tr><td>Expires</td><td>@lot.ExpiresOn?.ToString("yyyy-MM-dd")</td></tr>
+                        <tr><td>Received</td><td>@_lot.ReceivedQuantity.ToString("0.######") @lot.UomCode</td></tr>
+                        <tr><td>On hand</td><td>@lot.QuantityOnHand.ToString("0.######") @lot.UomCode</td></tr>
+                        <tr><td>Notes</td><td>@_lot.Notes</td></tr>
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="8">
+            <MudTabs Elevation="1" Rounded="true" TabPanelsClass="pa-3">
+                <MudTabPanel Text="@($"Stock ({_lot.Stock.Count})")">
+                    <MudSimpleTable Dense="true" Elevation="0">
+                        <thead><tr><th>Location</th><th class="text-right">Quantity</th><th>Usable</th></tr></thead>
+                        <tbody>
+                            @foreach (var row in _lot.Stock)
+                            {
+                                <tr>
+                                    <td>@row.PlantCode / @row.WarehouseCode / @row.LocationCode</td>
+                                    <td class="text-right">@row.Quantity.ToString("0.######") @row.UomCode</td>
+                                    <td>@(row.IsUsable ? "Yes" : "No")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                </MudTabPanel>
+                <MudTabPanel Text="@($"Serial numbers ({_lot.SerialNumbers.Count})")">
+                    <MudSimpleTable Dense="true" Elevation="0">
+                        <thead><tr><th>Serial number</th><th>Status</th><th>Location / order</th></tr></thead>
+                        <tbody>
+                            @foreach (var serialNumber in _lot.SerialNumbers)
+                            {
+                                <tr>
+                                    <td>@serialNumber.SerialNumber</td>
+                                    <td>@serialNumber.Status</td>
+                                    <td>@(serialNumber.LocationCode ?? serialNumber.ConsumedByOrderNumber)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                </MudTabPanel>
+                @if (_quality is not null)
+                {
+                    <MudTabPanel Text="@($"Quality ({_quality.InspectionLots.Count + _quality.Nonconformances.Count})")">
+                        <div class="d-flex align-center mb-1">
+                            <MudText Typo="Typo.subtitle2" Class="flex-grow-1">Inspection lots</MudText>
+                            @if (Permissions.Has(MES.Shared.Security.Permissions.Quality.Report))
+                            {
+                                <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.ReportProblem" Href="@($"/quality/nonconformances?lotId={lot.Id}")">Raise nonconformance</MudButton>
+                            }
+                        </div>
+                        <MudSimpleTable Dense="true" Elevation="0">
+                            <thead><tr><th>Inspection lot</th><th>Type</th><th>Status</th><th>Decision</th><th>Decided</th></tr></thead>
+                            <tbody>
+                                @foreach (var inspection in _quality.InspectionLots)
+                                {
+                                    <tr>
+                                        <td><MudLink Href="@($"/quality/inspections/{inspection.Id}")">@inspection.Number</MudLink></td>
+                                        <td>@inspection.InspectionType</td>
+                                        <td><QualityChip Value="inspection.Status" /></td>
+                                        <td><QualityChip Value="inspection.Decision" /></td>
+                                        <td>@inspection.DecidedBy @Formatting.Local(inspection.DecidedAtUtc)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                        <MudText Typo="Typo.subtitle2" Class="mt-3 mb-1">Nonconformances</MudText>
+                        <MudSimpleTable Dense="true" Elevation="0">
+                            <thead><tr><th>Number</th><th>Title</th><th>Severity</th><th>Status</th><th>Disposition</th></tr></thead>
+                            <tbody>
+                                @foreach (var nonconformance in _quality.Nonconformances)
+                                {
+                                    <tr>
+                                        <td><MudLink Href="@($"/quality/nonconformances/{nonconformance.Id}")">@nonconformance.Number</MudLink></td>
+                                        <td>@nonconformance.Title</td>
+                                        <td><QualityChip Value="nonconformance.Severity" /></td>
+                                        <td><QualityChip Value="nonconformance.Status" /></td>
+                                        <td>@nonconformance.Disposition</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                    </MudTabPanel>
+                }
+                <MudTabPanel Text="Movements">
+                    <MovementTable Movements="_lot.RecentMovements" />
+                </MudTabPanel>
+            </MudTabs>
+        </MudItem>
+    </MudGrid>
+}
+
+<FormDialog @bind-Visible="_statusVisible" Title="@($"{_targetStatus} lot {_lot?.Lot.LotNumber}")" SaveText="@(_targetStatus.ToString())" OnSave="ChangeStatus">
+    <MudTextField @bind-Value="_reason" Label="Reason (inspection result, deviation, recall number)" Lines="2" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_expiryVisible" Title="@($"Expiry date of lot {_lot?.Lot.LotNumber}")" OnSave="ChangeExpiry">
+    <MudDatePicker @bind-Date="_expiresOn" Label="Expires on" Clearable="true" />
+    <MudTextField @bind-Value="_reason" Label="Reason (for example retest report)" />
+</FormDialog>
+
+@code {
+    [Parameter] public Guid LotId { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanRelease => Permissions.Has(MES.Shared.Security.Permissions.Inventory.Release);
+
+    private LotDetailDto? _lot;
+    private LotQualityDto? _quality;
+    private bool _statusVisible;
+    private bool _expiryVisible;
+    private LotStatus _targetStatus;
+    private string? _reason;
+    private DateTime? _expiresOn;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+    }
+
+    private async Task LoadQuality()
+    {
+        if (!Permissions.Has(MES.Shared.Security.Permissions.Quality.Read))
+        {
+            _quality = null;
+            return;
+        }
+        var (_, quality) = await Backend.TryAsync<IInspectionService, LotQualityDto>(
+            inspectionService => inspectionService.LotQualityAsync(LotId));
+        _quality = quality;
+    }
+
+    private async Task Load()
+    {
+        var (_, lot) = await Backend.TryAsync<ILotService, LotDetailDto>(lotService => lotService.GetLotAsync(LotId));
+        _lot = lot;
+        await LoadQuality();
+    }
+
+    private void OpenStatus(LotStatus status)
+    {
+        _targetStatus = status;
+        _reason = null;
+        _statusVisible = true;
+    }
+
+    private void OpenExpiry()
+    {
+        _expiresOn = _lot?.Lot.ExpiresOn?.ToDateTime(TimeOnly.MinValue);
+        _reason = null;
+        _expiryVisible = true;
+    }
+
+    private async Task ChangeStatus(FormDialogResult dialogResult)
+    {
+        var request = new LotStatusRequest(_targetStatus, _reason, _lot!.Lot.Version);
+        var (succeeded, lot) = await Backend.TryAsync<ILotService, LotDetailDto>(
+            lotService => lotService.ChangeLotStatusAsync(LotId, request),
+            $"Lot is now {_targetStatus}.");
+        if (succeeded)
+        {
+            _lot = lot;
+            dialogResult.Saved = true;
+        }
+    }
+
+    private async Task ChangeExpiry(FormDialogResult dialogResult)
+    {
+        var expiresOn = _expiresOn is { } date ? DateOnly.FromDateTime(date) : (DateOnly?)null;
+        var request = new LotExpiryRequest(expiresOn, _reason, _lot!.Lot.Version);
+        var (succeeded, lot) = await Backend.TryAsync<ILotService, LotDetailDto>(
+            lotService => lotService.ChangeExpiryDateAsync(LotId, request),
+            "Expiry date changed.");
+        if (succeeded)
+        {
+            _lot = lot;
+            dialogResult.Saved = true;
+        }
+    }
+}

@@ -1,0 +1,464 @@
+@page "/maintenance/plans/{PlanId:guid}"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Maintenance plan · SUDARASHAN-MES</PageTitle>
+
+@if (_detail is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    var plan = _detail.Plan;
+    <PageHeader Title="@($"{plan.Code} · {plan.Name}")" Subtitle="@($"{plan.Target.Kind} {plan.Target.Code} {plan.Target.Name}")">
+        <Actions>
+            <MudButton Variant="Variant.Text" Href="/maintenance/plans" StartIcon="@Icons.Material.Filled.ArrowBack">Plans</MudButton>
+            @if (CanPlan)
+            {
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Edit" OnClick="OpenEdit">Edit</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="ToggleActive">@(plan.IsActive ? "Deactivate" : "Activate")</MudButton>
+                @if (plan.IsActive && plan.OpenWorkOrderNumber is null)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Build" OnClick="CreateWorkOrderNow">Create work order now</MudButton>
+                }
+            }
+        </Actions>
+    </PageHeader>
+
+    <MudGrid>
+        <MudItem xs="12" md="5">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.h6">Schedule</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        <tr><td>Type</td><td><MaintenanceChip Value="plan.Type" /></td></tr>
+                        <tr><td>Priority</td><td>@_detail.Priority</td></tr>
+                        <tr><td>Due by</td><td>@Formatting.Humanize(plan.Trigger)</td></tr>
+                        <tr><td>Calendar interval</td><td>@(plan.IntervalDays is { } days ? $"{days} days, created {_detail.LeadDays} days early" : "–")</td></tr>
+                        <tr><td>Usage interval</td><td>@(plan.UsageInterval is { } usageInterval ? $"{QualityLookups.Number(usageInterval)} {plan.UsageUnit}" : "–")</td></tr>
+                        <tr><td>Estimated work</td><td>@MaintenanceLookups.Minutes(_detail.EstimatedMinutes)</td></tr>
+                        <tr><td>Last performed</td><td>@plan.LastPerformedOn?.ToString("yyyy-MM-dd")</td></tr>
+                        <tr>
+                            <td>Next due</td>
+                            <td>
+                                @plan.NextDueOn?.ToString("yyyy-MM-dd")
+                                @if (plan.IsOverdue)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Error">Overdue</MudChip>
+                                }
+                                else if (plan.IsDue)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning">Due</MudChip>
+                                }
+                                @if (CanPlan && plan.IntervalDays is not null)
+                                {
+                                    <MudButton Size="Size.Small" OnClick="OpenReschedule">Reschedule</MudButton>
+                                }
+                            </td>
+                        </tr>
+                        <tr><td>Open work order</td><td>@plan.OpenWorkOrderNumber</td></tr>
+                        <tr><td>State</td><td>@(plan.IsActive ? "Active" : "Inactive")</td></tr>
+                    </tbody>
+                </MudSimpleTable>
+                @if (!string.IsNullOrWhiteSpace(_detail.Description))
+                {
+                    <MudText Class="mt-2">@_detail.Description</MudText>
+                }
+            </MudPaper>
+
+            @if (plan.UsageInterval is not null)
+            {
+                <MudPaper Class="pa-3 mt-3">
+                    <MudText Typo="Typo.h6">Meter</MudText>
+                    <MudSimpleTable Dense="true" Elevation="0">
+                        <tbody>
+                            <tr><td>Current reading</td><td>@QualityLookups.Number(_detail.CurrentMeterReading) @plan.UsageUnit</td></tr>
+                            <tr><td>Read at</td><td>@Formatting.Local(_detail.MeterReadAtUtc)</td></tr>
+                            <tr><td>At last maintenance</td><td>@QualityLookups.Number(_detail.MeterAtLastPerformance) @plan.UsageUnit</td></tr>
+                            <tr><td>Left until due</td><td>@(plan.UsageRemaining is { } usageRemaining ? $"{QualityLookups.Number(usageRemaining)} {plan.UsageUnit}" : "–")</td></tr>
+                        </tbody>
+                    </MudSimpleTable>
+                    @if (plan.Target.ToolId is not null)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Tool plans read the tool's usage counter automatically.</MudText>
+                    }
+                    else if (CanPlan || CanExecute)
+                    {
+                        <div class="d-flex gap-2 align-center mt-2">
+                            <MudNumericField T="decimal" @bind-Value="_meterReading" Label="New reading" Style="max-width:160px" />
+                            <MudCheckBox T="bool" @bind-Value="_meterWasReset" Label="Meter was reset" />
+                            <MudButton Variant="Variant.Outlined" OnClick="RecordMeterReading">Record</MudButton>
+                        </div>
+                    }
+                </MudPaper>
+            }
+        </MudItem>
+
+        <MudItem xs="12" md="7">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.h6">Checklist</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>#</th><th>Task</th><th>Measurement</th></tr></thead>
+                    <tbody>
+                        @foreach (var task in _detail.Tasks)
+                        {
+                            <tr>
+                                <td>@task.Sequence</td>
+                                <td>@task.Description</td>
+                                <td>@TaskLimits(task)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @if (_detail.Tasks.Count == 0)
+                {
+                    <MudText Color="Color.Secondary" Class="pa-2">No checklist yet.</MudText>
+                }
+            </MudPaper>
+
+            <MudPaper Class="pa-3 mt-3">
+                <MudText Typo="Typo.h6">Spare parts per execution</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>Material</th><th>Quantity</th></tr></thead>
+                    <tbody>
+                        @foreach (var sparePart in _detail.SpareParts)
+                        {
+                            <tr>
+                                <td>@sparePart.MaterialCode @sparePart.MaterialName</td>
+                                <td>@QualityLookups.Number(sparePart.Quantity) @sparePart.UnitOfMeasure</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @if (_detail.SpareParts.Count == 0)
+                {
+                    <MudText Color="Color.Secondary" Class="pa-2">No spare parts planned.</MudText>
+                }
+            </MudPaper>
+
+            <MudPaper Class="pa-3 mt-3">
+                <MudText Typo="Typo.h6">Recent work orders</MudText>
+                <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                    <thead><tr><th>Number</th><th>Status</th><th>Due</th><th>Technician</th><th>Completed</th></tr></thead>
+                    <tbody>
+                        @foreach (var workOrder in _detail.RecentWorkOrders)
+                        {
+                            <tr>
+                                <td><MudLink Href="@($"/maintenance/work-orders/{workOrder.Id}")">@workOrder.Number</MudLink></td>
+                                <td><MaintenanceChip Value="workOrder.Status" /></td>
+                                <td>@workOrder.DueOn?.ToString("yyyy-MM-dd")</td>
+                                <td>@workOrder.AssignedTechnician</td>
+                                <td>@Formatting.Local(workOrder.CompletedAtUtc)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+<FormDialog @bind-Visible="_editVisible" Title="Edit maintenance plan" SaveText="Save" OnSave="SaveEdit">
+    <MudTextField @bind-Value="_name" Label="Name" />
+    <MudTextField @bind-Value="_description" Label="Description" Lines="2" />
+    <MudSelect T="MaintenanceType" @bind-Value="_type" Label="Type">
+        <MudSelectItem T="MaintenanceType" Value="MaintenanceType.Preventive">Preventive</MudSelectItem>
+        <MudSelectItem T="MaintenanceType" Value="MaintenanceType.Predictive">Predictive</MudSelectItem>
+        <MudSelectItem T="MaintenanceType" Value="MaintenanceType.Inspection">Inspection</MudSelectItem>
+        <MudSelectItem T="MaintenanceType" Value="MaintenanceType.Calibration">Calibration</MudSelectItem>
+    </MudSelect>
+    <MudSelect T="MaintenanceTrigger" @bind-Value="_trigger" Label="Due by">
+        <MudSelectItem T="MaintenanceTrigger" Value="MaintenanceTrigger.Calendar">Calendar interval</MudSelectItem>
+        <MudSelectItem T="MaintenanceTrigger" Value="MaintenanceTrigger.Usage">Usage interval (meter)</MudSelectItem>
+        <MudSelectItem T="MaintenanceTrigger" Value="MaintenanceTrigger.CalendarOrUsage">Whichever comes first</MudSelectItem>
+    </MudSelect>
+    @if (_trigger != MaintenanceTrigger.Usage)
+    {
+        <MudNumericField T="int?" @bind-Value="_intervalDays" Label="Every (days)" Min="1" />
+        <MudNumericField T="int" @bind-Value="_leadDays" Label="Create the work order this many days early" Min="0" />
+    }
+    @if (_trigger != MaintenanceTrigger.Calendar)
+    {
+        <MudNumericField T="decimal?" @bind-Value="_usageInterval" Label="Every (usage)" Min="0" />
+        <MudTextField @bind-Value="_usageUnit" Label="Usage unit" />
+    }
+    <MudSelect T="MaintenancePriority" @bind-Value="_priority" Label="Priority">
+        @foreach (var priority in Enum.GetValues<MaintenancePriority>())
+        {
+            <MudSelectItem T="MaintenancePriority" Value="priority">@priority</MudSelectItem>
+        }
+    </MudSelect>
+    <MudNumericField T="int" @bind-Value="_estimatedMinutes" Label="Estimated minutes" Min="0" />
+
+    <MudText Typo="Typo.subtitle2" Class="mt-3">Checklist</MudText>
+    @foreach (var task in _tasks)
+    {
+        <div class="d-flex flex-wrap gap-2 align-center">
+            <MudTextField @bind-Value="task.Description" Label="Task" Style="min-width:220px" />
+            <MudCheckBox T="bool" @bind-Value="task.RequiresMeasurement" Label="Measure" />
+            @if (task.RequiresMeasurement)
+            {
+                <MudNumericField T="decimal?" @bind-Value="task.LowerLimit" Label="Lower" Style="max-width:90px" />
+                <MudNumericField T="decimal?" @bind-Value="task.UpperLimit" Label="Upper" Style="max-width:90px" />
+                <MudTextField @bind-Value="task.Unit" Label="Unit" Style="max-width:70px" />
+            }
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => _tasks.Remove(task))" />
+        </div>
+    }
+    <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => _tasks.Add(new EditableTask()))">Add task</MudButton>
+
+    <MudText Typo="Typo.subtitle2" Class="mt-3">Spare parts</MudText>
+    @foreach (var sparePart in _spareParts)
+    {
+        <div class="d-flex gap-2 align-center">
+            <MudText Style="min-width:220px">@sparePart.Label</MudText>
+            <MudNumericField T="decimal" @bind-Value="sparePart.Quantity" Label="Quantity" Style="max-width:110px" Min="0" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => _spareParts.Remove(sparePart))" />
+        </div>
+    }
+    <div class="d-flex gap-2 align-center">
+        <MudAutocomplete T="MaterialOptionDto" @bind-Value="_newSparePart" SearchFunc="SearchMaterials" ToStringFunc="@(material => material is null ? "" : $"{material.Code} · {material.Name}")" Label="Add spare part" ResetValueOnEmptyText="true" />
+        <MudButton Size="Size.Small" OnClick="AddSparePart">Add</MudButton>
+    </div>
+</FormDialog>
+
+<FormDialog @bind-Visible="_rescheduleVisible" Title="Reschedule" SaveText="Save" OnSave="SaveReschedule">
+    <MudDatePicker @bind-Date="_nextDueDate" Label="Next due date" />
+</FormDialog>
+
+@code {
+    [Parameter] public Guid PlanId { get; set; }
+
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanPlan => Permissions.Has(MES.Shared.Security.Permissions.Maintenance.Plan);
+
+    private bool CanExecute => Permissions.Has(MES.Shared.Security.Permissions.Maintenance.Execute);
+
+    private MaintenancePlanDetailDto? _detail;
+
+    private decimal _meterReading;
+    private bool _meterWasReset;
+
+    private bool _rescheduleVisible;
+    private DateTime? _nextDueDate;
+
+    private bool _editVisible;
+    private string _name = "";
+    private string? _description;
+    private MaintenanceType _type;
+    private MaintenanceTrigger _trigger;
+    private int? _intervalDays;
+    private int _leadDays;
+    private decimal? _usageInterval;
+    private string? _usageUnit;
+    private MaintenancePriority _priority;
+    private int _estimatedMinutes;
+    private List<EditableTask> _tasks = [];
+    private List<EditableSparePart> _spareParts = [];
+    private MaterialOptionDto? _newSparePart;
+
+    private sealed class EditableTask
+    {
+        public string Description { get; set; } = "";
+        public bool RequiresMeasurement { get; set; }
+        public string? Unit { get; set; }
+        public decimal? LowerLimit { get; set; }
+        public decimal? UpperLimit { get; set; }
+    }
+
+    private sealed class EditableSparePart
+    {
+        public Guid MaterialId { get; set; }
+        public string Label { get; set; } = "";
+        public decimal Quantity { get; set; } = 1;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, detail) = await Backend.TryAsync<IMaintenancePlanService, MaintenancePlanDetailDto>(
+            planService => planService.GetAsync(PlanId));
+        _detail = detail;
+        if (detail is not null)
+        {
+            _meterReading = detail.CurrentMeterReading;
+        }
+    }
+
+    private static string TaskLimits(MaintenanceTaskDto task)
+    {
+        if (!task.RequiresMeasurement)
+        {
+            return "";
+        }
+        var lower = task.LowerLimit is { } lowerLimit ? QualityLookups.Number(lowerLimit) : "–";
+        var upper = task.UpperLimit is { } upperLimit ? QualityLookups.Number(upperLimit) : "–";
+        return $"{lower} … {upper} {task.Unit}";
+    }
+
+    private async Task Run(Func<IMaintenancePlanService, Task<MaintenancePlanDetailDto>> call, string message)
+    {
+        var (succeeded, detail) = await Backend.TryAsync(call, message);
+        if (succeeded && detail is not null)
+        {
+            _detail = detail;
+        }
+    }
+
+    private async Task ToggleActive()
+    {
+        var activate = !_detail!.Plan.IsActive;
+        await Run(planService => planService.SetActiveAsync(PlanId, activate), activate ? "Plan activated." : "Plan deactivated.");
+    }
+
+    private async Task CreateWorkOrderNow()
+    {
+        var (succeeded, workOrder) = await Backend.TryAsync<IMaintenancePlanService, WorkOrderSummaryDto>(
+            planService => planService.CreateWorkOrderNowAsync(PlanId),
+            "Work order created.");
+        if (succeeded && workOrder is not null)
+        {
+            Navigation.NavigateTo($"/maintenance/work-orders/{workOrder.Id}");
+        }
+    }
+
+    private async Task RecordMeterReading()
+    {
+        var request = new MeterReadingRequest(_meterReading, _meterWasReset);
+        await Run(planService => planService.RecordMeterReadingAsync(PlanId, request), "Meter reading recorded.");
+        _meterWasReset = false;
+    }
+
+    private void OpenReschedule()
+    {
+        _nextDueDate = MaintenanceLookups.ToDateTime(_detail!.Plan.NextDueOn) ?? DateTime.Today;
+        _rescheduleVisible = true;
+    }
+
+    private async Task SaveReschedule(FormDialogResult dialogResult)
+    {
+        if (MaintenanceLookups.ToDateOnly(_nextDueDate) is not { } nextDueOn)
+        {
+            Backend.Warn("Choose the next due date.");
+            return;
+        }
+        var (succeeded, detail) = await Backend.TryAsync<IMaintenancePlanService, MaintenancePlanDetailDto>(
+            planService => planService.RescheduleAsync(PlanId, new RescheduleRequest(nextDueOn)),
+            "Plan rescheduled.");
+        if (succeeded && detail is not null)
+        {
+            _detail = detail;
+            dialogResult.Saved = true;
+        }
+    }
+
+    private void OpenEdit()
+    {
+        var detail = _detail!;
+        _name = detail.Plan.Name;
+        _description = detail.Description;
+        _type = detail.Plan.Type;
+        _trigger = detail.Plan.Trigger;
+        _intervalDays = detail.Plan.IntervalDays;
+        _leadDays = detail.LeadDays;
+        _usageInterval = detail.Plan.UsageInterval;
+        _usageUnit = detail.Plan.UsageUnit;
+        _priority = detail.Priority;
+        _estimatedMinutes = detail.EstimatedMinutes;
+        _tasks = detail.Tasks
+            .Select(task => new EditableTask
+            {
+                Description = task.Description,
+                RequiresMeasurement = task.RequiresMeasurement,
+                Unit = task.Unit,
+                LowerLimit = task.LowerLimit,
+                UpperLimit = task.UpperLimit,
+            })
+            .ToList();
+        _spareParts = detail.SpareParts
+            .Select(sparePart => new EditableSparePart
+            {
+                MaterialId = sparePart.MaterialId,
+                Label = $"{sparePart.MaterialCode} · {sparePart.MaterialName} ({sparePart.UnitOfMeasure})",
+                Quantity = sparePart.Quantity,
+            })
+            .ToList();
+        _newSparePart = null;
+        _editVisible = true;
+    }
+
+    private Task<IEnumerable<MaterialOptionDto>> SearchMaterials(string text, CancellationToken cancellationToken)
+    {
+        return Backend.SearchMaterialsAsync(text, cancellationToken);
+    }
+
+    private void AddSparePart()
+    {
+        if (_newSparePart is null)
+        {
+            return;
+        }
+        if (_spareParts.Any(sparePart => sparePart.MaterialId == _newSparePart.Id))
+        {
+            Backend.Warn("That material is already in the list.");
+            return;
+        }
+        _spareParts.Add(new EditableSparePart
+        {
+            MaterialId = _newSparePart.Id,
+            Label = $"{_newSparePart.Code} · {_newSparePart.Name}",
+        });
+        _newSparePart = null;
+    }
+
+    private async Task SaveEdit(FormDialogResult dialogResult)
+    {
+        var detail = _detail!;
+        var usesCalendar = _trigger != MaintenanceTrigger.Usage;
+        var usesUsage = _trigger != MaintenanceTrigger.Calendar;
+        var tasks = _tasks
+            .Where(task => !string.IsNullOrWhiteSpace(task.Description))
+            .Select(task => new MaintenanceTaskRequest(
+                task.Description,
+                task.RequiresMeasurement,
+                task.RequiresMeasurement ? task.Unit : null,
+                task.RequiresMeasurement ? task.LowerLimit : null,
+                task.RequiresMeasurement ? task.UpperLimit : null))
+            .ToList();
+        var spareParts = _spareParts
+            .Select(sparePart => new SparePartLineRequest(sparePart.MaterialId, sparePart.Quantity))
+            .ToList();
+        var request = new MaintenancePlanRequest(
+            detail.Plan.Code,
+            detail.Plan.Target.EquipmentId,
+            detail.Plan.Target.ToolId,
+            _name,
+            _description,
+            _type,
+            _trigger,
+            usesCalendar ? _intervalDays : null,
+            usesUsage ? _usageInterval : null,
+            usesUsage ? _usageUnit : null,
+            usesCalendar ? _leadDays : 0,
+            _priority,
+            _estimatedMinutes,
+            null,
+            tasks,
+            spareParts,
+            detail.Version);
+        var (succeeded, updated) = await Backend.TryAsync<IMaintenancePlanService, MaintenancePlanDetailDto>(
+            planService => planService.UpdateAsync(PlanId, request),
+            "Plan saved.");
+        if (succeeded && updated is not null)
+        {
+            _detail = updated;
+            dialogResult.Saved = true;
+        }
+    }
+}
