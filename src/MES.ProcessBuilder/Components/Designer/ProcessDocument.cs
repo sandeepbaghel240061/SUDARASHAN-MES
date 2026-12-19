@@ -20,6 +20,17 @@ public sealed class ProcessDocument
     /// <summary>The version of the process record the next save must send (optimistic concurrency).</summary>
     public Guid DefinitionVersion { get; set; }
 
+    /// <summary>Live editing: the version this document has announced to the others (null: not joined).</summary>
+    public int? CollaborationVersion { get; set; }
+
+    /// <summary>Live editing: the last design both sides are known to have (the base of the merge).</summary>
+    public string BaseJson { get; set; } = string.Empty;
+
+    /// <summary>Live editing: the last design this person sent or received, so it is not sent again.</summary>
+    public string LastPublishedJson { get; set; } = string.Empty;
+
+    public string? LastSelectedNodeId { get; set; }
+
     public int OpenVersionNumber { get; set; }
 
     public ProcessVersionStatus OpenStatus { get; set; }

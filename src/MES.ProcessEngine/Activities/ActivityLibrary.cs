@@ -50,6 +50,9 @@ public sealed class ActivityLibrary : IActivityRules
     {
         ActivityTypes.Start,
         ActivityTypes.End,
+        ActivityTypes.Stop,
+        ActivityTypes.Abandon,
+        ActivityTypes.GoBack,
         ActivityTypes.Decision,
         ActivityTypes.ParallelGateway,
         ActivityTypes.Loop,
@@ -131,6 +134,34 @@ public sealed class ActivityLibrary : IActivityRules
             "Ends the path. The process completes when no path is left.",
             "stop",
             [],
+            []);
+        yield return new ActivityDescriptor(
+            ActivityTypes.Stop,
+            "Stop",
+            ActivityCategories.Flow,
+            "Ends the whole process at once. Every other running path and its open tasks are dropped. The process counts as completed.",
+            "stop",
+            [],
+            []);
+        yield return new ActivityDescriptor(
+            ActivityTypes.Abandon,
+            "Abandon",
+            ActivityCategories.Flow,
+            "Ends the whole process at once as cancelled, with a reason. Open tasks are cancelled.",
+            "stop",
+            [
+                new ActivitySettingInfo("reason", "Reason", ActivitySettingKind.Text, false, "Shown as the cancel reason, for example: Customer cancelled the order"),
+            ],
+            []);
+        yield return new ActivityDescriptor(
+            ActivityTypes.GoBack,
+            "Go back",
+            ActivityCategories.Flow,
+            "Sends this path back to an earlier step, for example to repeat an inspection after a rework. Use a decision before it to avoid an endless loop.",
+            "back",
+            [
+                new ActivitySettingInfo("targetStepId", "Go back to step", ActivitySettingKind.Step, true, "The step that runs next"),
+            ],
             []);
         yield return new ActivityDescriptor(
             ActivityTypes.Decision,

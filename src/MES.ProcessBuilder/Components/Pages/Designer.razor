@@ -5,6 +5,7 @@
 @inject ISnackbar Snackbar
 @inject IJSRuntime JavaScript
 @inject BuilderSession Session
+@inject CollaborationHub Hub
 @inject Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage.ProtectedLocalStorage LocalStorage
 @implements IAsyncDisposable
 
@@ -57,12 +58,20 @@
         </div>
     }
 
-    <div class="pb-workbench" style="grid-template-columns: @(_showLeft ? "270px" : "0px") minmax(0, 1fr) @(_showRight ? "320px" : "0px")">
+    <div class="pb-workbench" data-workbench style="--pb-left:@(_leftWidth)px;--pb-right:@(_rightWidth)px;--pb-bottom:@(_bottomHeight)px;grid-template-columns: @WorkbenchColumns()">
         @* ---- left dock: explorer and toolbox ---- *@
-        <aside class="pb-dock pb-dock-left" style="@(_showLeft ? "" : "display:none")">
+        @if (_showLeft && _leftAutoHide)
+        {
+            <div class="pb-dock-strip" style="order:@LeftOrder" title="Explorer and toolbox (hover to open)" @onmouseenter="() => _leftPeek = true"><span>Process Explorer · Toolbox</span></div>
+        }
+        <aside class="pb-dock pb-dock-left @PeekClass(_leftAutoHide, !_swapSides)" style="order:@LeftOrder;@(_showLeft && (!_leftAutoHide || _leftPeek) ? "" : "display:none")" @onmouseleave="() => _leftPeek = false">
+            <div class="pb-splitter pb-splitter-@(_swapSides ? "start" : "end")" data-dock="left" data-side="@(_swapSides ? "right" : "left")"></div>
             <div class="pb-tabs">
                 <button class="@(_leftTab == LeftTab.Explorer ? "pb-current" : "")" @onclick="() => _leftTab = LeftTab.Explorer">Process Explorer</button>
                 <button class="@(_leftTab == LeftTab.Toolbox ? "pb-current" : "")" @onclick="() => _leftTab = LeftTab.Toolbox">Toolbox</button>
+                <span class="pb-spacer"></span>
+                <button class="pb-dock-tool @(_leftAutoHide ? "pb-current" : "")" title="Auto hide this pane" @onclick="() => { _leftAutoHide = !_leftAutoHide; _leftPeek = false; }">📌</button>
+                <button class="pb-dock-tool" title="Move the panes to the other side" @onclick="() => _swapSides = !_swapSides">⇄</button>
             </div>
             <div class="pb-dock-body">
                 @if (_leftTab == LeftTab.Explorer)
@@ -136,6 +145,19 @@
                                         @if (definition.ActiveVersionNumber is not null) { <span class="pb-tag pb-released">v@(definition.ActiveVersionNumber)</span> }
                                     </span>
                                 </div>
+                                @if (definition.Code == Active?.Code)
+                                {
+                                    @foreach (var step in Active.Editor.Graph.Nodes)
+                                    {
+                                        <div class="pb-steprow @(Active.Editor.SelectedNodeId == step.Id ? "pb-selected" : "")" @onclick="() => FocusNode(step.Id)" title="@step.Type">
+                                            <span>▫ @step.Name</span><span class="pb-muted">@step.Id</span>
+                                            @if (IssueSeverities().TryGetValue(step.Id, out var stepSeverity))
+                                            {
+                                                <span class="@(stepSeverity == "Error" ? "pb-bad" : "pb-warning")">●</span>
+                                            }
+                                        </div>
+                                    }
+                                }
                             }
                         }
                     }
@@ -173,7 +195,7 @@
         </aside>
 
         @* ---- centre: document tabs, canvas, bottom panels ---- *@
-        <section class="pb-center">
+        <section class="pb-center" style="order:2">
             <div class="pb-doctabs">
                 @foreach (var document in _documents)
                 {
@@ -183,6 +205,19 @@
                         <button class="pb-doctab-close" title="Close" @onclick="() => CloseDocument(document)" @onclick:stopPropagation="true">✕</button>
                     </div>
                 }
+                <div class="pb-doctabs-right">
+                    @if (Active is not null && Hub.OthersOn(Active.Code, _sessionId).Count > 0)
+                    {
+                        <span class="pb-presence" title="People who have this process open">
+                            @foreach (var other in Hub.OthersOn(Active.Code, _sessionId))
+                            {
+                                <span class="pb-presence-dot" style="background:@other.Color" title="@other.UserName"></span><span>@other.UserName</span>
+                            }
+                        </span>
+                    }
+                    <button class="pb-viewtab @(!_testRunView ? "pb-current" : "")" title="Edit the design" @onclick="() => SetTestRunView(false)">Designer</button>
+                    <button class="pb-viewtab @(_testRunView ? "pb-current" : "")" title="Run and watch the design; editing is locked" @onclick="() => SetTestRunView(true)">Test Run</button>
+                </div>
             </div>
             @if (Active is null)
             {
@@ -194,6 +229,10 @@
             }
             else
             {
+                @if (_testRunView)
+                {
+                    <div class="pb-testrun-banner">Test Run view: the design is locked. Use Run or Debug, set test inputs on the Debugger tab, and watch the variables on the Session tab.</div>
+                }
                 @if (!Active.IsDraft)
                 {
                     <div class="pb-banner">Version @Active.OpenVersionNumber is @Active.OpenStatus and read-only. Use <strong>Check out</strong> to start a draft you can edit.</div>
@@ -201,13 +240,14 @@
                 <div class="pb-editor">
                     <ProcessCanvas @ref="_canvas" Editor="Active.Editor"
                                    Descriptors="_descriptors"
-                                   ReadOnly="!Active.IsDraft"
+                                   ReadOnly="!Active.IsDraft || _testRunView"
                                    Zoom="Active.Zoom"
                                    Breakpoints="Active.Breakpoints"
                                    VisitedNodeIds="Active.DebugState.VisitedNodeIds.ToHashSet()"
                                    PausedNodeId="Active.DebugState.PausedNodeId"
                                    FailedNodeId="Active.DebugState.FailedNodeId"
                                    IssueSeverities="IssueSeverities()"
+                                   PeerSelections="PeerSelections()"
                                    ConnectionSourceId="Active.ConnectionSourceId"
                                    OnNodeClicked="OnNodeClicked"
                                    OnActivityDropped="OnActivityDropped"
@@ -220,13 +260,16 @@
                 </div>
             }
 
-            <div class="pb-bottom" style="@(_showBottom ? "" : "display:none")">
+            <div class="pb-bottom" style="@(_showBottom ? "" : "display:none");height:@BottomHeight()" @onmouseenter="() => _bottomPeek = true" @onmouseleave="() => _bottomPeek = false">
+                <div class="pb-splitter pb-splitter-bottom" data-dock="bottom" data-side="bottom"></div>
                 <div class="pb-tabs">
                     <button class="@(_bottomTab == BottomTab.Output ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Output">Output</button>
                     <button class="@(_bottomTab == BottomTab.Problems ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Problems">Problems @(Active is { Issues.Count: > 0 } ? $"({Active.Issues.Count})" : "")</button>
                     <button class="@(_bottomTab == BottomTab.Debugger ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Debugger">Debugger</button>
                     <button class="@(_bottomTab == BottomTab.Versions ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Versions">Versions</button>
                     <button class="@(_bottomTab == BottomTab.Triggers ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Triggers">Triggers</button>
+                    <span class="pb-spacer"></span>
+                    <button class="pb-dock-tool @(_bottomAutoHide ? "pb-current" : "")" title="Auto hide this pane" @onclick="() => { _bottomAutoHide = !_bottomAutoHide; _bottomPeek = false; }">📌</button>
                 </div>
                 <div class="pb-tabcontent" style="@(_bottomTab == BottomTab.Output ? "" : "display:none")">
                     @foreach (var line in _output.AsEnumerable().Reverse())
@@ -275,16 +318,29 @@
         </section>
 
         @* ---- right dock: properties ---- *@
-        <aside class="pb-dock pb-dock-right" style="@(_showRight ? "" : "display:none")">
+        @if (_showRight && _rightAutoHide)
+        {
+            <div class="pb-dock-strip" style="order:@RightOrder" title="Properties (hover to open)" @onmouseenter="() => _rightPeek = true"><span>Properties · Variables · Session · Help</span></div>
+        }
+        <aside class="pb-dock pb-dock-right @PeekClass(_rightAutoHide, _swapSides)" style="order:@RightOrder;@(_showRight && (!_rightAutoHide || _rightPeek) ? "" : "display:none")" @onmouseleave="() => _rightPeek = false">
+            <div class="pb-splitter pb-splitter-@(_swapSides ? "end" : "start")" data-dock="right" data-side="@(_swapSides ? "left" : "right")"></div>
             <div class="pb-tabs">
                 <button class="@(_rightTab == RightTab.Properties ? "pb-current" : "")" @onclick="() => _rightTab = RightTab.Properties">Properties</button>
                 <button class="@(_rightTab == RightTab.Variables ? "pb-current" : "")" @onclick="() => _rightTab = RightTab.Variables">Variables</button>
+                <button class="@(_rightTab == RightTab.Session ? "pb-current" : "")" @onclick="() => _rightTab = RightTab.Session">Session</button>
                 <button class="@(_rightTab == RightTab.Help ? "pb-current" : "")" @onclick="() => _rightTab = RightTab.Help">Help</button>
+                <span class="pb-spacer"></span>
+                <button class="pb-dock-tool @(_rightAutoHide ? "pb-current" : "")" title="Auto hide this pane" @onclick="() => { _rightAutoHide = !_rightAutoHide; _rightPeek = false; }">📌</button>
             </div>
             <div class="pb-dock-body">
                 @if (Active is not null)
                 {
-                    @if (_rightTab == RightTab.Help)
+                    @if (_rightTab == RightTab.Session)
+                    {
+                        <SessionPanel VariablesJson="@Active.DebugState.VariablesJson" HasRun="Active.DebugState != DebugState.None"
+                                      IsPaused="Active.DebugState.IsPaused" OnEdit="EditSessionVariableAsync" />
+                    }
+                    else if (_rightTab == RightTab.Help)
                     {
                         <HelpPanel Editor="Active.Editor" Functions="_functions" />
                     }
@@ -294,7 +350,11 @@
                     }
                     else if (Active.Editor.SelectedNode is { } selectedNode)
                     {
-                        <NodeProperties Editor="Active.Editor" Node="selectedNode" Descriptor="DescriptorOf(selectedNode.Type)" ReadOnly="!Active.IsDraft" OnChanged="Refresh" />
+                        @if (PeerSelections().TryGetValue(selectedNode.Id, out var lockingPeer))
+                        {
+                            <div class="pb-error" style="margin:8px">@lockingPeer.UserName is working on this step. It is locked for you until they select another step.</div>
+                        }
+                        <NodeProperties Editor="Active.Editor" Node="selectedNode" Descriptor="DescriptorOf(selectedNode.Type)" ReadOnly="!Active.IsDraft || PeerSelections().ContainsKey(selectedNode.Id)" OnChanged="Refresh" />
                     }
                     else if (Active.Editor.SelectedEdge is { } selectedEdge)
                     {
@@ -342,7 +402,7 @@
 
 @code {
     private enum LeftTab { Explorer, Toolbox }
-    private enum RightTab { Properties, Variables, Help }
+    private enum RightTab { Properties, Variables, Session, Help }
     private enum BottomTab { Output, Problems, Debugger, Versions, Triggers }
 
     private sealed record OutputLine(DateTimeOffset Time, string Text, Severity Severity);
@@ -375,6 +435,200 @@
     }
 
     private bool _showMiniMap = true;
+    private int _leftWidth = 270;
+    private int _rightWidth = 320;
+    private int _bottomHeight = 240;
+    private bool _leftAutoHide;
+    private bool _rightAutoHide;
+    private bool _bottomAutoHide;
+    private bool _leftPeek;
+    private bool _rightPeek;
+    private bool _bottomPeek;
+    private bool _swapSides;
+    private bool _testRunView;
+    private readonly Guid _sessionId = Guid.NewGuid();
+
+    private int LeftOrder => _swapSides ? 3 : 1;
+    private int RightOrder => _swapSides ? 1 : 3;
+
+    private string WorkbenchColumns()
+    {
+        var left = !_showLeft ? "0px" : _leftAutoHide ? "28px" : "var(--pb-left)";
+        var right = !_showRight ? "0px" : _rightAutoHide ? "28px" : "var(--pb-right)";
+        return _swapSides ? $"{right} minmax(0, 1fr) {left}" : $"{left} minmax(0, 1fr) {right}";
+    }
+
+    /// <summary>An auto-hidden pane opens on top of the canvas while the pointer is over it.</summary>
+    private static string PeekClass(bool autoHide, bool onLeftSide)
+    {
+        if (!autoHide)
+        {
+            return string.Empty;
+        }
+        return onLeftSide ? "pb-peek pb-peek-left" : "pb-peek pb-peek-right";
+    }
+
+    private void SetTestRunView(bool testRun)
+    {
+        _testRunView = testRun;
+        if (testRun)
+        {
+            _showBottom = true;
+            _bottomTab = BottomTab.Debugger;
+            _showRight = true;
+            _rightTab = RightTab.Session;
+            _bottomHeight = Math.Max(_bottomHeight, 360);
+            if (Active is not null)
+            {
+                Active.ConnectMode = false;
+            }
+        }
+    }
+
+    private string BottomHeight()
+    {
+        return _bottomAutoHide && !_bottomPeek ? "31px" : "var(--pb-bottom)";
+    }
+
+    [JSInvokable]
+    public void DockResized(string dock, int size)
+    {
+        switch (dock)
+        {
+            case "left": _leftWidth = size; break;
+            case "right": _rightWidth = size; break;
+            case "bottom": _bottomHeight = size; break;
+        }
+        StateHasChanged();
+    }
+
+    // ---- live editing with other people ---------------------------------------------------------
+
+    private IReadOnlyDictionary<string, CollaborationPeer> PeerSelections()
+    {
+        var selections = new Dictionary<string, CollaborationPeer>(StringComparer.Ordinal);
+        if (Active is null)
+        {
+            return selections;
+        }
+        foreach (var peer in Hub.OthersOn(Active.Code, _sessionId).Where(peer => peer.SelectedNodeId is not null))
+        {
+            selections[peer.SelectedNodeId!] = peer;
+        }
+        return selections;
+    }
+
+    private void RefreshCollaboration(ProcessDocument document)
+    {
+        if (document.CollaborationVersion == document.OpenVersionNumber)
+        {
+            return;
+        }
+        if (document.CollaborationVersion is { } oldVersion)
+        {
+            Hub.Leave(document.Code, oldVersion, _sessionId);
+        }
+        document.CollaborationVersion = document.OpenVersionNumber;
+        document.BaseJson = document.Editor.Graph.ToJson();
+        document.LastPublishedJson = document.BaseJson;
+        document.LastSelectedNodeId = null;
+        Hub.Join(document.Code, document.OpenVersionNumber, _sessionId, Session.UserName ?? "someone");
+        // Changes that others made and nobody saved yet are taken over, so everybody works on the same design.
+        if (document.IsDraft && Hub.UnsavedDesign(document.Code, document.OpenVersionNumber) is { } unsaved && unsaved != document.BaseJson)
+        {
+            MergeRemoteDesign(document, unsaved);
+        }
+    }
+
+    private void LeaveCollaboration(ProcessDocument document)
+    {
+        if (document.CollaborationVersion is { } version)
+        {
+            Hub.Leave(document.Code, version, _sessionId);
+            document.CollaborationVersion = null;
+        }
+    }
+
+    private void MergeRemoteDesign(ProcessDocument document, string remoteJson)
+    {
+        var merge = GraphMerge.Merge(
+            ProcessGraph.FromJson(document.BaseJson),
+            document.Editor.Graph,
+            ProcessGraph.FromJson(remoteJson));
+        document.Editor.ApplyExternal(merge.Graph);
+        var mergedJson = merge.Graph.ToJson();
+        document.BaseJson = mergedJson;
+        document.LastPublishedJson = remoteJson;
+        if (merge.Conflicts > 0)
+        {
+            Notify($"{merge.Conflicts} step(s) were changed by you and by someone else at the same time; your version was kept.", Severity.Warning);
+        }
+        if (mergedJson != remoteJson)
+        {
+            // This person has changes the other does not have yet: send the merged design back.
+            document.LastPublishedJson = mergedJson;
+            Hub.PublishGraph(document.Code, document.OpenVersionNumber, _sessionId, mergedJson);
+        }
+    }
+
+    private void PublishCollaborationChanges()
+    {
+        var document = Active;
+        if (document is null || document.CollaborationVersion is null)
+        {
+            return;
+        }
+        if (document.Editor.SelectedNodeId != document.LastSelectedNodeId)
+        {
+            document.LastSelectedNodeId = document.Editor.SelectedNodeId;
+            Hub.Select(document.Code, document.OpenVersionNumber, _sessionId, document.LastSelectedNodeId);
+        }
+        if (!document.IsDraft)
+        {
+            return;
+        }
+        var json = document.Editor.Graph.ToJson();
+        if (json != document.LastPublishedJson)
+        {
+            document.LastPublishedJson = json;
+            document.BaseJson = json;
+            Hub.PublishGraph(document.Code, document.OpenVersionNumber, _sessionId, json);
+        }
+    }
+
+    private void OnCollaborationMessage(CollaborationMessage message)
+    {
+        if (message.SenderId == _sessionId)
+        {
+            return;
+        }
+        _ = InvokeAsync(() =>
+        {
+            var document = _documents.FirstOrDefault(candidate =>
+                candidate.Code.Equals(message.ProcessCode, StringComparison.OrdinalIgnoreCase)
+                && candidate.OpenVersionNumber == message.VersionNumber);
+            if (document is not null)
+            {
+                if (message.Kind == CollaborationMessageKind.Graph && document.IsDraft && message.GraphJson is not null)
+                {
+                    MergeRemoteDesign(document, message.GraphJson);
+                }
+                else if (message.Kind == CollaborationMessageKind.Saved && message.DefinitionVersion is { } definitionVersion)
+                {
+                    document.DefinitionVersion = definitionVersion;
+                }
+            }
+            StateHasChanged();
+        });
+    }
+
+    private async Task EditSessionVariableAsync((string Name, string Value) edit)
+    {
+        if (_debugPanel is not null)
+        {
+            await _debugPanel.SetSessionVariableAsync(edit.Name, edit.Value);
+        }
+    }
     private List<ExpressionFunctionDto> _functions = [];
     private List<string> _favorites = [];
     private List<string> _recent = [];
@@ -408,6 +662,7 @@
         {
             var activities = await Api.ActivitiesAsync();
             _descriptors = activities.ToDictionary(activity => activity.Type, StringComparer.OrdinalIgnoreCase);
+            Hub.MessageReceived += OnCollaborationMessage;
             _functions = (await Api.FunctionsAsync()).OrderBy(function => function.Name).ToList();
             await LoadDefinitionsAsync();
             Notify($"Connected as {Session.UserName}. {activities.Count} actions available.", Severity.Info);
@@ -475,6 +730,11 @@
                 new MenuCommand((_showRight && _rightTab == RightTab.Variables ? "✓ " : "") + "Variables", () => { _showRight = true; _rightTab = RightTab.Variables; return Task.CompletedTask; }),
                 MenuCommand.Separator,
                 new MenuCommand((_showBottom && _bottomTab == BottomTab.Output ? "✓ " : "") + "Output", () => { ShowBottom(BottomTab.Output); return Task.CompletedTask; }),
+                new MenuCommand((!_testRunView ? "✓ " : "") + "Designer view", () => { SetTestRunView(false); return Task.CompletedTask; }, hasDocument),
+                new MenuCommand((_testRunView ? "✓ " : "") + "Test Run view", () => { SetTestRunView(true); return Task.CompletedTask; }, hasDocument),
+                new MenuCommand((_showRight && _rightTab == RightTab.Session ? "✓ " : "") + "Session variables", () => { _showRight = true; _rightTab = RightTab.Session; return Task.CompletedTask; }),
+                new MenuCommand((_swapSides ? "✓ " : "") + "Swap pane sides", () => { _swapSides = !_swapSides; return Task.CompletedTask; }),
+                MenuCommand.Separator,
                 new MenuCommand((_showMiniMap ? "✓ " : "") + "Mini-map", () => { _showMiniMap = !_showMiniMap; return Task.CompletedTask; }),
                 new MenuCommand((_showRight && _rightTab == RightTab.Help ? "✓ " : "") + "Expression help", () => { _showRight = true; _rightTab = RightTab.Help; return Task.CompletedTask; }),
                 new MenuCommand((_showBottom && _bottomTab == BottomTab.Problems ? "✓ " : "") + "Validation messages", () => { ShowBottom(BottomTab.Problems); return Task.CompletedTask; }),
@@ -693,9 +953,11 @@
         {
             _selfReference = DotNetObjectReference.Create(this);
             await JavaScript.InvokeVoidAsync("processShortcuts.register", _selfReference);
+            await JavaScript.InvokeVoidAsync("processDock.register", _selfReference);
             await LoadFavoritesAsync();
             StateHasChanged();
         }
+        PublishCollaborationChanges();
         ScheduleLiveCheck();
     }
 
@@ -837,6 +1099,11 @@
     {
         try
         {
+            Hub.MessageReceived -= OnCollaborationMessage;
+            foreach (var document in _documents)
+            {
+                LeaveCollaboration(document);
+            }
             await JavaScript.InvokeVoidAsync("processShortcuts.unregister");
         }
         catch (JSDisconnectedException)
@@ -965,6 +1232,7 @@
         document.DebugState = DebugState.None;
         document.ConnectMode = false;
         document.ConnectionSourceId = null;
+        RefreshCollaboration(document);
     }
 
     private void Activate(ProcessDocument document)
@@ -979,6 +1247,7 @@
         {
             Notify($"{document.Code} has unsaved changes; closed without saving.", Severity.Warning);
         }
+        LeaveCollaboration(document);
         var index = _documents.IndexOf(document);
         _documents.Remove(document);
         if (_active == document)
@@ -1003,6 +1272,7 @@
                 new SaveGraphRequest(Active.Editor.Graph.ToJson(), null, Active.DefinitionVersion));
             Active.DefinitionVersion = saved.DefinitionVersion;
             Active.Editor.MarkSaved();
+            Hub.PublishSaved(Active.Code, Active.OpenVersionNumber, _sessionId, saved.DefinitionVersion);
             Active.Definition = await Api.DefinitionAsync(Active.Code);
             Notify($"{Active.Code} saved.", Severity.Success);
         }

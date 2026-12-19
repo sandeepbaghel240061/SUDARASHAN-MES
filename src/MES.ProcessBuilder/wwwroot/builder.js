@@ -277,3 +277,45 @@ window.processCanvas.print = function (svg, title) {
     printWindow.print();
     return true;
 };
+
+// Resizing of the docked panes: drag the thin edge of a pane.
+window.processDock = {
+    reference: null,
+    register: function (reference) {
+        window.processDock.reference = reference;
+        if (window.processDock.attached) {
+            return;
+        }
+        window.processDock.attached = true;
+        document.addEventListener('mousedown', function (event) {
+            const handle = event.target.closest ? event.target.closest('.pb-splitter') : null;
+            if (!handle) {
+                return;
+            }
+            event.preventDefault();
+            const dock = handle.getAttribute('data-dock');
+            const side = handle.getAttribute('data-side');
+            const workbench = document.querySelector('[data-workbench]');
+            const bounds = workbench.getBoundingClientRect();
+            let size = 0;
+            const move = function (moveEvent) {
+                if (side === 'left') size = moveEvent.clientX - bounds.left;
+                else if (side === 'right') size = bounds.right - moveEvent.clientX;
+                else size = bounds.bottom - moveEvent.clientY;
+                const limits = dock === 'bottom' ? [80, bounds.height - 120] : [160, 640];
+                size = Math.round(Math.min(Math.max(size, limits[0]), limits[1]));
+                workbench.style.setProperty('--pb-' + dock, size + 'px');
+            };
+            const up = function () {
+                document.removeEventListener('mousemove', move);
+                document.removeEventListener('mouseup', up);
+                if (size > 0 && window.processDock.reference) {
+                    window.processDock.reference.invokeMethodAsync('DockResized', dock, size);
+                }
+            };
+            document.addEventListener('mousemove', move);
+            document.addEventListener('mouseup', up);
+        });
+    },
+    attached: false
+};

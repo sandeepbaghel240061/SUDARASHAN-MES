@@ -46,6 +46,21 @@ public sealed class GraphEditor
         IsDirty = false;
     }
 
+    /// <summary>Puts in a design that merges the changes of another person; undo history and selection are kept.</summary>
+    public void ApplyExternal(ProcessGraph graph)
+    {
+        Graph = graph;
+        if (SelectedNodeId is not null && graph.FindNode(SelectedNodeId) is null)
+        {
+            SelectedNodeId = null;
+        }
+        if (SelectedEdgeId is not null && !graph.Edges.Any(edge => edge.Id == SelectedEdgeId))
+        {
+            SelectedEdgeId = null;
+        }
+        IsDirty = true;
+    }
+
     public void Replace(ProcessGraph graph)
     {
         Graph = graph;
@@ -140,7 +155,7 @@ public sealed class GraphEditor
         }
         var from = Graph.FindNode(fromNodeId);
         var to = Graph.FindNode(toNodeId);
-        if (from is null || to is null || from.Type == ActivityTypes.End || to.Type == ActivityTypes.Start)
+        if (from is null || to is null || ProcessGraph.IsTerminal(from.Type) || from.Type == ActivityTypes.GoBack || to.Type == ActivityTypes.Start)
         {
             return null;
         }
@@ -330,6 +345,23 @@ public sealed class GraphEditor
         var reach = Math.Max(40, Math.Abs(endX - startX) / 2);
         return FormattableString.Invariant(
             $"M {startX} {startY} C {startX + reach} {startY}, {endX - reach} {endY}, {endX} {endY}");
+    }
+
+    /// <summary>The dashed return line of a go-back step to its target step (empty when it has no valid target).</summary>
+    public string GoBackPath(ProcessNode goBackNode)
+    {
+        var target = goBackNode.Setting("targetStepId") is { } targetId ? Graph.FindNode(targetId) : null;
+        if (target is null)
+        {
+            return string.Empty;
+        }
+        var startX = goBackNode.X + NodeWidth / 2;
+        var startY = goBackNode.Y + NodeHeight;
+        var endX = target.X + NodeWidth / 2;
+        var endY = target.Y + NodeHeight;
+        var dip = Math.Max(startY, endY) + 50;
+        return FormattableString.Invariant(
+            $"M {startX} {startY} C {startX} {dip}, {endX} {dip}, {endX} {endY}");
     }
 
     public (int X, int Y) EdgeMiddle(ProcessEdge edge)

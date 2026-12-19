@@ -86,6 +86,32 @@
         return RunAsync(stepByStep, null);
     }
 
+    /// <summary>Changes the value of a variable of the paused test run; the run continues with the new value.</summary>
+    public async Task SetSessionVariableAsync(string name, string text)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+        var values = System.Text.Json.Nodes.JsonNode.Parse(_session.VariablesJson)?.AsObject() ?? [];
+        if (double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number))
+        {
+            values[name] = number;
+        }
+        else if (bool.TryParse(text, out var flag))
+        {
+            values[name] = flag;
+        }
+        else
+        {
+            values[name] = text;
+        }
+        var json = values.ToJsonString();
+        _session = _session with { VariablesJson = json };
+        _variablesJson = json;
+        await PublishStateAsync(_session.PausedAtNodeId, null);
+    }
+
     public Task ContinueAsync(bool stepByStep)
     {
         return RunAsync(stepByStep, _session);
@@ -137,7 +163,7 @@
     private Task PublishStateAsync(string? pausedNodeId, string? failedNodeId)
     {
         var visited = new HashSet<string>(_steps.Select(step => step.NodeId));
-        return OnStateChanged.InvokeAsync(new DebugState(pausedNodeId, failedNodeId, visited));
+        return OnStateChanged.InvokeAsync(new DebugState(pausedNodeId, failedNodeId, visited, _variablesJson, _session is not null));
     }
 
     private Dictionary<string, string> ParseAnswers()

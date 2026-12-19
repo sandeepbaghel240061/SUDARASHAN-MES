@@ -4,7 +4,9 @@ namespace MES.ProcessBuilder.Components.Designer;
 public sealed record DebugState(
     string? PausedNodeId,
     string? FailedNodeId,
-    IReadOnlySet<string> VisitedNodeIds)
+    IReadOnlySet<string> VisitedNodeIds,
+    string VariablesJson = "{}",
+    bool IsPaused = false)
 {
     public static DebugState None { get; } = new(null, null, new HashSet<string>());
 }

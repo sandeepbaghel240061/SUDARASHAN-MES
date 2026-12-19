@@ -32,10 +32,19 @@
             </g>
         }
 
+        @foreach (var goBackNode in Editor.Graph.Nodes.Where(node => node.Type == ActivityTypes.GoBack))
+        {
+            var returnPath = Editor.GoBackPath(goBackNode);
+            if (returnPath.Length > 0)
+            {
+                <path class="pb-edge pb-edge-back" d="@returnPath" marker-end="url(#pb-arrow)" />
+            }
+        }
+
         @foreach (var node in Editor.Graph.Nodes)
         {
             var descriptor = DescriptorOf(node.Type);
-            var isTerminal = node.Type == ActivityTypes.Start || node.Type == ActivityTypes.End;
+            var isTerminal = node.Type == ActivityTypes.Start || ProcessGraph.IsTerminal(node.Type);
             <g class="pb-node @NodeClasses(node)" transform="translate(@node.X,@node.Y)"
                data-node-id="@node.Id" data-x="@node.X" data-y="@node.Y"
                @onclick="() => SelectNode(node.Id)" @onclick:stopPropagation="true"
@@ -52,6 +61,12 @@
                 @if (Breakpoints.Contains(node.Id))
                 {
                     <circle class="pb-breakpoint" cx="-6" cy="8" r="6" />
+                }
+                @if (PeerSelections.TryGetValue(node.Id, out var peer))
+                {
+                    <rect width="@GraphEditor.Width" height="@GraphEditor.Height" rx="6" fill="none" stroke="@peer.Color" stroke-width="3" stroke-dasharray="5 3" />
+                    <rect x="0" y="-18" width="@(peer.UserName.Length * 7 + 14)" height="16" rx="3" fill="@peer.Color" />
+                    <SvgText X="6" Y="-6" Fill="#000000" Style="font-size:11px;font-weight:600">@peer.UserName</SvgText>
                 }
                 @if (IssueSeverities.TryGetValue(node.Id, out var issueSeverity))
                 {
@@ -81,6 +96,8 @@
     [Parameter] public ISet<string> Breakpoints { get; set; } = new HashSet<string>();
     [Parameter] public ISet<string> VisitedNodeIds { get; set; } = new HashSet<string>();
     [Parameter] public string? PausedNodeId { get; set; }
+    /// <summary>Steps that other people have selected, with their colour: those steps are locked for this person.</summary>
+    [Parameter] public IReadOnlyDictionary<string, CollaborationPeer> PeerSelections { get; set; } = new Dictionary<string, CollaborationPeer>();
     /// <summary>Step id to the worst problem found by the live check (Error or Warning).</summary>
     [Parameter] public IReadOnlyDictionary<string, string> IssueSeverities { get; set; } = new Dictionary<string, string>();
     [Parameter] public string? FailedNodeId { get; set; }
@@ -113,7 +130,7 @@
     [JSInvokable]
     public async Task NodeMoved(string nodeId, int x, int y)
     {
-        if (ReadOnly)
+        if (ReadOnly || PeerSelections.ContainsKey(nodeId))
         {
             return;
         }
@@ -195,6 +212,9 @@
     {
         if (type == ActivityTypes.Start) return "#2e7d32";
         if (type == ActivityTypes.End) return "#8d2e2e";
+        if (type == ActivityTypes.Stop) return "#a33a1f";
+        if (type == ActivityTypes.Abandon) return "#6b2a4a";
+        if (type == ActivityTypes.GoBack) return "#5a5a8a";
         string[] colors = ["#1f6f8b", "#6a4c93", "#a05a2c", "#3d7a4a", "#8a3b6e", "#4a5d9a", "#7a6a1f", "#2f6f6f"];
         var hash = 17;
         foreach (var character in category ?? type)
