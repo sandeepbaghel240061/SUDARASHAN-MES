@@ -1,0 +1,119 @@
+@inject MesApiClient Api
+@inject IJSRuntime JavaScript
+
+@* Expression help: the functions you can use, the values the engine provides, the variables of this process,
+   and a small tester that checks an expression while you type. *@
+
+<div class="pb-section">
+    <h3>Try an expression</h3>
+    <input placeholder="for example: total > 10 && contains(name, 'A')" @bind="_expression" @bind:event="oninput" @bind:after="CheckAsync" />
+    @if (!string.IsNullOrWhiteSpace(_expression))
+    {
+        @if (_check is null)
+        {
+            <div class="pb-muted">Checking…</div>
+        }
+        else if (_check.IsValid)
+        {
+            <div class="pb-ok">✔ Valid. Uses: @(_check.Variables.Count == 0 ? "no variables" : string.Join(", ", _check.Variables))</div>
+            @foreach (var unknown in _check.Variables.Where(name => !IsKnown(name)))
+            {
+                <div class="pb-warning">⚠ '@unknown' is not a variable of this process.</div>
+            }
+        }
+        else
+        {
+            <div class="pb-bad">✖ @_check.Error</div>
+        }
+    }
+</div>
+
+<div class="pb-section">
+    <h3>System values</h3>
+    @foreach (var (name, meaning) in SystemValues)
+    {
+        <div class="pb-help-row"><code @onclick="() => CopyAsync(name)" title="Click to copy">@name</code><span class="pb-muted">@meaning</span></div>
+    }
+</div>
+
+<div class="pb-section">
+    <h3>Variables of this process</h3>
+    @if (Editor.Graph.Variables.Count == 0)
+    {
+        <span class="pb-muted">None yet. Add them on the Variables tab.</span>
+    }
+    @foreach (var variable in Editor.Graph.Variables)
+    {
+        <div class="pb-help-row"><code @onclick="() => CopyAsync(variable.Name)" title="Click to copy">@variable.Name</code><span class="pb-muted">@variable.Type · @variable.Direction</span></div>
+    }
+</div>
+
+<div class="pb-section">
+    <h3>Functions</h3>
+    <input placeholder="Filter functions" @bind="_filter" @bind:event="oninput" />
+    @foreach (var function in Functions.Where(function => string.IsNullOrWhiteSpace(_filter)
+                 || function.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase)
+                 || function.Description.Contains(_filter, StringComparison.OrdinalIgnoreCase)))
+    {
+        <div class="pb-help-function" @onclick="() => CopyAsync(function.Usage)" title="Click to copy the usage">
+            <code>@function.Usage</code>
+            <div class="pb-muted">@function.Description</div>
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly (string Name, string Meaning)[] SystemValues =
+    [
+        ("process.code", "Code of the running process"),
+        ("process.instance", "Id of the running instance"),
+        ("process.businessKey", "Business key given at start"),
+        ("process.startedBy", "User who started the process"),
+        ("process.errorCount", "Errors handled so far"),
+        ("process.loopCount", "Rounds of the current loop"),
+        ("error.message", "Message of the last failure (error paths)"),
+        ("error.activity", "Type of the step that failed"),
+        ("error.step", "Name of the step that failed"),
+        ("event.name", "Name of the event that started or resumed the process"),
+        ("event.key", "Correlation key of that event")
+    ];
+
+    private string _expression = string.Empty;
+    private ExpressionCheckDto? _check;
+    private string _filter = string.Empty;
+
+    [Parameter, EditorRequired] public GraphEditor Editor { get; set; } = default!;
+    [Parameter] public IReadOnlyList<ExpressionFunctionDto> Functions { get; set; } = [];
+
+    private bool IsKnown(string name)
+    {
+        return Editor.Graph.Variables.Any(variable => string.Equals(variable.Name, name, StringComparison.OrdinalIgnoreCase))
+            || SystemValues.Any(value => value.Name == name)
+            || name.StartsWith("process.", StringComparison.Ordinal)
+            || name.StartsWith("error.", StringComparison.Ordinal)
+            || name.StartsWith("event.", StringComparison.Ordinal);
+    }
+
+    private async Task CheckAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_expression))
+        {
+            _check = null;
+            return;
+        }
+        _check = null;
+        try
+        {
+            _check = await Api.CheckExpressionAsync(_expression);
+        }
+        catch (MesApiException exception)
+        {
+            _check = new ExpressionCheckDto(false, exception.Message, []);
+        }
+    }
+
+    private async Task CopyAsync(string text)
+    {
+        await JavaScript.InvokeVoidAsync("processCanvas.copyText", text);
+    }
+}

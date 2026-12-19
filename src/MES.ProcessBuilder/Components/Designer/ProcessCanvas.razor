@@ -53,6 +53,11 @@
                 {
                     <circle class="pb-breakpoint" cx="-6" cy="8" r="6" />
                 }
+                @if (IssueSeverities.TryGetValue(node.Id, out var issueSeverity))
+                {
+                    <circle class="@(issueSeverity == "Error" ? "pb-issue-badge-error" : "pb-issue-badge-warning")" cx="@(GraphEditor.Width - 4)" cy="4" r="8" />
+                    <SvgText X="GraphEditor.Width - 7" Y="8" Fill="#ffffff" Style="font-size:11px;font-weight:700">!</SvgText>
+                }
                 @if (descriptor is { IsExecutable: false })
                 {
                     <SvgText X="GraphEditor.Width - 18" Y="18" Fill="#ffcc00" Style="font-size:14px">⚠</SvgText>
@@ -76,6 +81,8 @@
     [Parameter] public ISet<string> Breakpoints { get; set; } = new HashSet<string>();
     [Parameter] public ISet<string> VisitedNodeIds { get; set; } = new HashSet<string>();
     [Parameter] public string? PausedNodeId { get; set; }
+    /// <summary>Step id to the worst problem found by the live check (Error or Warning).</summary>
+    [Parameter] public IReadOnlyDictionary<string, string> IssueSeverities { get; set; } = new Dictionary<string, string>();
     [Parameter] public string? FailedNodeId { get; set; }
     /// <summary>The step a connection is being drawn from (connect mode).</summary>
     [Parameter] public string? ConnectionSourceId { get; set; }

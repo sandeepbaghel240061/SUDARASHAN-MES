@@ -217,3 +217,63 @@ window.processCanvas.saveImage = function (svg, fileName) {
     };
     image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(markup);
 };
+
+// Copies text to the clipboard (used by the expression help).
+window.processCanvas.copyText = function (text) {
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(text);
+    }
+};
+
+// The overview map: a click on the small drawing scrolls the canvas so that part is in the middle.
+window.processCanvas.minimapPosition = function (clientX, clientY, width, height) {
+    const small = document.querySelector('.pb-minimap svg');
+    const scroller = document.querySelector('.pb-canvas-scroll');
+    const canvas = scroller ? scroller.querySelector('svg') : null;
+    if (!small || !scroller || !canvas) {
+        return [];
+    }
+    const box = small.getBoundingClientRect();
+    const scale = Math.min(box.width / width, box.height / height);
+    const offsetX = (box.width - width * scale) / 2;
+    const offsetY = (box.height - height * scale) / 2;
+    const x = (clientX - box.left - offsetX) / scale;
+    const y = (clientY - box.top - offsetY) / scale;
+    const zoom = canvas.getBoundingClientRect().width / width;
+    scroller.scrollTo({
+        left: x * zoom - scroller.clientWidth / 2,
+        top: y * zoom - scroller.clientHeight / 2,
+        behavior: 'smooth'
+    });
+    return [x, y];
+};
+
+// Opens the diagram in a clean window and prints it (the browser's print dialog also offers "save as PDF").
+window.processCanvas.print = function (svg, title) {
+    const clone = svg.cloneNode(true);
+    const originals = svg.querySelectorAll('*');
+    const copies = clone.querySelectorAll('*');
+    const properties = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'font-size', 'font-weight', 'font-family'];
+    originals.forEach(function (element, index) {
+        const computed = getComputedStyle(element);
+        let style = '';
+        properties.forEach(function (property) {
+            style += property + ':' + computed.getPropertyValue(property) + ';';
+        });
+        copies[index].setAttribute('style', style);
+    });
+    const viewBox = svg.viewBox.baseVal;
+    clone.setAttribute('width', '100%');
+    clone.removeAttribute('height');
+    clone.setAttribute('viewBox', '0 0 ' + viewBox.width + ' ' + viewBox.height);
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+        return false;
+    }
+    const safeTitle = String(title).replace(/[<>&]/g, '');
+    printWindow.document.write('<html><head><title>' + safeTitle + '</title><style>body{margin:12px;font-family:sans-serif}svg{background:#1b1b1b}@media print{svg{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h3>' + safeTitle + '</h3>' + new XMLSerializer().serializeToString(clone) + '</body></html>');
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.print();
+    return true;
+};

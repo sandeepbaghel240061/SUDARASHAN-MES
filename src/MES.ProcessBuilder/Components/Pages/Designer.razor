@@ -5,6 +5,7 @@
 @inject ISnackbar Snackbar
 @inject IJSRuntime JavaScript
 @inject BuilderSession Session
+@inject Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage.ProtectedLocalStorage LocalStorage
 @implements IAsyncDisposable
 
 @* The Process Builder console: menu bar, toolbar, explorer and toolbox on the left, open processes as document tabs
@@ -97,6 +98,27 @@
                             </div>
                         </div>
                     }
+                    @if (_favorites.Count > 0)
+                    {
+                        <div class="pb-folder">★ Favorites</div>
+                        @foreach (var code in _favorites)
+                        {
+                            <div class="pb-item pb-indent @(code == Active?.Code ? "pb-selected" : "")" @onclick="() => OpenProcessAsync(code)">
+                                <span>⚙ @NameOfProcess(code) <span class="pb-muted">@(code)</span></span>
+                                <span class="pb-star pb-on" title="Remove from favorites" @onclick="() => ToggleFavoriteAsync(code)" @onclick:stopPropagation="true">★</span>
+                            </div>
+                        }
+                    }
+                    @if (_recent.Count > 0)
+                    {
+                        <div class="pb-folder">🕘 Recent</div>
+                        @foreach (var code in _recent.Take(5))
+                        {
+                            <div class="pb-item pb-indent @(code == Active?.Code ? "pb-selected" : "")" @onclick="() => OpenProcessAsync(code)">
+                                <span>⚙ @NameOfProcess(code) <span class="pb-muted">@(code)</span></span>
+                            </div>
+                        }
+                    }
                     @foreach (var folder in ProcessFolders())
                     {
                         <div class="pb-folder" @onclick="() => ToggleFolder(folder.Name)">
@@ -109,6 +131,7 @@
                                 <div class="pb-item pb-indent @(definition.Code == Active?.Code ? "pb-selected" : "")" @onclick="() => OpenProcessAsync(definition.Code)">
                                     <span>⚙ @definition.Name <span class="pb-muted">@definition.Code</span></span>
                                     <span>
+                                        <span class="pb-star @(_favorites.Contains(definition.Code) ? "pb-on" : "")" title="Favorite" @onclick="() => ToggleFavoriteAsync(definition.Code)" @onclick:stopPropagation="true">@(_favorites.Contains(definition.Code) ? "★" : "☆")</span>
                                         @if (definition.HasDraft) { <span class="pb-tag pb-draft" title="Checked out">draft</span> }
                                         @if (definition.ActiveVersionNumber is not null) { <span class="pb-tag pb-released">v@(definition.ActiveVersionNumber)</span> }
                                     </span>
@@ -184,11 +207,16 @@
                                    VisitedNodeIds="Active.DebugState.VisitedNodeIds.ToHashSet()"
                                    PausedNodeId="Active.DebugState.PausedNodeId"
                                    FailedNodeId="Active.DebugState.FailedNodeId"
+                                   IssueSeverities="IssueSeverities()"
                                    ConnectionSourceId="Active.ConnectionSourceId"
                                    OnNodeClicked="OnNodeClicked"
                                    OnActivityDropped="OnActivityDropped"
                                    OnContextMenu="OnCanvasContextMenu"
                                    OnChanged="Refresh" />
+                    @if (_showMiniMap)
+                    {
+                        <MiniMap Editor="Active.Editor" IssueSeverities="IssueSeverities()" />
+                    }
                 </div>
             }
 
@@ -251,11 +279,16 @@
             <div class="pb-tabs">
                 <button class="@(_rightTab == RightTab.Properties ? "pb-current" : "")" @onclick="() => _rightTab = RightTab.Properties">Properties</button>
                 <button class="@(_rightTab == RightTab.Variables ? "pb-current" : "")" @onclick="() => _rightTab = RightTab.Variables">Variables</button>
+                <button class="@(_rightTab == RightTab.Help ? "pb-current" : "")" @onclick="() => _rightTab = RightTab.Help">Help</button>
             </div>
             <div class="pb-dock-body">
                 @if (Active is not null)
                 {
-                    @if (_rightTab == RightTab.Variables)
+                    @if (_rightTab == RightTab.Help)
+                    {
+                        <HelpPanel Editor="Active.Editor" Functions="_functions" />
+                    }
+                    else if (_rightTab == RightTab.Variables)
                     {
                         <ProcessProperties Editor="Active.Editor" ReadOnly="!Active.IsDraft" OnChanged="Refresh" />
                     }
@@ -298,6 +331,7 @@
             <span>@Active.Code · version @Active.OpenVersionNumber · @(Active.IsDraft ? "checked out (draft)" : Active.OpenStatus.ToString())</span>
             <span>@(Active.IsDraft ? "Editable" : "Read-only")</span>
             <span>Zoom @((int)(Active.Zoom * 100))%</span>
+            <span class="@(Active.Issues.Any(issue => issue.Severity == "Error") ? "pb-bad" : Active.Issues.Count > 0 ? "pb-warning" : "pb-ok")" title="Live check of the design">@LiveCheckText()</span>
             <span>@Active.Editor.Graph.Nodes.Count steps · @Active.Editor.Graph.Edges.Count connections</span>
             @if (Active.Editor.IsDirty) { <span class="pb-warning">unsaved changes</span> }
         }
@@ -308,7 +342,7 @@
 
 @code {
     private enum LeftTab { Explorer, Toolbox }
-    private enum RightTab { Properties, Variables }
+    private enum RightTab { Properties, Variables, Help }
     private enum BottomTab { Output, Problems, Debugger, Versions, Triggers }
 
     private sealed record OutputLine(DateTimeOffset Time, string Text, Severity Severity);
@@ -340,6 +374,13 @@
         return Task.CompletedTask;
     }
 
+    private bool _showMiniMap = true;
+    private List<ExpressionFunctionDto> _functions = [];
+    private List<string> _favorites = [];
+    private List<string> _recent = [];
+    private CancellationTokenSource? _liveCheckCancellation;
+    private readonly Dictionary<ProcessDocument, string> _lastCheckedDesign = [];
+    private bool _liveCheckRunning;
     private bool _showLeft = true;
     private bool _showRight = true;
     private bool _showBottom = true;
@@ -367,6 +408,7 @@
         {
             var activities = await Api.ActivitiesAsync();
             _descriptors = activities.ToDictionary(activity => activity.Type, StringComparer.OrdinalIgnoreCase);
+            _functions = (await Api.FunctionsAsync()).OrderBy(function => function.Name).ToList();
             await LoadDefinitionsAsync();
             Notify($"Connected as {Session.UserName}. {activities.Count} actions available.", Severity.Info);
         }
@@ -405,6 +447,7 @@
                 MenuCommand.Separator,
                 new MenuCommand("Export design as JSON", ExportAsync, hasDocument),
                 new MenuCommand("Save diagram as image", SaveImageAsync, hasDocument),
+                new MenuCommand("Print…", PrintAsync, hasDocument),
                 MenuCommand.Separator,
                 new MenuCommand("Connect (sign in again)", () => { Navigation.NavigateTo("signin"); return Task.CompletedTask; }),
                 new MenuCommand("Disconnect (sign out)", SignOutAsync),
@@ -432,6 +475,8 @@
                 new MenuCommand((_showRight && _rightTab == RightTab.Variables ? "✓ " : "") + "Variables", () => { _showRight = true; _rightTab = RightTab.Variables; return Task.CompletedTask; }),
                 MenuCommand.Separator,
                 new MenuCommand((_showBottom && _bottomTab == BottomTab.Output ? "✓ " : "") + "Output", () => { ShowBottom(BottomTab.Output); return Task.CompletedTask; }),
+                new MenuCommand((_showMiniMap ? "✓ " : "") + "Mini-map", () => { _showMiniMap = !_showMiniMap; return Task.CompletedTask; }),
+                new MenuCommand((_showRight && _rightTab == RightTab.Help ? "✓ " : "") + "Expression help", () => { _showRight = true; _rightTab = RightTab.Help; return Task.CompletedTask; }),
                 new MenuCommand((_showBottom && _bottomTab == BottomTab.Problems ? "✓ " : "") + "Validation messages", () => { ShowBottom(BottomTab.Problems); return Task.CompletedTask; }),
                 new MenuCommand((_showBottom && _bottomTab == BottomTab.Debugger ? "✓ " : "") + "Debugger (test run)", () => { ShowBottom(BottomTab.Debugger); return Task.CompletedTask; }),
                 new MenuCommand("Hide all tool panes", () => { _showLeft = _showRight = _showBottom = false; return Task.CompletedTask; }),
@@ -648,6 +693,143 @@
         {
             _selfReference = DotNetObjectReference.Create(this);
             await JavaScript.InvokeVoidAsync("processShortcuts.register", _selfReference);
+            await LoadFavoritesAsync();
+            StateHasChanged();
+        }
+        ScheduleLiveCheck();
+    }
+
+    // ---- favorites, recent processes ------------------------------------------------------------
+
+    private async Task LoadFavoritesAsync()
+    {
+        try
+        {
+            var favorites = await LocalStorage.GetAsync<List<string>>("pb.favorites");
+            var recent = await LocalStorage.GetAsync<List<string>>("pb.recent");
+            _favorites = favorites.Success && favorites.Value is not null ? favorites.Value : [];
+            _recent = recent.Success && recent.Value is not null ? recent.Value : [];
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.Security.Cryptography.CryptographicException)
+        {
+            // The stored list cannot be read (for example after a key change): start with empty lists.
+            _favorites = [];
+            _recent = [];
+        }
+    }
+
+    private async Task ToggleFavoriteAsync(string processCode)
+    {
+        if (!_favorites.Remove(processCode))
+        {
+            _favorites.Add(processCode);
+        }
+        await LocalStorage.SetAsync("pb.favorites", _favorites);
+    }
+
+    private async Task RememberRecentAsync(string processCode)
+    {
+        _recent.Remove(processCode);
+        _recent.Insert(0, processCode);
+        if (_recent.Count > 10)
+        {
+            _recent.RemoveRange(10, _recent.Count - 10);
+        }
+        await LocalStorage.SetAsync("pb.recent", _recent);
+    }
+
+    private string NameOfProcess(string code)
+    {
+        return _definitions.FirstOrDefault(definition => definition.Code == code)?.Name ?? code;
+    }
+
+    // ---- live check: the design is validated a moment after every change -----------------------
+
+    private IReadOnlyDictionary<string, string> IssueSeverities()
+    {
+        var worst = new Dictionary<string, string>();
+        if (Active is null)
+        {
+            return worst;
+        }
+        foreach (var issue in Active.Issues.Where(issue => issue.NodeId is not null))
+        {
+            if (!worst.TryGetValue(issue.NodeId!, out var existing) || issue.Severity == "Error")
+            {
+                worst[issue.NodeId!] = issue.Severity == "Error" ? "Error" : existing ?? "Warning";
+            }
+        }
+        return worst;
+    }
+
+    private string LiveCheckText()
+    {
+        if (Active is null)
+        {
+            return string.Empty;
+        }
+        var errors = Active.Issues.Count(issue => issue.Severity == "Error");
+        var warnings = Active.Issues.Count - errors;
+        if (errors > 0)
+        {
+            return $"✖ {errors} error(s), {warnings} warning(s)";
+        }
+        return warnings > 0 ? $"⚠ {warnings} warning(s)" : "✔ No problems";
+    }
+
+    private void ScheduleLiveCheck()
+    {
+        var document = Active;
+        if (document is null || _liveCheckRunning)
+        {
+            return;
+        }
+        var design = document.Editor.Graph.ToJson();
+        if (_lastCheckedDesign.TryGetValue(document, out var lastChecked) && lastChecked == design)
+        {
+            return;
+        }
+        _lastCheckedDesign[document] = design;
+        _liveCheckCancellation?.Cancel();
+        _liveCheckCancellation = new CancellationTokenSource();
+        var cancellationToken = _liveCheckCancellation.Token;
+        _ = RunLiveCheckAsync(document, design, cancellationToken);
+    }
+
+    private async Task RunLiveCheckAsync(ProcessDocument document, string design, CancellationToken cancellationToken)
+    {
+        try
+        {
+            // Wait until the user pauses, so dragging a step does not call the server for every pixel.
+            await Task.Delay(700, cancellationToken);
+            _liveCheckRunning = true;
+            var result = await Api.ValidateGraphAsync(design, cancellationToken);
+            document.Issues = result.Issues.ToList();
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer change replaced this check.
+        }
+        catch (MesApiException)
+        {
+            // The live check is a convenience: the Validate command reports connection problems.
+        }
+        finally
+        {
+            _liveCheckRunning = false;
+        }
+    }
+
+    private async Task PrintAsync()
+    {
+        if (Active is not null && _canvas is not null)
+        {
+            var opened = await JavaScript.InvokeAsync<bool>("processCanvas.print", _canvas.SvgElement, $"{Active.Definition.Name} ({Active.Code}) version {Active.OpenVersionNumber}");
+            if (!opened)
+            {
+                Notify("The browser blocked the print window. Allow pop-ups for this site and try again.", Severity.Warning);
+            }
         }
     }
 
@@ -761,6 +943,7 @@
             _documents.Add(document);
             Activate(document);
             Notify($"Opened {definition.Code} version {document.OpenVersionNumber}.", Severity.Info);
+            await RememberRecentAsync(definition.Code);
         }
         catch (MesApiException exception)
         {
