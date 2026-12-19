@@ -74,6 +74,8 @@
     [Parameter] public string? ConnectionSourceId { get; set; }
     [Parameter] public EventCallback<string> OnNodeClicked { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
+    /// <summary>An action was dragged from the toolbox and dropped: activity type, x, y.</summary>
+    [Parameter] public EventCallback<(string ActivityType, int X, int Y)> OnActivityDropped { get; set; }
 
     protected override void OnParametersSet()
     {
@@ -99,6 +101,15 @@
         }
         Editor.MoveNode(nodeId, x, y);
         await OnChanged.InvokeAsync();
+    }
+
+    [JSInvokable]
+    public async Task ActivityDropped(string activityType, int x, int y)
+    {
+        if (!ReadOnly)
+        {
+            await OnActivityDropped.InvokeAsync((activityType, x, y));
+        }
     }
 
     private async Task SelectNode(string nodeId)

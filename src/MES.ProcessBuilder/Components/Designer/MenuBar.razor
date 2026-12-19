@@ -1,0 +1,68 @@
+@* The menu bar of the builder console: File, Edit, View, Process, Debug, Tools, Help. *@
+
+<div class="pb-menubar">
+    @for (var groupIndex = 0; groupIndex < Groups.Count; groupIndex++)
+    {
+        var index = groupIndex;
+        var group = Groups[index];
+        <div class="pb-menu">
+            <button class="pb-menu-title @(_openIndex == index ? "pb-menu-open" : "")"
+                    @onclick="() => Toggle(index)" @onmouseover="() => HoverOver(index)">@group.Title</button>
+            @if (_openIndex == index)
+            {
+                <div class="pb-menu-items">
+                    @foreach (var command in group.Commands)
+                    {
+                        if (command.IsSeparator)
+                        {
+                            <div class="pb-menu-separator"></div>
+                            continue;
+                        }
+                        <button class="pb-menu-item" disabled="@(!command.Enabled)" @onclick="() => RunAsync(command)">
+                            <span>@command.Label</span>
+                            <span class="pb-menu-shortcut">@command.Shortcut</span>
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+@if (_openIndex >= 0)
+{
+    <div class="pb-menu-backdrop" @onclick="Close"></div>
+}
+
+@code {
+    private int _openIndex = -1;
+
+    [Parameter, EditorRequired] public IReadOnlyList<MenuGroup> Groups { get; set; } = [];
+
+    private void Toggle(int index)
+    {
+        _openIndex = _openIndex == index ? -1 : index;
+    }
+
+    private void HoverOver(int index)
+    {
+        // Once a menu is open, moving across the bar switches menus like a desktop application.
+        if (_openIndex >= 0)
+        {
+            _openIndex = index;
+        }
+    }
+
+    private void Close()
+    {
+        _openIndex = -1;
+    }
+
+    private async Task RunAsync(MenuCommand command)
+    {
+        _openIndex = -1;
+        if (command.Execute is not null)
+        {
+            await command.Execute();
+        }
+    }
+}

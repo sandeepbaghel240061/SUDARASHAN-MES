@@ -4,210 +4,320 @@
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 @inject IJSRuntime JavaScript
+@inject BuilderSession Session
 
-<div class="pb-workbench">
-    @* ---- explorer: processes ---- *@
-    <aside class="pb-explorer">
-        <div class="pb-section">
-            <h3>Processes</h3>
-            <div class="pb-row">
-                <input placeholder="Search" @bind="_search" @bind:event="oninput" @onkeydown="OnSearchKeyDown" />
-                <button class="pb-button pb-auto" @onclick="LoadDefinitionsAsync">⟳</button>
-            </div>
-        </div>
-        @foreach (var definition in _definitions)
-        {
-            <div class="pb-item @(definition.Code == ProcessCode ? "pb-selected" : "")" @onclick="() => OpenProcess(definition.Code)">
-                <span>@definition.Name <span class="pb-muted">@definition.Code</span></span>
-                <span>
-                    @if (definition.IsTemplate) { <span class="pb-tag">template</span> }
-                    @if (definition.HasDraft) { <span class="pb-tag pb-draft">draft</span> }
-                    else if (definition.ActiveVersionNumber is not null) { <span class="pb-tag pb-released">v@(definition.ActiveVersionNumber)</span> }
-                </span>
-            </div>
-        }
-        <div class="pb-section">
-            <h3>New process</h3>
-            <div class="pb-field"><label>Code</label><input @bind="_newCode" @bind:event="oninput" placeholder="e.g. NCR-APPROVAL" /></div>
-            <div class="pb-field"><label>Name</label><input @bind="_newName" @bind:event="oninput" /></div>
-            <div class="pb-field">
-                <label>Start from</label>
-                <select @bind="_newCopyFrom">
-                    <option value="">An empty design</option>
-                    @foreach (var template in _definitions)
-                    {
-                        <option value="@template.Code">@(template.IsTemplate ? "Template: " : "Copy of: ")@template.Name</option>
-                    }
-                </select>
-            </div>
-            <label><input type="checkbox" @bind="_newIsTemplate" /> This is a template</label>
-            <div style="margin-top:6px"><button class="pb-button pb-primary" @onclick="CreateProcessAsync">Create</button></div>
-        </div>
-    </aside>
+@* The Process Builder console: menu bar, toolbar, explorer and toolbox on the left, open processes as document tabs
+   with the design canvas in the middle, properties on the right, output / problems / debugger / versions below. *@
 
-    @* ---- centre: toolbar, palette + canvas, bottom panel ---- *@
-    <section class="pb-center">
-        @if (_editor is null || _definition is null)
-        {
-            <p class="pb-empty">Open a process from the list, or create a new one.</p>
-        }
-        else
-        {
-            <div class="pb-toolbar">
-                <span class="pb-title">@_definition.Name</span>
-                <span class="pb-tag @(_isDraft ? "pb-draft" : "pb-released")">v@(_openVersionNumber) · @_openStatus</span>
-                @if (_editor.IsDirty) { <span class="pb-warning">● unsaved</span> }
-                <button class="pb-button pb-primary" disabled="@(!_isDraft || !_editor.IsDirty || _busy)" @onclick="SaveAsync">💾 Save</button>
-                <button class="pb-button" disabled="@(!_isDraft)" @onclick="_editor.Undo" title="Undo">↶</button>
-                <button class="pb-button" disabled="@(!_isDraft)" @onclick="_editor.Redo" title="Redo">↷</button>
-                <button class="pb-button @(_connectMode ? "pb-active" : "")" disabled="@(!_isDraft)" @onclick="ToggleConnectMode" title="Click a step, then the step it leads to">🔗 Connect</button>
-                <button class="pb-button" disabled="@(!_isDraft || (_editor.SelectedNodeId is null && _editor.SelectedEdgeId is null))" @onclick="DeleteSelected">🗑 Delete</button>
-                <button class="pb-button @(_editor.SelectedNodeId is not null && _breakpoints.Contains(_editor.SelectedNodeId) ? "pb-active" : "")"
-                        disabled="@(_editor.SelectedNodeId is null)" @onclick="ToggleBreakpoint">● Breakpoint</button>
-                <button class="pb-button" @onclick="ValidateAsync">✔ Validate</button>
-                <button class="pb-button" @onclick="() => _bottomTab = BottomTab.Debug">▶ Run / debug</button>
-                <button class="pb-button" @onclick="ExportAsync">⭳ Export JSON</button>
-                @if (!_isDraft && !_definition.HasDraft)
+<div class="pb-console">
+    <MenuBar Groups="BuildMenus()" />
+
+    <div class="pb-toolbar">
+        <button class="pb-button pb-primary" title="Save the design" disabled="@(Active is null || !Active.IsDraft || !Active.Editor.IsDirty || _busy)" @onclick="SaveAsync">💾 Save</button>
+        <span class="pb-toolsep"></span>
+        <button class="pb-button" title="Undo" disabled="@(Active is null || !Active.IsDraft || !Active.Editor.CanUndo)" @onclick="Undo">↶</button>
+        <button class="pb-button" title="Redo" disabled="@(Active is null || !Active.IsDraft || !Active.Editor.CanRedo)" @onclick="Redo">↷</button>
+        <span class="pb-toolsep"></span>
+        <button class="pb-button @(Active?.ConnectMode == false ? "pb-active" : "")" title="Select and move steps" disabled="@(Active is null)" @onclick="() => SetConnectMode(false)">↖ Select</button>
+        <button class="pb-button @(Active?.ConnectMode == true ? "pb-active" : "")" title="Click a step, then the step it leads to" disabled="@(Active is null || !Active.IsDraft)" @onclick="() => SetConnectMode(true)">🔗 Connect</button>
+        <button class="pb-button" title="Delete the selected step or connection" disabled="@(!CanDelete)" @onclick="DeleteSelected">🗑 Delete</button>
+        <span class="pb-toolsep"></span>
+        <button class="pb-button" title="Check the design" disabled="@(Active is null)" @onclick="ValidateAsync">✔ Validate</button>
+        <button class="pb-button" title="Run in memory" disabled="@(Active is null)" @onclick="() => RunDebugAsync(false)">▶ Run</button>
+        <button class="pb-button" title="Debug step by step" disabled="@(Active is null)" @onclick="() => RunDebugAsync(true)">⏭ Debug</button>
+        <button class="pb-button @(Active is not null && Active.Editor.SelectedNodeId is not null && Active.Breakpoints.Contains(Active.Editor.SelectedNodeId) ? "pb-active" : "")"
+                title="Breakpoint on the selected step" disabled="@(Active?.Editor.SelectedNodeId is null)" @onclick="ToggleBreakpoint">● Breakpoint</button>
+        <span class="pb-toolsep"></span>
+        <button class="pb-button" title="Check out: start a new draft to edit" disabled="@(Active is null || Active.Definition.HasDraft)" @onclick="CheckOutAsync">✎ Check out</button>
+        <button class="pb-button" title="Deploy a draft as the active version" disabled="@(Active is null || !Active.Definition.HasDraft)" @onclick="() => _bottomTab = BottomTab.Versions">🚀 Deploy…</button>
+        <span class="pb-spacer"></span>
+        <button class="pb-button" disabled="@(Active is null)" @onclick="() => Zoom(-0.1)">−</button>
+        <span>@(Active is null ? "" : $"{(int)(Active.Zoom * 100)}%")</span>
+        <button class="pb-button" disabled="@(Active is null)" @onclick="() => Zoom(0.1)">+</button>
+    </div>
+
+    <div class="pb-workbench">
+        @* ---- left dock: explorer and toolbox ---- *@
+        <aside class="pb-dock pb-dock-left">
+            <div class="pb-tabs">
+                <button class="@(_leftTab == LeftTab.Explorer ? "pb-current" : "")" @onclick="() => _leftTab = LeftTab.Explorer">Process Explorer</button>
+                <button class="@(_leftTab == LeftTab.Toolbox ? "pb-current" : "")" @onclick="() => _leftTab = LeftTab.Toolbox">Toolbox</button>
+            </div>
+            <div class="pb-dock-body">
+                @if (_leftTab == LeftTab.Explorer)
                 {
-                    <button class="pb-button" @onclick="CreateDraftFromOpenVersionAsync">✎ Edit (new draft)</button>
-                }
-                <span class="pb-spacer"></span>
-                <button class="pb-button" @onclick="() => _zoom = Math.Max(0.4, _zoom - 0.1)">−</button>
-                <span>@((int)(_zoom * 100))%</span>
-                <button class="pb-button" @onclick="() => _zoom = Math.Min(2.0, _zoom + 0.1)">+</button>
-            </div>
-            @if (!_isDraft)
-            {
-                <div class="pb-section pb-muted">This version is @_openStatus and cannot be changed. Make a new draft to edit.</div>
-            }
-            <div class="pb-editor">
-                <div class="pb-palette">
-                    @foreach (var group in _descriptors.Values.GroupBy(descriptor => descriptor.Category).OrderBy(group => group.Key))
+                    <div class="pb-section">
+                        <div class="pb-row">
+                            <input placeholder="Search processes" @bind="_search" @bind:event="oninput" @onkeydown="OnSearchKeyDown" />
+                            <button class="pb-button pb-auto" title="Refresh" @onclick="LoadDefinitionsAsync">⟳</button>
+                            <button class="pb-button pb-auto" title="New process" @onclick="() => _showNew = !_showNew">＋</button>
+                        </div>
+                    </div>
+                    @if (_showNew)
                     {
-                        <h4>@group.Key</h4>
-                        @foreach (var activity in group.OrderBy(activity => activity.DisplayName))
+                        <div class="pb-section">
+                            <h3>New process</h3>
+                            <div class="pb-field"><label>Code</label><input @bind="_newCode" @bind:event="oninput" placeholder="e.g. NCR-APPROVAL" /></div>
+                            <div class="pb-field"><label>Name</label><input @bind="_newName" @bind:event="oninput" /></div>
+                            <div class="pb-field"><label>Folder (category)</label><input @bind="_newCategory" @bind:event="oninput" placeholder="e.g. Quality" /></div>
+                            <div class="pb-field">
+                                <label>Start from</label>
+                                <select @bind="_newCopyFrom">
+                                    <option value="">An empty design</option>
+                                    @foreach (var template in _definitions)
+                                    {
+                                        <option value="@template.Code">@(template.IsTemplate ? "Template: " : "Copy of: ")@template.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <label><input type="checkbox" @bind="_newIsTemplate" /> This is a template</label>
+                            <div class="pb-row" style="margin-top:6px">
+                                <button class="pb-button pb-primary" @onclick="CreateProcessAsync">Create</button>
+                                <button class="pb-button" @onclick="() => _showNew = false">Cancel</button>
+                            </div>
+                        </div>
+                    }
+                    @foreach (var folder in ProcessFolders())
+                    {
+                        <div class="pb-folder" @onclick="() => ToggleFolder(folder.Name)">
+                            @(_collapsedFolders.Contains(folder.Name) ? "▸" : "▾") 📁 @folder.Name <span class="pb-muted">(@folder.Processes.Count)</span>
+                        </div>
+                        @if (!_collapsedFolders.Contains(folder.Name))
                         {
-                            <button disabled="@(!_isDraft)" title="@activity.Description" @onclick="() => AddNode(activity)">
-                                @activity.DisplayName@(activity.IsExecutable ? "" : " ⚠")
-                            </button>
+                            @foreach (var definition in folder.Processes)
+                            {
+                                <div class="pb-item pb-indent @(definition.Code == Active?.Code ? "pb-selected" : "")" @onclick="() => OpenProcessAsync(definition.Code)">
+                                    <span>⚙ @definition.Name <span class="pb-muted">@definition.Code</span></span>
+                                    <span>
+                                        @if (definition.HasDraft) { <span class="pb-tag pb-draft" title="Checked out">draft</span> }
+                                        @if (definition.ActiveVersionNumber is not null) { <span class="pb-tag pb-released">v@(definition.ActiveVersionNumber)</span> }
+                                    </span>
+                                </div>
+                            }
                         }
                     }
-                </div>
-                <ProcessCanvas Editor="_editor"
-                               Descriptors="_descriptors"
-                               ReadOnly="!_isDraft"
-                               Zoom="_zoom"
-                               Breakpoints="_breakpoints"
-                               VisitedNodeIds="_debugState.VisitedNodeIds.ToHashSet()"
-                               PausedNodeId="_debugState.PausedNodeId"
-                               FailedNodeId="_debugState.FailedNodeId"
-                               ConnectionSourceId="_connectionSourceId"
-                               OnNodeClicked="OnNodeClicked"
-                               OnChanged="Refresh" />
-            </div>
-            <div class="pb-bottom">
-                <div class="pb-tabs">
-                    <button class="@(_bottomTab == BottomTab.Problems ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Problems">Problems @(_issues.Count > 0 ? $"({_issues.Count})" : "")</button>
-                    <button class="@(_bottomTab == BottomTab.Debug ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Debug">Run &amp; debug</button>
-                    <button class="@(_bottomTab == BottomTab.Versions ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Versions">Versions</button>
-                    <button class="@(_bottomTab == BottomTab.Triggers ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Triggers">Triggers</button>
-                </div>
-                <div class="pb-tabcontent">
-                    @switch (_bottomTab)
+                    @if (_definitions.Count == 0)
                     {
-                        case BottomTab.Problems:
-                            @if (_issues.Count == 0)
-                            {
-                                <span class="pb-muted">No problems found. Press Validate to check the design.</span>
-                            }
-                            else
-                            {
-                                <table class="pb-table">
-                                    <tbody>
-                                        @foreach (var issue in _issues)
-                                        {
-                                            <tr class="pb-clickable" @onclick="() => FocusIssue(issue)">
-                                                <td class="@(issue.Severity == "Error" ? "pb-bad" : "pb-warning")">@issue.Severity</td>
-                                                <td>@issue.NodeId</td>
-                                                <td>@issue.Message</td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            }
-                            break;
-                        case BottomTab.Debug:
-                            <DebugPanel Editor="_editor" Breakpoints="_breakpoints" OnStateChanged="state => { _debugState = state; StateHasChanged(); }" />
-                            break;
-                        case BottomTab.Versions:
-                            <VersionsPanel Definition="_definition" HasUnsavedChanges="_editor.IsDirty"
-                                           OnOpenVersion="OpenVersionAsync" OnDefinitionChanged="OnDefinitionChangedAsync" />
-                            break;
-                        case BottomTab.Triggers:
-                            <TriggersPanel ProcessCode="@_definition.Code" />
-                            break;
+                        <p class="pb-empty">No processes yet. Use ＋ to create one.</p>
                     }
-                </div>
+                }
+                else
+                {
+                    <div class="pb-section"><input placeholder="Filter actions" @bind="_toolboxFilter" @bind:event="oninput" /></div>
+                    <div class="pb-muted" style="padding:0 10px 6px">Drag an action onto the canvas, or double-click it.</div>
+                    @foreach (var group in ToolboxGroups())
+                    {
+                        <div class="pb-folder" @onclick="() => ToggleFolder(ToolboxKey(group.Key))">
+                            @(_collapsedFolders.Contains(ToolboxKey(group.Key)) ? "▸" : "▾") @group.Key
+                        </div>
+                        @if (!_collapsedFolders.Contains(ToolboxKey(group.Key)))
+                        {
+                            @foreach (var activity in group)
+                            {
+                                <div class="pb-item pb-indent pb-tool @(Active is null || !Active.IsDraft ? "pb-disabled" : "")"
+                                     draggable="@(Active is not null && Active.IsDraft ? "true" : "false")"
+                                     data-activity-type="@activity.Type"
+                                     title="@activity.Description"
+                                     @ondblclick="() => AddNode(activity)">
+                                    <span>▣ @activity.DisplayName</span>
+                                    @if (!activity.IsExecutable) { <span class="pb-tag" title="@activity.NotExecutableReason">⚠ not executable</span> }
+                                </div>
+                            }
+                        }
+                    }
+                }
             </div>
-        }
-    </section>
+        </aside>
 
-    @* ---- properties ---- *@
-    <aside class="pb-properties">
-        @if (_editor is not null && _definition is not null)
-        {
-            @if (_editor.SelectedNode is { } selectedNode)
+        @* ---- centre: document tabs, canvas, bottom panels ---- *@
+        <section class="pb-center">
+            <div class="pb-doctabs">
+                @foreach (var document in _documents)
+                {
+                    <div class="pb-doctab @(document == Active ? "pb-current" : "")" @onclick="() => Activate(document)">
+                        <span>@document.Definition.Name @(document.Editor.IsDirty ? "●" : "")</span>
+                        <span class="pb-tag @(document.IsDraft ? "pb-draft" : "pb-released")">v@(document.OpenVersionNumber)</span>
+                        <button class="pb-doctab-close" title="Close" @onclick="() => CloseDocument(document)" @onclick:stopPropagation="true">✕</button>
+                    </div>
+                }
+            </div>
+            @if (Active is null)
             {
-                <NodeProperties Editor="_editor" Node="selectedNode" Descriptor="DescriptorOf(selectedNode.Type)" ReadOnly="!_isDraft" OnChanged="Refresh" />
-            }
-            else if (_editor.SelectedEdge is { } selectedEdge)
-            {
-                <EdgeProperties Editor="_editor" Edge="selectedEdge" SourceOutcomes="OutcomesOf(selectedEdge)" ReadOnly="!_isDraft" OnChanged="Refresh" />
+                <div class="pb-welcome">
+                    <h2>SUDARASHAN Process Builder</h2>
+                    <p>Open a process from the Process Explorer, or create a new one with ＋.</p>
+                    <p class="pb-muted">Design on the canvas, validate, run and debug in memory, then check out, edit and deploy versions.</p>
+                </div>
             }
             else
             {
-                <div class="pb-section">
-                    <h3>@_definition.Name</h3>
-                    <div class="pb-field"><label>Code</label><input value="@_definition.Code" disabled /></div>
-                    <div class="pb-field"><label>Description</label><textarea rows="3" @bind="_editedDescription" @bind:event="oninput"></textarea></div>
-                    <div class="pb-field"><label>Category</label><input @bind="_editedCategory" @bind:event="oninput" /></div>
-                    <button class="pb-button" @onclick="SaveDefinitionDetailsAsync">Save details</button>
+                @if (!Active.IsDraft)
+                {
+                    <div class="pb-banner">Version @Active.OpenVersionNumber is @Active.OpenStatus and read-only. Use <strong>Check out</strong> to start a draft you can edit.</div>
+                }
+                <div class="pb-editor">
+                    <ProcessCanvas Editor="Active.Editor"
+                                   Descriptors="_descriptors"
+                                   ReadOnly="!Active.IsDraft"
+                                   Zoom="Active.Zoom"
+                                   Breakpoints="Active.Breakpoints"
+                                   VisitedNodeIds="Active.DebugState.VisitedNodeIds.ToHashSet()"
+                                   PausedNodeId="Active.DebugState.PausedNodeId"
+                                   FailedNodeId="Active.DebugState.FailedNodeId"
+                                   ConnectionSourceId="Active.ConnectionSourceId"
+                                   OnNodeClicked="OnNodeClicked"
+                                   OnActivityDropped="OnActivityDropped"
+                                   OnChanged="Refresh" />
                 </div>
-                <ProcessProperties Editor="_editor" ReadOnly="!_isDraft" OnChanged="Refresh" />
             }
+
+            <div class="pb-bottom">
+                <div class="pb-tabs">
+                    <button class="@(_bottomTab == BottomTab.Output ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Output">Output</button>
+                    <button class="@(_bottomTab == BottomTab.Problems ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Problems">Problems @(Active is { Issues.Count: > 0 } ? $"({Active.Issues.Count})" : "")</button>
+                    <button class="@(_bottomTab == BottomTab.Debugger ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Debugger">Debugger</button>
+                    <button class="@(_bottomTab == BottomTab.Versions ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Versions">Versions</button>
+                    <button class="@(_bottomTab == BottomTab.Triggers ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Triggers">Triggers</button>
+                </div>
+                <div class="pb-tabcontent" style="@(_bottomTab == BottomTab.Output ? "" : "display:none")">
+                    @foreach (var line in _output.AsEnumerable().Reverse())
+                    {
+                        <div class="@(line.Severity == Severity.Error ? "pb-bad" : line.Severity == Severity.Warning ? "pb-warning" : "")">
+                            <span class="pb-muted">@line.Time.ToLocalTime().ToString("HH:mm:ss")</span> @line.Text
+                        </div>
+                    }
+                    @if (_output.Count == 0) { <span class="pb-muted">Messages of the builder appear here.</span> }
+                </div>
+                <div class="pb-tabcontent" style="@(_bottomTab == BottomTab.Problems ? "" : "display:none")">
+                    @if (Active is null || Active.Issues.Count == 0)
+                    {
+                        <span class="pb-muted">No problems found. Use Validate to check the design.</span>
+                    }
+                    else
+                    {
+                        <table class="pb-table">
+                            <tbody>
+                                @foreach (var issue in Active.Issues)
+                                {
+                                    <tr class="pb-clickable" @onclick="() => FocusIssue(issue)">
+                                        <td class="@(issue.Severity == "Error" ? "pb-bad" : "pb-warning")">@issue.Severity</td>
+                                        <td>@issue.NodeId</td>
+                                        <td>@issue.Message</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+                @if (Active is not null)
+                {
+                    <div class="pb-tabcontent" style="@(_bottomTab == BottomTab.Debugger ? "" : "display:none")">
+                        <DebugPanel @key="Active.Code" @ref="_debugPanel" Editor="Active.Editor" Breakpoints="Active.Breakpoints" OnStateChanged="OnDebugStateChanged" />
+                    </div>
+                    <div class="pb-tabcontent" style="@(_bottomTab == BottomTab.Versions ? "" : "display:none")">
+                        <VersionsPanel Definition="Active.Definition" HasUnsavedChanges="Active.Editor.IsDirty"
+                                       OnOpenVersion="OpenVersionAsync" OnDefinitionChanged="OnDefinitionChangedAsync" />
+                    </div>
+                    <div class="pb-tabcontent" style="@(_bottomTab == BottomTab.Triggers ? "" : "display:none")">
+                        <TriggersPanel ProcessCode="@Active.Code" />
+                    </div>
+                }
+            </div>
+        </section>
+
+        @* ---- right dock: properties ---- *@
+        <aside class="pb-dock pb-dock-right">
+            <div class="pb-tabs">
+                <button class="@(_rightTab == RightTab.Properties ? "pb-current" : "")" @onclick="() => _rightTab = RightTab.Properties">Properties</button>
+                <button class="@(_rightTab == RightTab.Variables ? "pb-current" : "")" @onclick="() => _rightTab = RightTab.Variables">Variables</button>
+            </div>
+            <div class="pb-dock-body">
+                @if (Active is not null)
+                {
+                    @if (_rightTab == RightTab.Variables)
+                    {
+                        <ProcessProperties Editor="Active.Editor" ReadOnly="!Active.IsDraft" OnChanged="Refresh" />
+                    }
+                    else if (Active.Editor.SelectedNode is { } selectedNode)
+                    {
+                        <NodeProperties Editor="Active.Editor" Node="selectedNode" Descriptor="DescriptorOf(selectedNode.Type)" ReadOnly="!Active.IsDraft" OnChanged="Refresh" />
+                    }
+                    else if (Active.Editor.SelectedEdge is { } selectedEdge)
+                    {
+                        <EdgeProperties Editor="Active.Editor" Edge="selectedEdge" SourceOutcomes="OutcomesOf(selectedEdge)" ReadOnly="!Active.IsDraft" OnChanged="Refresh" />
+                    }
+                    else
+                    {
+                        <div class="pb-section">
+                            <h3>Process · @Active.Definition.Name</h3>
+                            <div class="pb-field"><label>Code</label><input value="@Active.Code" disabled /></div>
+                            <div class="pb-field"><label>Description</label><textarea rows="3" @bind="Active.EditedDescription" @bind:event="oninput"></textarea></div>
+                            <div class="pb-field"><label>Folder (category)</label><input @bind="Active.EditedCategory" @bind:event="oninput" /></div>
+                            <button class="pb-button" @onclick="SaveDefinitionDetailsAsync">Save details</button>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="pb-empty">Nothing selected.</p>
+                }
+            </div>
+        </aside>
+    </div>
+
+    <div class="pb-docstatus">
+        @if (Active is null)
+        {
+            <span>Ready</span>
         }
-    </aside>
+        else
+        {
+            <span>@Active.Code · version @Active.OpenVersionNumber · @(Active.IsDraft ? "checked out (draft)" : Active.OpenStatus.ToString())</span>
+            <span>@Active.Editor.Graph.Nodes.Count steps · @Active.Editor.Graph.Edges.Count connections</span>
+            @if (Active.Editor.IsDirty) { <span class="pb-warning">unsaved changes</span> }
+        }
+        <span class="pb-spacer"></span>
+        <span>@(_output.Count > 0 ? _output[^1].Text : "")</span>
+    </div>
 </div>
 
 @code {
-    private enum BottomTab { Problems, Debug, Versions, Triggers }
+    private enum LeftTab { Explorer, Toolbox }
+    private enum RightTab { Properties, Variables }
+    private enum BottomTab { Output, Problems, Debugger, Versions, Triggers }
 
-    private readonly HashSet<string> _breakpoints = [];
+    private sealed record OutputLine(DateTimeOffset Time, string Text, Severity Severity);
+    private sealed record ProcessFolder(string Name, List<ProcessDefinitionDto> Processes);
+
+    private readonly List<ProcessDocument> _documents = [];
+    private readonly List<OutputLine> _output = [];
+    private readonly HashSet<string> _collapsedFolders = [];
     private Dictionary<string, ActivityDescriptorDto> _descriptors = new(StringComparer.OrdinalIgnoreCase);
     private List<ProcessDefinitionDto> _definitions = [];
-    private List<GraphIssueDto> _issues = [];
-    private ProcessDefinitionDto? _definition;
-    private GraphEditor? _editor;
-    private DebugState _debugState = DebugState.None;
-    private BottomTab _bottomTab = BottomTab.Problems;
-    private Guid _definitionVersion;
-    private int _openVersionNumber;
-    private ProcessVersionStatus _openStatus;
-    private bool _isDraft => _openStatus == ProcessVersionStatus.Draft;
-    private bool _connectMode;
-    private string? _connectionSourceId;
+    private ProcessDocument? _active;
+    private DebugPanel? _debugPanel;
+    private LeftTab _leftTab = LeftTab.Explorer;
+    private RightTab _rightTab = RightTab.Properties;
+    private BottomTab _bottomTab = BottomTab.Output;
     private bool _busy;
-    private double _zoom = 1.0;
+    private bool _showNew;
     private string _search = string.Empty;
+    private string _toolboxFilter = string.Empty;
     private string _newCode = string.Empty;
     private string _newName = string.Empty;
+    private string _newCategory = string.Empty;
     private string _newCopyFrom = string.Empty;
     private bool _newIsTemplate;
-    private string? _editedDescription;
-    private string? _editedCategory;
-    private string? _loadedCode;
+    private string? _routeCode;
 
     [Parameter] public string? ProcessCode { get; set; }
+
+    private ProcessDocument? Active => _active;
+
+    private bool CanDelete => Active is { IsDraft: true } active
+        && (active.Editor.SelectedNodeId is not null || active.Editor.SelectedEdgeId is not null);
+
+    // ---- start-up -------------------------------------------------------------------------------
 
     protected override async Task OnInitializedAsync()
     {
@@ -216,23 +326,127 @@
             var activities = await Api.ActivitiesAsync();
             _descriptors = activities.ToDictionary(activity => activity.Type, StringComparer.OrdinalIgnoreCase);
             await LoadDefinitionsAsync();
+            Notify($"Connected as {Session.UserName}. {activities.Count} actions available.", Severity.Info);
         }
         catch (MesApiException exception)
         {
-            Snackbar.Add(exception.Message, Severity.Error);
+            Notify(exception.Message, Severity.Error);
         }
     }
 
     protected override async Task OnParametersSetAsync()
     {
-        if (!string.IsNullOrEmpty(ProcessCode) && ProcessCode != _loadedCode)
+        if (!string.IsNullOrEmpty(ProcessCode) && ProcessCode != _routeCode)
         {
-            _loadedCode = ProcessCode;
-            await LoadProcessAsync(ProcessCode, null);
+            _routeCode = ProcessCode;
+            await OpenProcessAsync(ProcessCode);
         }
     }
 
-    // ---- explorer -------------------------------------------------------------------------------
+    // ---- menus ----------------------------------------------------------------------------------
+
+    private IReadOnlyList<MenuGroup> BuildMenus()
+    {
+        var hasDocument = Active is not null;
+        var canEdit = Active is { IsDraft: true };
+        return
+        [
+            new MenuGroup("File",
+            [
+                new MenuCommand("New process…", () => { _leftTab = LeftTab.Explorer; _showNew = true; return Task.CompletedTask; }),
+                new MenuCommand("Refresh process list", LoadDefinitionsAsync),
+                MenuCommand.Separator,
+                new MenuCommand("Save", SaveAsync, canEdit && Active!.Editor.IsDirty, "Save"),
+                new MenuCommand("Export design as JSON", ExportAsync, hasDocument),
+                MenuCommand.Separator,
+                new MenuCommand("Close", () => { CloseDocument(Active!); return Task.CompletedTask; }, hasDocument),
+                new MenuCommand("Sign out", SignOutAsync),
+            ]),
+            new MenuGroup("Edit",
+            [
+                new MenuCommand("Undo", () => { Undo(); return Task.CompletedTask; }, canEdit && Active!.Editor.CanUndo),
+                new MenuCommand("Redo", () => { Redo(); return Task.CompletedTask; }, canEdit && Active!.Editor.CanRedo),
+                MenuCommand.Separator,
+                new MenuCommand("Delete", () => { DeleteSelected(); return Task.CompletedTask; }, CanDelete),
+                new MenuCommand("Connection mode", () => { SetConnectMode(Active?.ConnectMode != true); return Task.CompletedTask; }, canEdit),
+            ]),
+            new MenuGroup("View",
+            [
+                new MenuCommand("Process Explorer", () => { _leftTab = LeftTab.Explorer; return Task.CompletedTask; }),
+                new MenuCommand("Toolbox", () => { _leftTab = LeftTab.Toolbox; return Task.CompletedTask; }),
+                MenuCommand.Separator,
+                new MenuCommand("Output", () => { _bottomTab = BottomTab.Output; return Task.CompletedTask; }),
+                new MenuCommand("Problems", () => { _bottomTab = BottomTab.Problems; return Task.CompletedTask; }),
+                new MenuCommand("Debugger", () => { _bottomTab = BottomTab.Debugger; return Task.CompletedTask; }),
+                MenuCommand.Separator,
+                new MenuCommand("Variables", () => { _rightTab = RightTab.Variables; return Task.CompletedTask; }),
+                new MenuCommand("Properties", () => { _rightTab = RightTab.Properties; return Task.CompletedTask; }),
+                MenuCommand.Separator,
+                new MenuCommand("Zoom in", () => { Zoom(0.1); return Task.CompletedTask; }, hasDocument),
+                new MenuCommand("Zoom out", () => { Zoom(-0.1); return Task.CompletedTask; }, hasDocument),
+                new MenuCommand("Actual size", () => { if (Active is not null) Active.Zoom = 1.0; return Task.CompletedTask; }, hasDocument),
+            ]),
+            new MenuGroup("Process",
+            [
+                new MenuCommand("Check out (new draft)", CheckOutAsync, hasDocument && !Active!.Definition.HasDraft),
+                new MenuCommand("Undo check out (discard draft)", DiscardDraftAsync, hasDocument && Active!.Definition.HasDraft),
+                MenuCommand.Separator,
+                new MenuCommand("Validate", ValidateAsync, hasDocument),
+                new MenuCommand("Deploy…", () => { _bottomTab = BottomTab.Versions; return Task.CompletedTask; }, hasDocument && Active!.Definition.HasDraft),
+                new MenuCommand("Versions and roll back…", () => { _bottomTab = BottomTab.Versions; return Task.CompletedTask; }, hasDocument),
+                new MenuCommand("Triggers…", () => { _bottomTab = BottomTab.Triggers; return Task.CompletedTask; }, hasDocument),
+            ]),
+            new MenuGroup("Debug",
+            [
+                new MenuCommand("Run", () => RunDebugAsync(false), hasDocument),
+                new MenuCommand("Start debugging (step by step)", () => RunDebugAsync(true), hasDocument),
+                new MenuCommand("Continue", ContinueDebugAsync, hasDocument),
+                new MenuCommand("Stop", StopDebugAsync, hasDocument),
+                MenuCommand.Separator,
+                new MenuCommand("Toggle breakpoint", () => { ToggleBreakpoint(); return Task.CompletedTask; }, Active?.Editor.SelectedNodeId is not null),
+            ]),
+            new MenuGroup("Tools",
+            [
+                new MenuCommand("Running processes and tasks", () => { Navigation.NavigateTo("monitor"); return Task.CompletedTask; }),
+                new MenuCommand("Business rules", () => { Navigation.NavigateTo("rules"); return Task.CompletedTask; }),
+            ]),
+            new MenuGroup("Help",
+            [
+                new MenuCommand("About the Process Builder", () => { Notify("SUDARASHAN Process Builder: designs, simulates, debugs and deploys processes through the MES API.", Severity.Info); return Task.CompletedTask; }),
+            ]),
+        ];
+    }
+
+    // ---- explorer and toolbox -------------------------------------------------------------------
+
+    private IEnumerable<ProcessFolder> ProcessFolders()
+    {
+        return _definitions
+            .GroupBy(definition => definition.IsTemplate ? "Templates" : string.IsNullOrWhiteSpace(definition.Category) ? "General" : definition.Category!)
+            .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(group => new ProcessFolder(group.Key, group.OrderBy(definition => definition.Name, StringComparer.OrdinalIgnoreCase).ToList()));
+    }
+
+    private IEnumerable<IGrouping<string, ActivityDescriptorDto>> ToolboxGroups()
+    {
+        return _descriptors.Values
+            .Where(activity => string.IsNullOrWhiteSpace(_toolboxFilter)
+                || activity.DisplayName.Contains(_toolboxFilter, StringComparison.OrdinalIgnoreCase)
+                || activity.Category.Contains(_toolboxFilter, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(activity => activity.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(activity => activity.Category)
+            .OrderBy(group => group.Key, StringComparer.Ordinal);
+    }
+
+    private static string ToolboxKey(string category) => "toolbox:" + category;
+
+    private void ToggleFolder(string name)
+    {
+        if (!_collapsedFolders.Add(name))
+        {
+            _collapsedFolders.Remove(name);
+        }
+    }
 
     private async Task LoadDefinitionsAsync()
     {
@@ -242,7 +456,7 @@
         }
         catch (MesApiException exception)
         {
-            Snackbar.Add(exception.Message, Severity.Error);
+            Notify(exception.Message, Severity.Error);
         }
     }
 
@@ -254,11 +468,6 @@
         }
     }
 
-    private void OpenProcess(string code)
-    {
-        Navigation.NavigateTo($"process/{Uri.EscapeDataString(code)}");
-    }
-
     private async Task CreateProcessAsync()
     {
         try
@@ -267,68 +476,92 @@
                 _newCode.Trim(),
                 _newName.Trim(),
                 null,
-                null,
+                string.IsNullOrWhiteSpace(_newCategory) ? null : _newCategory.Trim(),
                 _newIsTemplate,
                 null,
                 string.IsNullOrEmpty(_newCopyFrom) ? null : _newCopyFrom,
                 null));
-            _newCode = _newName = string.Empty;
+            _newCode = _newName = _newCategory = string.Empty;
+            _showNew = false;
             await LoadDefinitionsAsync();
-            Snackbar.Add($"Process {created.Code} created.", Severity.Success);
-            OpenProcess(created.Code);
+            Notify($"Process {created.Code} created.", Severity.Success);
+            await OpenProcessAsync(created.Code);
         }
         catch (MesApiException exception)
         {
-            Snackbar.Add(exception.Message, Severity.Error);
+            Notify(exception.Message, Severity.Error);
         }
     }
 
-    // ---- loading and saving ---------------------------------------------------------------------
+    // ---- documents ------------------------------------------------------------------------------
 
-    private async Task LoadProcessAsync(string code, int? versionNumber)
+    private async Task OpenProcessAsync(string code)
     {
+        var existing = _documents.FirstOrDefault(document => document.Code == code);
+        if (existing is not null)
+        {
+            Activate(existing);
+            return;
+        }
         try
         {
-            _definition = await Api.DefinitionAsync(code);
-            var versionToOpen = versionNumber
-                ?? _definition.Versions.FirstOrDefault(version => version.Status == ProcessVersionStatus.Draft)?.VersionNumber
-                ?? _definition.ActiveVersionNumber
-                ?? _definition.LatestVersionNumber;
-            await LoadGraphAsync(versionToOpen);
+            var definition = await Api.DefinitionAsync(code);
+            var versionToOpen = definition.Versions.FirstOrDefault(version => version.Status == ProcessVersionStatus.Draft)?.VersionNumber
+                ?? definition.ActiveVersionNumber
+                ?? definition.LatestVersionNumber;
+            var document = new ProcessDocument(definition, new GraphEditor(new ProcessGraph()));
+            await LoadGraphIntoAsync(document, versionToOpen);
+            _documents.Add(document);
+            Activate(document);
+            Notify($"Opened {definition.Code} version {document.OpenVersionNumber}.", Severity.Info);
         }
         catch (MesApiException exception)
         {
-            Snackbar.Add(exception.Message, Severity.Error);
+            Notify(exception.Message, Severity.Error);
         }
     }
 
-    private async Task LoadGraphAsync(int versionNumber)
+    private async Task LoadGraphIntoAsync(ProcessDocument document, int versionNumber)
     {
-        var graphDto = await Api.GraphAsync(_definition!.Code, versionNumber);
-        var graph = ProcessGraph.FromJson(graphDto.GraphJson);
-        if (_editor is null)
-        {
-            _editor = new GraphEditor(graph);
-        }
-        else
-        {
-            _editor.Replace(graph);
-        }
-        _definitionVersion = graphDto.DefinitionVersion;
-        _openVersionNumber = graphDto.VersionNumber;
-        _openStatus = graphDto.Status;
-        _editedDescription = _definition.Description;
-        _editedCategory = _definition.Category;
-        _issues = [];
-        _breakpoints.Clear();
-        _debugState = DebugState.None;
-        _connectMode = false;
-        _connectionSourceId = null;
+        var graphDto = await Api.GraphAsync(document.Code, versionNumber);
+        document.Editor.Replace(ProcessGraph.FromJson(graphDto.GraphJson));
+        document.DefinitionVersion = graphDto.DefinitionVersion;
+        document.OpenVersionNumber = graphDto.VersionNumber;
+        document.OpenStatus = graphDto.Status;
+        document.EditedDescription = document.Definition.Description;
+        document.EditedCategory = document.Definition.Category;
+        document.Issues = [];
+        document.Breakpoints.Clear();
+        document.DebugState = DebugState.None;
+        document.ConnectMode = false;
+        document.ConnectionSourceId = null;
     }
+
+    private void Activate(ProcessDocument document)
+    {
+        _active = document;
+        _routeCode = document.Code;
+    }
+
+    private void CloseDocument(ProcessDocument document)
+    {
+        if (document.Editor.IsDirty)
+        {
+            Notify($"{document.Code} has unsaved changes; closed without saving.", Severity.Warning);
+        }
+        var index = _documents.IndexOf(document);
+        _documents.Remove(document);
+        if (_active == document)
+        {
+            _active = _documents.Count == 0 ? null : _documents[Math.Min(index, _documents.Count - 1)];
+        }
+    }
+
+    // ---- saving and versions --------------------------------------------------------------------
 
     private async Task SaveAsync()
     {
-        if (_editor is null || _definition is null)
+        if (Active is null)
         {
             return;
         }
@@ -336,16 +569,16 @@
         try
         {
             var saved = await Api.SaveGraphAsync(
-                _definition.Code,
-                new SaveGraphRequest(_editor.Graph.ToJson(), null, _definitionVersion));
-            _definitionVersion = saved.DefinitionVersion;
-            _editor.MarkSaved();
-            _definition = await Api.DefinitionAsync(_definition.Code);
-            Snackbar.Add("Saved.", Severity.Success);
+                Active.Code,
+                new SaveGraphRequest(Active.Editor.Graph.ToJson(), null, Active.DefinitionVersion));
+            Active.DefinitionVersion = saved.DefinitionVersion;
+            Active.Editor.MarkSaved();
+            Active.Definition = await Api.DefinitionAsync(Active.Code);
+            Notify($"{Active.Code} saved.", Severity.Success);
         }
         catch (MesApiException exception)
         {
-            Snackbar.Add(exception.Message, Severity.Error);
+            Notify(exception.Message, Severity.Error);
         }
         finally
         {
@@ -355,73 +588,106 @@
 
     private async Task SaveDefinitionDetailsAsync()
     {
-        if (_definition is null)
+        if (Active is null)
         {
             return;
         }
         try
         {
-            _definition = await Api.UpdateProcessAsync(
-                _definition.Code,
+            var definition = Active.Definition;
+            Active.Definition = await Api.UpdateProcessAsync(
+                definition.Code,
                 new UpdateProcessRequest(
-                    _definition.Name,
-                    _editedDescription,
-                    _editedCategory,
-                    _definition.IsTemplate,
-                    _definition.PlantId,
-                    _definition.Version));
-            Snackbar.Add("Details saved.", Severity.Success);
+                    definition.Name,
+                    Active.EditedDescription,
+                    Active.EditedCategory,
+                    definition.IsTemplate,
+                    definition.PlantId,
+                    definition.Version));
+            Notify("Process details saved.", Severity.Success);
             await LoadDefinitionsAsync();
         }
         catch (MesApiException exception)
         {
-            Snackbar.Add(exception.Message, Severity.Error);
+            Notify(exception.Message, Severity.Error);
         }
     }
 
     private async Task OpenVersionAsync(int versionNumber)
     {
-        if (_editor?.IsDirty == true)
+        if (Active is null)
         {
-            Snackbar.Add("Save or undo your changes before opening another version.", Severity.Warning);
+            return;
+        }
+        if (Active.Editor.IsDirty)
+        {
+            Notify("Save or undo your changes before opening another version.", Severity.Warning);
             return;
         }
         try
         {
-            await LoadGraphAsync(versionNumber);
+            await LoadGraphIntoAsync(Active, versionNumber);
+            Notify($"Opened version {versionNumber}.", Severity.Info);
         }
         catch (MesApiException exception)
         {
-            Snackbar.Add(exception.Message, Severity.Error);
+            Notify(exception.Message, Severity.Error);
         }
     }
 
     private async Task OnDefinitionChangedAsync(ProcessDefinitionDto definition)
     {
-        _definition = definition;
+        if (Active is null)
+        {
+            return;
+        }
+        Active.Definition = definition;
         var draft = definition.Versions.FirstOrDefault(version => version.Status == ProcessVersionStatus.Draft);
         var versionToOpen = draft?.VersionNumber ?? definition.ActiveVersionNumber ?? definition.LatestVersionNumber;
         try
         {
-            await LoadGraphAsync(versionToOpen);
+            await LoadGraphIntoAsync(Active, versionToOpen);
             await LoadDefinitionsAsync();
         }
         catch (MesApiException exception)
         {
-            Snackbar.Add(exception.Message, Severity.Error);
+            Notify(exception.Message, Severity.Error);
         }
     }
 
-    private async Task CreateDraftFromOpenVersionAsync()
+    private async Task CheckOutAsync()
     {
+        if (Active is null)
+        {
+            return;
+        }
         try
         {
-            var definition = await Api.CreateDraftAsync(_definition!.Code, new CreateDraftRequest(_openVersionNumber, null));
+            var definition = await Api.CreateDraftAsync(Active.Code, new CreateDraftRequest(Active.OpenVersionNumber, null));
             await OnDefinitionChangedAsync(definition);
+            Notify($"{Active.Code} checked out: draft version {Active.OpenVersionNumber}.", Severity.Success);
         }
         catch (MesApiException exception)
         {
-            Snackbar.Add(exception.Message, Severity.Error);
+            Notify(exception.Message, Severity.Error);
+        }
+    }
+
+    private async Task DiscardDraftAsync()
+    {
+        if (Active is null)
+        {
+            return;
+        }
+        try
+        {
+            var definition = await Api.DiscardDraftAsync(Active.Code);
+            await OnDefinitionChangedAsync(definition);
+            Notify("Check out undone: the draft was discarded.", Severity.Success);
+        }
+        catch (MesApiException exception)
+        {
+            Notify(exception.Message, Severity.Error);
         }
     }
 
@@ -429,94 +695,176 @@
 
     private void AddNode(ActivityDescriptorDto activity)
     {
-        _editor!.AddNode(activity);
+        if (Active is { IsDraft: true })
+        {
+            Active.Editor.AddNode(activity);
+        }
     }
 
-    private void Refresh()
+    private void OnActivityDropped((string ActivityType, int X, int Y) drop)
     {
-        StateHasChanged();
+        if (Active is { IsDraft: true } && _descriptors.TryGetValue(drop.ActivityType, out var activity))
+        {
+            Active.Editor.AddNode(activity, drop.X, drop.Y);
+            StateHasChanged();
+        }
     }
 
-    private void ToggleConnectMode()
+    private void Undo() => Active?.Editor.Undo();
+
+    private void Redo() => Active?.Editor.Redo();
+
+    private void Refresh() => StateHasChanged();
+
+    private void SetConnectMode(bool enabled)
     {
-        _connectMode = !_connectMode;
-        _connectionSourceId = null;
+        if (Active is null)
+        {
+            return;
+        }
+        Active.ConnectMode = enabled && Active.IsDraft;
+        Active.ConnectionSourceId = null;
+    }
+
+    private void Zoom(double change)
+    {
+        if (Active is not null)
+        {
+            Active.Zoom = Math.Clamp(Active.Zoom + change, 0.4, 2.0);
+        }
     }
 
     private void OnNodeClicked(string nodeId)
     {
-        if (_connectMode && _isDraft)
+        var document = Active;
+        if (document is null)
         {
-            if (_connectionSourceId is null)
+            return;
+        }
+        if (document.ConnectMode && document.IsDraft)
+        {
+            if (document.ConnectionSourceId is null)
             {
-                _connectionSourceId = nodeId;
+                document.ConnectionSourceId = nodeId;
             }
             else
             {
-                var edge = _editor!.Connect(_connectionSourceId, nodeId);
+                var edge = document.Editor.Connect(document.ConnectionSourceId, nodeId);
                 if (edge is null)
                 {
-                    Snackbar.Add("These steps cannot be connected (a connection exists, or it would leave the end or enter the start).", Severity.Warning);
+                    Notify("These steps cannot be connected (a connection exists, or it would leave the end or enter the start).", Severity.Warning);
                 }
-                _connectionSourceId = null;
+                document.ConnectionSourceId = null;
             }
             return;
         }
-        _editor!.SelectNode(nodeId);
+        document.Editor.SelectNode(nodeId);
+        _rightTab = RightTab.Properties;
     }
 
     private void DeleteSelected()
     {
-        _editor!.DeleteSelected();
+        Active?.Editor.DeleteSelected();
     }
 
     private void ToggleBreakpoint()
     {
-        var nodeId = _editor?.SelectedNodeId;
-        if (nodeId is null)
+        var document = Active;
+        var nodeId = document?.Editor.SelectedNodeId;
+        if (document is null || nodeId is null)
         {
             return;
         }
-        if (!_breakpoints.Add(nodeId))
+        if (!document.Breakpoints.Add(nodeId))
         {
-            _breakpoints.Remove(nodeId);
+            document.Breakpoints.Remove(nodeId);
         }
     }
 
-    // ---- checks and export ----------------------------------------------------------------------
+    // ---- checks, debugging and export -----------------------------------------------------------
 
     private async Task ValidateAsync()
     {
+        if (Active is null)
+        {
+            return;
+        }
         try
         {
-            var result = await Api.ValidateGraphAsync(_editor!.Graph.ToJson());
-            _issues = result.Issues.ToList();
+            var result = await Api.ValidateGraphAsync(Active.Editor.Graph.ToJson());
+            Active.Issues = result.Issues.ToList();
             _bottomTab = BottomTab.Problems;
-            Snackbar.Add(
-                result.IsValid ? "The design is valid and can be released." : "The design has errors.",
+            Notify(
+                result.IsValid ? "The design is valid and can be deployed." : $"The design has {Active.Issues.Count(issue => issue.Severity == "Error")} error(s).",
                 result.IsValid ? Severity.Success : Severity.Warning);
         }
         catch (MesApiException exception)
         {
-            Snackbar.Add(exception.Message, Severity.Error);
+            Notify(exception.Message, Severity.Error);
         }
+    }
+
+    private async Task RunDebugAsync(bool stepByStep)
+    {
+        _bottomTab = BottomTab.Debugger;
+        if (_debugPanel is not null)
+        {
+            await _debugPanel.StartAsync(stepByStep);
+        }
+    }
+
+    private async Task ContinueDebugAsync()
+    {
+        _bottomTab = BottomTab.Debugger;
+        if (_debugPanel is not null)
+        {
+            await _debugPanel.ContinueAsync(false);
+        }
+    }
+
+    private async Task StopDebugAsync()
+    {
+        if (_debugPanel is not null)
+        {
+            await _debugPanel.Stop();
+        }
+    }
+
+    private void OnDebugStateChanged(DebugState state)
+    {
+        if (Active is not null)
+        {
+            Active.DebugState = state;
+        }
+        StateHasChanged();
     }
 
     private void FocusIssue(GraphIssueDto issue)
     {
-        if (issue.NodeId is not null && _editor!.Graph.FindNode(issue.NodeId) is not null)
+        if (Active is not null && issue.NodeId is not null && Active.Editor.Graph.FindNode(issue.NodeId) is not null)
         {
-            _editor.SelectNode(issue.NodeId);
+            Active.Editor.SelectNode(issue.NodeId);
+            _rightTab = RightTab.Properties;
         }
     }
 
     private async Task ExportAsync()
     {
+        if (Active is null)
+        {
+            return;
+        }
         await JavaScript.InvokeVoidAsync(
             "processCanvas.download",
-            $"{_definition!.Code}-v{_openVersionNumber}.json",
+            $"{Active.Code}-v{Active.OpenVersionNumber}.json",
             "application/json",
-            _editor!.Graph.ToJson());
+            Active.Editor.Graph.ToJson());
+    }
+
+    private async Task SignOutAsync()
+    {
+        await Session.SignOutAsync();
+        Navigation.NavigateTo("signin");
     }
 
     private ActivityDescriptorDto? DescriptorOf(string type)
@@ -526,7 +874,21 @@
 
     private IReadOnlyList<string> OutcomesOf(ProcessEdge edge)
     {
-        var source = _editor!.Graph.FindNode(edge.From);
+        var source = Active?.Editor.Graph.FindNode(edge.From);
         return source is not null && DescriptorOf(source.Type) is { } descriptor ? descriptor.Outcomes : [];
+    }
+
+    /// <summary>Writes a line to the Output pane; warnings and errors also pop up briefly.</summary>
+    private void Notify(string text, Severity severity)
+    {
+        _output.Add(new OutputLine(DateTimeOffset.UtcNow, text, severity));
+        if (_output.Count > 300)
+        {
+            _output.RemoveAt(0);
+        }
+        if (severity is Severity.Warning or Severity.Error)
+        {
+            Snackbar.Add(text, severity);
+        }
     }
 }

@@ -15,17 +15,18 @@ dotnet run --project src/MES.ProcessBuilder   # http://localhost:5102
 
 Set the API address in `appsettings.json` (`MesApi:BaseUrl`). Sign in with an MES account.
 
+The window follows the layout of a classic process-builder console:
+
 | Area | What it does |
 |---|---|
-| Explorer | List, search and create processes (empty, copied from another process or a template). |
-| Canvas | Add steps from the activity palette, drag them, connect them (Connect mode), delete, undo and redo, zoom, export the design as JSON. |
-| Properties | Name, retries and the settings of the selected step (text, templates, expressions with live syntax check, choices, variables), connection conditions, outcomes, default branch and error path, process variables. |
-| Problems | Validation of the design (errors block release; steps that are listed but cannot run are marked). |
-| Run and debug | Runs the design in memory with test inputs and answers at steps, breakpoints, step by step, variable inspector. Nothing is saved and nothing outside the process is changed. |
-| Versions | New draft, release by a second person, roll back, retire, open any version. |
-| Triggers | Schedule (every N minutes or daily) and event triggers. |
-| Run | Dashboard, instances with their steps and variables, cancel, suspend, resume, start a process, and the task inbox (approve, reject, enter input). |
-| Rules | Business rules: edit, test a condition against facts, activate, switch off, evaluation history. |
+| Menu bar and toolbar | File, Edit, View, Process, Debug, Tools, Help; Save, undo / redo, Select and Connect modes, Delete, Validate, Run, Debug, Breakpoint, Check out, Deploy, zoom. |
+| Process Explorer (left) | Processes in folders (their category; templates in their own folder), search, new process (empty, copy or template). Open several processes: each is a document tab. |
+| Toolbox (left) | Actions grouped by category with a filter. Drag an action onto the canvas, or double-click it. Actions that cannot run yet are marked. |
+| Designer (centre) | Canvas with steps and connections; drag steps, Connect mode, undo and redo, zoom, export as JSON. Versions that are not drafts are read-only. |
+| Properties (right) | Properties tab: name, retries and settings of the selected step (expressions are checked live), connection conditions and outcomes, process details. Variables tab: inputs, outputs and local variables. |
+| Output, Problems, Debugger, Versions, Triggers (bottom) | Messages of the builder; validation results; run and debug in memory with test inputs, breakpoints, step by step and a variable inspector; version list with check out, deploy, roll back and retire; schedule and event triggers. |
+| Check out and deploy | *Check out* creates a draft you can edit; *Deploy* releases it as the active version (a second person must deploy). *Undo check out* discards the draft. |
+| Run, Rules | Separate pages for running processes, the task inbox and business rules. |
 
 The sign-in is kept encrypted in the browser tab, so a reload does not sign you out. The engine, the rule engine and the
 contracts live in `MES.ProcessEngine` and `MES.RuleEngine` and are shared with the API.

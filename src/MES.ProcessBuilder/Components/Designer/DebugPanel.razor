@@ -79,14 +79,14 @@
     [Parameter] public ISet<string> Breakpoints { get; set; } = new HashSet<string>();
     [Parameter] public EventCallback<DebugState> OnStateChanged { get; set; }
 
-    private Task StartAsync(bool stepByStep)
+    public Task StartAsync(bool stepByStep)
     {
         _steps.Clear();
         _session = null;
         return RunAsync(stepByStep, null);
     }
 
-    private Task ContinueAsync(bool stepByStep)
+    public Task ContinueAsync(bool stepByStep)
     {
         return RunAsync(stepByStep, _session);
     }
@@ -124,7 +124,7 @@
         }
     }
 
-    private async Task Stop()
+    public async Task Stop()
     {
         _session = null;
         _steps.Clear();

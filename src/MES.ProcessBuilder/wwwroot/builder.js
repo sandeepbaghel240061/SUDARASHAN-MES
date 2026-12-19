@@ -81,6 +81,24 @@ window.processCanvas = {
             redrawEdgesOf(drag.id);
         });
 
+        // Actions dragged from the toolbox are dropped onto the canvas.
+        svg.addEventListener('dragover', function (event) {
+            if (svg.dataset.readonly !== '1') {
+                event.preventDefault();
+            }
+        });
+        svg.addEventListener('drop', function (event) {
+            event.preventDefault();
+            const activityType = event.dataTransfer.getData('text/plain');
+            if (!activityType || svg.dataset.readonly === '1') {
+                return;
+            }
+            const point = toSvgPoint(event);
+            const x = Math.max(0, Math.round((point.x - nodeWidth / 2) / 10) * 10);
+            const y = Math.max(0, Math.round((point.y - nodeHeight / 2) / 10) * 10);
+            dotNetReference.invokeMethodAsync('ActivityDropped', activityType, x, y);
+        });
+
         svg.addEventListener('pointerup', function () {
             if (!drag) {
                 return;
@@ -105,3 +123,11 @@ window.processCanvas = {
         URL.revokeObjectURL(url);
     },
 };
+
+document.addEventListener('dragstart', function (event) {
+    const element = event.target.closest ? event.target.closest('[data-activity-type]') : null;
+    if (element) {
+        event.dataTransfer.setData('text/plain', element.dataset.activityType);
+        event.dataTransfer.effectAllowed = 'copy';
+    }
+});
