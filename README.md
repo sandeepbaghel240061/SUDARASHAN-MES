@@ -3,7 +3,7 @@
 An enterprise Manufacturing Execution System (MES / MOM) platform built on C# and .NET 10:
 ASP.NET Core, Blazor (Interactive Server) with MudBlazor, Entity Framework Core, and PostgreSQL or SQL Server.
 
-> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering), Phase 4 (Production execution), Phase 5 (Machine integration, Andon, notifications) Phase 6 (Material and traceability), Phase 7 (Quality management), Phase 7b (Maintenance, calibration, tools, workforce) and Phase 3 (Process engineering) in development, not production-ready.**
+> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering), Phase 4 (Production execution), Phase 5 (Machine integration, Andon, notifications) Phase 6 (Material and traceability), Phase 7 (Quality management), Phase 7b (Maintenance, calibration, tools, workforce) and Phase 3 (Process engineering), Phase 8 (Industry packages), Phase 9 (Integration) and Phase 10 (Reporting, analytics, AI and digital twin) in development, not production-ready.**
 > The platform core, administration portal and REST API are working. Quality, traceability and the other shop-floor modules are
 > **planned and not implemented**. Their projects exist only as labelled placeholders. Do not use this
 > release to run a production line. The in-app page *Modules and roadmap* shows the live status of every module.
@@ -200,6 +200,28 @@ Not in Phase 9 yet: BOM / routing / CAD import from PLM, customers and suppliers
 file drop (CSV / XML / IDoc) and SFTP, SOAP and message queues, per-system adapters (SAP, Oracle, Dynamics), API-key
 authentication and signature check for senders (they sign in with a service account), a notification when a message becomes
 a dead letter. The SQL Server migrations are generated and compile but have not been run against a SQL Server instance.
+
+## What Phase 10 adds (reporting, analytics, AI and digital twin, in development)
+
+| Area | Delivered |
+|---|---|
+| Reporting engine | Six built-in datasets (production orders, material lots, nonconformances, maintenance work orders, Andon calls, machine states). A report chooses columns, filters (equals, contains, starts with, greater / less, empty), grouping with count, sum, average, minimum and maximum, sorting and a period. A report never contains SQL: it can only use the fields a dataset offers, and a dataset needs the read permission of its subject (for example `production.read`) on top of `reporting.read`. Results are cut at 20,000 rows and say so. CSV export neutralizes spreadsheet formulas. |
+| Saved reports | Save, change and delete report definitions (`reporting.design`); shared with everybody who may run reports, or private to the owner; only the owner changes a report; saves are audited. |
+| KPIs | Orders completed and in progress, on-time delivery, first pass yield, nonconformances (open, critical), breakdowns and mean time to restore, Andon calls and time to acknowledge, machine availability and downtime. A section is left out when the user may not read its subject. |
+| Trends, forecast, anomalies | Daily series for six measures. Forecast with Holt's linear trend method and a 95 % range; anomaly detection with the modified z-score (median and median absolute deviation). Both run inside the MES. |
+| Python AI service | `services/python-analytics`: a small standard-library Python service (Docker image and `docker compose --profile analytics`) with the same two methods plus seasonal forecasts (additive Holt-Winters, for example weekly patterns). Its address and key are set only in the host (`Analytics:PythonService`), the call carries only numbers, and in "automatic" mode the MES falls back to the built-in method when the service is down. The process activity **Python service** (forecast or anomalies) is now executable. |
+| Digital twin | A live picture of plants, factories, areas, lines, work centers and machines: machine state, open Andon calls and orders in progress, with the worst health shown on every level. The portal page refreshes every 10 seconds. |
+| Portal | Menu *Reports and analytics*: Reports (builder, run, export, save), KPIs, trends and forecast, Digital twin. |
+| Database | One new table `reporting.ReportDefinitions` (PostgreSQL and SQL Server migration `ReportingAndAnalytics`). Nothing goes to SudarshanODS: reports and analytics read the live database (sudarashanPDS) only. |
+| Security | New permissions `reporting.read`, `reporting.design`, `analytics.read`; granted to plant manager, engineer, quality manager, supervisor, maintenance manager and auditor as fits (design only plant manager and engineer). |
+| Tests | 45 new unit tests (report engine, forecast and anomaly math, Python client, twin health), 11 Python tests, 2 end-to-end API tests against PostgreSQL. |
+
+Not in Phase 10 yet: reading archived history from the historical database (SudarshanODS) in reports and series, report
+scheduling and e-mail delivery, PDF / Excel output and pixel-exact layouts, charts inside reports, cross-dataset joins,
+user-defined datasets and SQL against read-only reporting connections, OEE with performance and quality (the dashboard
+shows availability only), machine-learning models (predictive maintenance, quality prediction, optimization), a 3D or
+layout-based twin, and simulation ("what if") on the twin. The portal pages were compiled and checked to start, but not
+walked through in a browser; the SQL Server migration has not been run against a SQL Server instance.
 
 ## Quick start (local development)
 

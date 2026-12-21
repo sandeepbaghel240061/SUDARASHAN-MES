@@ -159,9 +159,24 @@ public static class ModuleCatalog
             8,
             ModuleStatus.Partial,
             "In development, not production-ready: moisture sensitive components (MSL 1 to 6) with floor life clock, dry storage, bake reset and usability check; solder paste jars with refrigeration, warm-up before opening, time out of the refrigerator, time in use and expiry. Not yet: board and panel serial traceability, feeder and stencil management, reflow profiles, line-side checks that call the usability rules automatically, IPC-CFX."),
-        new("MES.Integration", "ERP, PLM and external integration", 9, ModuleStatus.Planned, "Placeholder project."),
-        new("MES.Reporting", "Reporting engine", 10, ModuleStatus.Planned, "Placeholder project."),
-        new("MES.Analytics", "Analytics, AI and digital twin", 10, ModuleStatus.Planned, "Placeholder project."),
+        new(
+            "MES.Integration",
+            "ERP, PLM and external integration",
+            9,
+            ModuleStatus.Partial,
+            "In development, not production-ready: connections with named secrets, flows with field mapping and preview, inbound materials and production orders with idempotency, outbound order status and confirmations through an outbox with retries, HMAC signature and dead letters; finished messages older than 30 days move to the historical database (ODS). Not yet: BOM / routing import from PLM, stock exchange, file drop, SFTP, SOAP, queues, SAP / Oracle / Dynamics adapters."),
+        new(
+            "MES.Reporting",
+            "Reporting engine",
+            10,
+            ModuleStatus.Partial,
+            "In development, not production-ready: six built-in datasets (production orders, material lots, nonconformances, maintenance work orders, Andon calls, machine states); reports choose columns, filters, grouping, aggregates, sorting and a period and never contain SQL; each dataset needs the read permission of its subject; CSV export; saved, shared or private report definitions. Not yet: archived history from the ODS, scheduling and e-mail, PDF / Excel, charts in reports, joins across datasets, user-defined datasets."),
+        new(
+            "MES.Analytics",
+            "Analytics, AI and digital twin",
+            10,
+            ModuleStatus.Partial,
+            "In development, not production-ready: KPIs (orders, on-time delivery, first pass yield, nonconformances, breakdowns, Andon, machine availability), daily trends, forecast with a 95 % range (Holt) and anomaly detection (modified z-score) built in, the optional Python analytics service (seasonal forecast) with automatic fallback, the Python service process activity, and a live digital twin of plants, lines and machines. Not yet: OEE with performance and quality, machine-learning models, predictive maintenance, 3D twin, simulation."),
         new("MES.PerformanceTests", "Performance test suite", 11, ModuleStatus.Planned, "Placeholder project."),
     ];
 }

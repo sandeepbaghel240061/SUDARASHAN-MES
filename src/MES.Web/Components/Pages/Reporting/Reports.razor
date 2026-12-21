@@ -1,0 +1,354 @@
+@page "/reporting"
+@using MES.Reporting
+@inject Backend Backend
+@inject IJSRuntime JS
+
+<PageTitle>Reports · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Reports" Subtitle="Choose a subject, the columns, filters and grouping. Reports read only the fields a dataset offers and never run SQL.">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Download" OnClick="Export" Disabled="_dataset is null">Export CSV</MudButton>
+        @if (CanDesign)
+        {
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Save" OnClick="OpenSave" Disabled="_dataset is null">Save report</MudButton>
+        }
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="Run" Disabled="_dataset is null || _busy">Run</MudButton>
+    </Actions>
+</PageHeader>
+
+<MudGrid>
+    <MudItem xs="12" md="4">
+        <MudPaper Class="pa-3 mb-3">
+            <MudSelect T="string" Label="Saved reports" Value="_savedId" ValueChanged="OnSavedChanged" Clearable="true" Dense="true">
+                @foreach (var saved in _savedReports)
+                {
+                    <MudSelectItem T="string" Value="@saved.Id.ToString()">@saved.Name @(saved.IsShared ? "" : "(private)")</MudSelectItem>
+                }
+            </MudSelect>
+            @if (CanDesign && _savedId is not null)
+            {
+                <MudButton Size="Size.Small" Color="Color.Error" OnClick="DeleteSaved" Class="mt-1">Delete saved report</MudButton>
+            }
+        </MudPaper>
+
+        <MudPaper Class="pa-3">
+            <MudSelect T="string" Label="Subject" Value="_datasetKey" ValueChanged="OnDatasetChanged" Dense="true">
+                @foreach (var dataset in _datasets)
+                {
+                    <MudSelectItem T="string" Value="@dataset.Key">@dataset.Title</MudSelectItem>
+                }
+            </MudSelect>
+            @if (_dataset is not null)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-2">@_dataset.Description</MudText>
+                <MudDatePicker T="DateTime?" @bind-Date="_from" Label="@($"From ({Label(_dataset.DateFieldKey)})")" Clearable="true" />
+                <MudDatePicker T="DateTime?" @bind-Date="_to" Label="To" Clearable="true" />
+                <MudSelect T="string" Label="Columns (none = all)" MultiSelection="true" SelectedValues="_columns" SelectedValuesChanged="values => _columns = values.ToHashSet()" Dense="true">
+                    @foreach (var field in _dataset.Fields)
+                    {
+                        <MudSelectItem T="string" Value="@field.Key">@field.Label</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <MudText Typo="Typo.subtitle2" Class="mt-3">Filters</MudText>
+                @foreach (var filter in _filters)
+                {
+                    <div class="d-flex gap-1 align-center">
+                        <MudSelect T="string" @bind-Value="filter.Field" Dense="true" Style="flex:2">
+                            @foreach (var field in _dataset.Fields)
+                            {
+                                <MudSelectItem T="string" Value="@field.Key">@field.Label</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudSelect T="ReportFilterOperator" @bind-Value="filter.Operator" Dense="true" Style="flex:2">
+                            @foreach (var filterOperator in Enum.GetValues<ReportFilterOperator>())
+                            {
+                                <MudSelectItem T="ReportFilterOperator" Value="filterOperator">@Formatting.Humanize(filterOperator)</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudTextField T="string" @bind-Value="filter.Value" Dense="true" Style="flex:2" Placeholder="value (dates: 2026-12-31)" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => _filters.Remove(filter)" />
+                    </div>
+                }
+                <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="AddFilter">Add filter</MudButton>
+
+                <MudText Typo="Typo.subtitle2" Class="mt-3">Grouping</MudText>
+                <MudSelect T="string" Label="Group by" MultiSelection="true" SelectedValues="_groupBy" SelectedValuesChanged="values => _groupBy = values.ToHashSet()" Dense="true">
+                    @foreach (var field in _dataset.Fields)
+                    {
+                        <MudSelectItem T="string" Value="@field.Key">@field.Label</MudSelectItem>
+                    }
+                </MudSelect>
+                @foreach (var aggregate in _aggregates)
+                {
+                    <div class="d-flex gap-1 align-center">
+                        <MudSelect T="ReportAggregateFunction" @bind-Value="aggregate.Function" Dense="true" Style="flex:2">
+                            @foreach (var function in Enum.GetValues<ReportAggregateFunction>())
+                            {
+                                <MudSelectItem T="ReportAggregateFunction" Value="function">@function</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudSelect T="string" @bind-Value="aggregate.Field" Dense="true" Style="flex:3" Clearable="true" Label="of field">
+                            @foreach (var field in _dataset.Fields)
+                            {
+                                <MudSelectItem T="string" Value="@field.Key">@field.Label</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => _aggregates.Remove(aggregate)" />
+                    </div>
+                }
+                <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="AddAggregate">Add aggregate (count, sum, average, minimum, maximum)</MudButton>
+
+                <MudText Typo="Typo.subtitle2" Class="mt-3">Sorting</MudText>
+                <div class="d-flex gap-2 align-center">
+                    <MudTextField T="string" @bind-Value="_sortField" Label="Sort by (field key, or count / sum_field for groups)" Dense="true" />
+                    <MudCheckBox T="bool" @bind-Value="_sortDescending" Label="Descending" />
+                </div>
+                <MudNumericField T="int" @bind-Value="_maximumRows" Label="Most rows" Min="1" Max="20000" Dense="true" />
+            }
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12" md="8">
+        <MudPaper Class="pa-3" Style="overflow-x:auto">
+            @if (_result is null)
+            {
+                <MudText Color="Color.Secondary">Choose a subject and press Run.</MudText>
+            }
+            else
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    @_result.MatchedRowCount rows@(_result.IsTruncated ? " (cut: narrow the filters or the period)" : ""), as of @Formatting.Local(_result.GeneratedAtUtc)
+                </MudText>
+                <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                    <thead><tr>@foreach (var column in _result.Columns) {<th>@column.Label</th>}</tr></thead>
+                    <tbody>
+                        @foreach (var row in _result.Rows)
+                        {
+                            <tr>@for (var index = 0; index < row.Count; index++) {<td>@Cell(row[index])</td>}</tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+<FormDialog @bind-Visible="_saveVisible" Title="Save report" SaveText="Save" OnSave="Save">
+    <MudTextField @bind-Value="_saveCode" Label="Code" Required="true" />
+    <MudTextField @bind-Value="_saveName" Label="Name" Required="true" />
+    <MudTextField @bind-Value="_saveDescription" Label="Description" />
+    <MudCheckBox T="bool" @bind-Value="_saveShared" Label="Share with everybody who may run reports" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private sealed class FilterRow
+    {
+        public string Field { get; set; } = "";
+        public ReportFilterOperator Operator { get; set; } = ReportFilterOperator.Equals;
+        public string? Value { get; set; }
+    }
+
+    private sealed class AggregateRow
+    {
+        public ReportAggregateFunction Function { get; set; } = ReportAggregateFunction.Count;
+        public string? Field { get; set; }
+    }
+
+    private bool CanDesign => Permissions.Has(MES.Shared.Security.Permissions.Reporting.Design);
+
+    private IReadOnlyList<ReportDatasetInfo> _datasets = [];
+    private IReadOnlyList<ReportDefinitionDto> _savedReports = [];
+    private string? _datasetKey;
+    private ReportDatasetInfo? _dataset;
+    private string? _savedId;
+    private DateTime? _from;
+    private DateTime? _to;
+    private IReadOnlyCollection<string> _columns = new HashSet<string>();
+    private IReadOnlyCollection<string> _groupBy = new HashSet<string>();
+    private readonly List<FilterRow> _filters = [];
+    private readonly List<AggregateRow> _aggregates = [];
+    private string? _sortField;
+    private bool _sortDescending;
+    private int _maximumRows = ReportLimits.DefaultRows;
+    private ReportResult? _result;
+    private bool _busy;
+
+    private bool _saveVisible;
+    private string _saveCode = "";
+    private string _saveName = "";
+    private string? _saveDescription;
+    private bool _saveShared = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (_, datasets) = await Backend.TryAsync<IReportService, IReadOnlyList<ReportDatasetInfo>>(reportService => reportService.ListDatasetsAsync());
+        _datasets = datasets ?? [];
+        await LoadSaved();
+    }
+
+    private async Task LoadSaved()
+    {
+        var (_, saved) = await Backend.TryAsync<IReportService, IReadOnlyList<ReportDefinitionDto>>(reportService => reportService.ListSavedAsync());
+        _savedReports = saved ?? [];
+    }
+
+    private void OnDatasetChanged(string? datasetKey)
+    {
+        _datasetKey = datasetKey;
+        _dataset = _datasets.FirstOrDefault(dataset => dataset.Key == datasetKey);
+        _savedId = null;
+        _result = null;
+        _columns = new HashSet<string>();
+        _groupBy = new HashSet<string>();
+        _filters.Clear();
+        _aggregates.Clear();
+        _sortField = null;
+        _sortDescending = false;
+        _from = null;
+        _to = null;
+    }
+
+    private void OnSavedChanged(string? savedId)
+    {
+        _savedId = savedId;
+        var saved = _savedReports.FirstOrDefault(report => report.Id.ToString() == savedId);
+        if (saved is null)
+        {
+            return;
+        }
+        var specification = saved.Specification;
+        _datasetKey = specification.DatasetKey;
+        _dataset = _datasets.FirstOrDefault(dataset => dataset.Key == specification.DatasetKey);
+        _columns = specification.Columns.ToHashSet();
+        _groupBy = specification.GroupBy.ToHashSet();
+        _filters.Clear();
+        _filters.AddRange(specification.Filters.Select(filter => new FilterRow { Field = filter.Field, Operator = filter.Operator, Value = filter.Value }));
+        _aggregates.Clear();
+        _aggregates.AddRange(specification.Aggregates.Select(aggregate => new AggregateRow { Function = aggregate.Function, Field = aggregate.Field }));
+        _sortField = specification.SortField;
+        _sortDescending = specification.SortDescending;
+        _from = specification.From?.UtcDateTime;
+        _to = specification.To?.UtcDateTime;
+        _maximumRows = specification.MaximumRows;
+        _saveCode = saved.Code;
+        _saveName = saved.Name;
+        _saveDescription = saved.Description;
+        _saveShared = saved.IsShared;
+        _result = null;
+    }
+
+    private void AddFilter()
+    {
+        _filters.Add(new FilterRow { Field = _dataset!.Fields[0].Key });
+    }
+
+    private void AddAggregate()
+    {
+        _aggregates.Add(new AggregateRow());
+    }
+
+    private ReportSpecification BuildSpecification()
+    {
+        var orderedColumns = _dataset!.Fields.Select(field => field.Key).Where(_columns.Contains).ToList();
+        var orderedGroups = _dataset.Fields.Select(field => field.Key).Where(_groupBy.Contains).ToList();
+        return new ReportSpecification(
+            _dataset.Key,
+            orderedColumns,
+            _filters.Select(filter => new ReportFilter(filter.Field, filter.Operator, filter.Value)).ToList(),
+            string.IsNullOrWhiteSpace(_sortField) ? null : _sortField.Trim(),
+            _sortDescending,
+            orderedGroups,
+            _aggregates.Select(aggregate => new ReportAggregate(aggregate.Function, string.IsNullOrWhiteSpace(aggregate.Field) ? null : aggregate.Field)).ToList(),
+            _from is { } from ? new DateTimeOffset(DateTime.SpecifyKind(from.Date, DateTimeKind.Utc)) : null,
+            _to is { } to ? new DateTimeOffset(DateTime.SpecifyKind(to.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc)) : null,
+            _maximumRows);
+    }
+
+    private async Task Run()
+    {
+        _busy = true;
+        try
+        {
+            var specification = BuildSpecification();
+            var (succeeded, result) = await Backend.TryAsync<IReportService, ReportResult>(reportService => reportService.RunAsync(specification));
+            if (succeeded)
+            {
+                _result = result;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task Export()
+    {
+        var specification = BuildSpecification();
+        var (succeeded, csv) = await Backend.TryAsync<IReportService, string>(reportService => reportService.ExportCsvAsync(specification));
+        if (succeeded)
+        {
+            await JS.InvokeVoidAsync("mesDownload", $"report-{specification.DatasetKey}-{DateTime.Now:yyyyMMdd-HHmm}.csv", "text/csv", csv);
+        }
+    }
+
+    private void OpenSave()
+    {
+        if (_savedId is null)
+        {
+            _saveCode = "";
+            _saveName = "";
+            _saveDescription = null;
+        }
+        _saveVisible = true;
+    }
+
+    private async Task Save(FormDialogResult dialogResult)
+    {
+        var specification = BuildSpecification();
+        var request = new ReportDefinitionRequest(_saveCode, _saveName, _saveDescription, specification, _saveShared);
+        var existing = _savedReports.FirstOrDefault(report => report.Id.ToString() == _savedId && report.Code == _saveCode);
+        var (succeeded, saved) = existing is null
+            ? await Backend.TryAsync<IReportService, ReportDefinitionDto>(reportService => reportService.SaveAsync(request), "Report saved.")
+            : await Backend.TryAsync<IReportService, ReportDefinitionDto>(reportService => reportService.UpdateSavedAsync(existing.Id, request), "Report changed.");
+        if (succeeded && saved is not null)
+        {
+            dialogResult.Saved = true;
+            await LoadSaved();
+            _savedId = saved.Id.ToString();
+        }
+    }
+
+    private async Task DeleteSaved()
+    {
+        if (!Guid.TryParse(_savedId, out var savedId))
+        {
+            return;
+        }
+        var succeeded = await Backend.TryAsync<IReportService>(reportService => reportService.DeleteSavedAsync(savedId), "Report deleted.");
+        if (succeeded)
+        {
+            _savedId = null;
+            await LoadSaved();
+        }
+    }
+
+    private string Label(string fieldKey)
+    {
+        return _dataset?.Fields.FirstOrDefault(field => field.Key == fieldKey)?.Label ?? fieldKey;
+    }
+
+    private static string Cell(object? value)
+    {
+        return value switch
+        {
+            null => "",
+            bool flag => flag ? "Yes" : "No",
+            DateTimeOffset date => Formatting.Local(date),
+            decimal number => number.ToString("0.######"),
+            _ => value.ToString() ?? "",
+        };
+    }
+}

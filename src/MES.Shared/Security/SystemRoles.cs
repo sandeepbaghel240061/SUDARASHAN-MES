@@ -30,6 +30,9 @@ public static class SystemRoles
                 .ToArray()),
             [PlantManager] = ("Manages plant organization and configuration",
             [
+                Permissions.Reporting.Read,
+                Permissions.Reporting.Design,
+                Permissions.Analytics.Read,
                 Permissions.Organization.Read,
                 Permissions.Organization.Manage,
                 Permissions.Configuration.Read,
@@ -68,6 +71,9 @@ public static class SystemRoles
             ]),
             [Engineer] = ("Maintains master data, BOMs, routings and engineering changes",
             [
+                Permissions.Reporting.Read,
+                Permissions.Reporting.Design,
+                Permissions.Analytics.Read,
                 Permissions.Organization.Read, Permissions.MasterData.Read, Permissions.MasterData.Manage,
                 Permissions.MasterData.Import, Permissions.Configuration.Read,
                 Permissions.Engineering.Read, Permissions.Engineering.Manage, Permissions.Production.Read,
@@ -82,6 +88,8 @@ public static class SystemRoles
             ]),
             [QualityManager] = ("Approves revisions and changes; owns inspection plans, usage decisions, nonconformances and CAPA",
             [
+                Permissions.Reporting.Read,
+                Permissions.Analytics.Read,
                 Permissions.Organization.Read,
                 Permissions.MasterData.Read,
                 Permissions.MasterData.Approve,
@@ -148,6 +156,8 @@ public static class SystemRoles
             ]),
             [Auditor] = ("Read-only access including the audit trail",
             [
+                Permissions.Reporting.Read,
+                Permissions.Analytics.Read,
                 Permissions.Organization.Read,
                 Permissions.MasterData.Read,
                 Permissions.Engineering.Read,
@@ -196,6 +206,8 @@ public static class SystemRoles
             ]),
             [ProductionSupervisor] = ("Runs the shift: dispatching, execution, holds, reversals, rework and order completion",
             [
+                Permissions.Reporting.Read,
+                Permissions.Analytics.Read,
                 Permissions.Organization.Read,
                 Permissions.MasterData.Read,
                 Permissions.Engineering.Read,
@@ -307,6 +319,8 @@ public static class SystemRoles
             ]),
             [MaintenanceManager] = ("Plans maintenance and calibration, assigns technicians and closes maintenance work orders",
             [
+                Permissions.Reporting.Read,
+                Permissions.Analytics.Read,
                 Permissions.Organization.Read,
                 Permissions.MasterData.Read,
                 Permissions.Engineering.Read,

@@ -212,7 +212,7 @@ public sealed class ActivityLibrary : IActivityRules
             [],
             [],
             false,
-            "direct SQL from processes is planned together with read-only reporting connections (Phase 10).");
+            "direct SQL from a process is not offered because it would bypass permissions and the audit trail. Read data with a report dataset (Reporting) or the API request activity.");
         yield return new ActivityDescriptor(
             ActivityTypes.DatabaseOperation,
             "Database operation",
@@ -225,15 +225,5 @@ public sealed class ActivityLibrary : IActivityRules
             "writing tables directly would bypass the business rules and the audit trail; use the manufacturing activities or a custom activity.");
         yield return new ActivityDescriptor(ActivityTypes.CSharpScript, "C# script", ActivityCategories.Data, "Runs C# code.", "code", [], [], false, ScriptReason);
         yield return new ActivityDescriptor(ActivityTypes.JavaScript, "JavaScript", ActivityCategories.Data, "Runs JavaScript code.", "code", [], [], false, ScriptReason);
-        yield return new ActivityDescriptor(
-            ActivityTypes.PythonService,
-            "Python service",
-            ActivityCategories.Data,
-            "Calls a Python AI/ML microservice.",
-            "code",
-            [],
-            [],
-            false,
-            "the Python service host is planned (Phase 10). Call a service over HTTP with the API request activity.");
     }
 }

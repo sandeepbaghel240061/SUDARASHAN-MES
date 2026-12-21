@@ -157,6 +157,20 @@ public static class Permissions
         public const string Operate = "integration.operate";
     }
 
+    public static class Reporting
+    {
+        /// <summary>Run reports and export them. A dataset also needs the read permission of its subject (for example production.read).</summary>
+        public const string Read = "reporting.read";
+        /// <summary>Save, change and delete report definitions and share them with everybody.</summary>
+        public const string Design = "reporting.design";
+    }
+
+    public static class Analytics
+    {
+        /// <summary>View KPIs, trends, forecasts, anomaly detection and the digital twin.</summary>
+        public const string Read = "analytics.read";
+    }
+
     public static class Automotive
     {
         /// <summary>View FMEA studies and PPAP submissions.</summary>
@@ -310,6 +324,9 @@ public static class Permissions
         new(Integration.Manage, "Integration", "Create and change connections and flows; test connections"),
         new(Integration.Inbound, "Integration", "Send data into the MES (service accounts of ERP and PLM systems)"),
         new(Integration.Operate, "Integration", "Retry and discard integration messages"),
+        new(Reporting.Read, "Reporting", "Run reports and export them to CSV"),
+        new(Reporting.Design, "Reporting", "Save, change and delete report definitions"),
+        new(Analytics.Read, "Analytics", "View KPIs, trends, forecasts, anomalies and the digital twin"),
         new(Automotive.Read, "Automotive", "View FMEA studies and PPAP submissions"),
         new(Automotive.Manage, "Automotive", "Write FMEA studies and prepare PPAP submissions"),
         new(Automotive.Approve, "Automotive", "Release FMEA studies and record the PPAP decision"),

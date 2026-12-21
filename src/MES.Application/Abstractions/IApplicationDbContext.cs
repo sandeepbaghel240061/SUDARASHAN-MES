@@ -1,6 +1,7 @@
 using MES.Domain.Automotive;
 using MES.Domain.Electronics;
 using MES.Domain.Integration;
+using MES.Domain.Reporting;
 using MES.Domain.Pharmaceutical;
 using MES.Domain.Maintenance;
 using MES.Domain.Workforce;
@@ -104,6 +105,7 @@ public interface IApplicationDbContext
     DbSet<IntegrationConnection> IntegrationConnections { get; }
     DbSet<IntegrationFlow> IntegrationFlows { get; }
     DbSet<IntegrationMessage> IntegrationMessages { get; }
+    DbSet<ReportDefinition> ReportDefinitions { get; }
 
     DbSet<EdgeGateway> EdgeGateways { get; }
     DbSet<EdgeGatewayStatus> EdgeGatewayStatuses { get; }

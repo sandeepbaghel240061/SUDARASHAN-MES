@@ -108,6 +108,21 @@
         </MudNavGroup>
     }
 
+    @if (Permissions.Any(MES.Shared.Security.Permissions.Reporting.Read, MES.Shared.Security.Permissions.Analytics.Read))
+    {
+        <MudNavGroup Title="Reports and analytics" Icon="@Icons.Material.Filled.Insights" Expanded="false">
+            @if (Permissions.Has(MES.Shared.Security.Permissions.Reporting.Read))
+            {
+                <MudNavLink Href="/reporting">Reports</MudNavLink>
+            }
+            @if (Permissions.Has(MES.Shared.Security.Permissions.Analytics.Read))
+            {
+                <MudNavLink Href="/analytics">KPIs, trends and forecast</MudNavLink>
+                <MudNavLink Href="/analytics/digital-twin">Digital twin</MudNavLink>
+            }
+        </MudNavGroup>
+    }
+
     @if (Permissions.Has(MES.Shared.Security.Permissions.Automotive.Read))
     {
         <MudNavGroup Title="Automotive" Icon="@Icons.Material.Filled.DirectionsCar" Expanded="false">

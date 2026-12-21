@@ -106,6 +106,8 @@ public sealed class DatabaseInitializer(IServiceProvider services, ILogger<Datab
         "process.",
         "rules.",
         "integration.",
+        "reporting.",
+        "analytics.",
         "automotive.",
         "pharma.",
         "electronics.",

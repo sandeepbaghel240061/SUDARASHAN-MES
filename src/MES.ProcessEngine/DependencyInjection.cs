@@ -71,5 +71,6 @@ public static class DependencyInjection
         services.AddScoped<IProcessActivity, MachineOperationActivity>();
         services.AddScoped<IProcessActivity, MachineHandshakeActivity>();
         services.AddScoped<IProcessActivity, ApiRequestActivity>();
+        services.AddScoped<IProcessActivity, PythonServiceActivity>();
     }
 }

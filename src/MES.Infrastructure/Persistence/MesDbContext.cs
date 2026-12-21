@@ -17,6 +17,7 @@ using MES.Domain.ProcessEngine;
 using MES.Domain.Automotive;
 using MES.Domain.Electronics;
 using MES.Domain.Integration;
+using MES.Domain.Reporting;
 using MES.Domain.Pharmaceutical;
 using MES.Domain.Maintenance;
 using MES.Domain.Quality;
@@ -131,6 +132,7 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<IntegrationConnection> IntegrationConnections => Set<IntegrationConnection>();
     public DbSet<IntegrationFlow> IntegrationFlows => Set<IntegrationFlow>();
     public DbSet<IntegrationMessage> IntegrationMessages => Set<IntegrationMessage>();
+    public DbSet<ReportDefinition> ReportDefinitions => Set<ReportDefinition>();
     public DbSet<Nonconformance> Nonconformances => Set<Nonconformance>();
     public DbSet<CorrectiveAction> CorrectiveActions => Set<CorrectiveAction>();
     public DbSet<EdgeGateway> EdgeGateways => Set<EdgeGateway>();

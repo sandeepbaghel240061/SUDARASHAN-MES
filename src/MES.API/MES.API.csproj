@@ -13,6 +13,8 @@
     <ProjectReference Include="..\MES.Automotive\MES.Automotive.csproj" />
     <ProjectReference Include="..\MES.Pharmaceutical\MES.Pharmaceutical.csproj" />
     <ProjectReference Include="..\MES.Electronics\MES.Electronics.csproj" />
+    <ProjectReference Include="..\MES.Reporting\MES.Reporting.csproj" />
+    <ProjectReference Include="..\MES.Analytics\MES.Analytics.csproj" />
     <ProjectReference Include="..\MES.Maintenance\MES.Maintenance.csproj" />
     <ProjectReference Include="..\MES.ProcessEngine\MES.ProcessEngine.csproj" />
     <ProjectReference Include="..\MES.RuleEngine\MES.RuleEngine.csproj" />
