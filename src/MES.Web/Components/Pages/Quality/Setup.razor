@@ -1,0 +1,350 @@
+@page "/quality/setup"
+@inject Backend Backend
+
+<PageTitle>Defect codes and sampling · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Defect codes and sampling plans" Subtitle="The defect catalog used by inspections and nonconformances, and the sampling plans that set sample size and acceptance number." />
+
+<MudTabs Elevation="1" Rounded="true" TabPanelsClass="pa-3">
+    <MudTabPanel Text="Defect codes">
+        <div class="d-flex gap-3 align-center mb-2">
+            <MudCheckBox T="bool" Value="_includeInactive" ValueChanged="IncludeInactiveChanged" Label="Show inactive" />
+            <MudSpacer />
+            @if (CanPlan)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => OpenDefectCode(null)">New defect code</MudButton>
+            }
+        </div>
+        <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+            <thead><tr><th>Code</th><th>Name</th><th>Category</th><th>Default severity</th><th>Description</th><th>Active</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var defectCode in _defectCodes)
+                {
+                    <tr>
+                        <td>@defectCode.Code</td>
+                        <td>@defectCode.Name</td>
+                        <td>@defectCode.Category</td>
+                        <td><QualityChip Value="defectCode.DefaultSeverity" /></td>
+                        <td>@defectCode.Description</td>
+                        <td><ActiveChip Active="defectCode.IsActive" /></td>
+                        <td class="text-right" style="white-space:nowrap">
+                            @if (CanPlan)
+                            {
+                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => OpenDefectCode(defectCode)" />
+                                <MudButton Size="Size.Small" OnClick="() => ToggleDefectCode(defectCode)">@(defectCode.IsActive ? "Deactivate" : "Activate")</MudButton>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </MudTabPanel>
+    <MudTabPanel Text="Sampling plans">
+        <div class="d-flex gap-3 align-center mb-2">
+            <MudSpacer />
+            @if (CanPlan)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => OpenSamplingPlan(null)">New sampling plan</MudButton>
+            }
+        </div>
+        <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+            <thead><tr><th>Code</th><th>Name</th><th>Method</th><th>Sample</th><th>Description</th><th>Active</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var samplingPlan in _samplingPlans)
+                {
+                    <tr>
+                        <td>@samplingPlan.Code</td>
+                        <td>@samplingPlan.Name</td>
+                        <td>@Formatting.Humanize(samplingPlan.Method)</td>
+                        <td>@SampleText(samplingPlan)</td>
+                        <td>@samplingPlan.Description</td>
+                        <td><ActiveChip Active="samplingPlan.IsActive" /></td>
+                        <td class="text-right" style="white-space:nowrap">
+                            <MudButton Size="Size.Small" OnClick="() => OpenPreview(samplingPlan)">Try</MudButton>
+                            @if (CanPlan)
+                            {
+                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => OpenSamplingPlan(samplingPlan)" />
+                                <MudButton Size="Size.Small" OnClick="() => ToggleSamplingPlan(samplingPlan)">@(samplingPlan.IsActive ? "Deactivate" : "Activate")</MudButton>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </MudTabPanel>
+</MudTabs>
+
+<FormDialog @bind-Visible="_defectCodeVisible" Title="@(_editedDefectCode is null ? "New defect code" : $"Edit {_editedDefectCode.Code}")" OnSave="SaveDefectCode">
+    <MudTextField @bind-Value="_code" Label="Code" />
+    <MudTextField @bind-Value="_name" Label="Name" />
+    <MudTextField @bind-Value="_category" Label="Category (for example Dimensional, Surface, Assembly)" />
+    <MudSelect T="DefectSeverity" @bind-Value="_severity" Label="Default severity">
+        @foreach (var severity in Enum.GetValues<DefectSeverity>())
+        {
+            <MudSelectItem T="DefectSeverity" Value="severity">@severity</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_description" Label="Description" Lines="2" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_samplingPlanVisible" Title="@(_editedSamplingPlan is null ? "New sampling plan" : $"Edit {_editedSamplingPlan.Code}")" OnSave="SaveSamplingPlan">
+    <MudTextField @bind-Value="_code" Label="Code" />
+    <MudTextField @bind-Value="_name" Label="Name" />
+    <MudSelect T="SamplingMethod" @bind-Value="_method" Label="Method">
+        <MudSelectItem T="SamplingMethod" Value="SamplingMethod.FullInspection">Full inspection (every unit)</MudSelectItem>
+        <MudSelectItem T="SamplingMethod" Value="SamplingMethod.FixedSampleSize">Fixed sample size</MudSelectItem>
+        <MudSelectItem T="SamplingMethod" Value="SamplingMethod.Percentage">Percentage of the lot</MudSelectItem>
+        <MudSelectItem T="SamplingMethod" Value="SamplingMethod.LotSizeTable">Lot size table (for example ISO 2859-1 / ANSI Z1.4)</MudSelectItem>
+    </MudSelect>
+    @if (_method == SamplingMethod.FixedSampleSize)
+    {
+        <MudNumericField T="int?" @bind-Value="_fixedSampleSize" Label="Sample size" Min="1" />
+    }
+    @if (_method == SamplingMethod.Percentage)
+    {
+        <MudNumericField T="decimal?" @bind-Value="_samplePercent" Label="Sample percent" Min="0" Max="100" />
+    }
+    @if (_method == SamplingMethod.LotSizeTable)
+    {
+        <MudTextField @bind-Value="_rowsText" Label="Rows" Lines="8" HelperText="One row per line: from lot size; to lot size (empty for the last row); sample size; acceptance number. Example: 2;8;2;0" />
+    }
+    else
+    {
+        <MudNumericField T="int" @bind-Value="_acceptanceNumber" Label="Acceptance number (defectives allowed)" Min="0" />
+    }
+    <MudTextField @bind-Value="_description" Label="Description" Lines="2" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_previewVisible" Title="@($"Try sampling plan {_previewPlan?.Code}")" SaveText="Calculate" OnSave="Preview">
+    <MudNumericField T="decimal" @bind-Value="_previewLotQuantity" Label="Lot quantity" Min="0" />
+    @if (_previewResult is not null)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">
+            Lot size @_previewResult.LotSize: inspect @_previewResult.SampleSize units, accept with up to @_previewResult.AcceptanceNumber defective, reject with @_previewResult.RejectionNumber or more.
+        </MudAlert>
+    }
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanPlan => Permissions.Has(MES.Shared.Security.Permissions.Quality.Plan);
+
+    private IReadOnlyList<DefectCodeDto> _defectCodes = [];
+    private IReadOnlyList<SamplingPlanDto> _samplingPlans = [];
+    private bool _includeInactive;
+
+    private string _code = "";
+    private string _name = "";
+    private string? _description;
+
+    private bool _defectCodeVisible;
+    private DefectCodeDto? _editedDefectCode;
+    private string? _category;
+    private DefectSeverity _severity = DefectSeverity.Major;
+
+    private bool _samplingPlanVisible;
+    private SamplingPlanDto? _editedSamplingPlan;
+    private SamplingMethod _method = SamplingMethod.FixedSampleSize;
+    private int? _fixedSampleSize;
+    private decimal? _samplePercent;
+    private int _acceptanceNumber;
+    private string? _rowsText;
+
+    private bool _previewVisible;
+    private SamplingPlanDto? _previewPlan;
+    private decimal _previewLotQuantity = 100;
+    private SampleSpecificationDto? _previewResult;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, defectCodes) = await Backend.TryAsync<IQualitySetupService, IReadOnlyList<DefectCodeDto>>(
+            setupService => setupService.DefectCodesAsync(_includeInactive));
+        _defectCodes = defectCodes ?? [];
+        var (_, samplingPlans) = await Backend.TryAsync<IQualitySetupService, IReadOnlyList<SamplingPlanDto>>(
+            setupService => setupService.SamplingPlansAsync(includeInactive: true));
+        _samplingPlans = samplingPlans ?? [];
+    }
+
+    private async Task IncludeInactiveChanged(bool includeInactive)
+    {
+        _includeInactive = includeInactive;
+        await Load();
+    }
+
+    private static string SampleText(SamplingPlanDto samplingPlan)
+    {
+        switch (samplingPlan.Method)
+        {
+            case SamplingMethod.FullInspection:
+                return $"all units, Ac {samplingPlan.AcceptanceNumber}";
+            case SamplingMethod.FixedSampleSize:
+                return $"n {samplingPlan.FixedSampleSize}, Ac {samplingPlan.AcceptanceNumber}";
+            case SamplingMethod.Percentage:
+                return $"{samplingPlan.SamplePercent:0.##} %, Ac {samplingPlan.AcceptanceNumber}";
+            default:
+                return $"{samplingPlan.Rows.Count} lot size rows";
+        }
+    }
+
+    private void OpenDefectCode(DefectCodeDto? defectCode)
+    {
+        _editedDefectCode = defectCode;
+        _code = defectCode?.Code ?? "";
+        _name = defectCode?.Name ?? "";
+        _category = defectCode?.Category;
+        _severity = defectCode?.DefaultSeverity ?? DefectSeverity.Major;
+        _description = defectCode?.Description;
+        _defectCodeVisible = true;
+    }
+
+    private async Task SaveDefectCode(FormDialogResult dialogResult)
+    {
+        var request = new DefectCodeRequest(_code, _name, _category, _severity, _description, _editedDefectCode?.Version);
+        bool succeeded;
+        if (_editedDefectCode is null)
+        {
+            (succeeded, _) = await Backend.TryAsync<IQualitySetupService, DefectCodeDto>(
+                setupService => setupService.CreateDefectCodeAsync(request),
+                "Defect code created.");
+        }
+        else
+        {
+            var defectCodeId = _editedDefectCode.Id;
+            (succeeded, _) = await Backend.TryAsync<IQualitySetupService, DefectCodeDto>(
+                setupService => setupService.UpdateDefectCodeAsync(defectCodeId, request),
+                "Defect code saved.");
+        }
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task ToggleDefectCode(DefectCodeDto defectCode)
+    {
+        var (succeeded, _) = await Backend.TryAsync<IQualitySetupService, DefectCodeDto>(
+            setupService => setupService.SetDefectCodeActiveAsync(defectCode.Id, !defectCode.IsActive));
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    private void OpenSamplingPlan(SamplingPlanDto? samplingPlan)
+    {
+        _editedSamplingPlan = samplingPlan;
+        _code = samplingPlan?.Code ?? "";
+        _name = samplingPlan?.Name ?? "";
+        _method = samplingPlan?.Method ?? SamplingMethod.FixedSampleSize;
+        _fixedSampleSize = samplingPlan?.FixedSampleSize;
+        _samplePercent = samplingPlan?.SamplePercent;
+        _acceptanceNumber = samplingPlan?.AcceptanceNumber ?? 0;
+        _description = samplingPlan?.Description;
+        var rowLines = (samplingPlan?.Rows ?? [])
+            .Select(row => $"{row.FromLotSize};{row.ToLotSize};{row.SampleSize};{row.AcceptanceNumber}");
+        _rowsText = string.Join('\n', rowLines);
+        _samplingPlanVisible = true;
+    }
+
+    private async Task SaveSamplingPlan(FormDialogResult dialogResult)
+    {
+        List<SamplingPlanRowDto>? rows = null;
+        if (_method == SamplingMethod.LotSizeTable)
+        {
+            rows = ParseRows(_rowsText);
+            if (rows is null)
+            {
+                return;
+            }
+        }
+        var request = new SamplingPlanRequest(
+            _code,
+            _name,
+            _method,
+            _method == SamplingMethod.FixedSampleSize ? _fixedSampleSize : null,
+            _method == SamplingMethod.Percentage ? _samplePercent : null,
+            _acceptanceNumber,
+            _description,
+            rows,
+            _editedSamplingPlan?.Version);
+        bool succeeded;
+        if (_editedSamplingPlan is null)
+        {
+            (succeeded, _) = await Backend.TryAsync<IQualitySetupService, SamplingPlanDto>(
+                setupService => setupService.CreateSamplingPlanAsync(request),
+                "Sampling plan created.");
+        }
+        else
+        {
+            var samplingPlanId = _editedSamplingPlan.Id;
+            (succeeded, _) = await Backend.TryAsync<IQualitySetupService, SamplingPlanDto>(
+                setupService => setupService.UpdateSamplingPlanAsync(samplingPlanId, request),
+                "Sampling plan saved.");
+        }
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private List<SamplingPlanRowDto>? ParseRows(string? text)
+    {
+        var rows = new List<SamplingPlanRowDto>();
+        var lines = (text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var line in lines)
+        {
+            var parts = line.Split(';', StringSplitOptions.TrimEntries);
+            if (parts.Length != 4
+                || !int.TryParse(parts[0], out var fromLotSize)
+                || !int.TryParse(parts[2], out var sampleSize)
+                || !int.TryParse(parts[3], out var acceptanceNumber))
+            {
+                Backend.Warn($"Row '{line}' must look like 'from;to;sample size;acceptance number'.");
+                return null;
+            }
+            int? toLotSize = null;
+            if (parts[1].Length > 0)
+            {
+                if (!int.TryParse(parts[1], out var parsedToLotSize))
+                {
+                    Backend.Warn($"Row '{line}': the 'to lot size' must be a whole number or empty.");
+                    return null;
+                }
+                toLotSize = parsedToLotSize;
+            }
+            rows.Add(new SamplingPlanRowDto(fromLotSize, toLotSize, sampleSize, acceptanceNumber));
+        }
+        return rows;
+    }
+
+    private async Task ToggleSamplingPlan(SamplingPlanDto samplingPlan)
+    {
+        var (succeeded, _) = await Backend.TryAsync<IQualitySetupService, SamplingPlanDto>(
+            setupService => setupService.SetSamplingPlanActiveAsync(samplingPlan.Id, !samplingPlan.IsActive));
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    private void OpenPreview(SamplingPlanDto samplingPlan)
+    {
+        _previewPlan = samplingPlan;
+        _previewResult = null;
+        _previewVisible = true;
+    }
+
+    private async Task Preview(FormDialogResult dialogResult)
+    {
+        var samplingPlanId = _previewPlan!.Id;
+        var (_, result) = await Backend.TryAsync<IQualitySetupService, SampleSpecificationDto>(
+            setupService => setupService.PreviewSampleAsync(samplingPlanId, _previewLotQuantity));
+        _previewResult = result;
+    }
+}

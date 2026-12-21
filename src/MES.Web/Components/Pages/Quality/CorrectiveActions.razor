@@ -1,0 +1,184 @@
+@page "/quality/capa"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Corrective actions · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Corrective and preventive actions (CAPA)" Subtitle="8D problem solving: team, problem, containment, root cause, actions, verification of effectiveness.">
+    <Actions>
+        @if (Permissions.Has(MES.Shared.Security.Permissions.Quality.Capa))
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreate">New CAPA</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <div class="d-flex flex-wrap gap-3 align-center mb-2">
+        <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" Label="Number, title or owner" DebounceInterval="400" Style="max-width:280px" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+        <MudSelect T="CorrectiveActionStatus?" Value="_status" ValueChanged="StatusChanged" Label="Status" Clearable="true" Style="max-width:220px">
+            @foreach (var status in Enum.GetValues<CorrectiveActionStatus>())
+            {
+                <MudSelectItem T="CorrectiveActionStatus?" Value="status">@Formatting.Humanize(status)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudCheckBox T="bool" Value="_openOnly" ValueChanged="OpenOnlyChanged" Label="Open only" />
+        <MudCheckBox T="bool" Value="_overdueOnly" ValueChanged="OverdueOnlyChanged" Label="Overdue only" />
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+    </div>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr>
+                <th>Number</th>
+                <th>Type</th>
+                <th>Title</th>
+                <th>Owner</th>
+                <th>Due</th>
+                <th>Actions</th>
+                <th>Nonconformances</th>
+                <th>Status</th>
+                <th>Opened</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var capa in _capas)
+            {
+                <tr>
+                    <td><MudLink Href="@($"/quality/capa/{capa.Id}")">@capa.Number</MudLink></td>
+                    <td>@capa.Type</td>
+                    <td>@capa.Title</td>
+                    <td>@capa.Owner</td>
+                    <td>
+                        @capa.DueDate?.ToString("yyyy-MM-dd")
+                        @if (capa.IsOverdue)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Error">Overdue</MudChip>
+                        }
+                    </td>
+                    <td>@capa.OpenActionCount open of @capa.ActionCount</td>
+                    <td>@capa.NonconformanceCount</td>
+                    <td><QualityChip Value="capa.Status" /></td>
+                    <td>@Formatting.Local(capa.OpenedAtUtc)</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_capas.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No corrective actions.</MudText>
+    }
+    <Pager Total="_total" Page="_page" PageSize="PageSize" PageChanged="PageChanged" />
+</MudPaper>
+
+<FormDialog @bind-Visible="_createVisible" Title="New CAPA" SaveText="Open" OnSave="Create">
+    <MudSelect T="CorrectiveActionType" @bind-Value="_type" Label="Type">
+        <MudSelectItem T="CorrectiveActionType" Value="CorrectiveActionType.Corrective">Corrective (a problem happened)</MudSelectItem>
+        <MudSelectItem T="CorrectiveActionType" Value="CorrectiveActionType.Preventive">Preventive (a risk was found)</MudSelectItem>
+    </MudSelect>
+    <MudTextField @bind-Value="_title" Label="Title" />
+    <MudTextField @bind-Value="_source" Label="Source (complaint, audit finding, risk review)" />
+    <MudTextField @bind-Value="_owner" Label="Owner (empty = you)" />
+    <MudDatePicker @bind-Date="_dueDate" Label="Due date" Clearable="true" />
+</FormDialog>
+
+@code {
+    private const int PageSize = 50;
+
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<CapaSummaryDto> _capas = [];
+    private int _total;
+    private int _page = 1;
+    private string _search = "";
+    private CorrectiveActionStatus? _status;
+    private bool _openOnly = true;
+    private bool _overdueOnly;
+
+    private bool _createVisible;
+    private CorrectiveActionType _type = CorrectiveActionType.Corrective;
+    private string _title = "";
+    private string? _source;
+    private string? _owner;
+    private DateTime? _dueDate;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var pageRequest = new PageRequest(_page, PageSize, _search);
+        var filter = new CapaFilter(_status, _openOnly, _overdueOnly);
+        var (_, result) = await Backend.TryAsync<ICorrectiveActionService, PagedResult<CapaSummaryDto>>(
+            capaService => capaService.ListAsync(pageRequest, filter));
+        if (result is not null)
+        {
+            _capas = result.Items;
+            _total = result.TotalCount;
+        }
+    }
+
+    private async Task SearchChanged(string search)
+    {
+        _search = search;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task StatusChanged(CorrectiveActionStatus? status)
+    {
+        _status = status;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task OpenOnlyChanged(bool openOnly)
+    {
+        _openOnly = openOnly;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task OverdueOnlyChanged(bool overdueOnly)
+    {
+        _overdueOnly = overdueOnly;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task PageChanged(int page)
+    {
+        _page = page;
+        await Load();
+    }
+
+    private void OpenCreate()
+    {
+        _type = CorrectiveActionType.Corrective;
+        _title = "";
+        _source = null;
+        _owner = null;
+        _dueDate = DateTime.Today.AddDays(30);
+        _createVisible = true;
+    }
+
+    private async Task Create(FormDialogResult dialogResult)
+    {
+        var request = new CreateCapaRequest(
+            _type,
+            _title,
+            _source,
+            null,
+            string.IsNullOrWhiteSpace(_owner) ? null : _owner,
+            _dueDate is { } dueDate ? DateOnly.FromDateTime(dueDate) : null,
+            null);
+        var (succeeded, capa) = await Backend.TryAsync<ICorrectiveActionService, CapaDetailDto>(
+            capaService => capaService.CreateAsync(request),
+            "CAPA opened.");
+        if (succeeded && capa is not null)
+        {
+            dialogResult.Saved = true;
+            Navigation.NavigateTo($"/quality/capa/{capa.Capa.Id}");
+        }
+    }
+}

@@ -54,6 +54,103 @@
         </MudNavGroup>
     }
 
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Inventory.Read))
+    {
+        <MudNavGroup Title="Inventory" Icon="@Icons.Material.Filled.Warehouse" Expanded="false">
+            <MudNavLink Href="/inventory/stock">Stock</MudNavLink>
+            <MudNavLink Href="/inventory/lots">Lots</MudNavLink>
+            <MudNavLink Href="/inventory/serial-numbers">Serial numbers</MudNavLink>
+            <MudNavLink Href="/inventory/movements">Stock movements</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Quality.Read))
+    {
+        <MudNavGroup Title="Quality" Icon="@Icons.Material.Filled.VerifiedUser" Expanded="false">
+            <MudNavLink Href="/quality" Match="NavLinkMatch.All">Quality dashboard</MudNavLink>
+            <MudNavLink Href="/quality/inspections">Inspections</MudNavLink>
+            <MudNavLink Href="/quality/nonconformances">Nonconformances</MudNavLink>
+            <MudNavLink Href="/quality/capa">Corrective actions (CAPA)</MudNavLink>
+            <MudNavLink Href="/quality/spc">SPC charts</MudNavLink>
+            <MudNavLink Href="/quality/plans">Inspection plans</MudNavLink>
+            <MudNavLink Href="/quality/setup">Defect codes and sampling</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Maintenance.Read))
+    {
+        <MudNavGroup Title="Maintenance" Icon="@Icons.Material.Filled.Build" Expanded="false">
+            <MudNavLink Href="/maintenance" Match="NavLinkMatch.All">Maintenance dashboard</MudNavLink>
+            <MudNavLink Href="/maintenance/work-orders">Work orders</MudNavLink>
+            <MudNavLink Href="/maintenance/plans">Maintenance plans</MudNavLink>
+            <MudNavLink Href="/maintenance/calibrations">Calibration</MudNavLink>
+            <MudNavLink Href="/maintenance/tools">Tool management</MudNavLink>
+            <MudNavLink Href="/maintenance/equipment">Assets and reliability</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Workforce.Read))
+    {
+        <MudNavGroup Title="Workforce" Icon="@Icons.Material.Filled.Groups" Expanded="false">
+            <MudNavLink Href="/workforce" Match="NavLinkMatch.All">Skill matrix</MudNavLink>
+            <MudNavLink Href="/workforce/qualifications">Qualifications</MudNavLink>
+            <MudNavLink Href="/workforce/skills">Skills</MudNavLink>
+            <MudNavLink Href="/workforce/labor">Labor report</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Integration.Read))
+    {
+        <MudNavGroup Title="Integration" Icon="@Icons.Material.Filled.SyncAlt" Expanded="false">
+            <MudNavLink Href="/integration" Match="NavLinkMatch.All">Connections</MudNavLink>
+            <MudNavLink Href="/integration/flows">Flows and mapping</MudNavLink>
+            <MudNavLink Href="/integration/messages">Messages</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Any(MES.Shared.Security.Permissions.Reporting.Read, MES.Shared.Security.Permissions.Analytics.Read))
+    {
+        <MudNavGroup Title="Reports and analytics" Icon="@Icons.Material.Filled.Insights" Expanded="false">
+            @if (Permissions.Has(MES.Shared.Security.Permissions.Reporting.Read))
+            {
+                <MudNavLink Href="/reporting">Reports</MudNavLink>
+            }
+            @if (Permissions.Has(MES.Shared.Security.Permissions.Analytics.Read))
+            {
+                <MudNavLink Href="/analytics">KPIs, trends and forecast</MudNavLink>
+                <MudNavLink Href="/analytics/digital-twin">Digital twin</MudNavLink>
+            }
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Automotive.Read))
+    {
+        <MudNavGroup Title="Automotive" Icon="@Icons.Material.Filled.DirectionsCar" Expanded="false">
+            <MudNavLink Href="/automotive/fmea">FMEA</MudNavLink>
+            <MudNavLink Href="/automotive/ppap">PPAP</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Pharmaceutical.Read))
+    {
+        <MudNavGroup Title="Pharmaceutical" Icon="@Icons.Material.Filled.Medication" Expanded="false">
+            <MudNavLink Href="/pharmaceutical/batch-review">Batch review</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Electronics.Read))
+    {
+        <MudNavGroup Title="Electronics" Icon="@Icons.Material.Filled.Memory" Expanded="false">
+            <MudNavLink Href="/electronics/moisture">Moisture sensitive parts</MudNavLink>
+            <MudNavLink Href="/electronics/solder-paste">Solder paste</MudNavLink>
+        </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Traceability.Read))
+    {
+        <MudNavLink Href="/traceability" Icon="@Icons.Material.Filled.AccountTree">Traceability</MudNavLink>
+    }
+
     @if (Permissions.Has(MES.Shared.Security.Permissions.Machines.Read))
     {
         <MudNavGroup Title="Machines" Icon="@Icons.Material.Filled.Sensors" Expanded="false">

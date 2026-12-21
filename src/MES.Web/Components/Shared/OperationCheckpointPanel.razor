@@ -1,0 +1,192 @@
+@* Routing quality checkpoints of one order operation, with result entry for the operator terminal. *@
+@using MES.Quality
+@using MES.Domain.Engineering
+@inject Backend Backend
+
+@if (_checkpoints is { Checkpoints.Count: > 0 } checkpoints)
+{
+    <MudPaper Outlined="true" Class="pa-3 mb-3">
+        <div class="d-flex align-center gap-2 mb-2">
+            <MudIcon Icon="@Icons.Material.Filled.FactCheck" />
+            <MudText Typo="Typo.subtitle1" Class="flex-grow-1">Quality checkpoints</MudText>
+            @if (checkpoints.CanFinish)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Success">Ready to finish</MudChip>
+            }
+            else
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Warning">Checks missing or failed</MudChip>
+            }
+        </div>
+        <MudSimpleTable Dense="true" Elevation="0">
+            <thead><tr><th>Check</th><th>Specification</th><th>Last result</th><th>Record</th></tr></thead>
+            <tbody>
+                @foreach (var checkpoint in checkpoints.Checkpoints)
+                {
+                    <tr>
+                        <td>
+                            @checkpoint.Characteristic
+                            @if (checkpoint.IsMandatory)
+                            {
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">@(checkpoint.BlocksCompletion ? " mandatory, blocks completion" : " mandatory")</MudText>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(checkpoint.SamplingRule) || !string.IsNullOrWhiteSpace(checkpoint.Instructions))
+                            {
+                                <MudText Typo="Typo.caption" Style="display:block">@checkpoint.SamplingRule @checkpoint.Instructions</MudText>
+                            }
+                        </td>
+                        <td>@Specification(checkpoint)</td>
+                        <td>
+                            <MudChip T="string" Size="Size.Small" Color="@StateColor(checkpoint.State)">@checkpoint.State</MudChip>
+                            @if (checkpoint.LastRecordedAtUtc is not null)
+                            {
+                                <MudText Typo="Typo.caption" Style="display:block">@checkpoint.LastValue?.ToString("0.######") · @checkpoint.LastRecordedBy · @Formatting.Local(checkpoint.LastRecordedAtUtc) · @checkpoint.RecordedCount×</MudText>
+                            }
+                        </td>
+                        <td style="min-width:220px">
+                            @if (CanRecord)
+                            {
+                                @if (checkpoint.Type == CheckpointType.Variable)
+                                {
+                                    <div class="d-flex gap-1 align-center">
+                                        <MudNumericField T="decimal?" Value="ValueOf(checkpoint.CheckpointId)" ValueChanged="value => _enteredValues[checkpoint.CheckpointId] = value" Label="Value" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:140px" />
+                                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => RecordValue(checkpoint)">Save</MudButton>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" OnClick="() => RecordPassed(checkpoint, true)">Pass</MudButton>
+                                    <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="() => RecordPassed(checkpoint, false)">Fail</MudButton>
+                                }
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        @if (CanRecord)
+        {
+            <MudTextField @bind-Value="_serialNumber" Label="Serial number (optional, for the next result)" Margin="Margin.Dense" Class="mt-2" Style="max-width:320px" />
+        }
+        @foreach (var blockingReason in checkpoints.BlockingReasons)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Warning" Style="display:block">@blockingReason</MudText>
+        }
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public Guid OrderOperationId { get; set; }
+    [Parameter] public bool CanRecord { get; set; }
+
+    private OperationCheckpointsDto? _checkpoints;
+    private Guid _loadedOperationId;
+    private readonly Dictionary<Guid, decimal?> _enteredValues = [];
+    private string? _serialNumber;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (OrderOperationId != _loadedOperationId)
+        {
+            _loadedOperationId = OrderOperationId;
+            _enteredValues.Clear();
+            await Reload();
+        }
+    }
+
+    /// <summary>Reloads the checkpoints, for example after the operation was reported.</summary>
+    public async Task Reload()
+    {
+        _checkpoints = null;
+        if (OrderOperationId == Guid.Empty)
+        {
+            return;
+        }
+        try
+        {
+            _checkpoints = await Backend.QueryAsync<ICheckpointService, OperationCheckpointsDto>(
+                checkpointService => checkpointService.ForOperationAsync(OrderOperationId));
+        }
+        catch (Exception)
+        {
+            // Users without quality.read see the terminal without the checkpoint panel.
+            _checkpoints = null;
+        }
+        StateHasChanged();
+    }
+
+    private decimal? ValueOf(Guid checkpointId)
+    {
+        return _enteredValues.TryGetValue(checkpointId, out var value) ? value : null;
+    }
+
+    private async Task RecordValue(OperationCheckpointDto checkpoint)
+    {
+        var value = ValueOf(checkpoint.CheckpointId);
+        if (value is null)
+        {
+            Backend.Warn("Enter the measured value.");
+            return;
+        }
+        var request = new CheckpointResultRequest(checkpoint.CheckpointId, value, null, Blank(_serialNumber), null, null);
+        if (await Record(request))
+        {
+            _enteredValues.Remove(checkpoint.CheckpointId);
+        }
+    }
+
+    private async Task RecordPassed(OperationCheckpointDto checkpoint, bool passed)
+    {
+        var request = new CheckpointResultRequest(checkpoint.CheckpointId, null, passed, Blank(_serialNumber), null, null);
+        await Record(request);
+    }
+
+    private async Task<bool> Record(CheckpointResultRequest request)
+    {
+        var (succeeded, checkpoints) = await Backend.TryAsync<ICheckpointService, OperationCheckpointsDto>(
+            checkpointService => checkpointService.RecordAsync(OrderOperationId, request),
+            "Result recorded.");
+        if (succeeded && checkpoints is not null)
+        {
+            _checkpoints = checkpoints;
+            _serialNumber = null;
+            var recorded = checkpoints.Checkpoints.FirstOrDefault(checkpoint => checkpoint.CheckpointId == request.CheckpointId);
+            if (recorded?.State == CheckpointState.Failed)
+            {
+                Backend.Warn($"{recorded.Characteristic} failed. Tell your team leader; a nonconformance was opened for mandatory checks.");
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private static string? Blank(string? text)
+    {
+        return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+    }
+
+    private static string Specification(OperationCheckpointDto checkpoint)
+    {
+        if (checkpoint.Type != CheckpointType.Variable)
+        {
+            return checkpoint.Type.ToString();
+        }
+        var nominal = checkpoint.NominalValue?.ToString("0.######") ?? "";
+        var lower = checkpoint.LowerLimit?.ToString("0.######") ?? "–";
+        var upper = checkpoint.UpperLimit?.ToString("0.######") ?? "–";
+        return $"{nominal} ({lower} … {upper}) {checkpoint.UomCode}".Trim();
+    }
+
+    private static Color StateColor(CheckpointState state)
+    {
+        switch (state)
+        {
+            case CheckpointState.Passed:
+                return Color.Success;
+            case CheckpointState.Failed:
+                return Color.Error;
+            default:
+                return Color.Warning;
+        }
+    }
+}

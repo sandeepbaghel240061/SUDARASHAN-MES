@@ -51,7 +51,22 @@ public enum ToolStatus
     Retired = 5,
 }
 
-/// <summary>Basic tool master. Tool life, usage and calibration workflows arrive in Phase 7.</summary>
+/// <summary>Settings of tool management: life, torque range, calibration and where the tool is mounted.</summary>
+public sealed record ToolManagementData(
+    decimal? LifeLimit,
+    string? LifeUnit,
+    int LifeWarningPercent,
+    bool IsTorqueTool,
+    decimal? TorqueMinimumNewtonMetres,
+    decimal? TorqueMaximumNewtonMetres,
+    int? CalibrationIntervalDays);
+
+/// <summary>
+/// Tool master with tool management (Phase 7b): tool life (uses until regrind or replacement), usage counters,
+/// torque tool range, calibration interval and due date, and the machine or work center the tool is mounted on.
+/// A tool can only be used when <see cref="UsageProblems"/> finds nothing: not retired, not in maintenance or
+/// calibration, calibration not overdue or failed, and life not used up.
+/// </summary>
 public class Tool : TenantEntity
 {
     private Tool() { }
@@ -66,6 +81,7 @@ public class Tool : TenantEntity
     {
         Code = Guard.Code(code, "Tool code");
         Status = ToolStatus.Available;
+        LifeWarningPercent = 90;
         Update(name, toolType, serialNumber, plantId, calibrationDueOn);
     }
 
@@ -76,6 +92,44 @@ public class Tool : TenantEntity
     public Guid? PlantId { get; private set; }
     public DateOnly? CalibrationDueOn { get; private set; }
     public ToolStatus Status { get; private set; }
+
+    /// <summary>Uses (or cycles, strokes, shots) allowed before the tool must be reground or replaced. Null: no limit.</summary>
+    public decimal? LifeLimit { get; private set; }
+    public string? LifeUnit { get; private set; }
+    /// <summary>A warning is shown when this share of the life is used.</summary>
+    public int LifeWarningPercent { get; private set; }
+    /// <summary>Usage since the last regrind or replacement.</summary>
+    public decimal UsageCount { get; private set; }
+    /// <summary>Usage over the whole life of the tool, never reset.</summary>
+    public decimal TotalUsageCount { get; private set; }
+    public int RegrindCount { get; private set; }
+    public DateTimeOffset? LastUsedAtUtc { get; private set; }
+
+    public bool IsTorqueTool { get; private set; }
+    public decimal? TorqueMinimumNewtonMetres { get; private set; }
+    public decimal? TorqueMaximumNewtonMetres { get; private set; }
+
+    /// <summary>Days between calibrations; null when the tool needs no calibration.</summary>
+    public int? CalibrationIntervalDays { get; private set; }
+    public DateOnly? LastCalibratedOn { get; private set; }
+    public bool LastCalibrationFailed { get; private set; }
+
+    /// <summary>Machine the tool is mounted on (its usage is counted when that machine reports production).</summary>
+    public Guid? AssignedMachineId { get; private set; }
+    public Guid? AssignedWorkCenterId { get; private set; }
+    public DateTimeOffset? AssignedAtUtc { get; private set; }
+
+    public bool RequiresCalibration => CalibrationIntervalDays is not null || CalibrationDueOn is not null;
+
+    public decimal? LifeRemaining => LifeLimit is { } lifeLimit ? lifeLimit - UsageCount : null;
+
+    public decimal? LifeUsedPercent => LifeLimit is { } lifeLimit && lifeLimit > 0
+        ? Math.Round(UsageCount * 100m / lifeLimit, 1)
+        : null;
+
+    public bool IsLifeWarning => LifeUsedPercent is { } usedPercent && usedPercent >= LifeWarningPercent;
+
+    public bool IsLifeExhausted => LifeLimit is { } lifeLimit && UsageCount >= lifeLimit;
 
     public bool IsCalibrationOverdue(DateOnly today) => CalibrationDueOn is not null && CalibrationDueOn < today;
 
@@ -95,6 +149,137 @@ public class Tool : TenantEntity
             throw new DomainException($"Tool {Code} is retired.");
         }
         Status = status;
+        if (status == ToolStatus.Retired)
+        {
+            AssignedMachineId = null;
+            AssignedWorkCenterId = null;
+            AssignedAtUtc = null;
+        }
+    }
+
+    public void ConfigureManagement(ToolManagementData managementData)
+    {
+        if (managementData.LifeLimit is { } lifeLimit && lifeLimit <= 0)
+        {
+            throw new DomainException("The tool life limit must be greater than zero.");
+        }
+        if (managementData.LifeWarningPercent is < 1 or > 100)
+        {
+            throw new DomainException("The life warning must be between 1 and 100 percent.");
+        }
+        if (managementData.CalibrationIntervalDays is { } intervalDays && intervalDays <= 0)
+        {
+            throw new DomainException("The calibration interval must be at least one day.");
+        }
+        if (managementData.IsTorqueTool)
+        {
+            var minimum = managementData.TorqueMinimumNewtonMetres;
+            var maximum = managementData.TorqueMaximumNewtonMetres;
+            if (minimum is null || maximum is null || minimum < 0 || minimum >= maximum)
+            {
+                throw new DomainException("A torque tool needs a torque range with a minimum below the maximum.");
+            }
+        }
+        LifeLimit = managementData.LifeLimit;
+        LifeUnit = managementData.LifeLimit is null ? null : Guard.Optional(managementData.LifeUnit, "Life unit", 30) ?? "uses";
+        LifeWarningPercent = managementData.LifeWarningPercent;
+        IsTorqueTool = managementData.IsTorqueTool;
+        TorqueMinimumNewtonMetres = managementData.IsTorqueTool ? managementData.TorqueMinimumNewtonMetres : null;
+        TorqueMaximumNewtonMetres = managementData.IsTorqueTool ? managementData.TorqueMaximumNewtonMetres : null;
+        CalibrationIntervalDays = managementData.CalibrationIntervalDays;
+        if (CalibrationIntervalDays is { } days && CalibrationDueOn is null && LastCalibratedOn is { } lastCalibratedOn)
+        {
+            CalibrationDueOn = lastCalibratedOn.AddDays(days);
+        }
+    }
+
+    /// <summary>Mounts the tool on a machine and/or work center (both null: back in the tool crib).</summary>
+    public void Assign(Guid? machineId, Guid? workCenterId, DateTimeOffset now)
+    {
+        if (Status == ToolStatus.Retired)
+        {
+            throw new DomainException($"Tool {Code} is retired and cannot be assigned.");
+        }
+        AssignedMachineId = machineId;
+        AssignedWorkCenterId = workCenterId;
+        AssignedAtUtc = machineId is null && workCenterId is null ? null : now;
+    }
+
+    /// <summary>Counts usage. Returns true when this use crossed the life warning or the life limit.</summary>
+    public bool RecordUsage(decimal quantity, DateTimeOffset now)
+    {
+        Guard.Positive(quantity, "Usage");
+        var wasWarning = IsLifeWarning;
+        var wasExhausted = IsLifeExhausted;
+        UsageCount += quantity;
+        TotalUsageCount += quantity;
+        LastUsedAtUtc = now;
+        return (!wasWarning && IsLifeWarning) || (!wasExhausted && IsLifeExhausted);
+    }
+
+    /// <summary>The tool was reground or its cutting edge replaced: the life counts again from zero.</summary>
+    public void ResetLife(bool isRegrind)
+    {
+        if (Status == ToolStatus.Retired)
+        {
+            throw new DomainException($"Tool {Code} is retired.");
+        }
+        UsageCount = 0;
+        if (isRegrind)
+        {
+            RegrindCount++;
+        }
+    }
+
+    /// <summary>Takes over a calibration of this tool. A failed calibration blocks the tool until it passes.</summary>
+    public void ApplyCalibration(DateOnly calibratedOn, bool failed, DateOnly? nextDueOn)
+    {
+        if (LastCalibratedOn is { } lastCalibratedOn && calibratedOn < lastCalibratedOn)
+        {
+            throw new DomainException($"Tool {Code} already has a newer calibration ({lastCalibratedOn:yyyy-MM-dd}).");
+        }
+        LastCalibratedOn = calibratedOn;
+        LastCalibrationFailed = failed;
+        CalibrationDueOn = failed ? null : nextDueOn ?? CalibrationDueOn;
+        if (Status == ToolStatus.InCalibration && !failed)
+        {
+            Status = ToolStatus.Available;
+        }
+    }
+
+    /// <summary>Reasons the tool cannot be used now; empty when it can.</summary>
+    public IReadOnlyList<string> UsageProblems(DateOnly today)
+    {
+        var problems = new List<string>();
+        switch (Status)
+        {
+            case ToolStatus.Retired:
+                problems.Add($"Tool {Code} is retired.");
+                break;
+            case ToolStatus.InMaintenance:
+                problems.Add($"Tool {Code} is in maintenance.");
+                break;
+            case ToolStatus.InCalibration:
+                problems.Add($"Tool {Code} is in calibration.");
+                break;
+        }
+        if (LastCalibrationFailed)
+        {
+            problems.Add($"Tool {Code} failed its last calibration.");
+        }
+        else if (IsCalibrationOverdue(today))
+        {
+            problems.Add($"Tool {Code} calibration was due on {CalibrationDueOn:yyyy-MM-dd}.");
+        }
+        else if (CalibrationIntervalDays is not null && CalibrationDueOn is null)
+        {
+            problems.Add($"Tool {Code} needs calibration but has never been calibrated.");
+        }
+        if (IsLifeExhausted)
+        {
+            problems.Add($"Tool {Code} reached its life limit ({UsageCount:0.##} of {LifeLimit:0.##} {LifeUnit}).");
+        }
+        return problems;
     }
 }
 

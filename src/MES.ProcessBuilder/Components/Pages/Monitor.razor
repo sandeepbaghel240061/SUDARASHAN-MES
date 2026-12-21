@@ -1,0 +1,232 @@
+@page "/monitor"
+@implements IDisposable
+@inject MesApiClient Api
+@inject ISnackbar Snackbar
+
+<div style="padding:12px;overflow:auto;width:100%">
+    @if (_dashboard is not null)
+    {
+        <div class="pb-row" style="max-width:900px;margin-bottom:12px">
+            <div class="pb-section"><h3>Running</h3><strong>@_dashboard.Running</strong></div>
+            <div class="pb-section"><h3>Waiting</h3><strong>@_dashboard.Waiting</strong></div>
+            <div class="pb-section"><h3>Failed</h3><strong class="pb-bad">@_dashboard.Failed</strong></div>
+            <div class="pb-section"><h3>Suspended</h3><strong>@_dashboard.Suspended</strong></div>
+            <div class="pb-section"><h3>Done today</h3><strong class="pb-ok">@_dashboard.CompletedToday</strong></div>
+            <div class="pb-section"><h3>Open tasks</h3><strong>@_dashboard.OpenTasks</strong> <span class="pb-bad">@(_dashboard.OverdueTasks > 0 ? $"({_dashboard.OverdueTasks} late)" : "")</span></div>
+        </div>
+    }
+
+    <div class="pb-columns">
+        <div style="flex:3">
+            <h3 class="pb-muted">Instances</h3>
+            <div class="pb-row" style="max-width:640px;margin-bottom:6px">
+                <input placeholder="Process code" @bind="_filterCode" />
+                <select @bind="_filterStatus">
+                    <option value="">Any status</option>
+                    @foreach (var status in Enum.GetValues<ProcessInstanceStatus>())
+                    {
+                        <option value="@status">@status</option>
+                    }
+                </select>
+                <button class="pb-button pb-auto" @onclick="LoadAsync">Refresh</button>
+            </div>
+            <table class="pb-table">
+                <thead><tr><th>Number</th><th>Process</th><th>Status</th><th>Key</th><th>Started</th><th>Steps</th></tr></thead>
+                <tbody>
+                    @foreach (var instance in _instances)
+                    {
+                        <tr class="pb-clickable" @onclick="() => SelectAsync(instance.Id)">
+                            <td>@instance.Number</td>
+                            <td>@instance.ProcessCode v@(instance.VersionNumber)</td>
+                            <td class="@(instance.Status == ProcessInstanceStatus.Failed ? "pb-bad" : instance.Status == ProcessInstanceStatus.Completed ? "pb-ok" : "")">@instance.Status</td>
+                            <td>@instance.BusinessKey</td>
+                            <td>@instance.StartedAtUtc.ToLocalTime().ToString("g")</td>
+                            <td>@instance.StepCount</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <h3 class="pb-muted" style="margin-top:16px">Start a process</h3>
+            <div class="pb-row" style="max-width:640px">
+                <input placeholder="Process code" @bind="_startCode" />
+                <input placeholder="Business key (optional)" @bind="_startKey" />
+            </div>
+            <textarea rows="3" style="width:100%;max-width:640px;margin-top:6px" placeholder="Inputs, one per line: name=value" @bind="_startInputs"></textarea>
+            <div style="margin-top:6px"><button class="pb-button pb-primary" @onclick="StartAsync">Start</button></div>
+        </div>
+
+        <div style="flex:2">
+            @if (_selected is not null)
+            {
+                <h3 class="pb-muted">@_selected.Instance.Number · @_selected.Instance.ProcessName</h3>
+                <div>Status: <strong>@_selected.Instance.Status</strong> @(_selected.Instance.ErrorMessage is null ? "" : "· " + _selected.Instance.ErrorMessage)</div>
+                <div class="pb-row" style="margin:6px 0">
+                    <button class="pb-button pb-danger" @onclick="CancelAsync">Cancel</button>
+                    <button class="pb-button" @onclick="SuspendAsync">Suspend</button>
+                    <button class="pb-button" @onclick="ResumeAsync">Resume</button>
+                </div>
+                <table class="pb-table">
+                    <thead><tr><th>#</th><th>Step</th><th>Result</th><th>By</th></tr></thead>
+                    <tbody>
+                        @foreach (var step in _selected.Steps)
+                        {
+                            <tr><td>@step.Sequence</td><td>@step.NodeName</td><td>@(step.OutcomeName ?? step.Outcome) @step.Message</td><td>@step.Actor</td></tr>
+                        }
+                    </tbody>
+                </table>
+                @if (_selected.StepsAreFromArchive) { <div class="pb-muted">Steps were read from the historical database.</div> }
+                <h3 class="pb-muted" style="margin-top:10px">Variables</h3>
+                <pre class="pb-code">@_selected.VariablesJson</pre>
+            }
+        </div>
+    </div>
+
+    <h3 class="pb-muted" style="margin-top:16px">My open tasks</h3>
+    <table class="pb-table">
+        <thead><tr><th>Process</th><th>Task</th><th>Role</th><th>Due</th><th>Answer</th></tr></thead>
+        <tbody>
+            @foreach (var task in _tasks)
+            {
+                <tr>
+                    <td>@task.InstanceNumber</td>
+                    <td>@task.Title<div class="pb-muted">@task.Instructions</div></td>
+                    <td>@task.AssignedRole</td>
+                    <td class="@(task.IsOverdue ? "pb-bad" : "")">@task.DueAtUtc?.ToLocalTime().ToString("g")</td>
+                    <td>
+                        @if (task.Kind == ProcessTaskKind.Approval)
+                        {
+                            <button class="pb-button pb-primary" @onclick="() => DecideAsync(task, true)">Approve</button>
+                            <button class="pb-button pb-danger" @onclick="() => DecideAsync(task, false)">Reject</button>
+                        }
+                        else if (task.Kind == ProcessTaskKind.Input)
+                        {
+                            <input @bind="_inputValues[task.Id]" />
+                            <button class="pb-button pb-primary" @onclick="() => SubmitAsync(task)">Send</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    private readonly Dictionary<Guid, string> _inputValues = new();
+    private ProcessDashboardDto? _dashboard;
+    private List<ProcessInstanceDto> _instances = [];
+    private List<ProcessTaskDto> _tasks = [];
+    private ProcessInstanceDetailDto? _selected;
+    private string _filterCode = string.Empty;
+    private string _filterStatus = string.Empty;
+    private string _startCode = string.Empty;
+    private string _startKey = string.Empty;
+    private string _startInputs = string.Empty;
+    private Timer? _refreshTimer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        _refreshTimer = new Timer(_ => InvokeAsync(LoadAsync), null, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            ProcessInstanceStatus? status = Enum.TryParse<ProcessInstanceStatus>(_filterStatus, out var parsed) ? parsed : null;
+            _dashboard = await Api.DashboardAsync();
+            _instances = await Api.InstancesAsync(_filterCode, status, 100);
+            _tasks = await Api.TasksAsync(mineOnly: true, take: 100);
+            foreach (var task in _tasks)
+            {
+                _inputValues.TryAdd(task.Id, string.Empty);
+            }
+            if (_selected is not null)
+            {
+                _selected = await Api.InstanceAsync(_selected.Instance.Id);
+            }
+            StateHasChanged();
+        }
+        catch (MesApiException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Warning);
+        }
+    }
+
+    private async Task SelectAsync(Guid instanceId)
+    {
+        await Safe(async () => _selected = await Api.InstanceAsync(instanceId));
+    }
+
+    private async Task StartAsync()
+    {
+        var inputs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in _startInputs.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var separator = line.IndexOf('=');
+            if (separator > 0)
+            {
+                inputs[line[..separator].Trim()] = line[(separator + 1)..].Trim();
+            }
+        }
+        await Safe(async () =>
+        {
+            var instance = await Api.StartProcessAsync(new StartProcessRequest(
+                _startCode.Trim(),
+                string.IsNullOrWhiteSpace(_startKey) ? null : _startKey.Trim(),
+                null,
+                inputs.Count == 0 ? null : inputs));
+            Snackbar.Add($"Started {instance.Number}.", Severity.Success);
+            await LoadAsync();
+            _selected = await Api.InstanceAsync(instance.Id);
+        });
+    }
+
+    private Task CancelAsync() => Safe(async () =>
+    {
+        await Api.CancelInstanceAsync(_selected!.Instance.Id, "Cancelled in the Process Builder");
+        await LoadAsync();
+    });
+
+    private Task SuspendAsync() => Safe(async () =>
+    {
+        await Api.SuspendInstanceAsync(_selected!.Instance.Id);
+        await LoadAsync();
+    });
+
+    private Task ResumeAsync() => Safe(async () =>
+    {
+        await Api.ResumeInstanceAsync(_selected!.Instance.Id);
+        await LoadAsync();
+    });
+
+    private Task DecideAsync(ProcessTaskDto task, bool approve) => Safe(async () =>
+    {
+        await Api.DecideTaskAsync(task.Id, approve, null);
+        await LoadAsync();
+    });
+
+    private Task SubmitAsync(ProcessTaskDto task) => Safe(async () =>
+    {
+        await Api.SubmitTaskInputAsync(task.Id, _inputValues[task.Id], null);
+        await LoadAsync();
+    });
+
+    private async Task Safe(Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (MesApiException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+    }
+
+    public void Dispose()
+    {
+        _refreshTimer?.Dispose();
+    }
+}

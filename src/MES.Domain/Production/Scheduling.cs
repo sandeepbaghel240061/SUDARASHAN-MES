@@ -228,7 +228,8 @@ public static class ProductionScheduler
                     continue;
                 }
                 var localStart = date.ToDateTime(shift.StartTime);
-                var start = new DateTimeOffset(localStart, timeZone.GetUtcOffset(localStart));
+                // Windows are kept in UTC: the database stores only UTC times (PostgreSQL rejects other offsets).
+                var start = new DateTimeOffset(localStart, timeZone.GetUtcOffset(localStart)).ToUniversalTime();
                 var end = start + shift.NetWorkingTime;
                 if (end > from)
                 {

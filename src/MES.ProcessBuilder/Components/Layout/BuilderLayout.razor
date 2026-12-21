@@ -1,0 +1,105 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject BuilderSession Session
+@inject NavigationManager Navigation
+
+<MudThemeProvider IsDarkMode="true" Theme="_theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<div class="pb-shell">
+    <header class="pb-titlebar">
+        <span class="pb-brand">SUDARASHAN · Process Builder</span>
+        <span class="pb-spacer"></span>
+        @if (Session.IsSignedIn)
+        {
+            <span class="pb-user">@Session.UserName</span>
+            <button class="pb-link" @onclick="SignOut">Sign out</button>
+        }
+    </header>
+    <div class="pb-body">
+        @if (Session.IsSignedIn)
+        {
+            <nav class="pb-activitybar">
+                <NavLink class="pb-activity" href="" Match="NavLinkMatch.All" title="Designer">Design</NavLink>
+                <NavLink class="pb-activity" href="monitor" title="Running processes and tasks">Run</NavLink>
+                <NavLink class="pb-activity" href="rules" title="Business rules">Rules</NavLink>
+            </nav>
+        }
+        <main class="pb-main">
+            @if (_sessionChecked)
+            {
+                @Body
+            }
+        </main>
+    </div>
+    <footer class="pb-statusbar">
+        <span>@(Session.IsSignedIn ? "Connected" : "Not signed in")</span>
+        <span class="pb-spacer"></span>
+        <span>Phase 3 · Process engineering</span>
+    </footer>
+</div>
+
+@code {
+    private readonly MudTheme _theme = new()
+    {
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#4f9cf5",
+            Background = "#1e1e1e",
+            Surface = "#252526",
+        },
+    };
+
+    private bool _sessionChecked;
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Session.RestoreAsync();
+            _sessionChecked = true;
+            RedirectWhenNotSignedIn();
+            StateHasChanged();
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_sessionChecked)
+        {
+            RedirectWhenNotSignedIn();
+        }
+    }
+
+    private void RedirectWhenNotSignedIn()
+    {
+        var relativePath = Navigation.ToBaseRelativePath(Navigation.Uri);
+        if (!Session.IsSignedIn && !relativePath.StartsWith("signin", StringComparison.OrdinalIgnoreCase))
+        {
+            Navigation.NavigateTo("signin");
+        }
+    }
+
+    private async Task SignOut()
+    {
+        await Session.SignOutAsync();
+        Navigation.NavigateTo("signin");
+    }
+
+    private void OnSessionChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+    }
+}

@@ -1,0 +1,37 @@
+@using MES.Analytics
+
+<div style="margin-left:@(Level * 20)px" class="my-1">
+    <div class="d-flex align-center gap-2">
+        <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:@HealthColor"></span>
+        <MudText Typo="@(Level == 0 ? Typo.subtitle1 : Typo.body2)" Style="@(Level <= 1 ? "font-weight:500" : "")">@Node.Kind: @Node.Code @Node.Name</MudText>
+        @if (Node.MachineState is not null)
+        {
+            <MudChip T="string" Size="Size.Small">@Node.MachineState@(Node.StateSinceUtc is { } since ? " since " + Formatting.Local(since) : "")</MudChip>
+        }
+        @if (Node.OpenAndonCalls > 0)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Error">@Node.OpenAndonCalls Andon</MudChip>
+        }
+        @if (Node.Kind == TwinNodeKind.Line && Node.OrdersInProgress > 0)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Info">@Node.OrdersInProgress orders in progress</MudChip>
+        }
+    </div>
+    @foreach (var child in Node.Children)
+    {
+        <TwinNodeView Node="child" Level="Level + 1" />
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public TwinNodeDto Node { get; set; } = default!;
+    [Parameter] public int Level { get; set; }
+
+    private string HealthColor => Node.Health switch
+    {
+        TwinHealth.Ok => "var(--mud-palette-success)",
+        TwinHealth.Warning => "var(--mud-palette-warning)",
+        TwinHealth.Critical => "var(--mud-palette-error)",
+        _ => "var(--mud-palette-gray-light)",
+    };
+}

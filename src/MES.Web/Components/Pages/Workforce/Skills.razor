@@ -1,0 +1,140 @@
+@page "/workforce/skills"
+@inject Backend Backend
+
+<PageTitle>Skills · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Skills" Subtitle="Skill catalog. A routing operation's required skill is only checked once the skill exists here and is active.">
+    <Actions>
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => OpenEdit(null))">New skill</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <div class="d-flex gap-3 align-center mb-2">
+        <MudCheckBox T="bool" Value="_includeInactive" ValueChanged="IncludeInactiveChanged" Label="Include inactive" />
+    </div>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Code</th><th>Name</th><th>Category</th><th>Certificate</th><th>Validity</th><th>Qualified operators</th><th>State</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var skill in _skills)
+            {
+                <tr>
+                    <td>@skill.Code</td>
+                    <td>@skill.Name</td>
+                    <td>@skill.Category</td>
+                    <td>@(skill.RequiresCertificate ? "required" : "")</td>
+                    <td>@(skill.ValidityMonths is { } months ? $"{months} months" : "no expiry")</td>
+                    <td>@skill.QualifiedOperatorCount</td>
+                    <td>@(skill.IsActive ? "Active" : "Inactive")</td>
+                    <td style="white-space:nowrap">
+                        @if (CanManage)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEdit(skill))" />
+                            <MudButton Size="Size.Small" OnClick="@(() => ToggleActive(skill))">@(skill.IsActive ? "Deactivate" : "Activate")</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_skills.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No skills.</MudText>
+    }
+</MudPaper>
+
+<FormDialog @bind-Visible="_editVisible" Title="@(_editing is null ? "New skill" : $"Edit {_editing.Code}")" SaveText="Save" OnSave="Save">
+    <MudTextField @bind-Value="_code" Label="Code (as used in routing operations)" Disabled="@(_editing is not null)" />
+    <MudTextField @bind-Value="_name" Label="Name" />
+    <MudTextField @bind-Value="_category" Label="Category" />
+    <MudTextField @bind-Value="_description" Label="Description" Lines="2" />
+    <MudCheckBox T="bool" @bind-Value="_requiresCertificate" Label="Requires a certificate" />
+    <MudNumericField T="int?" @bind-Value="_validityMonths" Label="Valid for (months, empty: no expiry)" Min="1" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Workforce.Manage);
+
+    private IReadOnlyList<SkillDto> _skills = [];
+    private bool _includeInactive;
+
+    private bool _editVisible;
+    private SkillDto? _editing;
+    private string _code = "";
+    private string _name = "";
+    private string? _category;
+    private string? _description;
+    private bool _requiresCertificate;
+    private int? _validityMonths;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var includeInactive = _includeInactive;
+        var (_, skills) = await Backend.TryAsync<IWorkforceService, IReadOnlyList<SkillDto>>(
+            workforceService => workforceService.SkillsAsync(includeInactive));
+        _skills = skills ?? [];
+    }
+
+    private async Task IncludeInactiveChanged(bool includeInactive)
+    {
+        _includeInactive = includeInactive;
+        await Load();
+    }
+
+    private void OpenEdit(SkillDto? skill)
+    {
+        _editing = skill;
+        _code = skill?.Code ?? "";
+        _name = skill?.Name ?? "";
+        _category = skill?.Category;
+        _description = skill?.Description;
+        _requiresCertificate = skill?.RequiresCertificate ?? false;
+        _validityMonths = skill?.ValidityMonths;
+        _editVisible = true;
+    }
+
+    private async Task Save(FormDialogResult dialogResult)
+    {
+        var editing = _editing;
+        var request = new SkillRequest(_code, _name, _category, _description, _requiresCertificate, _validityMonths, editing?.Version);
+        bool succeeded;
+        if (editing is null)
+        {
+            (succeeded, _) = await Backend.TryAsync<IWorkforceService, SkillDto>(
+                workforceService => workforceService.CreateSkillAsync(request),
+                "Skill created.");
+        }
+        else
+        {
+            (succeeded, _) = await Backend.TryAsync<IWorkforceService, SkillDto>(
+                workforceService => workforceService.UpdateSkillAsync(editing.Id, request),
+                "Skill saved.");
+        }
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task ToggleActive(SkillDto skill)
+    {
+        var activate = !skill.IsActive;
+        var (succeeded, _) = await Backend.TryAsync<IWorkforceService, SkillDto>(
+            workforceService => workforceService.SetSkillActiveAsync(skill.Id, activate),
+            activate ? "Skill activated." : "Skill deactivated.");
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+}

@@ -59,6 +59,71 @@ or **Rejects** it with a reason. The submitter can never approve their own revis
   schedule* stores the scheduled times on every order and operation. Work centers follow the plant's shifts and calendar.
 - **Work in process** and **Production history** show the current queue at every work center and every production report.
 
+## Quality (Phase 7, in development)
+
+- **Defect codes and sampling**: maintain the defect catalog and the sampling plans. *Try* shows the sample size and
+  acceptance number a plan gives for a lot quantity.
+- **Inspection plans**: create a plan for a material and inspection type, add characteristics (measured with limits, or
+  pass / fail), then ask a quality manager to *Release* it; the person who last changed a draft cannot release it. Change a
+  released plan with *New version*.
+- **Inspections**: goods received into quarantine appear here automatically when a released plan exists. Open the
+  inspection lot, *Record* each characteristic (one measured value per line, optionally `value;serial number`), then a
+  quality manager takes the *Usage decision*: accept releases the lot, reject rejects it and opens a nonconformance.
+- **Operator terminal**: when the operation has routing checkpoints, record each value or *Pass* / *Fail* in the
+  *Quality checkpoints* panel. Mandatory checks must pass before the final report.
+- **Nonconformances**: *Raise nonconformance* (also from a lot's *Quality* tab), record the *Disposition*, link or open a
+  *Corrective action*, then *Close*.
+- **Corrective actions (CAPA)**: fill in the 8D report, add root causes and confirm one, *Start actions*, complete the
+  actions, *Request verification*; someone other than the owner records whether the actions were effective.
+- **SPC charts**: choose a characteristic and a subgroup size. Red points break a run rule; Cpk below 1.0 shows red,
+  1.0 to 1.33 orange.
+
+## Maintenance (Phase 7b, in development)
+
+- **Maintenance dashboard**: open and overdue work orders, breakdowns, plans due, calibrations due, tools near their
+  life limit and the worst availability.
+- **Work orders**: *Report breakdown* (anyone with maintenance.request, including operators) takes the equipment down.
+  A technician *Starts* the work, records each checklist step (a value outside the limits needs a remark), books labor
+  and spare parts (with a storage location the stock is issued), then *Completes* with failure code, cause and remedy.
+  A supervisor who did not complete the work *Closes* it or *Reopens* it.
+- **Maintenance plans**: every N days, every N hours / strokes / uses, or whichever comes first. Due plans create their
+  work order automatically (or press *Create due work orders now*). Record meter readings on the plan page.
+- **Calibration**: the due list shows overdue, failed and soon-due equipment and tools. *Record calibration* with the
+  as-found and as-left value of each point; a failed device is blocked for production until it passes. For a device found
+  out of tolerance, *Find affected production* lists the orders made with it since its last good calibration.
+- **Tool management**: life limit and warning, torque range, calibration interval, mount on a machine, *Reset life* after
+  a regrind, and *Check tool* to validate a scanned code or serial number. Tools are counted automatically from
+  production reports of operations that require them.
+- **Assets and reliability**: calibration interval per equipment, MTBF, MTTR and availability, asset history and *Retire*.
+
+## Workforce (Phase 7b, in development)
+
+- **Skills**: the skill code must match the skill on the routing operation. A skill is only enforced once it exists here
+  and is active.
+- **Skill matrix / Qualifications**: *Grant qualification* (training coordinators); trainees cannot work alone. Renew
+  before the validity ends; *Revoke* stops the operator at once. Nobody can qualify themselves.
+- **Operator terminal**: an operation that needs a skill can only be started and reported with a qualified operator.
+- **Labor report**: good, scrap and rework quantities and labor time per operator.
+
+## Process Builder (Phase 3, in development)
+
+The Process Builder is a separate application: open http://localhost:5102 and sign in with your MES account.
+
+- **Design**: pick or create a process on the left. Click an activity in the palette to add a step; drag steps to
+  arrange them; press *Connect*, click the first step and then the next to join them; select a step or connection to edit
+  it on the right. *Save* stores the draft. *Validate* lists problems (errors block release).
+- **Decisions**: give each outgoing connection a condition such as `quantity > 100`; exactly one connection is the default.
+  After an approval, set the outcome of each connection to *approved* or *rejected*.
+- **Run and debug**: enter test inputs and press *Run*, or *Debug step by step*. Select a step and press *Breakpoint* to stop
+  before it. Answers of the tester at steps are written as `stepId=value`. Nothing is saved and nothing outside is changed.
+- **Versions**: a released version cannot be changed; *New draft* continues from it. The person who last edited a draft
+  cannot release it: a second person with the release permission opens *Versions* and presses *Release*. *Make active*
+  rolls back to an earlier version.
+- **Triggers**: start a process every N minutes, daily, or when an event with a given name is published.
+- **Run**: instances with their steps and variables, cancel / suspend / resume, and your task inbox (approve, reject or
+  enter the requested value). The person who started a process cannot approve its approval step unless the step allows it.
+- **Rules**: a rule acts at a trigger point (for example operation start) when its condition is true. It starts as a draft;
+  a second person activates it. A *Block* rule stops the action with its message; the evaluation history shows what matched.
+
 ## What is not available yet
-Machine connections, quality inspections, traceability, maintenance and reports are planned
-for later phases and are not available yet.
+Scripting and SQL activities in the Process Builder, industry packages, ERP integration and reports are planned for later phases.

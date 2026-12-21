@@ -178,7 +178,10 @@ else
             }
             else
             {
-                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">Consumption is recorded on the order only. Stock posting and material availability arrive with the material module (Phase 6).</MudAlert>
+                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
+                    "Record" changes the consumed quantity on the order only. To issue lots and serial numbers from stock (with genealogy), check availability or receive the output into stock, open
+                    <MudLink Href="@($"/inventory/orders/{_order.Id}")">Order material</MudLink>.
+                </MudAlert>
                 <MudSimpleTable Dense="true" Elevation="0">
                     <thead>
                         <tr>
