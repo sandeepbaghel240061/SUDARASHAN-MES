@@ -1,0 +1,57 @@
+# Replace the example host names with the real ones.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mes-portal
+spec:
+  tls:
+    - hosts: ["mes.yourcompany.com"]
+      secretName: mes-tls
+  rules:
+    - host: mes.yourcompany.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mes-web
+                port: { name: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mes-api
+spec:
+  tls:
+    - hosts: ["mes-api.yourcompany.com"]
+      secretName: mes-tls
+  rules:
+    - host: mes-api.yourcompany.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mes-api
+                port: { name: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mes-processbuilder
+spec:
+  tls:
+    - hosts: ["mes-builder.yourcompany.com"]
+      secretName: mes-tls
+  rules:
+    - host: mes-builder.yourcompany.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mes-processbuilder
+                port: { name: http }

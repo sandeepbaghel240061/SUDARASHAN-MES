@@ -1,0 +1,14 @@
+# Settings that are not secret. Database host names and similar values are set per environment in the overlays.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mes-settings
+data:
+  ASPNETCORE_ENVIRONMENT: Production
+  Database__Provider: PostgreSql
+  Swagger__Enabled: "false"
+  Seed__DemoData: "false"
+  # Where the portal and the Process Builder keep their cookie keys: a volume that all replicas share.
+  DataProtection__KeysDirectory: /var/mes/dataprotection
+  # The Process Builder reaches the API through the cluster service.
+  MesApi__BaseUrl: http://mes-api:8080

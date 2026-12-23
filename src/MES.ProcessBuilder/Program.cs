@@ -1,8 +1,23 @@
+using Microsoft.AspNetCore.DataProtection;
 using MES.ProcessBuilder.Components;
 using MES.ProcessBuilder.Services;
 using MudBlazor.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Run as a Windows service or a systemd unit when started by one (both calls do nothing otherwise).
+builder.Host.UseWindowsService();
+builder.Host.UseSystemd();
+
+// Keep the cookie and anti-forgery keys on disk so that restarts and several instances share them.
+var dataProtectionKeysDirectory = builder.Configuration["DataProtection:KeysDirectory"];
+if (!string.IsNullOrWhiteSpace(dataProtectionKeysDirectory))
+{
+    builder.Services
+        .AddDataProtection()
+        .SetApplicationName("sudarashan-mes-process-builder")
+        .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysDirectory));
+}
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddMudServices();

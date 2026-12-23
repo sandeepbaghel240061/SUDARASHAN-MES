@@ -62,7 +62,23 @@ public sealed record ReportSpecification(
     IReadOnlyList<ReportAggregate> Aggregates,
     DateTimeOffset? From,
     DateTimeOffset? To,
-    int MaximumRows = ReportLimits.DefaultRows);
+    int MaximumRows = ReportLimits.DefaultRows)
+{
+    /// <summary>
+    /// A request that leaves out a list ("columns", "filters" and so on) deserializes it as null.
+    /// This returns the same specification with an empty list in those places.
+    /// </summary>
+    public ReportSpecification WithEmptyListsInsteadOfNull()
+    {
+        return this with
+        {
+            Columns = Columns ?? Array.Empty<string>(),
+            Filters = Filters ?? Array.Empty<ReportFilter>(),
+            GroupBy = GroupBy ?? Array.Empty<string>(),
+            Aggregates = Aggregates ?? Array.Empty<ReportAggregate>()
+        };
+    }
+}
 
 public static class ReportLimits
 {

@@ -3,7 +3,7 @@
 An enterprise Manufacturing Execution System (MES / MOM) platform built on C# and .NET 10:
 ASP.NET Core, Blazor (Interactive Server) with MudBlazor, Entity Framework Core, and PostgreSQL or SQL Server.
 
-> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering), Phase 4 (Production execution), Phase 5 (Machine integration, Andon, notifications) Phase 6 (Material and traceability), Phase 7 (Quality management), Phase 7b (Maintenance, calibration, tools, workforce) and Phase 3 (Process engineering), Phase 8 (Industry packages), Phase 9 (Integration) and Phase 10 (Reporting, analytics, AI and digital twin) in development, not production-ready.**
+> **Status: Phase 1 (Foundation) complete; Phase 2 (Product engineering), Phase 4 (Production execution), Phase 5 (Machine integration, Andon, notifications) Phase 6 (Material and traceability), Phase 7 (Quality management), Phase 7b (Maintenance, calibration, tools, workforce) and Phase 3 (Process engineering), Phase 8 (Industry packages), Phase 9 (Integration) Phase 10 (Reporting, analytics, AI and digital twin) and Phase 11 (Validation, performance tests, Kubernetes, installer) in development, not production-ready.**
 > The platform core, administration portal and REST API are working. Quality, traceability and the other shop-floor modules are
 > **planned and not implemented**. Their projects exist only as labelled placeholders. Do not use this
 > release to run a production line. The in-app page *Modules and roadmap* shows the live status of every module.
@@ -223,6 +223,22 @@ shows availability only), machine-learning models (predictive maintenance, quali
 layout-based twin, and simulation ("what if") on the twin. The portal pages were compiled and checked to start, but not
 walked through in a browser; the SQL Server migration has not been run against a SQL Server instance.
 
+## What Phase 11 adds (validation, performance, deployment, in development)
+
+| Area | Delivered |
+|---|---|
+| Performance tests | `tests/MES.PerformanceTests`: a load test runner for any running API (laptop, server, cluster). Scenarios: health, login, read-mix (portal-style reads), report (run and CSV export), edge-upload (machine values as a gateway sends them). Virtual users, warm-up, p50 / p95 / p99, error rate, JSON output, and limits (`--max-p95-ms`, `--max-error-percent`) that give a non-zero exit code when broken. |
+| Validation | `documentation/Validation`: validation plan with installation, operational and performance qualification (IQ / OQ / PQ), traceability matrix, deviation and approval templates. `ValidationTests` (integration): every API route needs a token except sign-in, refresh and the gateway protocol; contract published; parallel sign-ins; health. |
+| Bugs found by these tests, fixed | Several simultaneous sign-ins of one account failed with 409 (each rewrote the whole user row); a report request without `columns` or `filters` returned 500. |
+| Kubernetes | `deployment/Kubernetes`: Kustomize base and development / production overlays. Scaled API and portal with autoscaling, disruption budgets, cookie affinity for Blazor Server, a shared volume for cookie keys, one worker instance for background housekeeping, an initialize job for migrations, network policies, ingress with TLS, optional Python analytics, `deploy.sh`. New API settings: `Database:InitializeAndExit`, `DataProtection:KeysDirectory`. |
+| Installer | `deployment/Installation`: `build-release.sh` (self-contained package), `install.ps1` / `uninstall.ps1` (Windows services, settings kept in the service environment, firewall, health waits), `install.sh` / `uninstall.sh` (Linux systemd), `validate-installation.ps1` / `.sh`. The API, portal and Process Builder now run as Windows services or systemd units. |
+
+Not in Phase 11 yet: a graphical installer (MSI), the Windows scripts have not been run on Windows, the Kubernetes manifests
+have not been applied to a live cluster, no automated load test of the portal (Blazor Server circuits), no soak run of
+8 hours, no failover or chaos testing, no database backup and restore automation, SQL Server not load tested, a penetration
+test, and 21 CFR Part 11 assessment. Performance numbers in the validation guide come from a development container and say
+nothing about production hardware.
+
 ## Quick start (local development)
 
 Requirements: .NET SDK 10.0, PostgreSQL 14 or later.
@@ -275,6 +291,8 @@ Portal: http://localhost:8080 · API and Swagger: http://localhost:8081/swagger
 dotnet test --project tests/MES.UnitTests
 # Integration tests need PostgreSQL: either Docker (Testcontainers) or an existing server
 MES_TEST_CONNECTIONSTRING="Host=localhost;Username=postgres;Password=postgres" dotnet test --project tests/MES.IntegrationTests
+# Load test a running API (see tests/MES.PerformanceTests/README.md)
+MES_PERF_PASSWORD='...' dotnet run --project tests/MES.PerformanceTests -c Release -- --base-url http://localhost:8081
 ```
 
 ## Repository layout
@@ -282,8 +300,8 @@ MES_TEST_CONNECTIONSTRING="Host=localhost;Username=postgres;Password=postgres" d
 ```
 src/            application projects (see documentation/Architecture)
 database/       EF Core migration projects per provider, seed data, idempotent SQL scripts
-tests/          unit, integration and (planned) performance tests
-deployment/     Dockerfiles, Kubernetes and installation notes
+tests/          unit, integration, validation and performance (load) tests
+deployment/     Dockerfiles, Kubernetes manifests, installer scripts
 documentation/  architecture, database, API, user, developer and installation guides
 ```
 
@@ -294,4 +312,6 @@ documentation/  architecture, database, API, user, developer and installation gu
 - [REST API](documentation/APIs/README.md)
 - [User manual](documentation/UserManual/README.md)
 - [Developer guide](documentation/DeveloperGuide/README.md)
-- [Installation guide](documentation/InstallationGuide/README.md)
+- [Installation guide](documentation/InstallationGuide/README.md) and [installer](deployment/Installation/README.md)
+- [Kubernetes](deployment/Kubernetes/README.md)
+- [System validation](documentation/Validation/README.md)

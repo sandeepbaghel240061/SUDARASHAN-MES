@@ -152,6 +152,7 @@ internal sealed class ReportService(
 
     private async Task<ReportResult> RunCoreAsync(ReportSpecification specification, CancellationToken cancellationToken)
     {
+        specification = specification.WithEmptyListsInsteadOfNull();
         var dataset = await FindDatasetAsync(specification.DatasetKey, cancellationToken);
         var fieldsByKey = dataset.Fields.ToDictionary(field => field.Key, StringComparer.OrdinalIgnoreCase);
         try
@@ -170,6 +171,7 @@ internal sealed class ReportService(
 
     private async Task ValidateSpecificationAsync(ReportSpecification specification, CancellationToken cancellationToken)
     {
+        specification = specification.WithEmptyListsInsteadOfNull();
         var dataset = await FindDatasetAsync(specification.DatasetKey, cancellationToken);
         var fieldsByKey = dataset.Fields.ToDictionary(field => field.Key, StringComparer.OrdinalIgnoreCase);
         try

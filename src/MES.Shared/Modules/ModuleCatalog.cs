@@ -15,7 +15,7 @@ public sealed record ModuleInfo(string Project, string Name, int Phase, ModuleSt
 /// <summary>
 /// Honest status of every module in the solution. The UI's System page and the
 /// /api/v1/system/modules endpoint read from here. Update it when a phase lands.
-/// Nothing in SUDARASHAN-MES is declared production-ready until Phase 11 validation.
+/// Nothing in SUDARASHAN-MES is declared production-ready until the validation in documentation/Validation has been run on the customer site.
 /// </summary>
 public static class ModuleCatalog
 {
@@ -177,6 +177,11 @@ public static class ModuleCatalog
             10,
             ModuleStatus.Partial,
             "In development, not production-ready: KPIs (orders, on-time delivery, first pass yield, nonconformances, breakdowns, Andon, machine availability), daily trends, forecast with a 95 % range (Holt) and anomaly detection (modified z-score) built in, the optional Python analytics service (seasonal forecast) with automatic fallback, the Python service process activity, and a live digital twin of plants, lines and machines. Not yet: OEE with performance and quality, machine-learning models, predictive maintenance, 3D twin, simulation."),
-        new("MES.PerformanceTests", "Performance test suite", 11, ModuleStatus.Planned, "Placeholder project."),
+        new(
+            "MES.PerformanceTests",
+            "Performance tests, validation, deployment",
+            11,
+            ModuleStatus.Partial,
+            "In development, not production-ready: load test runner for any running API (health, login, portal-style reads, reports, edge gateway uploads) with percentiles and pass or fail limits; validation plan (IQ / OQ / PQ) and system validation tests; Kubernetes manifests (API and portal scale-out, one worker for housekeeping, initialize job, ingress, network policies); installer scripts for Windows services and Linux systemd; installation check. Not yet: MSI installer, the Windows scripts run on Windows, manifests applied to a live cluster, portal circuit load tests, soak runs, failover tests, backup automation."),
     ];
 }

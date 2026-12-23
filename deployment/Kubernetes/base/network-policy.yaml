@@ -1,0 +1,47 @@
+# Default: nothing may talk to the pods except what is listed here. Needs a CNI that enforces network policies.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+---
+# The ingress controller may reach the portal, the API and the Process Builder.
+# Adjust the namespace label if your ingress controller runs in another namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-controller
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: ["mes-web", "mes-api", "mes-processbuilder"]
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - port: 8080
+---
+# The Process Builder calls the API inside the cluster.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-processbuilder-to-api
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mes-api
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mes-processbuilder
+      ports:
+        - port: 8080

@@ -1,0 +1,62 @@
+# Development / demonstration: one replica of everything, demo data, Swagger, database in the cluster.
+#
+#   kubectl create namespace sudarashan-mes
+#   kubectl -n sudarashan-mes create secret generic mes-postgres --from-literal=password=CHANGE-ME
+#   kubectl -n sudarashan-mes create secret generic mes-secrets \
+#     --from-literal=ConnectionStrings__Mes='Host=postgres;Database=sudarashan_mes;Username=mes;Password=CHANGE-ME' \
+#     --from-literal=Jwt__SigningKey="$(openssl rand -base64 48)" \
+#     --from-literal=Seed__AdminPassword='Change#Me-2026' \
+#     --from-literal=Analytics__ApiKey=unused
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - postgres.yaml
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: sudarashan-mes
+patches:
+  - target:
+      kind: ConfigMap
+      name: mes-settings
+    patch: |-
+      - op: replace
+        path: /data/Swagger__Enabled
+        value: "true"
+      - op: replace
+        path: /data/Seed__DemoData
+        value: "true"
+      - op: add
+        path: /data/ASPNETCORE_ENVIRONMENT
+        value: Docker
+  - target:
+      kind: Deployment
+      name: mes-(api|web)
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+  - target:
+      kind: PersistentVolumeClaim
+      name: mes-dataprotection
+    patch: |-
+      - op: replace
+        path: /spec/accessModes
+        value: ["ReadWriteOnce"]
+  # No autoscaling or disruption budgets for a single replica.
+  - target:
+      kind: HorizontalPodAutoscaler
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: ignored
+  - target:
+      kind: PodDisruptionBudget
+    patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: ignored

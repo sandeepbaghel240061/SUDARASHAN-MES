@@ -42,8 +42,8 @@ Rules:
 | 7 | Quality, maintenance, workforce | Partial: quality management (QMS, inspection, SPC, nonconformance, CAPA) and Phase 7b maintenance, calibration, tool management and workforce qualification in development |
 | 8 | Industry packages: automotive, pharmaceutical, electronics | Partial: automotive FMEA and PPAP, pharmaceutical batch record review with electronic signatures, electronics moisture sensitive parts and solder paste (APQP, control plans, MSA, batch record execution, board traceability not yet) |
 | 9 | ERP / PLM / external integration | Partial: connections, field-mapped flows, inbound materials and production orders, outbound order status and confirmations with retries and dead letters (BOM, goods receipt, file and queue adapters not yet) |
-| 10 | Reporting, analytics, AI and digital twin | Planned |
-| 11 | Hardening: performance, scale-out, high availability | Planned |
+| 10 | Reporting, analytics, AI and digital twin | Partial: reporting engine, KPIs, forecast and anomalies, Python service, digital twin (history database, scheduling, PDF/Excel, ML, 3D twin not yet) |
+| 11 | Validation, performance tests, Kubernetes scale-out, installer | Partial: load test runner, validation plan and tests, Kubernetes manifests (not applied to a live cluster), Windows and Linux installer scripts (Windows scripts not run on Windows) |
 
 Placeholder projects for later phases contain a `README.md` and a `ModuleInfo` class with `IsImplemented = false`.
 

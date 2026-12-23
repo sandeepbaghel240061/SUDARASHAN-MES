@@ -35,6 +35,10 @@ using OpenTelemetry.Trace;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Run as a Windows service or a systemd unit when started by one (both calls do nothing otherwise).
+builder.Host.UseWindowsService();
+builder.Host.UseSystemd();
+
 // ---- services ---------------------------------------------------------------------------------
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMesInfrastructure(builder.Configuration);
@@ -240,6 +244,14 @@ app.MapHub<ShopFloorHub>("/hubs/shopfloor");
 if (!app.Configuration.GetValue("Database:SkipInitialization", false))
 {
     await app.Services.GetRequiredService<DatabaseInitializer>().InitializeAsync();
+}
+
+// "Initialize and exit" is for deployments with several instances (Kubernetes): one job prepares the databases,
+// then the instances start with Database:SkipInitialization=true.
+if (app.Configuration.GetValue("Database:InitializeAndExit", false))
+{
+    app.Logger.LogInformation("The databases are initialized. Exiting because Database:InitializeAndExit is set.");
+    return;
 }
 
 app.Run();
