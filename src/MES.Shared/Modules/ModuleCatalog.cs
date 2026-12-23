@@ -160,6 +160,12 @@ public static class ModuleCatalog
             ModuleStatus.Partial,
             "In development, not production-ready: record definitions (key, records in a breakdown structure, typed fields with null and edit rules, retention), signature definitions (role, class, sequence, inline or delayed, blocking), reports per key with records saved from the shop floor or by API (records kept only for exceptions are skipped otherwise), signatures with password re-entry, role check, enforced sequence, record digest and tamper-evident chain, value corrections with reason that ask for signatures again, annotations, cancel and reactivate, additional signature requests, report status with automatic blocking while inline signatures are open, sign-off and exception work lists, HTML preview and integrity check. Not yet: attachments, PDF report, archiving closed reports to the historical database (ODS), calling the records from the process builder, production order gate for inline signatures."),
         new(
+            "MES.Models3D",
+            "3D models and 3D work instructions",
+            10,
+            ModuleStatus.Partial,
+            "In development, not production-ready: upload of GLB models (checked on upload, stored in the production database with a size limit), links to products, routings, operations, machines and tools, a browser viewer (rotate, zoom, pan, exploded view, part list with show/hide and highlight, standard views), markers and numbered annotation steps that play as a step-by-step work instruction with highlighted parts and camera views, a 3D button on routings and the production terminal, download with cache tag. Not yet: CAD conversion (STEP, CATIA), measuring, sectioning, animation, markers placed by clicking on the model, link from the digital twin to machine models, large models streamed from file storage."),
+        new(
             "MES.Electronics",
             "Electronics industry package",
             8,

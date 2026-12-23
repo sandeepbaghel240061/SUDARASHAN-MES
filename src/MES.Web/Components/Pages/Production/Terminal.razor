@@ -72,7 +72,10 @@ else
                         <MudText Typo="Typo.h5" Class="flex-grow-1">@job.OrderNumber · Op @job.OperationNumber @job.OperationName</MudText>
                         <OperationStatusChip Status="job.Status" />
                     </div>
-                    <MudText Typo="Typo.body1">@job.ProductCode @job.ProductName @(job.BatchNumber is null ? "" : $"· batch {job.BatchNumber}")</MudText>
+                    <div class="d-flex align-center gap-2">
+                        <MudText Typo="Typo.body1">@job.ProductCode @job.ProductName @(job.BatchNumber is null ? "" : $"· batch {job.BatchNumber}")</MudText>
+                        <Model3DButton TargetKind="MES.Domain.Models3D.Model3DTargetKind.Product" TargetCode="@job.ProductCode" />
+                    </div>
                     <MudGrid Class="my-2">
                         @foreach (var (label, value) in new[] { ("Available", job.InputQuantity), ("Good", job.GoodQuantity), ("Scrap", job.ScrapQuantity), ("Rework", job.ReworkQuantity), ("Waiting (WIP)", job.WipQuantity) })
                         {

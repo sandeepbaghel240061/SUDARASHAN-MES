@@ -1,0 +1,133 @@
+@page "/models-3d"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>3D models · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="3D models" Subtitle="Look at a product, machine or tool in 3D, take it apart, and follow numbered steps of a work instruction. Models are GLB files; convert STEP or CATIA files to GLB first.">
+    <Actions>
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Upload" OnClick="OpenUpload">Upload model</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudTextField T="string" Value="_search" ValueChanged="SearchChanged" Label="Search code or name" Immediate="false" Clearable="true" Style="max-width:320px" Class="mb-2" />
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Code</th><th>Name</th><th>Revision</th><th>Size</th><th>Parts</th><th>Steps</th><th>Linked to</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var model in _models.Items)
+        {
+            <tr>
+                <td>@model.Code</td>
+                <td>@model.Name</td>
+                <td>@model.Revision</td>
+                <td>@FormatSize(model.SizeBytes)</td>
+                <td>@model.PartCount</td>
+                <td>@model.StepCount</td>
+                <td>@model.LinkCount</td>
+                <td>@(model.IsActive ? "active" : "retired")</td>
+                <td><MudButton Size="Size.Small" OnClick="@(() => Navigation.NavigateTo($"/models-3d/{model.Id}"))">Open</MudButton></td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_models.Items.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No 3D models yet.</MudText>
+}
+
+<FormDialog Visible="_uploadVisible" VisibleChanged="value => _uploadVisible = value" Title="Upload 3D model" SaveText="Upload" OnSave="Upload">
+    <MudTextField @bind-Value="_code" Label="Code" Required="true" HelperText="For example PUMP-100-ASSY" />
+    <MudTextField @bind-Value="_name" Label="Name" Required="true" />
+    <MudTextField @bind-Value="_revision" Label="Revision" Required="true" />
+    <MudTextField @bind-Value="_description" Label="Description" Lines="2" />
+    <InputFile OnChange="FileSelected" accept=".glb,model/gltf-binary" class="mt-2" />
+    <MudText Typo="Typo.caption" Color="Color.Secondary">@(_fileName ?? "No file chosen.") Largest file: @MaximumMegabytes MB.</MudText>
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    [Inject] private Model3DOptions Options { get; set; } = default!;
+
+    private PagedResult<Model3DSummaryDto> _models = new([], 0, 1, 100);
+    private string? _search;
+    private bool _uploadVisible;
+    private string _code = "";
+    private string _name = "";
+    private string _revision = "A";
+    private string? _description;
+    private string? _fileName;
+    private byte[]? _fileBytes;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Models3D.Manage);
+    private long MaximumMegabytes => Options.MaxFileBytes / 1024 / 1024;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, models) = await Backend.TryAsync<IModel3DService, PagedResult<Model3DSummaryDto>>(
+            modelService => modelService.ListAsync(new PageRequest(1, 100), _search));
+        _models = models ?? new([], 0, 1, 100);
+    }
+
+    private async Task SearchChanged(string? search)
+    {
+        _search = search;
+        await Load();
+    }
+
+    private void OpenUpload()
+    {
+        _code = "";
+        _name = "";
+        _revision = "A";
+        _description = null;
+        _fileName = null;
+        _fileBytes = null;
+        _uploadVisible = true;
+    }
+
+    private async Task FileSelected(InputFileChangeEventArgs inputFileChangeEventArgs)
+    {
+        try
+        {
+            await using var stream = inputFileChangeEventArgs.File.OpenReadStream(maxAllowedSize: Options.MaxFileBytes);
+            _fileBytes = await ModelFileReader.ReadLimitedAsync(stream, Options.MaxFileBytes, CancellationToken.None);
+            _fileName = inputFileChangeEventArgs.File.Name;
+        }
+        catch (Exception exception) when (exception is IOException or MES.Application.Common.ValidationFailedException)
+        {
+            _fileBytes = null;
+            _fileName = null;
+            Backend.Report(exception);
+        }
+    }
+
+    private async Task Upload(FormDialogResult result)
+    {
+        if (_fileBytes is null || _fileName is null)
+        {
+            Backend.Report(new MES.Domain.Common.DomainException("Choose a GLB file first."));
+            return;
+        }
+        var request = new Model3DUploadRequest(_code, _name, _description, _revision, _fileName, _fileBytes);
+        var (succeeded, created) = await Backend.TryAsync<IModel3DService, Model3DDto>(
+            modelService => modelService.UploadAsync(request), "Model uploaded.");
+        if (succeeded && created is not null)
+        {
+            result.Saved = true;
+            Navigation.NavigateTo($"/models-3d/{created.Id}");
+        }
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        return bytes >= 1024 * 1024 ? $"{bytes / 1024.0 / 1024.0:0.0} MB" : $"{bytes / 1024.0:0} KB";
+    }
+}

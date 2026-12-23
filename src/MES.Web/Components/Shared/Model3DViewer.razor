@@ -1,0 +1,270 @@
+@using MES.Models3D
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* The 3D viewer: model, toolbar (views, explode), part list and the numbered steps of the work instruction.
+   The drawing is done by wwwroot/js/model-viewer.js. *@
+
+<MudGrid Spacing="2">
+    <MudItem xs="12" md="8">
+        <div class="d-flex flex-wrap align-center gap-2 mb-2">
+            <MudButtonGroup Size="Size.Small" Variant="Variant.Outlined">
+                <MudButton OnClick="@(() => ShowStandardView("iso"))">Isometric</MudButton>
+                <MudButton OnClick="@(() => ShowStandardView("front"))">Front</MudButton>
+                <MudButton OnClick="@(() => ShowStandardView("back"))">Back</MudButton>
+                <MudButton OnClick="@(() => ShowStandardView("left"))">Left</MudButton>
+                <MudButton OnClick="@(() => ShowStandardView("right"))">Right</MudButton>
+                <MudButton OnClick="@(() => ShowStandardView("top"))">Top</MudButton>
+            </MudButtonGroup>
+            <MudText Typo="Typo.caption" Class="ml-2">Explode</MudText>
+            <MudSlider T="double" Value="_explodeFactor" ValueChanged="ExplodeChanged" Min="0" Max="1" Step="0.02" Style="width:160px" Size="Size.Small" />
+            <MudButton Size="Size.Small" OnClick="ResetAsync">Reset</MudButton>
+        </div>
+        <div @ref="_container" class="model-viewer"></div>
+        @if (_loadError is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-2">@_loadError</MudAlert>
+        }
+        <MudText Typo="Typo.caption" Color="Color.Secondary">Drag to rotate, scroll to zoom, right-drag to pan.</MudText>
+    </MudItem>
+    <MudItem xs="12" md="4">
+        <MudTabs Elevation="0" Rounded="true" PanelClass="pa-2">
+            <MudTabPanel Text="@($"Steps ({_steps.Count})")">
+                @if (_steps.Count == 0)
+                {
+                    <MudText Color="Color.Secondary">This model has no numbered steps.</MudText>
+                }
+                else
+                {
+                    <div class="d-flex align-center gap-2 mb-2">
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="@(_stepIndex <= 0)" OnClick="PreviousStep">Previous</MudButton>
+                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_stepIndex >= _steps.Count - 1)" OnClick="NextStep">Next</MudButton>
+                        <MudText Typo="Typo.caption">@(_stepIndex < 0 ? "Not started" : $"Step {_stepIndex + 1} of {_steps.Count}")</MudText>
+                    </div>
+                    @for (var index = 0; index < _steps.Count; index++)
+                    {
+                        var capturedIndex = index;
+                        var step = _steps[index];
+                        <MudPaper Outlined="true" Class="pa-2 mb-1" Style="@(index == _stepIndex ? "border-color: var(--mud-palette-primary); border-width: 2px;" : "")">
+                            <div class="d-flex align-center gap-2" style="cursor:pointer" @onclick="() => GoToStepAsync(capturedIndex)">
+                                <MudAvatar Size="Size.Small" Color="Color.Primary">@step.StepNumber</MudAvatar>
+                                <MudText Typo="Typo.subtitle2">@step.Title</MudText>
+                            </div>
+                            @if (index == _stepIndex && !string.IsNullOrWhiteSpace(step.Instruction))
+                            {
+                                <MudText Typo="Typo.body2" Class="mt-1">@step.Instruction</MudText>
+                            }
+                        </MudPaper>
+                    }
+                }
+                @if (_notes.Count > 0)
+                {
+                    <MudText Typo="Typo.overline" Class="mt-2">Notes</MudText>
+                    @foreach (var note in _notes)
+                    {
+                        <MudText Typo="Typo.body2"><b>@note.Title</b> @note.Instruction</MudText>
+                    }
+                }
+            </MudTabPanel>
+            <MudTabPanel Text="@($"Parts ({Model.PartNames.Count})")">
+                @foreach (var partName in Model.PartNames)
+                {
+                    var capturedPart = partName;
+                    <div class="d-flex align-center">
+                        <MudCheckBox T="bool" Value="!_hiddenParts.Contains(capturedPart)" ValueChanged="@(isShown => SetPartVisibleAsync(capturedPart, isShown))" Dense="true" />
+                        <MudButton Size="Size.Small" Variant="@(_highlightedPart == capturedPart ? Variant.Filled : Variant.Text)" OnClick="@(() => ToggleHighlightAsync(capturedPart))">@capturedPart</MudButton>
+                    </div>
+                }
+                @if (Model.PartNames.Count == 0)
+                {
+                    <MudText Color="Color.Secondary">The file has no named parts.</MudText>
+                }
+            </MudTabPanel>
+        </MudTabs>
+    </MudItem>
+</MudGrid>
+
+@code {
+    [Parameter, EditorRequired] public Model3DDto Model { get; set; } = default!;
+
+    /// <summary>Set when the viewer is placed on a page that only shows the model (no editing).</summary>
+    [Parameter] public EventCallback<Model3DAnnotationDto> OnStepShown { get; set; }
+
+    private ElementReference _container;
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<Model3DViewer>? _selfReference;
+    private Guid _loadedModelId;
+    private string? _loadedSha;
+    private string? _markerSignature;
+    private string? _loadError;
+    private double _explodeFactor;
+    private int _stepIndex = -1;
+    private string? _highlightedPart;
+    private readonly HashSet<string> _hiddenParts = [];
+    private List<Model3DAnnotationDto> _steps = [];
+    private List<Model3DAnnotationDto> _notes = [];
+
+    protected override void OnParametersSet()
+    {
+        _steps = Model.Annotations.Where(annotation => annotation.StepNumber > 0).OrderBy(annotation => annotation.StepNumber).ToList();
+        _notes = Model.Annotations.Where(annotation => annotation.StepNumber == 0).ToList();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/model-viewer.js");
+            _selfReference = DotNetObjectReference.Create(this);
+            await _module.InvokeVoidAsync("createViewer", _container);
+        }
+        if (_module is not null && (_loadedModelId != Model.Id || _loadedSha != Model.ContentSha256))
+        {
+            _loadedModelId = Model.Id;
+            _loadedSha = Model.ContentSha256;
+            await LoadModelAsync();
+        }
+        else if (_module is not null)
+        {
+            await SendMarkersAsync(forceSend: false);
+        }
+    }
+
+    private async Task LoadModelAsync()
+    {
+        _loadError = null;
+        _explodeFactor = 0;
+        _stepIndex = -1;
+        _highlightedPart = null;
+        _hiddenParts.Clear();
+        try
+        {
+            // The file is downloaded by the browser from this site, with the sign-in cookie.
+            await _module!.InvokeAsync<string[]>("loadModel", _container, $"/models-3d/{Model.Id}/file?v={Model.ContentSha256[..12]}", Model.PartNames);
+            await SendMarkersAsync(forceSend: true);
+        }
+        catch (JSException exception)
+        {
+            _loadError = $"The model could not be shown: {exception.Message}";
+        }
+        StateHasChanged();
+    }
+
+    private async Task SendMarkersAsync(bool forceSend)
+    {
+        var markers = Model.Annotations
+            .Where(annotation => annotation.AnchorPosition is not null)
+            .Select(annotation => new
+            {
+                id = annotation.Id,
+                label = annotation.StepNumber > 0 ? annotation.StepNumber.ToString() : "i",
+                title = annotation.Title,
+                anchorPosition = annotation.AnchorPosition,
+            })
+            .ToList();
+        var signature = string.Join('|', markers.Select(marker => $"{marker.id}:{marker.label}:{marker.anchorPosition}"));
+        if (!forceSend && signature == _markerSignature)
+        {
+            return;
+        }
+        _markerSignature = signature;
+        await _module!.InvokeVoidAsync("setMarkers", _container, markers, _selfReference);
+    }
+
+    /// <summary>Called by the browser when a marker is clicked.</summary>
+    [JSInvokable]
+    public async Task OnMarkerClicked(Guid annotationId)
+    {
+        var stepIndex = _steps.FindIndex(step => step.Id == annotationId);
+        if (stepIndex >= 0)
+        {
+            await GoToStepAsync(stepIndex);
+        }
+        StateHasChanged();
+    }
+
+    /// <summary>The camera position and target as they are now, for storing in an annotation.</summary>
+    public async Task<(string Position, string Target)?> CaptureViewAsync()
+    {
+        if (_module is null)
+        {
+            return null;
+        }
+        var view = await _module.InvokeAsync<CapturedView?>("currentView", _container);
+        return view is null ? null : (view.Position, view.Target);
+    }
+
+    private sealed record CapturedView(string Position, string Target);
+
+    private Task ShowStandardView(string viewName) => _module is null ? Task.CompletedTask : _module.InvokeVoidAsync("standardView", _container, viewName, true).AsTask();
+
+    private async Task ExplodeChanged(double factor)
+    {
+        _explodeFactor = factor;
+        await _module!.InvokeVoidAsync("setExplode", _container, factor);
+    }
+
+    private async Task ResetAsync()
+    {
+        _explodeFactor = 0;
+        _stepIndex = -1;
+        _highlightedPart = null;
+        _hiddenParts.Clear();
+        foreach (var partName in Model.PartNames)
+        {
+            await _module!.InvokeVoidAsync("setPartVisible", _container, partName, true);
+        }
+        await _module!.InvokeVoidAsync("setExplode", _container, 0);
+        await _module.InvokeVoidAsync("highlightPart", _container, null);
+        await _module.InvokeVoidAsync("standardView", _container, "iso", true);
+    }
+
+    private async Task SetPartVisibleAsync(string partName, bool isShown)
+    {
+        if (isShown)
+        {
+            _hiddenParts.Remove(partName);
+        }
+        else
+        {
+            _hiddenParts.Add(partName);
+        }
+        await _module!.InvokeVoidAsync("setPartVisible", _container, partName, isShown);
+    }
+
+    private async Task ToggleHighlightAsync(string partName)
+    {
+        _highlightedPart = _highlightedPart == partName ? null : partName;
+        await _module!.InvokeVoidAsync("highlightPart", _container, _highlightedPart);
+    }
+
+    private Task PreviousStep() => GoToStepAsync(Math.Max(_stepIndex - 1, 0));
+
+    private Task NextStep() => GoToStepAsync(Math.Min(_stepIndex + 1, _steps.Count - 1));
+
+    private async Task GoToStepAsync(int stepIndex)
+    {
+        _stepIndex = stepIndex;
+        var step = _steps[stepIndex];
+        _highlightedPart = step.HighlightPart;
+        await _module!.InvokeVoidAsync("showStep", _container, step.HighlightPart, step.CameraPosition, step.CameraTarget);
+        await OnStepShown.InvokeAsync(step);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.InvokeVoidAsync("disposeViewer", _container);
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // The browser is already gone; nothing to clean up.
+            }
+        }
+        _selfReference?.Dispose();
+    }
+}

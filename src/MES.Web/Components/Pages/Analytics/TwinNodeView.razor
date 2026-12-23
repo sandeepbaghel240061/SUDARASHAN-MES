@@ -8,6 +8,10 @@
         {
             <MudChip T="string" Size="Size.Small">@Node.MachineState@(Node.StateSinceUtc is { } since ? " since " + Formatting.Local(since) : "")</MudChip>
         }
+        @if (Node.Kind == TwinNodeKind.Machine)
+        {
+            <Model3DButton TargetKind="MES.Domain.Models3D.Model3DTargetKind.Machine" TargetCode="@Node.Code" />
+        }
         @if (Node.OpenAndonCalls > 0)
         {
             <MudChip T="string" Size="Size.Small" Color="Color.Error">@Node.OpenAndonCalls Andon</MudChip>

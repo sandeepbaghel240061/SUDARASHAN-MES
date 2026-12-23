@@ -3,6 +3,7 @@ using MES.Domain.Electronics;
 using MES.Domain.Integration;
 using MES.Domain.Reporting;
 using MES.Domain.ElectronicRecords;
+using MES.Domain.Models3D;
 using MES.Domain.Pharmaceutical;
 using MES.Domain.Maintenance;
 using MES.Domain.Workforce;
@@ -102,6 +103,10 @@ public interface IApplicationDbContext
     DbSet<EmrSignatureDefinition> EmrSignatureDefinitions { get; }
     DbSet<EmrDefinition> EmrDefinitions { get; }
     DbSet<EmrHeader> EmrHeaders { get; }
+    DbSet<Model3D> Models3D { get; }
+    DbSet<Model3DContent> Model3DContents { get; }
+    DbSet<Model3DLink> Model3DLinks { get; }
+    DbSet<Model3DAnnotation> Model3DAnnotations { get; }
     DbSet<BatchRecordReview> BatchRecordReviews { get; }
     DbSet<MoistureSensitiveItem> MoistureSensitiveItems { get; }
     DbSet<SolderPasteJar> SolderPasteJars { get; }
