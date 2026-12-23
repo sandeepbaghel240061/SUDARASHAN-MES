@@ -19,6 +19,10 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
     public const string AdminPassword = "Test#Admin-12345";
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
+    /// <summary>Folder where Log to file actions of the Machine Integrator write during the tests.</summary>
+    public static readonly string IntegratorLogDirectory =
+        Path.Combine(Path.GetTempPath(), "mes-it-integrator-" + Guid.NewGuid().ToString("N")[..8]);
+
     private PostgreSqlContainer? _container;
     private string _connectionString = "";
     private string? _serverConnection;
@@ -60,6 +64,9 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
         builder.UseSetting("Integration:AllowInsecureHttp", "true");
         builder.UseSetting("Integration:Secrets:TEST_KEY", "integration-test-secret");
         builder.UseSetting("MachineIntegration:AllowSimulatedMachines", "true");
+        // Tests run the Machine Integrator action processor themselves, one round at a time.
+        builder.UseSetting("MachineIntegration:Integrator:RunProcessor", "false");
+        builder.UseSetting("MachineIntegration:Integrator:LogDirectory", IntegratorLogDirectory);
     }
 
     public override async ValueTask DisposeAsync()

@@ -133,6 +133,8 @@ public enum MachineEventKind
     Production = 4,
     Handshake = 5,
     Write = 6,
+    /// <summary>Something done by a Machine Integrator action (for example a value written to a machine).</summary>
+    Integrator = 7,
 }
 
 public enum AndonCategory
@@ -156,6 +158,8 @@ public enum AndonSource
 {
     Operator = 1,
     MachineAlarm = 2,
+    /// <summary>Raised by a Machine Integrator action.</summary>
+    Integrator = 3,
 }
 
 /// <summary>

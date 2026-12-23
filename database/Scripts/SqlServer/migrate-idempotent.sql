@@ -7311,3 +7311,228 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223044124_MachineIntegrator'
+)
+BEGIN
+    ALTER TABLE [machine].[Tags] ADD [PointGroup] nvarchar(50) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223044124_MachineIntegrator'
+)
+BEGIN
+    CREATE TABLE [machine].[ActionExecutions] (
+        [Id] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        [EdgeGatewayId] uniqueidentifier NOT NULL,
+        [ActionGroupId] uniqueidentifier NOT NULL,
+        [ActionId] uniqueidentifier NOT NULL,
+        [ActionCode] nvarchar(50) NOT NULL,
+        [GroupCode] nvarchar(50) NOT NULL,
+        [Sequence] int NOT NULL,
+        [Trigger] nvarchar(50) NOT NULL,
+        [TriggerTagId] uniqueidentifier NULL,
+        [QueueName] nvarchar(50) NULL,
+        [IsPersistent] bit NOT NULL,
+        [MaximumAttempts] int NOT NULL,
+        [SnapshotJson] nvarchar(max) NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [Attempts] int NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [NextAttemptAtUtc] datetimeoffset NOT NULL,
+        [StartedAtUtc] datetimeoffset NULL,
+        [CompletedAtUtc] datetimeoffset NULL,
+        [Error] nvarchar(1000) NULL,
+        [Result] nvarchar(500) NULL,
+        CONSTRAINT [PK_ActionExecutions] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223044124_MachineIntegrator'
+)
+BEGIN
+    CREATE TABLE [machine].[ActionGroups] (
+        [Id] uniqueidentifier NOT NULL,
+        [EdgeGatewayId] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Comment] nvarchar(1000) NULL,
+        [IsEnabled] bit NOT NULL,
+        [ExecuteOnStartup] bit NOT NULL,
+        [ExecuteOnShutdown] bit NOT NULL,
+        [ExecuteOnRefresh] bit NOT NULL,
+        [IntervalSeconds] int NULL,
+        [IntervalCondition] nvarchar(1000) NULL,
+        [ExecuteOnPointChange] bit NOT NULL,
+        [ChangeCondition] nvarchar(1000) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_ActionGroups] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ActionGroups_EdgeGateways_EdgeGatewayId] FOREIGN KEY ([EdgeGatewayId]) REFERENCES [machine].[EdgeGateways] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223044124_MachineIntegrator'
+)
+BEGIN
+    CREATE TABLE [machine].[ActionGroupPoints] (
+        [Id] uniqueidentifier NOT NULL,
+        [ActionGroupId] uniqueidentifier NOT NULL,
+        [TagId] uniqueidentifier NOT NULL,
+        [IsTrigger] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_ActionGroupPoints] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ActionGroupPoints_ActionGroups_ActionGroupId] FOREIGN KEY ([ActionGroupId]) REFERENCES [machine].[ActionGroups] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_ActionGroupPoints_Tags_TagId] FOREIGN KEY ([TagId]) REFERENCES [machine].[Tags] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223044124_MachineIntegrator'
+)
+BEGIN
+    CREATE TABLE [machine].[ActionGroupState] (
+        [Id] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        [LastIntervalCheckUtc] datetimeoffset NULL,
+        [LastTriggeredAtUtc] datetimeoffset NULL,
+        [LastTrigger] nvarchar(50) NULL,
+        [TriggerCount] bigint NOT NULL,
+        [ConditionFalseCount] bigint NOT NULL,
+        [LastConditionError] nvarchar(500) NULL,
+        CONSTRAINT [PK_ActionGroupState] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ActionGroupState_ActionGroups_Id] FOREIGN KEY ([Id]) REFERENCES [machine].[ActionGroups] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223044124_MachineIntegrator'
+)
+BEGIN
+    CREATE TABLE [machine].[Actions] (
+        [Id] uniqueidentifier NOT NULL,
+        [ActionGroupId] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Comment] nvarchar(1000) NULL,
+        [Sequence] int NOT NULL,
+        [Type] nvarchar(50) NOT NULL,
+        [SynchronizationQueue] nvarchar(50) NULL,
+        [IsPersistent] bit NOT NULL,
+        [MaximumAttempts] int NOT NULL,
+        [RetryDelaySeconds] int NOT NULL,
+        [IsEnabled] bit NOT NULL,
+        [ParametersJson] nvarchar(4000) NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Actions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Actions_ActionGroups_ActionGroupId] FOREIGN KEY ([ActionGroupId]) REFERENCES [machine].[ActionGroups] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223044124_MachineIntegrator'
+)
+BEGIN
+    CREATE INDEX [IX_ActionExecutions_ActionGroupId_CreatedAtUtc] ON [machine].[ActionExecutions] ([ActionGroupId], [CreatedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223044124_MachineIntegrator'
+)
+BEGIN
+    CREATE INDEX [IX_ActionExecutions_Status_NextAttemptAtUtc] ON [machine].[ActionExecutions] ([Status], [NextAttemptAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223044124_MachineIntegrator'
+)
+BEGIN
+    CREATE INDEX [IX_ActionExecutions_TenantId_CreatedAtUtc] ON [machine].[ActionExecutions] ([TenantId], [CreatedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223044124_MachineIntegrator'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_ActionGroupPoints_ActionGroupId_TagId] ON [machine].[ActionGroupPoints] ([ActionGroupId], [TagId]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223044124_MachineIntegrator'
+)
+BEGIN
+    CREATE INDEX [IX_ActionGroupPoints_TagId] ON [machine].[ActionGroupPoints] ([TagId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223044124_MachineIntegrator'
+)
+BEGIN
+    CREATE INDEX [IX_ActionGroups_EdgeGatewayId] ON [machine].[ActionGroups] ([EdgeGatewayId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223044124_MachineIntegrator'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_ActionGroups_TenantId_Code] ON [machine].[ActionGroups] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223044124_MachineIntegrator'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Actions_ActionGroupId_Code] ON [machine].[Actions] ([ActionGroupId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223044124_MachineIntegrator'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261223044124_MachineIntegrator', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

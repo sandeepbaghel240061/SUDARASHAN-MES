@@ -39,6 +39,39 @@ public sealed class MachineIntegrationOptions
     public bool RunHousekeeping { get; set; }
 
     public int HousekeepingIntervalSeconds { get; set; } = 30;
+
+    /// <summary>Settings of the Machine Integrator (action groups and actions).</summary>
+    public IntegratorOptions Integrator { get; set; } = new();
+}
+
+/// <summary>Settings of the Machine Integrator, section "MachineIntegration:Integrator".</summary>
+public sealed class IntegratorOptions
+{
+    /// <summary>
+    /// Runs the action processor (interval triggers, start-up and shut-down triggers, the action queue) in this host.
+    /// Enable in exactly one host. When not set, it follows MachineIntegration:RunHousekeeping.
+    /// </summary>
+    public bool? RunProcessor { get; set; }
+
+    public int ProcessorIntervalSeconds { get; set; } = 1;
+
+    /// <summary>The folder where Log to file actions write. Relative paths start at the host's content folder.</summary>
+    public string LogDirectory { get; set; } = "integrator-logs";
+
+    /// <summary>A point change older than this (a value replayed after an outage) does not trigger action groups.</summary>
+    public int MaximumTriggerAgeSeconds { get; set; } = 60;
+
+    /// <summary>A queued action that is not persistent is dropped when it waited longer than this.</summary>
+    public int NonPersistentExpirySeconds { get; set; } = 300;
+
+    /// <summary>Most action runs carried out in one processor round.</summary>
+    public int MaximumRunsPerRound { get; set; } = 50;
+
+    /// <summary>Finished runs stay this many days in the live database, then move to the historical database.</summary>
+    public int LiveExecutionDays { get; set; } = 7;
+
+    /// <summary>Without a historical database, finished runs older than this many days are deleted.</summary>
+    public int ExecutionRetentionDays { get; set; } = 90;
 }
 
 /// <summary>

@@ -119,6 +119,9 @@ public interface IApplicationDbContext
     DbSet<MachineEvent> MachineEvents { get; }
     DbSet<TagWriteCommand> TagWriteCommands { get; }
     DbSet<EdgeBatchReceipt> EdgeBatchReceipts { get; }
+    DbSet<ActionGroup> ActionGroups { get; }
+    DbSet<ActionExecution> ActionExecutions { get; }
+    DbSet<ActionGroupState> ActionGroupStates { get; }
     DbSet<AndonCall> AndonCalls { get; }
     DbSet<AndonEscalationRule> AndonEscalationRules { get; }
     DbSet<UserNotification> Notifications { get; }
