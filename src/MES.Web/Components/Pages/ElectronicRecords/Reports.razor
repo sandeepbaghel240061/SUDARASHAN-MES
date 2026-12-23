@@ -1,0 +1,492 @@
+@page "/electronic-records"
+@inject Backend Backend
+
+<PageTitle>Electronic records · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Electronic manufacturing records" Subtitle="Reports of data collected on the shop floor. Signatures need your password and the role that the signature asks for.">
+    <Actions>
+        @if (CanRecord)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenNewReport">Open report</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudTabs Elevation="0" Rounded="true" PanelClass="pa-3">
+    <MudTabPanel Text="Reports">
+        <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+            <thead><tr><th>Number</th><th>Definition</th><th>Key</th><th>Order</th><th>Status</th><th>Records</th><th>Open signatures</th><th>Opened by</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var report in _reports.Items)
+                {
+                    <tr>
+                        <td>@report.Number</td>
+                        <td>@report.DefinitionCode</td>
+                        <td>@report.KeyText</td>
+                        <td>@report.OrderNumber</td>
+                        <td><MudChip T="string" Size="Size.Small" Color="@ColorOf(report.Status)">@report.Status</MudChip></td>
+                        <td>@report.RecordCount</td>
+                        <td>@report.OpenSignatureCount</td>
+                        <td>@report.OpenedBy</td>
+                        <td><MudButton Size="Size.Small" OnClick="@(() => OpenDetail(report.Id))">Open</MudButton></td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        @if (_reports.Items.Count == 0)
+        {
+            <MudText Color="Color.Secondary" Class="pa-2">No reports.</MudText>
+        }
+    </MudTabPanel>
+
+    <MudTabPanel Text="@($"Sign-off ({_signOff.Count})")">
+        <MudSwitch T="bool" Value="_onlyMine" ValueChanged="OnOnlyMineChanged" Label="Only signatures I may give" Color="Color.Primary" />
+        <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+            <thead><tr><th>Report</th><th>Key</th><th>Record</th><th>Signature</th><th>Role</th><th>When</th><th>Sequence</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var item in _signOff)
+                {
+                    <tr>
+                        <td>@item.HeaderNumber</td>
+                        <td>@item.KeyText</td>
+                        <td>@item.RecordName</td>
+                        <td>@item.SignatureClass @(item.Reason is null ? "" : $"· {item.Reason}")</td>
+                        <td>@item.RoleName</td>
+                        <td>@(item.Timeline == EmrSignatureTimeline.Inline ? "Before production continues" : item.IsBlocking ? "After, required to close" : "After")</td>
+                        <td>@item.SequenceNumber</td>
+                        <td><MudButton Size="Size.Small" OnClick="@(() => OpenDetail(item.HeaderId))">Open report</MudButton></td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        @if (_signOff.Count == 0)
+        {
+            <MudText Color="Color.Secondary" Class="pa-2">Nothing is waiting for a signature.</MudText>
+        }
+    </MudTabPanel>
+
+    <MudTabPanel Text="@($"Exceptions ({_exceptions.Count})")">
+        <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+            <thead><tr><th>Report</th><th>Key</th><th>Record</th><th>Saved by</th><th>When</th><th>Open signatures</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var item in _exceptions)
+                {
+                    <tr>
+                        <td>@item.HeaderNumber</td>
+                        <td>@item.KeyText</td>
+                        <td>@item.RecordName @(item.RecordStatus == EmrRecordStatus.Cancelled ? "(cancelled)" : "")</td>
+                        <td>@item.CreatedBy</td>
+                        <td>@item.CreatedAtUtc.ToString("u")</td>
+                        <td>@item.OpenSignatureCount</td>
+                        <td><MudButton Size="Size.Small" OnClick="@(() => OpenDetail(item.HeaderId))">Open report</MudButton></td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        @if (_exceptions.Count == 0)
+        {
+            <MudText Color="Color.Secondary" Class="pa-2">No exception records.</MudText>
+        }
+    </MudTabPanel>
+</MudTabs>
+
+<FormDialog @bind-Visible="_newVisible" Title="Open report" SaveText="Open" OnSave="SaveNewReport">
+    <MudSelect T="string" Value="_newDefinitionCode" ValueChanged="OnDefinitionChosen" Label="Definition" Required="true">
+        @foreach (var definition in _definitions)
+        {
+            <MudSelectItem T="string" Value="@definition.Code">@definition.Code · @definition.Name</MudSelectItem>
+        }
+    </MudSelect>
+    @foreach (var keyName in _newKeyNames)
+    {
+        var capturedKeyName = keyName;
+        <MudTextField T="string" Label="@capturedKeyName" Value="@_newKeyValues.GetValueOrDefault(capturedKeyName)" ValueChanged="@(value => _newKeyValues[capturedKeyName] = value)" Required="true" />
+    }
+    <MudTextField @bind-Value="_newDescription" Label="Description" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_detailVisible" Title="@(_detail is null ? "Report" : $"{_detail.Summary.Number} · {_detail.Summary.KeyText}")" SaveText="">
+    @if (_detail is not null)
+    {
+        <MudText Typo="Typo.body2">
+            @_detail.Summary.DefinitionName · Status <b>@_detail.Summary.Status</b>
+            @if (_detail.Summary.RetainUntilUtc is { } retainUntil) { <span> · keep until @retainUntil.ToString("yyyy-MM-dd")</span> }
+        </MudText>
+        @if (_integrity is { IsIntact: false })
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="my-2">
+                @string.Join(" ", _integrity.Problems)
+            </MudAlert>
+        }
+        @foreach (var record in _detail.Records)
+        {
+            <MudPaper Outlined="true" Class="pa-2 my-2">
+                <MudText Typo="Typo.subtitle2">
+                    @record.BreakdownCode · @record.Name
+                    @if (record.IsException) { <MudChip T="string" Size="Size.Small" Color="Color.Warning">exception</MudChip> }
+                    @if (record.Status == EmrRecordStatus.Cancelled) { <MudChip T="string" Size="Size.Small">cancelled</MudChip> }
+                </MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        @foreach (var field in record.Fields)
+                        {
+                            var capturedField = field;
+                            var capturedRecord = record;
+                            <tr>
+                                <td>@field.FieldName</td>
+                                <td>@field.Value@(field.CorrectionCount > 0 ? $" (corrected {field.CorrectionCount}×)" : "")</td>
+                                <td>
+                                    @if (CanManage && field.AllowEdit && record.Status == EmrRecordStatus.Active && !IsFinished)
+                                    {
+                                        <MudButton Size="Size.Small" OnClick="@(() => Ask(DialogAction.CorrectValue, capturedRecord, null, capturedField.FieldName))">Correct</MudButton>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @foreach (var signature in record.Signatures.Where(signature => signature.Status != EmrSignatureStatus.Cancelled))
+                {
+                    var capturedSignature = signature;
+                    var capturedRecord = record;
+                    <div class="d-flex align-center gap-2 mt-1">
+                        <MudChip T="string" Size="Size.Small" Color="@(signature.Status == EmrSignatureStatus.Signed ? Color.Success : Color.Warning)">
+                            @signature.SignatureClass · @signature.RoleName
+                        </MudChip>
+                        @if (signature.Status == EmrSignatureStatus.Signed)
+                        {
+                            <MudText Typo="Typo.caption" Color="@(signature.IsIntact ? Color.Default : Color.Error)">
+                                @signature.SignerUserName · @signature.SignedAtUtc?.ToString("u")@(signature.IsIntact ? "" : " · DOES NOT MATCH")
+                            </MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.caption">waiting@(signature.Reason is null ? "" : $" · {signature.Reason}")</MudText>
+                            @if (CanSign && record.Status == EmrRecordStatus.Active)
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => Ask(DialogAction.Sign, capturedRecord, capturedSignature, null))">Sign</MudButton>
+                            }
+                            @if (CanManage)
+                            {
+                                <MudButton Size="Size.Small" OnClick="@(() => Ask(DialogAction.CancelSignature, capturedRecord, capturedSignature, null))">Cancel</MudButton>
+                            }
+                        }
+                    </div>
+                }
+                <div class="d-flex gap-2 mt-1">
+                    @if (CanRecord && record.Status == EmrRecordStatus.Active)
+                    {
+                        <MudButton Size="Size.Small" OnClick="@(() => Ask(DialogAction.RequestSignature, record, null, null))">Request signature</MudButton>
+                    }
+                    @if (CanManage && !IsFinished)
+                    {
+                        <MudButton Size="Size.Small" OnClick="@(() => Ask(record.Status == EmrRecordStatus.Active ? DialogAction.CancelRecord : DialogAction.ReactivateRecord, record, null, null))">
+                            @(record.Status == EmrRecordStatus.Active ? "Cancel record" : "Reactivate record")
+                        </MudButton>
+                    }
+                </div>
+            </MudPaper>
+        }
+        @if (_detail.Annotations.Count > 0)
+        {
+            <MudText Typo="Typo.subtitle2" Class="mt-2">History</MudText>
+            <MudSimpleTable Dense="true" Elevation="0">
+                <tbody>
+                    @foreach (var annotation in _detail.Annotations)
+                    {
+                        <tr><td>@annotation.CreatedAtUtc.ToString("u")</td><td>@annotation.CreatedBy</td><td>@annotation.Text</td></tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+        <div class="d-flex gap-2 flex-wrap mt-2">
+            <MudButton Variant="Variant.Outlined" OnClick="ShowPreview">Preview</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="VerifyIntegrity">Check integrity</MudButton>
+            @if (CanRecord)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="@(() => Ask(DialogAction.Annotate, null, null, null))">Add annotation</MudButton>
+            }
+            @if (CanManage && !IsFinished)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="@(() => Ask(DialogAction.ChangeStatus, null, null, null))">Change status</MudButton>
+            }
+        </div>
+    }
+</FormDialog>
+
+<FormDialog @bind-Visible="_askVisible" Title="@AskTitle" SaveText="@(_askAction == DialogAction.RequestSignature ? "Request" : "Confirm")" OnSave="Confirm">
+    @switch (_askAction)
+    {
+        case DialogAction.Sign:
+            <MudAlert Severity="Severity.Info" Dense="true">Signing means that you confirm this record as it is shown. Enter your password to sign.</MudAlert>
+            <MudTextField @bind-Value="_askText" Label="Comment" Lines="2" />
+            break;
+        case DialogAction.CorrectValue:
+            <MudTextField @bind-Value="_askNewValue" Label="@($"New value of {_askFieldName}")" />
+            <MudTextField @bind-Value="_askText" Label="Reason (required)" Lines="2" />
+            break;
+        case DialogAction.ChangeStatus:
+            <MudSelect T="EmrHeaderStatus" @bind-Value="_askStatus" Label="New status">
+                <MudSelectItem T="EmrHeaderStatus" Value="EmrHeaderStatus.Open">Open</MudSelectItem>
+                <MudSelectItem T="EmrHeaderStatus" Value="EmrHeaderStatus.Completed">Completed</MudSelectItem>
+                <MudSelectItem T="EmrHeaderStatus" Value="EmrHeaderStatus.Closed">Closed (final)</MudSelectItem>
+                <MudSelectItem T="EmrHeaderStatus" Value="EmrHeaderStatus.Cancelled">Cancelled</MudSelectItem>
+            </MudSelect>
+            <MudTextField @bind-Value="_askText" Label="Annotation (required)" Lines="2" />
+            break;
+        case DialogAction.RequestSignature:
+            <MudTextField @bind-Value="_askRole" Label="Role that must sign" Required="true" />
+            <MudTextField @bind-Value="_askClass" Label="Kind of signature (Approval, Review ...)" Required="true" />
+            <MudSelect T="EmrSignatureTimeline" @bind-Value="_askTimeline" Label="When">
+                <MudSelectItem T="EmrSignatureTimeline" Value="EmrSignatureTimeline.Delayed">After, production continues</MudSelectItem>
+                <MudSelectItem T="EmrSignatureTimeline" Value="EmrSignatureTimeline.Inline">Before production continues</MudSelectItem>
+            </MudSelect>
+            <MudCheckBox T="bool" @bind-Value="_askBlocking" Label="Report cannot be closed until signed" Disabled="@(_askTimeline == EmrSignatureTimeline.Inline)" />
+            <MudTextField @bind-Value="_askText" Label="Reason" Lines="2" />
+            break;
+        default:
+            <MudTextField @bind-Value="_askText" Label="@(_askAction == DialogAction.Annotate ? "Annotation" : "Reason (required)")" Lines="2" />
+            break;
+    }
+    @if (_askAction != DialogAction.RequestSignature)
+    {
+        <MudTextField @bind-Value="_askPassword" Label="Your password" InputType="InputType.Password" Required="true" />
+    }
+</FormDialog>
+
+<FormDialog @bind-Visible="_previewVisible" Title="Report preview" SaveText="">
+    <iframe srcdoc="@_previewHtml" sandbox="" style="width:100%;height:60vh;border:1px solid #ccc"></iframe>
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private enum DialogAction { Sign, Annotate, ChangeStatus, CancelRecord, ReactivateRecord, CorrectValue, CancelSignature, RequestSignature }
+
+    private bool CanRecord => Permissions.Has(MES.Shared.Security.Permissions.ElectronicRecords.Record);
+    private bool CanSign => Permissions.Has(MES.Shared.Security.Permissions.ElectronicRecords.Sign);
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.ElectronicRecords.Manage);
+    private bool IsFinished => _detail?.Summary.Status is EmrHeaderStatus.Closed or EmrHeaderStatus.Cancelled;
+
+    private PagedResult<EmrReportSummaryDto> _reports = new([], 0, 1, 50);
+    private IReadOnlyList<EmrSignOffItemDto> _signOff = [];
+    private IReadOnlyList<EmrExceptionItemDto> _exceptions = [];
+    private bool _onlyMine = true;
+
+    private bool _newVisible;
+    private IReadOnlyList<EmrDefinitionSummaryDto> _definitions = [];
+    private string? _newDefinitionCode;
+    private List<string> _newKeyNames = [];
+    private readonly Dictionary<string, string?> _newKeyValues = new();
+    private string? _newDescription;
+
+    private bool _detailVisible;
+    private EmrReportDto? _detail;
+    private EmrIntegrityDto? _integrity;
+    private bool _previewVisible;
+    private string _previewHtml = "";
+
+    private bool _askVisible;
+    private DialogAction _askAction;
+    private EmrRecordDto? _askRecord;
+    private EmrSignatureDto? _askSignature;
+    private string? _askFieldName;
+    private string? _askNewValue;
+    private string? _askText;
+    private string _askPassword = "";
+    private EmrHeaderStatus _askStatus = EmrHeaderStatus.Completed;
+    private string? _askRole;
+    private string? _askClass = "Review";
+    private EmrSignatureTimeline _askTimeline = EmrSignatureTimeline.Delayed;
+    private bool _askBlocking;
+
+    private string AskTitle => _askAction switch
+    {
+        DialogAction.Sign => "Sign",
+        DialogAction.Annotate => "Add annotation",
+        DialogAction.ChangeStatus => "Change report status",
+        DialogAction.CancelRecord => "Cancel record",
+        DialogAction.ReactivateRecord => "Reactivate record",
+        DialogAction.CorrectValue => "Correct value",
+        DialogAction.CancelSignature => "Cancel signature",
+        _ => "Request signature",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAll();
+    }
+
+    private async Task LoadAll()
+    {
+        var (_, reports) = await Backend.TryAsync<IEmrReportService, PagedResult<EmrReportSummaryDto>>(
+            reportService => reportService.ListAsync(new PageRequest(1, 50), new EmrReportFilter()));
+        _reports = reports ?? new([], 0, 1, 50);
+        await LoadSignOff();
+        var (_, exceptions) = await Backend.TryAsync<IEmrReportService, IReadOnlyList<EmrExceptionItemDto>>(
+            reportService => reportService.ExceptionsAsync());
+        _exceptions = exceptions ?? [];
+    }
+
+    private async Task LoadSignOff()
+    {
+        var onlyMine = _onlyMine;
+        var (_, items) = await Backend.TryAsync<IEmrReportService, IReadOnlyList<EmrSignOffItemDto>>(
+            reportService => reportService.SignOffListAsync(onlyMine));
+        _signOff = items ?? [];
+    }
+
+    private async Task OnOnlyMineChanged(bool value)
+    {
+        _onlyMine = value;
+        await LoadSignOff();
+    }
+
+    private static Color ColorOf(EmrHeaderStatus status) => status switch
+    {
+        EmrHeaderStatus.Closed => Color.Success,
+        EmrHeaderStatus.Completed => Color.Info,
+        EmrHeaderStatus.Blocked => Color.Warning,
+        EmrHeaderStatus.Cancelled => Color.Error,
+        _ => Color.Default,
+    };
+
+    // ---- open a report --------------------------------------------------------------------------
+
+    private async Task OpenNewReport()
+    {
+        var (_, definitions) = await Backend.TryAsync<IEmrDefinitionService, PagedResult<EmrDefinitionSummaryDto>>(
+            definitionService => definitionService.ListAsync(new PageRequest(1, 200, null, IncludeInactive: false)));
+        _definitions = definitions?.Items ?? [];
+        _newDefinitionCode = null;
+        _newKeyNames = [];
+        _newKeyValues.Clear();
+        _newDescription = null;
+        _newVisible = true;
+    }
+
+    private async Task OnDefinitionChosen(string? definitionCode)
+    {
+        _newDefinitionCode = definitionCode;
+        _newKeyNames = [];
+        _newKeyValues.Clear();
+        var summary = _definitions.FirstOrDefault(definition => definition.Code == definitionCode);
+        if (summary is null)
+        {
+            return;
+        }
+        var (_, definition) = await Backend.TryAsync<IEmrDefinitionService, EmrDefinitionDto>(
+            definitionService => definitionService.GetAsync(summary.Id));
+        _newKeyNames = definition?.KeyNames.ToList() ?? [];
+    }
+
+    private async Task SaveNewReport(FormDialogResult dialogResult)
+    {
+        if (string.IsNullOrWhiteSpace(_newDefinitionCode))
+        {
+            Backend.Warn("Choose a definition.");
+            return;
+        }
+        var keyValues = _newKeyValues
+            .Where(pair => !string.IsNullOrWhiteSpace(pair.Value))
+            .ToDictionary(pair => pair.Key, pair => pair.Value!);
+        var request = new OpenEmrReportRequest(_newDefinitionCode, keyValues, _newDescription, null);
+        var (succeeded, report) = await Backend.TryAsync<IEmrReportService, EmrReportDto>(
+            reportService => reportService.OpenAsync(request),
+            "Report opened.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            _detail = report;
+            _integrity = null;
+            _detailVisible = true;
+            await LoadAll();
+        }
+    }
+
+    // ---- one report -----------------------------------------------------------------------------
+
+    private async Task OpenDetail(Guid headerId)
+    {
+        var (_, report) = await Backend.TryAsync<IEmrReportService, EmrReportDto>(reportService => reportService.GetAsync(headerId));
+        _detail = report;
+        _integrity = null;
+        _detailVisible = report is not null;
+    }
+
+    private async Task ShowPreview()
+    {
+        var headerId = _detail!.Summary.Id;
+        var (succeeded, html) = await Backend.TryAsync<IEmrReportService, string>(reportService => reportService.PreviewHtmlAsync(headerId));
+        if (succeeded)
+        {
+            _previewHtml = html ?? "";
+            _previewVisible = true;
+        }
+    }
+
+    private async Task VerifyIntegrity()
+    {
+        var headerId = _detail!.Summary.Id;
+        var (succeeded, integrity) = await Backend.TryAsync<IEmrReportService, EmrIntegrityDto>(reportService => reportService.VerifyAsync(headerId));
+        if (succeeded)
+        {
+            _integrity = integrity;
+            if (integrity is { IsIntact: true })
+            {
+                Backend.Inform($"Intact: {integrity.SignaturesChecked} signatures in {integrity.RecordsChecked} records checked.");
+            }
+        }
+    }
+
+    private void Ask(DialogAction action, EmrRecordDto? record, EmrSignatureDto? signature, string? fieldName)
+    {
+        _askAction = action;
+        _askRecord = record;
+        _askSignature = signature;
+        _askFieldName = fieldName;
+        _askNewValue = null;
+        _askText = null;
+        _askPassword = "";
+        _askStatus = EmrHeaderStatus.Completed;
+        _askRole = null;
+        _askClass = "Review";
+        _askTimeline = EmrSignatureTimeline.Delayed;
+        _askBlocking = false;
+        _askVisible = true;
+    }
+
+    private async Task Confirm(FormDialogResult dialogResult)
+    {
+        if (_detail is null)
+        {
+            return;
+        }
+        var headerId = _detail.Summary.Id;
+        var recordId = _askRecord?.Id ?? Guid.Empty;
+        var signatureId = _askSignature?.Id ?? Guid.Empty;
+        var password = _askPassword;
+        var text = _askText ?? "";
+        Func<IEmrReportService, Task<EmrReportDto>> call = _askAction switch
+        {
+            DialogAction.Sign => reportService => reportService.SignAsync(headerId, recordId, signatureId, new SignEmrRequest(password, _askText)),
+            DialogAction.Annotate => reportService => reportService.AnnotateAsync(headerId, new EmrAnnotationRequest(text, null, password)),
+            DialogAction.ChangeStatus => reportService => reportService.ChangeStatusAsync(headerId, new ChangeEmrStatusRequest(_askStatus, text, password)),
+            DialogAction.CancelRecord => reportService => reportService.CancelRecordAsync(headerId, recordId, new EmrReasonRequest(text, password)),
+            DialogAction.ReactivateRecord => reportService => reportService.ReactivateRecordAsync(headerId, recordId, new EmrReasonRequest(text, password)),
+            DialogAction.CorrectValue => reportService => reportService.CorrectValueAsync(
+                headerId, recordId, new CorrectEmrValueRequest(_askFieldName ?? "", _askNewValue, text, password)),
+            DialogAction.CancelSignature => reportService => reportService.CancelSignatureAsync(headerId, recordId, signatureId, new EmrReasonRequest(text, password)),
+            _ => reportService => reportService.RequestSignatureAsync(
+                headerId, recordId, new RequestEmrSignatureRequest(_askClass ?? "", _askRole ?? "", _askTimeline, _askBlocking, _askText)),
+        };
+        var (succeeded, report) = await Backend.TryAsync<IEmrReportService, EmrReportDto>(call, "Done.");
+        _askPassword = "";
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            _detail = report;
+            _integrity = null;
+            await LoadAll();
+        }
+    }
+}

@@ -154,6 +154,12 @@ public static class ModuleCatalog
             ModuleStatus.Partial,
             "In development, not production-ready: batch record review by exception (checklist plus open nonconformances and inspection lots without decision), electronic signatures with meaning, password re-entry, record digest and a tamper-evident chain, release or rejection of a batch by a qualified person who took no part in the review. Not yet: electronic batch record execution, master batch records, deviation management, stability, serialization, full 21 CFR Part 11 / Annex 11 validation package."),
         new(
+            "MES.ElectronicRecords",
+            "Electronic manufacturing records",
+            8,
+            ModuleStatus.Partial,
+            "In development, not production-ready: record definitions (key, records in a breakdown structure, typed fields with null and edit rules, retention), signature definitions (role, class, sequence, inline or delayed, blocking), reports per key with records saved from the shop floor or by API (records kept only for exceptions are skipped otherwise), signatures with password re-entry, role check, enforced sequence, record digest and tamper-evident chain, value corrections with reason that ask for signatures again, annotations, cancel and reactivate, additional signature requests, report status with automatic blocking while inline signatures are open, sign-off and exception work lists, HTML preview and integrity check. Not yet: attachments, PDF report, archiving closed reports to the historical database (ODS), calling the records from the process builder, production order gate for inline signatures."),
+        new(
             "MES.Electronics",
             "Electronics industry package",
             8,

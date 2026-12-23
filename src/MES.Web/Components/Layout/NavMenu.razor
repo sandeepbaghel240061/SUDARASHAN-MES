@@ -131,6 +131,14 @@
         </MudNavGroup>
     }
 
+    @if (Permissions.Has(MES.Shared.Security.Permissions.ElectronicRecords.Read))
+    {
+        <MudNavGroup Title="Electronic records" Icon="@Icons.Material.Filled.FactCheck" Expanded="false">
+            <MudNavLink Href="/electronic-records">Reports and sign-off</MudNavLink>
+            <MudNavLink Href="/electronic-records/definitions">Definitions</MudNavLink>
+        </MudNavGroup>
+    }
+
     @if (Permissions.Has(MES.Shared.Security.Permissions.Pharmaceutical.Read))
     {
         <MudNavGroup Title="Pharmaceutical" Icon="@Icons.Material.Filled.Medication" Expanded="false">

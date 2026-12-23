@@ -1,0 +1,350 @@
+@page "/electronic-records/definitions"
+@inject Backend Backend
+
+<PageTitle>Record definitions · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Electronic record definitions" Subtitle="Design what is collected: the key of a report, its records in a breakdown structure, their fields, and who signs. The design is fixed once the first report exists.">
+    <Actions>
+        @if (CanDesign)
+        {
+            <MudButton Variant="Variant.Outlined" Class="mr-2" OnClick="OpenNewSignatureDefinition">New signature definition</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenNewDefinition">New definition</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudTabs Elevation="0" Rounded="true" PanelClass="pa-3">
+    <MudTabPanel Text="Definitions">
+        <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+            <thead><tr><th>Code</th><th>Name</th><th>Records</th><th>Reports</th><th>Active</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var definition in _definitions.Items)
+                {
+                    <tr>
+                        <td>@definition.Code</td>
+                        <td>@definition.Name</td>
+                        <td>@definition.RecordCount</td>
+                        <td>@definition.ReportCount</td>
+                        <td>@(definition.IsActive ? "yes" : "retired")</td>
+                        <td><MudButton Size="Size.Small" OnClick="@(() => OpenDetail(definition.Id))">Open</MudButton></td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </MudTabPanel>
+    <MudTabPanel Text="Signature definitions">
+        @foreach (var signatureDefinition in _signatureDefinitions)
+        {
+            var captured = signatureDefinition;
+            <MudPaper Outlined="true" Class="pa-2 mb-2">
+                <MudText Typo="Typo.subtitle2">@signatureDefinition.Code @(signatureDefinition.EnforceSequence ? "· in sequence" : "") <span>@signatureDefinition.Description</span></MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>#</th><th>Step</th><th>Kind</th><th>Role</th><th>When</th></tr></thead>
+                    <tbody>
+                        @foreach (var step in signatureDefinition.Steps)
+                        {
+                            <tr>
+                                <td>@step.SequenceNumber</td><td>@step.Code</td><td>@step.SignatureClass</td><td>@step.RoleName</td>
+                                <td>@(step.Timeline == EmrSignatureTimeline.Inline ? "Before production continues" : step.IsBlocking ? "After, required to close" : "After")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @if (CanDesign)
+                {
+                    <MudButton Size="Size.Small" OnClick="@(() => OpenNewStep(captured))">Add step</MudButton>
+                }
+            </MudPaper>
+        }
+    </MudTabPanel>
+</MudTabs>
+
+<FormDialog @bind-Visible="_newVisible" Title="New definition" OnSave="SaveNewDefinition">
+    <MudTextField @bind-Value="_code" Label="Code" Required="true" />
+    <MudTextField @bind-Value="_name" Label="Name" Required="true" />
+    <MudTextField @bind-Value="_keyNamesText" Label="Key parts (comma separated, e.g. WorkOrder, Operation)" Required="true" />
+    <MudNumericField T="int?" @bind-Value="_retentionDays" Label="Keep at least (days after closing)" Min="1" />
+    <MudTextField @bind-Value="_reference" Label="Reference (regulation, document)" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_detailVisible" Title="@(_detail is null ? "Definition" : $"{_detail.Code} · {_detail.Name}")" SaveText="">
+    @if (_detail is not null)
+    {
+        <MudText Typo="Typo.body2">
+            Key: @string.Join(" + ", _detail.KeyNames) · @_detail.ReportCount reports
+            @(_detail.RetentionDays is { } days ? $"· keep {days} days" : "")
+        </MudText>
+        @foreach (var record in _detail.Records)
+        {
+            var capturedRecord = record;
+            <MudPaper Outlined="true" Class="pa-2 my-2">
+                <MudText Typo="Typo.subtitle2">
+                    @record.BreakdownCode · @record.Name
+                    @(record.ExceptionOnly ? "· only for exceptions" : "")
+                    @(record.SignatureDefinitionCode is { } signatureCode ? $"· signatures {signatureCode}" : "")
+                </MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        @foreach (var field in record.Fields)
+                        {
+                            <tr>
+                                <td>@field.Name</td><td>@field.FieldType</td>
+                                <td>@(field.AllowNull ? "may be empty" : "required")</td>
+                                <td>@(field.AllowEdit ? "can be corrected" : "")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @if (CanDesign && _detail.ReportCount == 0)
+                {
+                    <MudButton Size="Size.Small" OnClick="@(() => OpenNewField(capturedRecord))">Add field</MudButton>
+                }
+            </MudPaper>
+        }
+        @if (CanDesign && _detail.ReportCount == 0)
+        {
+            <MudButton Variant="Variant.Outlined" OnClick="OpenNewRecord">Add record</MudButton>
+        }
+        @if (CanDesign)
+        {
+            <MudButton Variant="Variant.Text" OnClick="ToggleActive">@(_detail.IsActive ? "Retire definition" : "Activate definition")</MudButton>
+        }
+    }
+</FormDialog>
+
+<FormDialog @bind-Visible="_recordVisible" Title="Add record" OnSave="SaveRecord">
+    <MudTextField @bind-Value="_recordName" Label="Name" Required="true" />
+    <MudTextField @bind-Value="_breakdownCode" Label="Breakdown structure code (1, 1.1, 1.2.1 ...)" Required="true" />
+    <MudCheckBox T="bool" @bind-Value="_exceptionOnly" Label="Save only when reported as an exception" />
+    <MudSelect T="Guid?" @bind-Value="_signatureDefinitionId" Label="Signature definition" Clearable="true">
+        @foreach (var signatureDefinition in _signatureDefinitions)
+        {
+            <MudSelectItem T="Guid?" Value="signatureDefinition.Id">@signatureDefinition.Code</MudSelectItem>
+        }
+    </MudSelect>
+</FormDialog>
+
+<FormDialog @bind-Visible="_fieldVisible" Title="Add field" OnSave="SaveField">
+    <MudTextField @bind-Value="_fieldName" Label="Name" Required="true" />
+    <MudSelect T="EmrFieldType" @bind-Value="_fieldType" Label="Type">
+        @foreach (var fieldType in Enum.GetValues<EmrFieldType>())
+        {
+            <MudSelectItem T="EmrFieldType" Value="fieldType">@fieldType</MudSelectItem>
+        }
+    </MudSelect>
+    <MudCheckBox T="bool" @bind-Value="_allowNull" Label="May be empty" />
+    <MudCheckBox T="bool" @bind-Value="_allowEdit" Label="Can be corrected after saving (with reason and signature)" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_signatureVisible" Title="New signature definition" OnSave="SaveSignatureDefinition">
+    <MudTextField @bind-Value="_signatureCode" Label="Code" Required="true" />
+    <MudTextField @bind-Value="_signatureDescription" Label="Description" />
+    <MudCheckBox T="bool" @bind-Value="_enforceSequence" Label="Signatures must be given in sequence" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_stepVisible" Title="Add signature step" OnSave="SaveStep">
+    <MudTextField @bind-Value="_stepCode" Label="Step code" Required="true" />
+    <MudTextField @bind-Value="_stepClass" Label="Kind (Approval, Verification, Review ...)" Required="true" />
+    <MudTextField @bind-Value="_stepRole" Label="Role that signs" Required="true" />
+    <MudNumericField T="int" @bind-Value="_stepSequence" Label="Sequence number" Min="1" />
+    <MudSelect T="EmrSignatureTimeline" @bind-Value="_stepTimeline" Label="When">
+        <MudSelectItem T="EmrSignatureTimeline" Value="EmrSignatureTimeline.Inline">Before production continues</MudSelectItem>
+        <MudSelectItem T="EmrSignatureTimeline" Value="EmrSignatureTimeline.Delayed">After the data were saved</MudSelectItem>
+    </MudSelect>
+    <MudCheckBox T="bool" @bind-Value="_stepBlocking" Label="Report cannot be closed until signed" Disabled="@(_stepTimeline == EmrSignatureTimeline.Inline)" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanDesign => Permissions.Has(MES.Shared.Security.Permissions.ElectronicRecords.Design);
+
+    private PagedResult<EmrDefinitionSummaryDto> _definitions = new([], 0, 1, 100);
+    private IReadOnlyList<SignatureDefinitionDto> _signatureDefinitions = [];
+
+    private bool _newVisible;
+    private string? _code;
+    private string? _name;
+    private string? _keyNamesText;
+    private int? _retentionDays;
+    private string? _reference;
+
+    private bool _detailVisible;
+    private EmrDefinitionDto? _detail;
+    private bool _recordVisible;
+    private string? _recordName;
+    private string? _breakdownCode;
+    private bool _exceptionOnly;
+    private Guid? _signatureDefinitionId;
+    private bool _fieldVisible;
+    private EmrRecordDefinitionDto? _fieldRecord;
+    private string? _fieldName;
+    private EmrFieldType _fieldType = EmrFieldType.String;
+    private bool _allowNull;
+    private bool _allowEdit;
+
+    private bool _signatureVisible;
+    private string? _signatureCode;
+    private string? _signatureDescription;
+    private bool _enforceSequence;
+    private bool _stepVisible;
+    private SignatureDefinitionDto? _stepTarget;
+    private string? _stepCode;
+    private string? _stepClass;
+    private string? _stepRole;
+    private int _stepSequence = 1;
+    private EmrSignatureTimeline _stepTimeline = EmrSignatureTimeline.Delayed;
+    private bool _stepBlocking;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, definitions) = await Backend.TryAsync<IEmrDefinitionService, PagedResult<EmrDefinitionSummaryDto>>(
+            definitionService => definitionService.ListAsync(new PageRequest(1, 100)));
+        _definitions = definitions ?? new([], 0, 1, 100);
+        var (_, signatureDefinitions) = await Backend.TryAsync<IEmrDefinitionService, IReadOnlyList<SignatureDefinitionDto>>(
+            definitionService => definitionService.ListSignatureDefinitionsAsync());
+        _signatureDefinitions = signatureDefinitions ?? [];
+    }
+
+    private async Task OpenDetail(Guid definitionId)
+    {
+        var (_, definition) = await Backend.TryAsync<IEmrDefinitionService, EmrDefinitionDto>(
+            definitionService => definitionService.GetAsync(definitionId));
+        _detail = definition;
+        _detailVisible = definition is not null;
+    }
+
+    private async Task RunDesign(Func<IEmrDefinitionService, Task<EmrDefinitionDto>> call, FormDialogResult dialogResult, string message)
+    {
+        var (succeeded, definition) = await Backend.TryAsync<IEmrDefinitionService, EmrDefinitionDto>(call, message);
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            _detail = definition;
+            await Load();
+        }
+    }
+
+    // ---- definitions ----------------------------------------------------------------------------
+
+    private void OpenNewDefinition()
+    {
+        _code = _name = _keyNamesText = _reference = null;
+        _retentionDays = null;
+        _newVisible = true;
+    }
+
+    private async Task SaveNewDefinition(FormDialogResult dialogResult)
+    {
+        var keyNames = (_keyNamesText ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        var request = new EmrDefinitionRequest(_code ?? "", _name ?? "", null, keyNames, _reference, _retentionDays);
+        var (succeeded, definition) = await Backend.TryAsync<IEmrDefinitionService, EmrDefinitionDto>(
+            definitionService => definitionService.CreateAsync(request),
+            "Definition created.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            _detail = definition;
+            _detailVisible = true;
+            await Load();
+        }
+    }
+
+    private async Task ToggleActive()
+    {
+        var definitionId = _detail!.Id;
+        var makeActive = !_detail.IsActive;
+        var (succeeded, definition) = await Backend.TryAsync<IEmrDefinitionService, EmrDefinitionDto>(
+            definitionService => definitionService.SetActiveAsync(definitionId, makeActive),
+            makeActive ? "Definition activated." : "Definition retired.");
+        if (succeeded)
+        {
+            _detail = definition;
+            await Load();
+        }
+    }
+
+    private void OpenNewRecord()
+    {
+        _recordName = _breakdownCode = null;
+        _exceptionOnly = false;
+        _signatureDefinitionId = null;
+        _recordVisible = true;
+    }
+
+    private Task SaveRecord(FormDialogResult dialogResult)
+    {
+        var definitionId = _detail!.Id;
+        var request = new EmrRecordDefinitionRequest(_recordName ?? "", null, _breakdownCode ?? "", _exceptionOnly, _signatureDefinitionId);
+        return RunDesign(definitionService => definitionService.AddRecordAsync(definitionId, request), dialogResult, "Record added.");
+    }
+
+    private void OpenNewField(EmrRecordDefinitionDto record)
+    {
+        _fieldRecord = record;
+        _fieldName = null;
+        _fieldType = EmrFieldType.String;
+        _allowNull = false;
+        _allowEdit = false;
+        _fieldVisible = true;
+    }
+
+    private Task SaveField(FormDialogResult dialogResult)
+    {
+        var definitionId = _detail!.Id;
+        var recordId = _fieldRecord!.Id;
+        var request = new EmrFieldDefinitionRequest(_fieldName ?? "", null, _fieldType, _allowNull, _allowEdit);
+        return RunDesign(definitionService => definitionService.AddFieldAsync(definitionId, recordId, request), dialogResult, "Field added.");
+    }
+
+    // ---- signature definitions ------------------------------------------------------------------
+
+    private void OpenNewSignatureDefinition()
+    {
+        _signatureCode = _signatureDescription = null;
+        _enforceSequence = false;
+        _signatureVisible = true;
+    }
+
+    private async Task SaveSignatureDefinition(FormDialogResult dialogResult)
+    {
+        var request = new SignatureDefinitionRequest(_signatureCode ?? "", _signatureDescription, _enforceSequence);
+        var succeeded = await Backend.TryAsync<IEmrDefinitionService>(
+            definitionService => definitionService.CreateSignatureDefinitionAsync(request),
+            "Signature definition created.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private void OpenNewStep(SignatureDefinitionDto target)
+    {
+        _stepTarget = target;
+        _stepCode = _stepClass = _stepRole = null;
+        _stepSequence = target.Steps.Count + 1;
+        _stepTimeline = EmrSignatureTimeline.Delayed;
+        _stepBlocking = false;
+        _stepVisible = true;
+    }
+
+    private async Task SaveStep(FormDialogResult dialogResult)
+    {
+        var targetId = _stepTarget!.Id;
+        var request = new SignatureStepRequest(
+            _stepCode ?? "", _stepClass ?? "", _stepRole ?? "", _stepSequence, _stepTimeline, _stepBlocking && _stepTimeline == EmrSignatureTimeline.Delayed, null);
+        var succeeded = await Backend.TryAsync<IEmrDefinitionService>(
+            definitionService => definitionService.AddSignatureStepAsync(targetId, request),
+            "Step added.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+}

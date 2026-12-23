@@ -18,6 +18,7 @@ using MES.Domain.Automotive;
 using MES.Domain.Electronics;
 using MES.Domain.Integration;
 using MES.Domain.Reporting;
+using MES.Domain.ElectronicRecords;
 using MES.Domain.Pharmaceutical;
 using MES.Domain.Maintenance;
 using MES.Domain.Quality;
@@ -126,6 +127,9 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<FmeaStudy> FmeaStudies => Set<FmeaStudy>();
     public DbSet<PpapSubmission> PpapSubmissions => Set<PpapSubmission>();
     public DbSet<ElectronicSignature> ElectronicSignatures => Set<ElectronicSignature>();
+    public DbSet<EmrSignatureDefinition> EmrSignatureDefinitions => Set<EmrSignatureDefinition>();
+    public DbSet<EmrDefinition> EmrDefinitions => Set<EmrDefinition>();
+    public DbSet<EmrHeader> EmrHeaders => Set<EmrHeader>();
     public DbSet<BatchRecordReview> BatchRecordReviews => Set<BatchRecordReview>();
     public DbSet<MoistureSensitiveItem> MoistureSensitiveItems => Set<MoistureSensitiveItem>();
     public DbSet<SolderPasteJar> SolderPasteJars => Set<SolderPasteJar>();
