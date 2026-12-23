@@ -1,0 +1,335 @@
+@page "/deployment/packages"
+@using System.Text.Json
+@inject Backend Backend
+@inject IJSRuntime JS
+
+<PageTitle>Package repository · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Package repository" Subtitle="Packages generated here, loaded from a file or received from another site. A package never changes after it was made.">
+    <Actions>
+        @if (CanGenerate)
+        {
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Upload" OnClick="OpenLoad">Load from file</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudTextField @bind-Value="_search" Label="Search project or case reference" OnKeyUp="SearchKeyUp" Class="mb-2" Style="max-width: 360px" />
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Project</th><th>Build</th><th>Content</th><th>How it arrived</th><th>Made on</th><th>Items</th><th>Case</th><th>Made by</th><th>When</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var package in _packages.Items)
+        {
+            var capturedPackage = package;
+            <tr>
+                <td>@package.ProjectCode</td>
+                <td>@package.BuildNumber</td>
+                <td>@package.Method</td>
+                <td>@package.Origin</td>
+                <td>@package.SourceSite</td>
+                <td>@package.ItemCount</td>
+                <td>@package.CaseReference</td>
+                <td>@package.CreatedBy</td>
+                <td>@package.CreatedAtUtc.ToLocalTime().ToString("g")</td>
+                <td>
+                    <MudButton Size="Size.Small" OnClick="@(() => OpenDetail(capturedPackage.Id))">Details</MudButton>
+                    <MudButton Size="Size.Small" OnClick="@(() => OpenCompare(capturedPackage.Id))">Compare</MudButton>
+                    @if (CanGenerate)
+                    {
+                        <MudButton Size="Size.Small" OnClick="@(() => Download(capturedPackage))">Save file</MudButton>
+                    }
+                    @if (CanDeploy)
+                    {
+                        <MudButton Size="Size.Small" Color="Color.Primary" OnClick="@(() => OpenDeploy(capturedPackage))">Deploy or send</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_packages.Items.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No packages.</MudText>
+}
+
+<FormDialog @bind-Visible="_detailVisible" Title="@(_detail is null ? "Package" : $"{_detail.ProjectCode} build {_detail.BuildNumber}")" SaveText="">
+    @if (_detail is not null)
+    {
+        <MudText Typo="Typo.body2">
+            @_detail.Method · made on @_detail.SourceSite by @_detail.CreatedBy · @(_detail.SizeBytes / 1024) KB<br />
+            Checksum @_detail.Checksum[..16]...
+            @(string.IsNullOrEmpty(_detail.CaseReference) ? "" : $"· case {_detail.CaseReference}")
+        </MudText>
+        @if (!string.IsNullOrEmpty(_detail.Note))
+        {
+            <MudText Typo="Typo.body2">@_detail.Note</MudText>
+        }
+        <MudText Typo="Typo.subtitle2" Class="mt-2">Items</MudText>
+        <MudSimpleTable Dense="true" Elevation="0">
+            <tbody>
+                @foreach (var item in _detail.Items)
+                {
+                    <tr><td>@item.Kind</td><td>@item.Code</td><td>@item.Name</td><td>@item.ContentHash[..8]</td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        <MudText Typo="Typo.subtitle2" Class="mt-2">Must be deployed first</MudText>
+        @if (_detail.Dependencies.Count == 0)
+        {
+            <MudText Typo="Typo.body2">Nothing.</MudText>
+        }
+        @foreach (var dependency in _detail.Dependencies)
+        {
+            <MudText Typo="Typo.body2">@dependency.ProjectCode build @dependency.BuildNumber</MudText>
+        }
+        <MudText Typo="Typo.subtitle2" Class="mt-2">Deployed on</MudText>
+        @if (_detail.DeployedOn.Count == 0)
+        {
+            <MudText Typo="Typo.body2">Not deployed anywhere yet.</MudText>
+        }
+        @foreach (var deployedOn in _detail.DeployedOn)
+        {
+            <MudText Typo="Typo.body2">@deployedOn.EnvironmentCode · @deployedOn.DeployedAtUtc.ToLocalTime().ToString("g")</MudText>
+        }
+    }
+</FormDialog>
+
+<FormDialog @bind-Visible="_compareVisible" Title="@(_comparison is null ? "Compare" : $"{_comparison.ProjectCode} build {_comparison.BuildNumber} against this system")" SaveText="">
+    @if (_comparison is not null)
+    {
+        <MudSimpleTable Dense="true" Elevation="0">
+            <thead><tr><th>Item</th><th>This system</th><th>What would change</th></tr></thead>
+            <tbody>
+                @foreach (var item in _comparison.Items)
+                {
+                    <tr>
+                        <td>@item.Kind @item.Code</td>
+                        <td>@RelationText(item.Relation)</td>
+                        <td>@string.Join(" ", item.Differences)</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+</FormDialog>
+
+<FormDialog @bind-Visible="_loadVisible" Title="Load a package file" OnSave="LoadFile" SaveText="Load">
+    <InputFile OnChange="FileSelected" accept=".json,.gpm" />
+    <MudText Typo="Typo.caption">@(_loadedFile is null ? "Pick a package file saved from another system." : $"File ready: {_loadedFileName}")</MudText>
+</FormDialog>
+
+<FormDialog @bind-Visible="_deployVisible" Title="@(_deployTarget is null ? "Deploy" : $"Deploy or send {_deployTarget.ProjectCode} build {_deployTarget.BuildNumber}")" OnSave="Submit" SaveText="@(_selectedEnvironment?.IsLocal == false ? "Send" : _mark ? "Mark as deployed" : "Deploy")">
+    <MudSelect T="string" @bind-Value="_environmentCode" Label="Environment" Required="true">
+        @foreach (var environment in _environments.Where(candidate => candidate.IsActive))
+        {
+            <MudSelectItem T="string" Value="environment.Code">@environment.Code · @environment.Name @(environment.IsLocal ? "(this system)" : "(other system: send)") @(environment.RequiresApproval ? "· needs approval" : "")</MudSelectItem>
+        }
+    </MudSelect>
+    @if (_selectedEnvironment is { IsLocal: true })
+    {
+        <MudCheckBox T="bool" @bind-Value="_mark" Label="Only mark as deployed (the content is already in place; nothing is changed)" />
+        @if (_mark)
+        {
+            <MudTextField @bind-Value="_comment" Label="Reason" Required="true" />
+        }
+        else
+        {
+            <MudCheckBox T="bool" @bind-Value="_withDependencies" Label="With dependencies (deploy the packages it needs first, in order)" />
+            <MudCheckBox T="bool" @bind-Value="_overwriteLocalChanges" Label="Overwrite local changes (replace items that were changed here after the last deployment)" />
+            <MudCheckBox T="bool" @bind-Value="_allowOlderOverNewer" Label="Allow an older build over a newer one" />
+            <MudTextField T="DateTimeOffset?" Label="Run at (leave empty to run now), local time" @bind-Value="_scheduledFor" Format="g" />
+            <MudTextField @bind-Value="_comment" Label="Comment" />
+        }
+    }
+    else if (_selectedEnvironment is not null)
+    {
+        <MudCheckBox T="bool" @bind-Value="_deployAfterSend" Label="Have the other system deploy it right after it arrived" />
+    }
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanGenerate => Permissions.Has(MES.Shared.Security.Permissions.Deployment.Generate);
+    private bool CanDeploy => Permissions.Has(MES.Shared.Security.Permissions.Deployment.Deploy);
+
+    private static readonly JsonSerializerOptions FileOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+
+    private PagedResult<PackageSummaryDto> _packages = new([], 0, 1, 100);
+    private IReadOnlyList<EnvironmentDto> _environments = [];
+    private string? _search;
+
+    private bool _detailVisible;
+    private PackageDto? _detail;
+    private bool _compareVisible;
+    private PackageComparisonDto? _comparison;
+
+    private bool _loadVisible;
+    private PackageFile? _loadedFile;
+    private string? _loadedFileName;
+
+    private bool _deployVisible;
+    private PackageSummaryDto? _deployTarget;
+    private string? _environmentCode;
+    private bool _mark;
+    private bool _withDependencies;
+    private bool _overwriteLocalChanges;
+    private bool _allowOlderOverNewer;
+    private bool _deployAfterSend;
+    private DateTimeOffset? _scheduledFor;
+    private string? _comment;
+
+    private EnvironmentDto? _selectedEnvironment => _environments.FirstOrDefault(candidate => candidate.Code == _environmentCode);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        var (_, environments) = await Backend.TryAsync<IDeploymentEnvironmentService, IReadOnlyList<EnvironmentDto>>(
+            environmentService => environmentService.ListAsync());
+        _environments = environments ?? [];
+    }
+
+    private async Task Load()
+    {
+        var searchText = _search;
+        var (_, packages) = await Backend.TryAsync<IDeploymentPackageService, PagedResult<PackageSummaryDto>>(
+            packageService => packageService.ListAsync(new PackageFilter(null, null), new PageRequest(1, 100, searchText)));
+        _packages = packages ?? new([], 0, 1, 100);
+    }
+
+    private async Task SearchKeyUp(KeyboardEventArgs keyboardEventArgs)
+    {
+        if (keyboardEventArgs.Key == "Enter")
+        {
+            await Load();
+        }
+    }
+
+    private static string RelationText(ItemRelation relation) => relation switch
+    {
+        ItemRelation.NotHere => "not here yet (would be created)",
+        ItemRelation.Same => "same",
+        ItemRelation.Different => "different (would be replaced)",
+        ItemRelation.LocallyChanged => "changed here after the last deployment (local override)",
+        _ => relation.ToString(),
+    };
+
+    private async Task OpenDetail(Guid packageId)
+    {
+        var (_, package) = await Backend.TryAsync<IDeploymentPackageService, PackageDto>(packageService => packageService.GetAsync(packageId));
+        _detail = package;
+        _detailVisible = package is not null;
+    }
+
+    private async Task OpenCompare(Guid packageId)
+    {
+        var (_, comparison) = await Backend.TryAsync<IDeploymentPackageService, PackageComparisonDto>(packageService => packageService.CompareAsync(packageId));
+        _comparison = comparison;
+        _compareVisible = comparison is not null;
+    }
+
+    private async Task Download(PackageSummaryDto package)
+    {
+        var packageId = package.Id;
+        var (succeeded, file) = await Backend.TryAsync<IDeploymentPackageService, PackageFile>(packageService => packageService.ExportAsync(packageId));
+        if (succeeded && file is not null)
+        {
+            var fileText = JsonSerializer.Serialize(file, FileOptions);
+            await JS.InvokeVoidAsync("mesDownload", $"{package.ProjectCode}-build-{package.BuildNumber}.gpm.json", "application/json", fileText);
+        }
+    }
+
+    // ---- load from file -------------------------------------------------------------------------
+
+    private void OpenLoad()
+    {
+        _loadedFile = null;
+        _loadedFileName = null;
+        _loadVisible = true;
+    }
+
+    private async Task FileSelected(InputFileChangeEventArgs inputFileChangeEventArgs)
+    {
+        try
+        {
+            const long maximumFileBytes = 20L * 1024 * 1024;
+            await using var stream = inputFileChangeEventArgs.File.OpenReadStream(maxAllowedSize: maximumFileBytes);
+            using var reader = new StreamReader(stream);
+            var fileText = await reader.ReadToEndAsync();
+            _loadedFile = JsonSerializer.Deserialize<PackageFile>(fileText, FileOptions);
+            _loadedFileName = inputFileChangeEventArgs.File.Name;
+        }
+        catch (Exception exception) when (exception is IOException or JsonException)
+        {
+            _loadedFile = null;
+            _loadedFileName = null;
+            Backend.Warn("This is not a package file.");
+        }
+    }
+
+    private async Task LoadFile(FormDialogResult dialogResult)
+    {
+        if (_loadedFile is null)
+        {
+            Backend.Warn("Pick a package file first.");
+            return;
+        }
+        var file = _loadedFile;
+        var (succeeded, package) = await Backend.TryAsync<IDeploymentPackageService, PackageDto>(
+            packageService => packageService.LoadAsync(file),
+            "Package loaded. Deploy it from the list.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    // ---- deploy / send / mark -------------------------------------------------------------------
+
+    private void OpenDeploy(PackageSummaryDto package)
+    {
+        _deployTarget = package;
+        _environmentCode = _environments.FirstOrDefault(candidate => candidate.IsLocal)?.Code;
+        _mark = false;
+        _withDependencies = true;
+        _overwriteLocalChanges = false;
+        _allowOlderOverNewer = false;
+        _deployAfterSend = true;
+        _scheduledFor = null;
+        _comment = null;
+        _deployVisible = true;
+    }
+
+    private async Task Submit(FormDialogResult dialogResult)
+    {
+        var environment = _selectedEnvironment;
+        if (_deployTarget is null || environment is null)
+        {
+            Backend.Warn("Pick an environment first.");
+            return;
+        }
+        var packageId = _deployTarget.Id;
+        var environmentCode = environment.Code;
+        Task<ActionDto> Call(IDeploymentActionService actionService)
+        {
+            if (!environment.IsLocal)
+            {
+                return actionService.SendAsync(new SendRequest(packageId, environmentCode, _deployAfterSend));
+            }
+            if (_mark)
+            {
+                return actionService.MarkAsDeployedAsync(new MarkDeployedRequest(packageId, environmentCode, _comment ?? ""));
+            }
+            var scheduledForUtc = _scheduledFor?.ToUniversalTime();
+            return actionService.DeployAsync(new DeployRequest(packageId, environmentCode, _withDependencies, _overwriteLocalChanges, _allowOlderOverNewer, scheduledForUtc, _comment));
+        }
+        var (succeeded, action) = await Backend.TryAsync<IDeploymentActionService, ActionDto>(Call);
+        if (succeeded && action is not null)
+        {
+            dialogResult.Saved = true;
+            Backend.Inform($"{action.Type}: {action.Status}." + (action.ErrorDescription is null ? "" : " " + action.ErrorDescription));
+            await Load();
+        }
+    }
+}

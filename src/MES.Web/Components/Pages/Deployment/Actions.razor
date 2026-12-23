@@ -1,0 +1,244 @@
+@page "/deployment/actions"
+@inject Backend Backend
+
+<PageTitle>Deployment history · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Deployment history" Subtitle="Everything done with packages: who deployed what, where and when, what each item did, and what waits for approval.">
+</PageHeader>
+
+<div class="d-flex flex-wrap gap-2 mb-2">
+    <MudTextField @bind-Value="_projectCode" Label="Project" Style="max-width: 200px" OnKeyUp="FilterKeyUp" />
+    <MudTextField @bind-Value="_environmentCode" Label="Environment" Style="max-width: 200px" OnKeyUp="FilterKeyUp" />
+    <MudSelect T="DeploymentActionStatus?" @bind-Value="_status" Label="Status" Clearable="true" Style="max-width: 220px" SelectedValuesChanged="@(_ => Load())">
+        @foreach (var status in Enum.GetValues<DeploymentActionStatus>())
+        {
+            <MudSelectItem T="DeploymentActionStatus?" Value="status">@status</MudSelectItem>
+        }
+    </MudSelect>
+    <MudButton Variant="Variant.Outlined" OnClick="Load">Refresh</MudButton>
+</div>
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Requested</th><th>Action</th><th>Project</th><th>Build</th><th>Environment</th><th>Status</th><th>By</th><th>Problem</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var action in _actions.Items)
+        {
+            var capturedAction = action;
+            <tr>
+                <td>@action.RequestedAtUtc.ToLocalTime().ToString("g")</td>
+                <td>@action.Type</td>
+                <td>@action.ProjectCode</td>
+                <td>@action.BuildNumber</td>
+                <td>@action.EnvironmentCode</td>
+                <td><MudChip T="string" Size="Size.Small" Color="@ColorOf(action.Status)">@action.Status@(action.Status == DeploymentActionStatus.Scheduled && action.ScheduledForUtc > DateTimeOffset.UtcNow ? " for " + action.ScheduledForUtc?.ToLocalTime().ToString("g") : "")</MudChip></td>
+                <td>@action.RequestedBy</td>
+                <td>@action.ErrorDescription</td>
+                <td><MudButton Size="Size.Small" OnClick="@(() => OpenDetail(capturedAction.Id))">Open</MudButton></td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_actions.Items.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">Nothing here.</MudText>
+}
+
+<FormDialog @bind-Visible="_detailVisible" Title="@(_detail is null ? "Action" : $"{_detail.Type} · {_detail.ProjectCode} build {_detail.BuildNumber} on {_detail.EnvironmentCode}")" SaveText="">
+    @if (_detail is not null)
+    {
+        <MudText Typo="Typo.body2">
+            @_detail.Status · requested by @_detail.RequestedBy on @_detail.RequestedAtUtc.ToLocalTime().ToString("g")
+            @(_detail.DecidedBy is null ? "" : $" · decided by {_detail.DecidedBy}: {_detail.DecisionComment}")
+            @(_detail.ProcessedAtUtc is null ? "" : $" · processed {_detail.ProcessedAtUtc.Value.ToLocalTime():g}")
+        </MudText>
+        @if (!string.IsNullOrEmpty(_detail.ErrorDescription))
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="my-2">@_detail.ErrorDescription</MudAlert>
+        }
+        @if (!string.IsNullOrEmpty(_detail.Options.Comment))
+        {
+            <MudText Typo="Typo.body2">Comment: @_detail.Options.Comment</MudText>
+        }
+        <MudSimpleTable Dense="true" Elevation="0" Class="my-2">
+            <thead><tr><th>Item</th><th>Result</th><th>Message</th></tr></thead>
+            <tbody>
+                @foreach (var result in _detail.Results)
+                {
+                    <tr><td>@result.Kind @result.ItemCode</td><td>@result.Outcome</td><td>@result.Message</td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        <div class="d-flex flex-wrap gap-2">
+            @if (_detail.Status == DeploymentActionStatus.PendingApproval && CanApprove)
+            {
+                <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="OpenApprove">Approve</MudButton>
+                <MudButton Color="Color.Error" Variant="Variant.Outlined" OnClick="OpenReject">Reject</MudButton>
+            }
+            @if (_detail.Status is DeploymentActionStatus.PendingApproval or DeploymentActionStatus.Scheduled && CanDeploy)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="Cancel">Cancel</MudButton>
+            }
+            @if (CanDeploy && _detail.Type is DeploymentActionType.Deploy or DeploymentActionType.Redeploy && _detail.Results.Any(result => result.Outcome is ItemOutcome.Failed or ItemOutcome.Skipped))
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="OpenRedeploy">Redeploy failed or skipped items</MudButton>
+            }
+            @if (CanDeploy && _detail.Type is DeploymentActionType.Deploy or DeploymentActionType.Redeploy && _detail.Status is DeploymentActionStatus.Succeeded or DeploymentActionStatus.Failed && _detail.Results.Any(result => result.Outcome is ItemOutcome.Created or ItemOutcome.Updated))
+            {
+                <MudButton Color="Color.Warning" Variant="Variant.Outlined" OnClick="OpenRollback">Roll back</MudButton>
+            }
+        </div>
+    }
+</FormDialog>
+
+<FormDialog @bind-Visible="_approveVisible" Title="Approve deployment" OnSave="SaveApprove" SaveText="Approve">
+    <MudText Typo="Typo.body2">Check what the package contains and who asked for it. Your password confirms your decision.</MudText>
+    <MudTextField @bind-Value="_comment" Label="Comment" />
+    <MudTextField @bind-Value="_password" Label="Your password" InputType="InputType.Password" Required="true" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_rejectVisible" Title="Reject deployment" OnSave="SaveReject" SaveText="Reject">
+    <MudTextField @bind-Value="_reason" Label="Reason" Required="true" />
+    <MudTextField @bind-Value="_password" Label="Your password" InputType="InputType.Password" Required="true" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_redeployVisible" Title="Redeploy" OnSave="SaveRedeploy" SaveText="Redeploy">
+    <MudText Typo="Typo.body2">Only the items that failed or were skipped are tried again.</MudText>
+    <MudCheckBox T="bool" @bind-Value="_overwriteLocalChanges" Label="Overwrite local changes (also redeploy the items that were skipped because they were changed here)" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_rollbackVisible" Title="Roll back deployment" OnSave="SaveRollback" SaveText="Roll back">
+    <MudText Typo="Typo.body2">Every item this deployment created or changed is put back to what it was before.</MudText>
+    <MudTextField @bind-Value="_reason" Label="Reason" Required="true" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanDeploy => Permissions.Has(MES.Shared.Security.Permissions.Deployment.Deploy);
+    private bool CanApprove => Permissions.Has(MES.Shared.Security.Permissions.Deployment.Approve);
+
+    private PagedResult<ActionSummaryDto> _actions = new([], 0, 1, 100);
+    private string? _projectCode;
+    private string? _environmentCode;
+    private DeploymentActionStatus? _status;
+
+    private bool _detailVisible;
+    private ActionDto? _detail;
+    private bool _approveVisible;
+    private bool _rejectVisible;
+    private bool _rollbackVisible;
+    private bool _redeployVisible;
+    private bool _overwriteLocalChanges;
+    private string? _comment;
+    private string? _reason;
+    private string? _password;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var filter = new ActionFilter(_projectCode, _environmentCode, _status, null);
+        var (_, actions) = await Backend.TryAsync<IDeploymentActionService, PagedResult<ActionSummaryDto>>(
+            actionService => actionService.ListAsync(filter, new PageRequest(1, 100)));
+        _actions = actions ?? new([], 0, 1, 100);
+    }
+
+    private async Task FilterKeyUp(KeyboardEventArgs keyboardEventArgs)
+    {
+        if (keyboardEventArgs.Key == "Enter")
+        {
+            await Load();
+        }
+    }
+
+    private static Color ColorOf(DeploymentActionStatus status) => status switch
+    {
+        DeploymentActionStatus.Succeeded => Color.Success,
+        DeploymentActionStatus.Failed or DeploymentActionStatus.Rejected => Color.Error,
+        DeploymentActionStatus.PendingApproval => Color.Warning,
+        DeploymentActionStatus.RolledBack => Color.Info,
+        _ => Color.Default,
+    };
+
+    private async Task OpenDetail(Guid actionId)
+    {
+        var (_, action) = await Backend.TryAsync<IDeploymentActionService, ActionDto>(actionService => actionService.GetAsync(actionId));
+        _detail = action;
+        _detailVisible = action is not null;
+    }
+
+    private async Task Decide(Func<IDeploymentActionService, Task<ActionDto>> call, FormDialogResult? dialogResult, string message)
+    {
+        var (succeeded, action) = await Backend.TryAsync<IDeploymentActionService, ActionDto>(call, message);
+        if (succeeded)
+        {
+            if (dialogResult is not null)
+            {
+                dialogResult.Saved = true;
+            }
+            _detail = action;
+            _password = null;
+            await Load();
+        }
+    }
+
+    private void OpenApprove()
+    {
+        _comment = _password = null;
+        _approveVisible = true;
+    }
+
+    private Task SaveApprove(FormDialogResult dialogResult)
+    {
+        var actionId = _detail!.Id;
+        var request = new ApproveActionRequest(_password ?? "", _comment);
+        return Decide(actionService => actionService.ApproveAsync(actionId, request), dialogResult, "Approved.");
+    }
+
+    private void OpenReject()
+    {
+        _reason = _password = null;
+        _rejectVisible = true;
+    }
+
+    private Task SaveReject(FormDialogResult dialogResult)
+    {
+        var actionId = _detail!.Id;
+        var request = new RejectActionRequest(_password ?? "", _reason ?? "");
+        return Decide(actionService => actionService.RejectAsync(actionId, request), dialogResult, "Rejected.");
+    }
+
+    private Task Cancel()
+    {
+        var actionId = _detail!.Id;
+        return Decide(actionService => actionService.CancelAsync(actionId), null, "Cancelled.");
+    }
+
+    private void OpenRedeploy()
+    {
+        _overwriteLocalChanges = false;
+        _redeployVisible = true;
+    }
+
+    private Task SaveRedeploy(FormDialogResult dialogResult)
+    {
+        var actionId = _detail!.Id;
+        var request = new RedeployRequest(false, _overwriteLocalChanges);
+        return Decide(actionService => actionService.RedeployAsync(actionId, request), dialogResult, "Redeployment done.");
+    }
+
+    private void OpenRollback()
+    {
+        _reason = null;
+        _rollbackVisible = true;
+    }
+
+    private Task SaveRollback(FormDialogResult dialogResult)
+    {
+        var actionId = _detail!.Id;
+        var request = new RollbackRequest(_reason ?? "");
+        return Decide(actionService => actionService.RollbackAsync(actionId, request), dialogResult, "Rollback done.");
+    }
+}
