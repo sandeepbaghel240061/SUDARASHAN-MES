@@ -1,0 +1,472 @@
+@page "/integrator/action-groups"
+@using System.Text.Json
+@using System.Text.Json.Serialization
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Action groups · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Action groups" Subtitle="Machine Integrator: watch machine points and run actions when something happens: at start-up, on an interval, or when a point changes.">
+    <Actions>
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+        @if (CanConfigure)
+        {
+            <MudButton Variant="Variant.Outlined" OnClick="OpenImport">Import</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="Create">New action group</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3 mb-3">
+    <div class="d-flex gap-3 align-center">
+        <MudSelect T="Guid?" Label="Gateway" Value="_filterGatewayId" ValueChanged="OnGatewayFilterChanged" Clearable="true" Style="max-width:320px">
+            @foreach (var gateway in _gateways)
+            {
+                <MudSelectItem T="Guid?" Value="gateway.Id">@gateway.Code · @gateway.Name</MudSelectItem>
+            }
+        </MudSelect>
+        @if (_filterGatewayId is { } selectedGatewayId)
+        {
+            <MudButton Variant="Variant.Text" OnClick="() => Export(selectedGatewayId)">Export JSON</MudButton>
+            @if (CanConfigure)
+            {
+                <MudButton Variant="Variant.Text" OnClick="() => RefreshGateway(selectedGatewayId)">Refresh runtime configuration</MudButton>
+            }
+        }
+    </div>
+</MudPaper>
+
+<MudPaper Class="pa-3">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Gateway</th>
+                <th>Runs on</th>
+                <th class="text-right">Points</th>
+                <th class="text-right">Actions</th>
+                <th>Last triggered</th>
+                <th class="text-right">Waiting</th>
+                <th class="text-right">Failed (24 h)</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var group in _groups)
+            {
+                <tr>
+                    <td><MudLink Href="@($"/integrator/action-groups/{group.Id}")">@group.Code</MudLink> @(group.IsEnabled ? "" : "(off)")</td>
+                    <td>@group.Name</td>
+                    <td>@group.GatewayCode</td>
+                    <td>@group.Triggers</td>
+                    <td class="text-right">@group.PointCount</td>
+                    <td class="text-right">@group.ActionCount</td>
+                    <td>@Formatting.Local(group.LastTriggeredAtUtc)</td>
+                    <td class="text-right">@group.PendingCount</td>
+                    <td class="text-right">
+                        @if (group.FailedCount > 0)
+                        {
+                            <MudText Color="Color.Error" Typo="Typo.body2">@group.FailedCount</MudText>
+                        }
+                        else
+                        {
+                            @group.FailedCount
+                        }
+                    </td>
+                    <td style="white-space:nowrap">
+                        @if (CanConfigure)
+                        {
+                            <MudButton Size="Size.Small" OnClick="() => Edit(group)">Edit</MudButton>
+                            <MudButton Size="Size.Small" OnClick="() => ToggleEnabled(group)">@(group.IsEnabled ? "Switch off" : "Switch on")</MudButton>
+                            <MudButton Size="Size.Small" OnClick="() => Duplicate(group)">Copy</MudButton>
+                            <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => Delete(group)">Delete</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_groups.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No action groups yet. Create one, choose its points and triggers, then add actions.</MudText>
+    }
+</MudPaper>
+
+<FormDialog @bind-Visible="_editDialogVisible" Title="@(_editing is null ? "New action group" : $"Edit {_editing.Summary.Code}")" OnSave="Save">
+    <div class="d-flex gap-3">
+        <MudSelect T="Guid?" Label="Gateway" @bind-Value="_gatewayId" Disabled="_editing is not null" Required="true">
+            @foreach (var gateway in _gateways)
+            {
+                <MudSelectItem T="Guid?" Value="gateway.Id">@gateway.Code · @gateway.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_code" Label="Code" Disabled="_editing is not null" />
+    </div>
+    <MudTextField @bind-Value="_name" Label="Name" />
+    <MudTextField @bind-Value="_comment" Label="Comment" Lines="2" />
+    <MudCheckBox T="bool" @bind-Value="_isEnabled" Label="Switched on" />
+
+    <MudText Typo="Typo.subtitle2" Class="mt-2">When does the group run?</MudText>
+    <div class="d-flex gap-4 flex-wrap">
+        <MudCheckBox T="bool" @bind-Value="_onStartup" Label="At start-up" />
+        <MudCheckBox T="bool" @bind-Value="_onShutdown" Label="At shut-down" />
+        <MudCheckBox T="bool" @bind-Value="_onRefresh" Label="After a configuration refresh" />
+    </div>
+    <div class="d-flex gap-3 align-center">
+        <MudNumericField T="int?" @bind-Value="_intervalSeconds" Label="Every (seconds)" Min="1" Clearable="true" HelperText="Empty: no interval" />
+        <MudTextField @bind-Value="_intervalCondition" Label="Only when (formula)" Disabled="_intervalSeconds is null" HelperText="Example: {PLC1\RUN} == true" />
+    </div>
+    <div class="d-flex gap-3 align-center">
+        <MudCheckBox T="bool" @bind-Value="_onPointChange" Label="When a trigger point changes" />
+        <MudTextField @bind-Value="_changeCondition" Label="Only when (formula)" Disabled="!_onPointChange" />
+    </div>
+
+    <MudText Typo="Typo.subtitle2" Class="mt-2">Points</MudText>
+    @if (_gatewayId is null)
+    {
+        <MudText Color="Color.Secondary" Typo="Typo.body2">Choose a gateway to see its points.</MudText>
+    }
+    else if (_pointOptions.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Typo="Typo.body2">This gateway has no points yet.</MudText>
+    }
+    else
+    {
+        <div style="max-height:260px; overflow:auto">
+            <MudSimpleTable Dense="true" Elevation="0">
+                <thead><tr><th>In group</th><th>Trigger</th><th>Point</th><th>Type</th></tr></thead>
+                <tbody>
+                    @foreach (var pointOption in _pointOptions)
+                    {
+                        <tr>
+                            <td><MudCheckBox T="bool" Value="IsInGroup(pointOption.TagId)" ValueChanged="value => SetInGroup(pointOption.TagId, value)" Dense="true" /></td>
+                            <td><MudCheckBox T="bool" Value="IsTrigger(pointOption.TagId)" ValueChanged="value => SetTrigger(pointOption.TagId, value)" Dense="true" Disabled="!IsInGroup(pointOption.TagId)" /></td>
+                            <td>@pointOption.Alias</td>
+                            <td>@pointOption.DataType</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </div>
+    }
+</FormDialog>
+
+<FormDialog @bind-Visible="_exportDialogVisible" Title="Exported action groups">
+    <MudTextField Value="_exportText" Label="JSON" ReadOnly="true" Lines="16" Variant="Variant.Outlined" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_importDialogVisible" Title="Import action groups" SaveText="Import" OnSave="Import">
+    <MudSelect T="Guid?" Label="Into gateway" @bind-Value="_importGatewayId">
+        @foreach (var gateway in _gateways)
+        {
+            <MudSelectItem T="Guid?" Value="gateway.Id">@gateway.Code · @gateway.Name</MudSelectItem>
+        }
+    </MudSelect>
+    <MudText Typo="Typo.caption">Paste an exported document. Points are matched by alias, so the target gateway needs the same connections and points. Imported groups start switched off.</MudText>
+    <MudTextField @bind-Value="_importText" Label="JSON" Lines="14" Variant="Variant.Outlined" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanConfigure => Permissions.Has(MES.Shared.Security.Permissions.Machines.Configure);
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    private IReadOnlyList<GatewayDto> _gateways = [];
+    private IReadOnlyList<ActionGroupSummaryDto> _groups = [];
+    private Guid? _filterGatewayId;
+
+    private bool _editDialogVisible;
+    private ActionGroupDto? _editing;
+    private Guid? _gatewayId;
+    private string _code = "";
+    private string _name = "";
+    private string? _comment;
+    private bool _isEnabled = true;
+    private bool _onStartup;
+    private bool _onShutdown;
+    private bool _onRefresh;
+    private int? _intervalSeconds;
+    private string? _intervalCondition;
+    private bool _onPointChange;
+    private string? _changeCondition;
+    private IReadOnlyList<PointOptionDto> _pointOptions = [];
+    private readonly Dictionary<Guid, bool> _selectedPoints = [];
+
+    private bool _exportDialogVisible;
+    private string _exportText = "";
+    private bool _importDialogVisible;
+    private Guid? _importGatewayId;
+    private string _importText = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (_, gateways) = await Backend.TryAsync<IMachineConfigurationService, IReadOnlyList<GatewayDto>>(
+            configurationService => configurationService.GatewaysAsync(null));
+        _gateways = gateways ?? [];
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var gatewayId = _filterGatewayId;
+        var (_, groups) = await Backend.TryAsync<IIntegratorConfigurationService, IReadOnlyList<ActionGroupSummaryDto>>(
+            integratorService => integratorService.ActionGroupsAsync(gatewayId));
+        _groups = groups ?? [];
+    }
+
+    private async Task OnGatewayFilterChanged(Guid? gatewayId)
+    {
+        _filterGatewayId = gatewayId;
+        await Load();
+    }
+
+    // ---- points of the edited group -------------------------------------------------------------
+
+    private bool IsInGroup(Guid tagId) => _selectedPoints.ContainsKey(tagId);
+
+    private bool IsTrigger(Guid tagId) => _selectedPoints.GetValueOrDefault(tagId);
+
+    private void SetInGroup(Guid tagId, bool isInGroup)
+    {
+        if (isInGroup)
+        {
+            _selectedPoints.TryAdd(tagId, false);
+        }
+        else
+        {
+            _selectedPoints.Remove(tagId);
+        }
+    }
+
+    private void SetTrigger(Guid tagId, bool isTrigger)
+    {
+        if (_selectedPoints.ContainsKey(tagId))
+        {
+            _selectedPoints[tagId] = isTrigger;
+        }
+    }
+
+    private async Task LoadPointOptions(Guid gatewayId)
+    {
+        var (_, points) = await Backend.TryAsync<IIntegratorConfigurationService, IReadOnlyList<PointOptionDto>>(
+            integratorService => integratorService.PointsAsync(gatewayId));
+        _pointOptions = points ?? [];
+    }
+
+    // ---- create, edit ---------------------------------------------------------------------------
+
+    private async Task Create()
+    {
+        _editing = null;
+        _gatewayId = _filterGatewayId ?? _gateways.FirstOrDefault()?.Id;
+        _code = "";
+        _name = "";
+        _comment = null;
+        _isEnabled = true;
+        _onStartup = false;
+        _onShutdown = false;
+        _onRefresh = false;
+        _intervalSeconds = null;
+        _intervalCondition = null;
+        _onPointChange = false;
+        _changeCondition = null;
+        _selectedPoints.Clear();
+        _pointOptions = [];
+        if (_gatewayId is { } gatewayId)
+        {
+            await LoadPointOptions(gatewayId);
+        }
+        _editDialogVisible = true;
+    }
+
+    private async Task Edit(ActionGroupSummaryDto summary)
+    {
+        var (succeeded, group) = await Backend.TryAsync<IIntegratorConfigurationService, ActionGroupDto>(
+            integratorService => integratorService.GetActionGroupAsync(summary.Id));
+        if (!succeeded || group is null)
+        {
+            return;
+        }
+        _editing = group;
+        _gatewayId = group.Summary.EdgeGatewayId;
+        _code = group.Summary.Code;
+        _name = group.Summary.Name;
+        _comment = group.Comment;
+        _isEnabled = group.Summary.IsEnabled;
+        _onStartup = group.ExecuteOnStartup;
+        _onShutdown = group.ExecuteOnShutdown;
+        _onRefresh = group.ExecuteOnRefresh;
+        _intervalSeconds = group.IntervalSeconds;
+        _intervalCondition = group.IntervalCondition;
+        _onPointChange = group.ExecuteOnPointChange;
+        _changeCondition = group.ChangeCondition;
+        _selectedPoints.Clear();
+        foreach (var point in group.Points)
+        {
+            _selectedPoints[point.TagId] = point.IsTrigger;
+        }
+        await LoadPointOptions(group.Summary.EdgeGatewayId);
+        _editDialogVisible = true;
+    }
+
+    private async Task Save(FormDialogResult dialogResult)
+    {
+        if (_gatewayId is not { } gatewayId)
+        {
+            Backend.Warn("Choose a gateway.");
+            return;
+        }
+        var points = _selectedPoints
+            .Select(pair => new ActionGroupPointRequest(pair.Key, pair.Value))
+            .ToList();
+        var request = new ActionGroupRequest(
+            gatewayId,
+            _code,
+            _name,
+            _comment,
+            _isEnabled,
+            _onStartup,
+            _onShutdown,
+            _onRefresh,
+            _intervalSeconds,
+            NullIfBlank(_intervalCondition),
+            _onPointChange,
+            NullIfBlank(_changeCondition),
+            points,
+            _editing?.Version);
+        bool succeeded;
+        if (_editing is null)
+        {
+            succeeded = await Backend.TryAsync<IIntegratorConfigurationService>(
+                integratorService => integratorService.CreateActionGroupAsync(request),
+                "Action group created. Open it to add actions.");
+        }
+        else
+        {
+            var groupId = _editing.Summary.Id;
+            succeeded = await Backend.TryAsync<IIntegratorConfigurationService>(
+                integratorService => integratorService.UpdateActionGroupAsync(groupId, request),
+                "Action group saved.");
+        }
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private static string? NullIfBlank(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+        return text.Trim();
+    }
+
+    // ---- row actions ----------------------------------------------------------------------------
+
+    private async Task ToggleEnabled(ActionGroupSummaryDto group)
+    {
+        var enable = !group.IsEnabled;
+        var succeeded = await Backend.TryAsync<IIntegratorConfigurationService>(
+            integratorService => integratorService.SetActionGroupEnabledAsync(group.Id, enable));
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    private async Task Duplicate(ActionGroupSummaryDto group)
+    {
+        var newCode = group.Code + "-COPY";
+        var succeeded = await Backend.TryAsync<IIntegratorConfigurationService>(
+            integratorService => integratorService.DuplicateActionGroupAsync(group.Id, newCode),
+            $"Copied as {newCode} (switched off). Rename it when you open it.");
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    private async Task Delete(ActionGroupSummaryDto group)
+    {
+        var succeeded = await Backend.TryAsync<IIntegratorConfigurationService>(
+            integratorService => integratorService.DeleteActionGroupAsync(group.Id),
+            $"Action group {group.Code} deleted.");
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    private async Task RefreshGateway(Guid gatewayId)
+    {
+        await Backend.TryAsync<IIntegratorConfigurationService>(
+            integratorService => integratorService.RefreshGatewayAsync(gatewayId),
+            "The gateway reloads its configuration at its next contact; groups that run on refresh were triggered.");
+        await Load();
+    }
+
+    // ---- export and import ----------------------------------------------------------------------
+
+    private async Task Export(Guid gatewayId)
+    {
+        var (succeeded, document) = await Backend.TryAsync<IIntegratorConfigurationService, ActionGroupExportDocument>(
+            integratorService => integratorService.ExportAsync(gatewayId));
+        if (succeeded && document is not null)
+        {
+            _exportText = JsonSerializer.Serialize(document, JsonOptions);
+            _exportDialogVisible = true;
+        }
+    }
+
+    private void OpenImport()
+    {
+        _importGatewayId = _filterGatewayId ?? _gateways.FirstOrDefault()?.Id;
+        _importText = "";
+        _importDialogVisible = true;
+    }
+
+    private async Task Import(FormDialogResult dialogResult)
+    {
+        if (_importGatewayId is not { } gatewayId)
+        {
+            Backend.Warn("Choose a gateway.");
+            return;
+        }
+        ActionGroupExportDocument? document;
+        try
+        {
+            document = JsonSerializer.Deserialize<ActionGroupExportDocument>(_importText, JsonOptions);
+        }
+        catch (JsonException)
+        {
+            Backend.Warn("The text is not a valid export document.");
+            return;
+        }
+        if (document is null)
+        {
+            Backend.Warn("Paste an exported document.");
+            return;
+        }
+        var (succeeded, result) = await Backend.TryAsync<IIntegratorConfigurationService, ImportActionGroupsResult>(
+            integratorService => integratorService.ImportAsync(gatewayId, document));
+        if (succeeded && result is not null)
+        {
+            var message = $"{result.Imported} imported, {result.Skipped} skipped.";
+            if (result.Messages.Count > 0)
+            {
+                message = message + " " + string.Join(" ", result.Messages);
+            }
+            Backend.Inform(message);
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+}

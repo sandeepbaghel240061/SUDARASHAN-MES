@@ -192,6 +192,25 @@ public class IntegrationMessageHistoryRecord
     public DateTimeOffset ArchivedAtUtc { get; set; }
 }
 
+public class ActionExecutionHistoryRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid EdgeGatewayId { get; set; }
+    public Guid ActionGroupId { get; set; }
+    public string GroupCode { get; set; } = "";
+    public string ActionCode { get; set; } = "";
+    public string Trigger { get; set; } = "";
+    public string Status { get; set; } = "";
+    public int Attempts { get; set; }
+    public string SnapshotJson { get; set; } = "";
+    public DateTimeOffset CreatedAtUtc { get; set; }
+    public DateTimeOffset? CompletedAtUtc { get; set; }
+    public string? Error { get; set; }
+    public string? Result { get; set; }
+    public DateTimeOffset ArchivedAtUtc { get; set; }
+}
+
 /// <summary>
 /// The historical database (ODS). It holds only archived history, written by the archiving job and read by history
 /// queries; it is never the system of record for live data. Rows keep the ids they had in the production database.
@@ -210,6 +229,7 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
     public DbSet<ProcessStepHistoryRecord> ProcessSteps => Set<ProcessStepHistoryRecord>();
     public DbSet<RuleEvaluationHistoryRecord> RuleEvaluations => Set<RuleEvaluationHistoryRecord>();
     public DbSet<IntegrationMessageHistoryRecord> IntegrationMessages => Set<IntegrationMessageHistoryRecord>();
+    public DbSet<ActionExecutionHistoryRecord> ActionExecutions => Set<ActionExecutionHistoryRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -333,6 +353,20 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
             entity.Property(record => record.ResultReference).HasMaxLength(200);
             entity.HasIndex(record => new { record.TenantId, record.BusinessKey, record.ReceivedAtUtc });
             entity.HasIndex(record => new { record.TenantId, record.ConnectionId, record.ReceivedAtUtc });
+        });
+
+        modelBuilder.Entity<ActionExecutionHistoryRecord>(entity =>
+        {
+            entity.ToTable("ActionExecutions");
+            entity.Property(record => record.Id).ValueGeneratedNever();
+            entity.Property(record => record.GroupCode).HasMaxLength(50).IsRequired();
+            entity.Property(record => record.ActionCode).HasMaxLength(50).IsRequired();
+            entity.Property(record => record.Trigger).HasMaxLength(20).IsRequired();
+            entity.Property(record => record.Status).HasMaxLength(20).IsRequired();
+            entity.Property(record => record.Error).HasMaxLength(1000);
+            entity.Property(record => record.Result).HasMaxLength(500);
+            entity.HasIndex(record => new { record.TenantId, record.ActionGroupId, record.CreatedAtUtc });
+            entity.HasIndex(record => new { record.TenantId, record.CreatedAtUtc });
         });
 
         modelBuilder.Entity<RuleEvaluationHistoryRecord>(entity =>
@@ -1222,5 +1256,63 @@ internal sealed class NoIntegrationHistoryArchive : IIntegrationHistoryArchive
         CancellationToken cancellationToken = default)
     {
         return Task.FromResult<IReadOnlyList<ArchivedIntegrationMessage>>([]);
+    }
+}
+
+/// <summary>Archive of finished Machine Integrator action runs over <see cref="MesArchiveDbContext"/>.</summary>
+internal sealed class ActionExecutionArchive(MesArchiveDbContext archiveDbContext) : IActionExecutionArchive
+{
+    public bool IsConfigured => true;
+
+    public async Task ArchiveAsync(
+        IReadOnlyList<ArchivedActionExecution> executions,
+        CancellationToken cancellationToken = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var executionIds = executions.Select(execution => execution.Id).ToList();
+        var alreadyArchivedIds = (await archiveDbContext.ActionExecutions
+            .Where(record => executionIds.Contains(record.Id))
+            .Select(record => record.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        foreach (var execution in executions)
+        {
+            if (alreadyArchivedIds.Contains(execution.Id))
+            {
+                continue;
+            }
+            archiveDbContext.ActionExecutions.Add(new ActionExecutionHistoryRecord
+            {
+                Id = execution.Id,
+                TenantId = execution.TenantId,
+                EdgeGatewayId = execution.EdgeGatewayId,
+                ActionGroupId = execution.ActionGroupId,
+                GroupCode = execution.GroupCode,
+                ActionCode = execution.ActionCode,
+                Trigger = execution.Trigger,
+                Status = execution.Status,
+                Attempts = execution.Attempts,
+                SnapshotJson = execution.SnapshotJson,
+                CreatedAtUtc = execution.CreatedAtUtc,
+                CompletedAtUtc = execution.CompletedAtUtc,
+                Error = execution.Error,
+                Result = execution.Result,
+                ArchivedAtUtc = now,
+            });
+        }
+        await archiveDbContext.SaveChangesAsync(cancellationToken);
+        archiveDbContext.ChangeTracker.Clear();
+    }
+}
+
+/// <summary>Used when no historical database is configured.</summary>
+internal sealed class NoActionExecutionArchive : IActionExecutionArchive
+{
+    public bool IsConfigured => false;
+
+    public Task ArchiveAsync(
+        IReadOnlyList<ArchivedActionExecution> executions,
+        CancellationToken cancellationToken = default)
+    {
+        throw new InvalidOperationException("No historical database is configured (connection string MesArchive).");
     }
 }

@@ -84,6 +84,10 @@ builder.Services.AddMesNotification();
 builder.Services.AddMesMachineIntegration();
 builder.Services.AddMesMachineHousekeeping(
     builder.Configuration.GetValue($"{MachineIntegrationOptions.Section}:RunHousekeeping", true));
+builder.Services.AddMesActionProcessor(
+    builder.Configuration.GetValue(
+        $"{MachineIntegrationOptions.Section}:Integrator:RunProcessor",
+        builder.Configuration.GetValue($"{MachineIntegrationOptions.Section}:RunHousekeeping", true)));
 builder.Services.AddScoped<IPrincipalAccessor, HttpPrincipalAccessor>();
 builder.Services.AddScoped<ICorrelationIdAccessor, HttpCorrelationIdAccessor>();
 builder.Services.AddScoped<TokenService>();
@@ -229,6 +233,7 @@ api.MapSecurityEndpoints();
 api.MapEngineeringEndpoints();
 api.MapProductionEndpoints();
 api.MapMachineEndpoints();
+api.MapIntegratorEndpoints();
 api.MapInventoryEndpoints();
 api.MapQualityEndpoints();
 api.MapMaintenanceEndpoints();

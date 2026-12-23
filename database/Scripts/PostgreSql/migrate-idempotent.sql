@@ -6821,3 +6821,212 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223044109_MachineIntegrator') THEN
+    ALTER TABLE machine."Tags" ADD "PointGroup" character varying(50);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223044109_MachineIntegrator') THEN
+    CREATE TABLE machine."ActionExecutions" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "EdgeGatewayId" uuid NOT NULL,
+        "ActionGroupId" uuid NOT NULL,
+        "ActionId" uuid NOT NULL,
+        "ActionCode" character varying(50) NOT NULL,
+        "GroupCode" character varying(50) NOT NULL,
+        "Sequence" integer NOT NULL,
+        "Trigger" character varying(50) NOT NULL,
+        "TriggerTagId" uuid,
+        "QueueName" character varying(50),
+        "IsPersistent" boolean NOT NULL,
+        "MaximumAttempts" integer NOT NULL,
+        "SnapshotJson" text NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "Attempts" integer NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "NextAttemptAtUtc" timestamp with time zone NOT NULL,
+        "StartedAtUtc" timestamp with time zone,
+        "CompletedAtUtc" timestamp with time zone,
+        "Error" character varying(1000),
+        "Result" character varying(500),
+        CONSTRAINT "PK_ActionExecutions" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223044109_MachineIntegrator') THEN
+    CREATE TABLE machine."ActionGroups" (
+        "Id" uuid NOT NULL,
+        "EdgeGatewayId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Comment" character varying(1000),
+        "IsEnabled" boolean NOT NULL,
+        "ExecuteOnStartup" boolean NOT NULL,
+        "ExecuteOnShutdown" boolean NOT NULL,
+        "ExecuteOnRefresh" boolean NOT NULL,
+        "IntervalSeconds" integer,
+        "IntervalCondition" character varying(1000),
+        "ExecuteOnPointChange" boolean NOT NULL,
+        "ChangeCondition" character varying(1000),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_ActionGroups" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ActionGroups_EdgeGateways_EdgeGatewayId" FOREIGN KEY ("EdgeGatewayId") REFERENCES machine."EdgeGateways" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223044109_MachineIntegrator') THEN
+    CREATE TABLE machine."ActionGroupPoints" (
+        "Id" uuid NOT NULL,
+        "ActionGroupId" uuid NOT NULL,
+        "TagId" uuid NOT NULL,
+        "IsTrigger" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        CONSTRAINT "PK_ActionGroupPoints" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ActionGroupPoints_ActionGroups_ActionGroupId" FOREIGN KEY ("ActionGroupId") REFERENCES machine."ActionGroups" ("Id") ON DELETE CASCADE,
+        CONSTRAINT "FK_ActionGroupPoints_Tags_TagId" FOREIGN KEY ("TagId") REFERENCES machine."Tags" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223044109_MachineIntegrator') THEN
+    CREATE TABLE machine."ActionGroupState" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "LastIntervalCheckUtc" timestamp with time zone,
+        "LastTriggeredAtUtc" timestamp with time zone,
+        "LastTrigger" character varying(50),
+        "TriggerCount" bigint NOT NULL,
+        "ConditionFalseCount" bigint NOT NULL,
+        "LastConditionError" character varying(500),
+        CONSTRAINT "PK_ActionGroupState" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ActionGroupState_ActionGroups_Id" FOREIGN KEY ("Id") REFERENCES machine."ActionGroups" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223044109_MachineIntegrator') THEN
+    CREATE TABLE machine."Actions" (
+        "Id" uuid NOT NULL,
+        "ActionGroupId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Comment" character varying(1000),
+        "Sequence" integer NOT NULL,
+        "Type" character varying(50) NOT NULL,
+        "SynchronizationQueue" character varying(50),
+        "IsPersistent" boolean NOT NULL,
+        "MaximumAttempts" integer NOT NULL,
+        "RetryDelaySeconds" integer NOT NULL,
+        "IsEnabled" boolean NOT NULL,
+        "ParametersJson" character varying(4000) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        CONSTRAINT "PK_Actions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Actions_ActionGroups_ActionGroupId" FOREIGN KEY ("ActionGroupId") REFERENCES machine."ActionGroups" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223044109_MachineIntegrator') THEN
+    CREATE INDEX "IX_ActionExecutions_ActionGroupId_CreatedAtUtc" ON machine."ActionExecutions" ("ActionGroupId", "CreatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223044109_MachineIntegrator') THEN
+    CREATE INDEX "IX_ActionExecutions_Status_NextAttemptAtUtc" ON machine."ActionExecutions" ("Status", "NextAttemptAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223044109_MachineIntegrator') THEN
+    CREATE INDEX "IX_ActionExecutions_TenantId_CreatedAtUtc" ON machine."ActionExecutions" ("TenantId", "CreatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223044109_MachineIntegrator') THEN
+    CREATE UNIQUE INDEX "IX_ActionGroupPoints_ActionGroupId_TagId" ON machine."ActionGroupPoints" ("ActionGroupId", "TagId") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223044109_MachineIntegrator') THEN
+    CREATE INDEX "IX_ActionGroupPoints_TagId" ON machine."ActionGroupPoints" ("TagId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223044109_MachineIntegrator') THEN
+    CREATE INDEX "IX_ActionGroups_EdgeGatewayId" ON machine."ActionGroups" ("EdgeGatewayId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223044109_MachineIntegrator') THEN
+    CREATE UNIQUE INDEX "IX_ActionGroups_TenantId_Code" ON machine."ActionGroups" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223044109_MachineIntegrator') THEN
+    CREATE UNIQUE INDEX "IX_Actions_ActionGroupId_Code" ON machine."Actions" ("ActionGroupId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223044109_MachineIntegrator') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261223044109_MachineIntegrator', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

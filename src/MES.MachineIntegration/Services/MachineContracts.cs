@@ -89,7 +89,8 @@ public sealed record TagRequest(
     decimal Deadband = 0,
     string? EngineeringUnit = null,
     bool IsHistorized = false,
-    bool IsEnabled = true);
+    bool IsEnabled = true,
+    string? PointGroup = null);
 
 public sealed record TagDto(
     Guid Id,
@@ -107,7 +108,8 @@ public sealed record TagDto(
     bool IsEnabled,
     string? Value,
     TagQuality? Quality,
-    DateTimeOffset? ValueTimestampUtc);
+    DateTimeOffset? ValueTimestampUtc,
+    string? PointGroup = null);
 
 public sealed record AlarmRuleRequest(
     string Code,

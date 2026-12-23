@@ -1,0 +1,158 @@
+@page "/integrator"
+@implements IDisposable
+@inject Backend Backend
+
+<PageTitle>Machine Integrator · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Machine Integrator" Subtitle="Gateways, connections, points and action groups with their status, and the queue of action runs.">
+    <Actions>
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+        <MudButton Href="/integrator/action-groups" Variant="Variant.Outlined">Action groups</MudButton>
+    </Actions>
+</PageHeader>
+
+@if (_summary is not null)
+{
+    <MudGrid Class="mb-3">
+        <MudItem xs="6" md="2"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Action groups</MudText><MudText Typo="Typo.h5">@_summary.EnabledActionGroupCount / @_summary.ActionGroupCount</MudText></MudPaper></MudItem>
+        <MudItem xs="6" md="2"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Waiting runs</MudText><MudText Typo="Typo.h5">@_summary.PendingExecutionCount</MudText></MudPaper></MudItem>
+        <MudItem xs="6" md="2"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Running</MudText><MudText Typo="Typo.h5">@_summary.RunningExecutionCount</MudText></MudPaper></MudItem>
+        <MudItem xs="6" md="2"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Succeeded (24 h)</MudText><MudText Typo="Typo.h5">@_summary.SucceededLastDayCount</MudText></MudPaper></MudItem>
+        <MudItem xs="6" md="2"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Failed (24 h)</MudText><MudText Typo="Typo.h5" Color="@(_summary.FailedLastDayCount > 0 ? Color.Error : Color.Default)">@_summary.FailedLastDayCount</MudText></MudPaper></MudItem>
+        <MudItem xs="6" md="2"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Oldest waiting</MudText><MudText Typo="Typo.body1">@(_summary.OldestPendingAtUtc is null ? "none" : Formatting.Local(_summary.OldestPendingAtUtc))</MudText></MudPaper></MudItem>
+    </MudGrid>
+}
+
+<MudGrid>
+    <MudItem xs="12" md="5">
+        <MudPaper Class="pa-3">
+            <MudText Typo="Typo.h6" Class="mb-2">Configuration tree</MudText>
+            @foreach (var gatewayNode in _tree)
+            {
+                <TreeNode Node="gatewayNode" Level="0" />
+            }
+            @if (_tree.Count == 0)
+            {
+                <MudText Color="Color.Secondary">No gateways yet.</MudText>
+            }
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="7">
+        <MudPaper Class="pa-3">
+            <div class="d-flex gap-3 align-center mb-2">
+                <MudText Typo="Typo.h6">Action runs</MudText>
+                <MudSelect T="ActionExecutionStatus?" Value="_statusFilter" ValueChanged="OnStatusFilterChanged" Clearable="true" Label="Status" Style="max-width:200px">
+                    @foreach (var status in Enum.GetValues<ActionExecutionStatus>())
+                    {
+                        <MudSelectItem T="ActionExecutionStatus?" Value="status">@status</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+            <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                <thead><tr><th>Created</th><th>Group / action</th><th>Trigger</th><th>Status</th><th class="text-right">Attempts</th><th>Result / error</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var run in _runs)
+                    {
+                        <tr>
+                            <td>@Formatting.Local(run.CreatedAtUtc)</td>
+                            <td>@run.GroupCode / @run.ActionCode @(run.QueueName is null ? "" : $"[{run.QueueName}]")</td>
+                            <td>@run.Trigger</td>
+                            <td>@run.Status</td>
+                            <td class="text-right">@run.Attempts / @run.MaximumAttempts</td>
+                            <td>@(run.Error ?? run.Result)</td>
+                            <td style="white-space:nowrap">
+                                @if (CanOperate)
+                                {
+                                    @if (run.Status is ActionExecutionStatus.Failed or ActionExecutionStatus.Abandoned)
+                                    {
+                                        <MudButton Size="Size.Small" OnClick="() => Retry(run)">Retry</MudButton>
+                                    }
+                                    @if (run.Status == ActionExecutionStatus.Pending)
+                                    {
+                                        <MudButton Size="Size.Small" Color="Color.Warning" OnClick="() => Cancel(run)">Cancel</MudButton>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+            @if (_runs.Count == 0)
+            {
+                <MudText Color="Color.Secondary" Class="pa-2">No runs.</MudText>
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanOperate => Permissions.Has(MES.Shared.Security.Permissions.Machines.Operate);
+
+    private IntegratorSummaryDto? _summary;
+    private IReadOnlyList<IntegratorNodeDto> _tree = [];
+    private IReadOnlyList<ActionExecutionDto> _runs = [];
+    private ActionExecutionStatus? _statusFilter;
+    private Timer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        // The page refreshes itself, so the queue can be watched.
+        _timer = new Timer(
+            _ => InvokeAsync(async () =>
+            {
+                await Load();
+                StateHasChanged();
+            }),
+            null,
+            TimeSpan.FromSeconds(5),
+            TimeSpan.FromSeconds(5));
+    }
+
+    private async Task Load()
+    {
+        var (_, summary) = await Backend.TryAsync<IIntegratorMonitoringService, IntegratorSummaryDto>(
+            monitoringService => monitoringService.SummaryAsync());
+        _summary = summary;
+        var (_, tree) = await Backend.TryAsync<IIntegratorMonitoringService, IReadOnlyList<IntegratorNodeDto>>(
+            monitoringService => monitoringService.TreeAsync());
+        _tree = tree ?? [];
+        var status = _statusFilter;
+        var (_, runs) = await Backend.TryAsync<IIntegratorMonitoringService, IReadOnlyList<ActionExecutionDto>>(
+            monitoringService => monitoringService.ExecutionsAsync(new ActionExecutionFilter(Status: status, Take: 100)));
+        _runs = runs ?? [];
+    }
+
+    private async Task OnStatusFilterChanged(ActionExecutionStatus? status)
+    {
+        _statusFilter = status;
+        await Load();
+    }
+
+    private async Task Retry(ActionExecutionDto run)
+    {
+        var succeeded = await Backend.TryAsync<IIntegratorMonitoringService>(
+            monitoringService => monitoringService.RetryAsync(run.Id),
+            "Back in the queue.");
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    private async Task Cancel(ActionExecutionDto run)
+    {
+        var succeeded = await Backend.TryAsync<IIntegratorMonitoringService>(
+            monitoringService => monitoringService.AbandonAsync(run.Id),
+            "Cancelled.");
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+    }
+}

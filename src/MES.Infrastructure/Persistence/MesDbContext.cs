@@ -147,6 +147,9 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<MachineEvent> MachineEvents => Set<MachineEvent>();
     public DbSet<TagWriteCommand> TagWriteCommands => Set<TagWriteCommand>();
     public DbSet<EdgeBatchReceipt> EdgeBatchReceipts => Set<EdgeBatchReceipt>();
+    public DbSet<ActionGroup> ActionGroups => Set<ActionGroup>();
+    public DbSet<ActionExecution> ActionExecutions => Set<ActionExecution>();
+    public DbSet<ActionGroupState> ActionGroupStates => Set<ActionGroupState>();
     public DbSet<AndonCall> AndonCalls => Set<AndonCall>();
     public DbSet<AndonEscalationRule> AndonEscalationRules => Set<AndonEscalationRule>();
     public DbSet<UserNotification> Notifications => Set<UserNotification>();
