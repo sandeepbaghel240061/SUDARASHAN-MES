@@ -27,6 +27,8 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
     private string _connectionString = "";
     private string? _serverConnection;
     private string? _databaseName;
+    private string _archiveConnectionString = "";
+    private string _archiveDatabaseName = "";
 
     public async ValueTask InitializeAsync()
     {
@@ -43,6 +45,9 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
             await _container.StartAsync();
             _connectionString = _container.GetConnectionString();
         }
+        // The historical database (ODS) is a second database on the same server; it is created by the migrations.
+        _archiveDatabaseName = "mes_it_ods_" + Guid.NewGuid().ToString("N")[..8];
+        _archiveConnectionString = new NpgsqlConnectionStringBuilder(_connectionString) { Database = _archiveDatabaseName }.ConnectionString;
         // Force host start-up (runs migrations and seeding).
         _ = Server;
     }
@@ -51,6 +56,7 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Mes", _connectionString);
+        builder.UseSetting("ConnectionStrings:MesArchive", _archiveConnectionString);
         builder.UseSetting("Database:Provider", "PostgreSql");
         builder.UseSetting("Jwt:SigningKey", "integration-test-signing-key-0123456789-abcdef");
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
@@ -81,10 +87,13 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
             NpgsqlConnection.ClearAllPools();
             await using var connection = new NpgsqlConnection(_serverConnection);
             await connection.OpenAsync();
-            await using var command = new NpgsqlCommand(
-                $"DROP DATABASE IF EXISTS \"{_databaseName}\" WITH (FORCE)",
-                connection);
-            await command.ExecuteNonQueryAsync();
+            foreach (var databaseName in new[] { _databaseName, _archiveDatabaseName })
+            {
+                await using var command = new NpgsqlCommand(
+                    $"DROP DATABASE IF EXISTS \"{databaseName}\" WITH (FORCE)",
+                    connection);
+                await command.ExecuteNonQueryAsync();
+            }
         }
     }
 

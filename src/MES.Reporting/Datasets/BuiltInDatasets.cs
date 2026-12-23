@@ -517,11 +517,11 @@ internal sealed class MachineStateDataset(IMachineHistoryArchive historyArchive,
 }
 
 /// <summary>Recorded reasons of every module: scrap, rework, holds, machine stops, rejected material, maintenance and quality.</summary>
-internal sealed class ReasonEventDataset : IReportDataset
+internal sealed class ReasonEventDataset(IReasonCodeHistoryArchive historyArchive, ICurrentUser currentUser) : IReportDataset
 {
     public string Key => "reason-events";
     public string Title => "Reasons (all modules)";
-    public string Description => "Every reason recorded with the shared reason catalog: module, category, code, quantity, minutes, order and the nonconformance it raised.";
+    public string Description => "Every reason recorded with the shared reason catalog: module, category, code, quantity, minutes, order and the nonconformance it raised. Recent rows from the live database, older ones from the historical database when it is configured.";
     public string ReadPermission => Permissions.ReasonCodes.Read;
     public string DateFieldKey => "occurredAt";
 
@@ -531,6 +531,7 @@ internal sealed class ReasonEventDataset : IReportDataset
         Text("name", "Reason"), Text("parentCode", "Group"), Number("quantity", "Quantity"), Number("minutes", "Minutes"),
         Text("orderNumber", "Order"), Text("machineCode", "Machine"), Text("nonconformance", "Nonconformance"),
         Text("recordedBy", "Recorded by"), Text("comment", "Comment"), Date("occurredAt", "Occurred"),
+        Text("source", "Source (live or archive)"),
     ];
 
     public async Task<ReportDatasetRows> LoadAsync(
@@ -550,24 +551,49 @@ internal sealed class ReasonEventDataset : IReportDataset
             .Take(rowLimit + 1)
             .ToListAsync(cancellationToken);
 
-        var orderIds = loadedUsages.Where(usage => usage.ProductionOrderId != null).Select(usage => usage.ProductionOrderId!.Value).Distinct().ToList();
+        // Both sources are turned into the same record, so the rows below are built in one place.
+        var sourceRecords = new List<(ArchivedReasonUsage Usage, bool IsArchived)>();
+        foreach (var usage in loadedUsages)
+        {
+            sourceRecords.Add((ToRecord(usage), false));
+        }
+
+        // Fill up with archived rows (older than anything the live database still holds).
+        if (historyArchive.IsConfigured && sourceRecords.Count <= rowLimit && currentUser.TenantId is { } tenantId)
+        {
+            var archivedUsages = await historyArchive.UsagesAsync(
+                new ReasonUsageHistoryQuery(
+                    tenantId, from, to, Category: null, Context: null, PlantId: null, MachineId: null, MaterialId: null,
+                    MaximumRows: rowLimit + 1 - sourceRecords.Count),
+                cancellationToken);
+            var liveIds = loadedUsages.Select(usage => usage.Id).ToHashSet();
+            foreach (var archivedUsage in archivedUsages)
+            {
+                if (!liveIds.Contains(archivedUsage.Id))
+                {
+                    sourceRecords.Add((archivedUsage, true));
+                }
+            }
+        }
+
+        var orderIds = sourceRecords.Where(record => record.Usage.ProductionOrderId != null).Select(record => record.Usage.ProductionOrderId!.Value).Distinct().ToList();
         var orders = await db.ProductionOrders.AsNoTracking()
             .Where(order => orderIds.Contains(order.Id))
             .Select(order => new { order.Id, order.Number })
             .ToDictionaryAsync(order => order.Id, order => order.Number, cancellationToken);
-        var machineIds = loadedUsages.Where(usage => usage.MachineId != null).Select(usage => usage.MachineId!.Value).Distinct().ToList();
+        var machineIds = sourceRecords.Where(record => record.Usage.MachineId != null).Select(record => record.Usage.MachineId!.Value).Distinct().ToList();
         var machines = await db.Machines.AsNoTracking()
             .Where(machine => machineIds.Contains(machine.Id))
             .Select(machine => new { machine.Id, machine.Code })
             .ToDictionaryAsync(machine => machine.Id, machine => machine.Code, cancellationToken);
-        var nonconformanceIds = loadedUsages.Where(usage => usage.NonconformanceId != null).Select(usage => usage.NonconformanceId!.Value).Distinct().ToList();
+        var nonconformanceIds = sourceRecords.Where(record => record.Usage.NonconformanceId != null).Select(record => record.Usage.NonconformanceId!.Value).Distinct().ToList();
         var nonconformances = await db.Nonconformances.AsNoTracking()
             .Where(nonconformance => nonconformanceIds.Contains(nonconformance.Id))
             .Select(nonconformance => new { nonconformance.Id, nonconformance.Number })
             .ToDictionaryAsync(nonconformance => nonconformance.Id, nonconformance => nonconformance.Number, cancellationToken);
 
         var rows = new List<ReportRow>();
-        foreach (var usage in loadedUsages)
+        foreach (var (usage, isArchived) in sourceRecords.OrderByDescending(record => record.Usage.OccurredAtUtc))
         {
             string? orderNumber = null;
             if (usage.ProductionOrderId is { } orderId)
@@ -584,11 +610,14 @@ internal sealed class ReasonEventDataset : IReportDataset
             {
                 nonconformances.TryGetValue(nonconformanceId, out nonconformanceNumber);
             }
+            var moduleName = Enum.TryParse<MES.Domain.ReasonCodes.ReasonContext>(usage.Context, out var parsedContext)
+                ? MES.Domain.ReasonCodes.ReasonContextModules.ModuleOf(parsedContext)
+                : null;
             rows.Add(new ReportRow
             {
-                ["module"] = MES.Domain.ReasonCodes.ReasonContextModules.ModuleOf(usage.Context),
-                ["context"] = usage.Context.ToString(),
-                ["category"] = usage.Category.ToString(),
+                ["module"] = moduleName,
+                ["context"] = usage.Context,
+                ["category"] = usage.Category,
                 ["code"] = usage.Code,
                 ["name"] = usage.Name,
                 ["parentCode"] = usage.ParentCode,
@@ -600,8 +629,37 @@ internal sealed class ReasonEventDataset : IReportDataset
                 ["recordedBy"] = usage.RecordedBy,
                 ["comment"] = usage.Comment,
                 ["occurredAt"] = usage.OccurredAtUtc,
+                ["source"] = isArchived ? "archive" : "live",
             });
         }
         return Finish(rows, rowLimit);
+    }
+
+    private static ArchivedReasonUsage ToRecord(MES.Domain.ReasonCodes.ReasonCodeUsage usage)
+    {
+        return new ArchivedReasonUsage(
+            usage.Id,
+            usage.TenantId,
+            usage.ReasonCodeId,
+            usage.Code,
+            usage.Name,
+            usage.Category.ToString(),
+            usage.ParentCode,
+            usage.Context.ToString(),
+            usage.OccurredAtUtc,
+            usage.RecordedBy,
+            usage.Comment,
+            usage.Quantity,
+            usage.Minutes,
+            usage.PlantId,
+            usage.MaterialId,
+            usage.MaterialLotId,
+            usage.ProductionOrderId,
+            usage.OrderOperationId,
+            usage.MachineId,
+            usage.MaintenanceWorkOrderId,
+            usage.NonconformanceId,
+            usage.SourceType,
+            usage.SourceId);
     }
 }
