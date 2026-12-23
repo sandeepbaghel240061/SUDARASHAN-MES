@@ -30,6 +30,9 @@ public static class SystemRoles
                 .ToArray()),
             [PlantManager] = ("Manages plant organization and configuration",
             [
+                Permissions.Deployment.Read,
+                Permissions.Deployment.Approve,
+                Permissions.Deployment.Deploy,
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
                 Permissions.ElectronicRecords.Sign,
@@ -171,6 +174,7 @@ public static class SystemRoles
             ]),
             [Auditor] = ("Read-only access including the audit trail",
             [
+                Permissions.Deployment.Read,
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
                 Permissions.Reporting.Read,
@@ -386,6 +390,10 @@ public static class SystemRoles
             ]),
             [ProcessEngineer] = ("Designs processes and business rules; releases processes designed by others",
             [
+                Permissions.Deployment.Read,
+                Permissions.Deployment.Design,
+                Permissions.Deployment.Generate,
+                Permissions.Deployment.Deploy,
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
                 Permissions.ElectronicRecords.Design,

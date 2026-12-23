@@ -160,6 +160,12 @@ public static class ModuleCatalog
             ModuleStatus.Partial,
             "In development, not production-ready: record definitions (key, records in a breakdown structure, typed fields with null and edit rules, retention), signature definitions (role, class, sequence, inline or delayed, blocking), reports per key with records saved from the shop floor or by API (records kept only for exceptions are skipped otherwise), signatures with password re-entry, role check, enforced sequence, record digest and tamper-evident chain, value corrections with reason that ask for signatures again, annotations, cancel and reactivate, additional signature requests, report status with automatic blocking while inline signatures are open, sign-off and exception work lists, HTML preview and integrity check. Not yet: attachments, PDF report, archiving closed reports to the historical database (ODS), calling the records from the process builder, production order gate for inline signatures."),
         new(
+            "MES.Deployment",
+            "Global Process Manager (deployment across sites)",
+            3,
+            ModuleStatus.Partial,
+            "In development, not production-ready: deployment projects with folders, items (processes, business rules) and automatic dependencies, required projects, change detection, packages (everything, latest changes, all changes, selection) with checksum and package dependencies, package files and sending to other installations over the API, deployment on this system with local-override protection, older-over-newer check, optional approval by a second person with password, scheduled deployment, redeploy of failed items, mark as deployed, rollback, environment registry, global deployment view with reports from monitored sites. Not yet: other kinds of items (screens, reports, master data), source repository versioning, per-module partial deploy, archiving old packages to the historical database (ODS), command line tool, 21 CFR Part 11 signature meaning and reason codes on deployment, tested against a real second installation."),
+        new(
             "MES.Models3D",
             "3D models and 3D work instructions",
             10,

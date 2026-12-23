@@ -2,6 +2,7 @@ using MES.Domain.Automotive;
 using MES.Domain.Electronics;
 using MES.Domain.Integration;
 using MES.Domain.Reporting;
+using MES.Domain.Deployment;
 using MES.Domain.ElectronicRecords;
 using MES.Domain.Models3D;
 using MES.Domain.Pharmaceutical;
@@ -103,6 +104,12 @@ public interface IApplicationDbContext
     DbSet<EmrSignatureDefinition> EmrSignatureDefinitions { get; }
     DbSet<EmrDefinition> EmrDefinitions { get; }
     DbSet<EmrHeader> EmrHeaders { get; }
+    DbSet<DeploymentEnvironment> DeploymentEnvironments { get; }
+    DbSet<EnvironmentBuild> EnvironmentBuilds { get; }
+    DbSet<DeployedItem> DeployedItems { get; }
+    DbSet<DeploymentProject> DeploymentProjects { get; }
+    DbSet<DeploymentPackage> DeploymentPackages { get; }
+    DbSet<DeploymentAction> DeploymentActions { get; }
     DbSet<Model3D> Models3D { get; }
     DbSet<Model3DContent> Model3DContents { get; }
     DbSet<Model3DLink> Model3DLinks { get; }

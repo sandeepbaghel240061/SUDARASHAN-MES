@@ -1,6 +1,8 @@
+using MES.Domain.Deployment;
 using MES.Domain.MasterData;
 using MES.Domain.Models3D;
 using MES.Domain.Organization;
+using MES.Domain.ProcessEngine;
 using MES.Infrastructure.Persistence;
 using MES.Shared.Help;
 using Microsoft.EntityFrameworkCore;
@@ -113,6 +115,7 @@ public sealed class DemoDataSeeder(ILogger<DemoDataSeeder> logger)
         await AddOperatorIfMissingAsync(dbContext, DemoDataSet.SecondOperatorNumber, "Ravi", "Kulkarni", "DEMO-B02", cancellationToken);
 
         await AddDemoModelIfMissingAsync(dbContext, cancellationToken);
+        await AddDeploymentDemoIfMissingAsync(dbContext, cancellationToken);
 
         await dbContext.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Demo data is in place (records with codes starting {Prefix}).", DemoDataSet.CodePrefix);
@@ -136,6 +139,14 @@ public sealed class DemoDataSeeder(ILogger<DemoDataSeeder> logger)
         await TryDeleteAsync("customers", () => dbContext.Customers
             .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
         await TryDeleteAsync("3D models", () => dbContext.Models3D
+            .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
+        await TryDeleteAsync("deployment projects", () => dbContext.DeploymentProjects
+            .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
+        await TryDeleteAsync("deployment environments", () => dbContext.DeploymentEnvironments
+            .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
+        await TryDeleteAsync("business rules", () => dbContext.BusinessRules
+            .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
+        await TryDeleteAsync("processes", () => dbContext.ProcessDefinitions
             .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
         await TryDeleteAsync("operators", () => dbContext.Operators
             .Where(record => record.EmployeeNumber.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
@@ -180,6 +191,95 @@ public sealed class DemoDataSeeder(ILogger<DemoDataSeeder> logger)
         {
             dbContext.Model3DAnnotations.Add(step);
         }
+    }
+
+    /// <summary>
+    /// For the Global Process Manager help: two released processes, two active rules (one starts the deviation
+    /// process), a project that lists them, and two other environments to send packages to.
+    /// </summary>
+    private static async Task AddDeploymentDemoIfMissingAsync(MesDbContext dbContext, CancellationToken cancellationToken)
+    {
+        var now = DateTimeOffset.UtcNow;
+        const string designerName = "demo-designer";
+        const string releaserName = "demo-release";
+
+        foreach (var (processCode, processName) in new[]
+        {
+            (DemoDataSet.LineClearanceProcessCode, "Line clearance before start (demo)"),
+            (DemoDataSet.DeviationProcessCode, "Deviation handling (demo)"),
+        })
+        {
+            if (await dbContext.ProcessDefinitions.AnyAsync(existing => existing.Code == processCode, cancellationToken))
+            {
+                continue;
+            }
+            var process = new ProcessDefinition(
+                processCode, processName, "Demo process for the Global Process Manager help", "Demo", false, null,
+                ProcessGraph.Empty().ToJson(), designerName);
+            process.Release(1, "Demo release", now, releaserName);
+            dbContext.ProcessDefinitions.Add(process);
+        }
+
+        await AddDemoRuleIfMissingAsync(
+            dbContext,
+            DemoDataSet.BlockNokRuleCode,
+            new BusinessRuleData(
+                "Block completion when the machine is not OK (demo)", "Demo rule", "production.operation.complete",
+                "machine.status = \"Down\"", RuleAction.Block, "The machine is down; the operation cannot be completed.",
+                null, null, 10, null),
+            releaserName,
+            now,
+            cancellationToken);
+        await AddDemoRuleIfMissingAsync(
+            dbContext,
+            DemoDataSet.StartDeviationRuleCode,
+            new BusinessRuleData(
+                "Start the deviation process on a quality stop (demo)", "Demo rule that starts a process", "production.operation.complete",
+                "machine.status = \"Offline\"", RuleAction.StartProcess, "A deviation was started.",
+                DemoDataSet.DeviationProcessCode, null, 20, null),
+            releaserName,
+            now,
+            cancellationToken);
+
+        if (!await dbContext.DeploymentProjects.AnyAsync(existing => existing.Code == DemoDataSet.DeploymentProjectCode, cancellationToken))
+        {
+            var project = new DeploymentProject(
+                DemoDataSet.DeploymentProjectCode, DemoDataSet.DeploymentProjectName, "Processes and rules of line 3",
+                "Demo/Assembly", "MAIN", isImported: false);
+            project.AddItem(DeploymentItemKind.ProcessDefinition, DemoDataSet.LineClearanceProcessCode, "Line clearance before start (demo)", isAutomaticDependency: false);
+            project.AddItem(DeploymentItemKind.BusinessRule, DemoDataSet.BlockNokRuleCode, "Block completion when the machine is not OK (demo)", isAutomaticDependency: false);
+            dbContext.DeploymentProjects.Add(project);
+        }
+
+        if (!await dbContext.DeploymentEnvironments.AnyAsync(existing => existing.Code == DemoDataSet.TestEnvironmentCode, cancellationToken))
+        {
+            dbContext.DeploymentEnvironments.Add(new DeploymentEnvironment(
+                DemoDataSet.TestEnvironmentCode, "Test system (demo)", EnvironmentKind.Test, "Pune test", "India",
+                "https://mes-test.example.test", "demo-test-token", isLocal: false, isPrimary: false, requiresApproval: false));
+        }
+        if (!await dbContext.DeploymentEnvironments.AnyAsync(existing => existing.Code == DemoDataSet.PlantBEnvironmentCode, cancellationToken))
+        {
+            dbContext.DeploymentEnvironments.Add(new DeploymentEnvironment(
+                DemoDataSet.PlantBEnvironmentCode, "Plant B production (demo)", EnvironmentKind.Production, "Plant B", "Germany",
+                "https://mes-plant-b.example.test", "demo-plant-b-token", isLocal: false, isPrimary: false, requiresApproval: true));
+        }
+    }
+
+    private static async Task AddDemoRuleIfMissingAsync(
+        MesDbContext dbContext,
+        string ruleCode,
+        BusinessRuleData ruleData,
+        string activatorName,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (await dbContext.BusinessRules.AnyAsync(existing => existing.Code == ruleCode, cancellationToken))
+        {
+            return;
+        }
+        var rule = new BusinessRule(ruleCode, ruleData, "demo-designer");
+        rule.Activate(now, activatorName);
+        dbContext.BusinessRules.Add(rule);
     }
 
     private async Task TryDeleteAsync(string kindOfRecord, Func<Task<int>> deleteAction)

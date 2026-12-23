@@ -1,0 +1,99 @@
+@page "/deployment/projects"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Deployment projects · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Deployment projects" Subtitle="A project lists the processes and rules that are transported together. Packages are generated from a project.">
+    <Actions>
+        @if (CanDesign)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenNewProject">New project</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudTextField @bind-Value="_search" Label="Search" Immediate="false" OnKeyUp="SearchKeyUp" Class="mb-2" Style="max-width: 360px" />
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Folder</th><th>Code</th><th>Name</th><th>Made on</th><th>Items</th><th>Newest build</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var project in _projects)
+        {
+            var capturedProject = project;
+            <tr>
+                <td>@project.FolderPath</td>
+                <td>@project.Code</td>
+                <td>@project.Name @(project.IsImported ? "(imported, read-only)" : "")</td>
+                <td>@project.OwnerSiteCode</td>
+                <td>@project.ItemCount</td>
+                <td>@(project.LastBuildNumber == 0 ? "-" : project.LastBuildNumber.ToString())</td>
+                <td><MudButton Size="Size.Small" OnClick="@(() => Navigation.NavigateTo($"/deployment/projects/{capturedProject.Id}"))">Open</MudButton></td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_projects.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No projects.</MudText>
+}
+
+<FormDialog @bind-Visible="_newVisible" Title="New project" OnSave="SaveNewProject">
+    <MudTextField @bind-Value="_code" Label="Code" Required="true" />
+    <MudTextField @bind-Value="_name" Label="Name" Required="true" />
+    <MudTextField @bind-Value="_description" Label="Description" />
+    <MudTextField @bind-Value="_folderPath" Label="Folder (for example Release 2/Assembly)" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanDesign => Permissions.Has(MES.Shared.Security.Permissions.Deployment.Design);
+
+    private IReadOnlyList<ProjectSummaryDto> _projects = [];
+    private string? _search;
+    private bool _newVisible;
+    private string? _code;
+    private string? _name;
+    private string? _description;
+    private string? _folderPath;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var searchText = _search;
+        var (_, projects) = await Backend.TryAsync<IDeploymentProjectService, IReadOnlyList<ProjectSummaryDto>>(
+            projectService => projectService.ListAsync(searchText));
+        _projects = projects ?? [];
+    }
+
+    private async Task SearchKeyUp(KeyboardEventArgs keyboardEventArgs)
+    {
+        if (keyboardEventArgs.Key == "Enter")
+        {
+            await Load();
+        }
+    }
+
+    private void OpenNewProject()
+    {
+        _code = _name = _description = _folderPath = null;
+        _newVisible = true;
+    }
+
+    private async Task SaveNewProject(FormDialogResult dialogResult)
+    {
+        var request = new ProjectRequest(_code ?? "", _name ?? "", _description, _folderPath);
+        var (succeeded, project) = await Backend.TryAsync<IDeploymentProjectService, ProjectDto>(
+            projectService => projectService.CreateAsync(request),
+            "Project created.");
+        if (succeeded && project is not null)
+        {
+            dialogResult.Saved = true;
+            Navigation.NavigateTo($"/deployment/projects/{project.Id}");
+        }
+    }
+}

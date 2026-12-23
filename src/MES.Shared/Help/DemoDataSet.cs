@@ -32,6 +32,15 @@ public static class DemoDataSet
     public const string PumpModelCode = "DEMO-PUMP-3D";
     public const string PumpModelName = "Hydraulic pump assembly 3D (demo)";
 
+    public const string DeploymentProjectCode = "DEMO-LINE-3";
+    public const string DeploymentProjectName = "Final assembly line 3 (demo)";
+    public const string LineClearanceProcessCode = "DEMO-LINE-CLEARANCE";
+    public const string DeviationProcessCode = "DEMO-DEVIATION";
+    public const string BlockNokRuleCode = "DEMO-BLOCK-NOK";
+    public const string StartDeviationRuleCode = "DEMO-START-DEVIATION";
+    public const string TestEnvironmentCode = "DEMO-TEST";
+    public const string PlantBEnvironmentCode = "DEMO-PLANT-B";
+
     public const string FirstOperatorNumber = "DEMO-OP-01";
     public const string SecondOperatorNumber = "DEMO-OP-02";
 
