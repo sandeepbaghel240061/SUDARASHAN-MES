@@ -1,0 +1,51 @@
+@using MES.Domain.Models3D
+@using MES.Models3D
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+@* Small "3D" button for routing, operation, machine and tool screens. Shown only when the user may open 3D models
+   and an active model is linked to the item. *@
+@if (_hasModel)
+{
+    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ViewInAr" OnClick="Open">3D</MudButton>
+}
+
+@code {
+    [Parameter, EditorRequired] public Model3DTargetKind TargetKind { get; set; }
+    [Parameter, EditorRequired] public string TargetCode { get; set; } = "";
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool _hasModel;
+    private string? _checkedKey;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = $"{TargetKind}|{TargetCode}";
+        if (key == _checkedKey)
+        {
+            return;
+        }
+        _checkedKey = key;
+        _hasModel = false;
+        if (!Permissions.Has(MES.Shared.Security.Permissions.Models3D.Read) || string.IsNullOrWhiteSpace(TargetCode))
+        {
+            return;
+        }
+        try
+        {
+            var models = await Backend.QueryAsync<IModel3DService, IReadOnlyList<Model3DSummaryDto>>(
+                modelService => modelService.FindForTargetAsync(TargetKind, TargetCode));
+            _hasModel = models.Count > 0;
+        }
+        catch (Exception)
+        {
+            // The button is only a convenience; a failed lookup must never break the screen around it.
+            _hasModel = false;
+        }
+    }
+
+    private void Open()
+    {
+        Navigation.NavigateTo($"/models-3d/for/{TargetKind}/{Uri.EscapeDataString(TargetCode)}");
+    }
+}

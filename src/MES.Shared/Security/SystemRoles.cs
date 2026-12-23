@@ -31,6 +31,7 @@ public static class SystemRoles
             [PlantManager] = ("Manages plant organization and configuration",
             [
                 Permissions.ElectronicRecords.Read,
+                Permissions.Models3D.Read,
                 Permissions.ElectronicRecords.Sign,
                 Permissions.ElectronicRecords.Manage,
                 Permissions.Reporting.Read,
@@ -75,7 +76,9 @@ public static class SystemRoles
             [Engineer] = ("Maintains master data, BOMs, routings and engineering changes",
             [
                 Permissions.ElectronicRecords.Read,
+                Permissions.Models3D.Read,
                 Permissions.ElectronicRecords.Design,
+                Permissions.Models3D.Manage,
                 Permissions.Reporting.Read,
                 Permissions.Reporting.Design,
                 Permissions.Analytics.Read,
@@ -94,6 +97,7 @@ public static class SystemRoles
             [QualityManager] = ("Approves revisions and changes; owns inspection plans, usage decisions, nonconformances and CAPA",
             [
                 Permissions.ElectronicRecords.Read,
+                Permissions.Models3D.Read,
                 Permissions.ElectronicRecords.Sign,
                 Permissions.ElectronicRecords.Manage,
                 Permissions.Reporting.Read,
@@ -136,6 +140,7 @@ public static class SystemRoles
             [QualifiedPerson] = ("Releases or rejects pharmaceutical batches with an electronic signature",
             [
                 Permissions.ElectronicRecords.Read,
+                Permissions.Models3D.Read,
                 Permissions.ElectronicRecords.Sign,
                 Permissions.Organization.Read,
                 Permissions.MasterData.Read,
@@ -167,6 +172,7 @@ public static class SystemRoles
             [Auditor] = ("Read-only access including the audit trail",
             [
                 Permissions.ElectronicRecords.Read,
+                Permissions.Models3D.Read,
                 Permissions.Reporting.Read,
                 Permissions.Analytics.Read,
                 Permissions.Organization.Read,
@@ -191,6 +197,7 @@ public static class SystemRoles
             [Operator] = ("Shop-floor operator",
             [
                 Permissions.ElectronicRecords.Read,
+                Permissions.Models3D.Read,
                 Permissions.ElectronicRecords.Record,
                 Permissions.Organization.Read, Permissions.MasterData.Read, Permissions.Engineering.Read,
                 Permissions.Production.Read, Permissions.Production.Execute,
@@ -220,6 +227,7 @@ public static class SystemRoles
             [ProductionSupervisor] = ("Runs the shift: dispatching, execution, holds, reversals, rework and order completion",
             [
                 Permissions.ElectronicRecords.Read,
+                Permissions.Models3D.Read,
                 Permissions.ElectronicRecords.Record,
                 Permissions.ElectronicRecords.Sign,
                 Permissions.ElectronicRecords.Manage,
@@ -255,6 +263,7 @@ public static class SystemRoles
             [TeamLeader] = ("First responder on the line: answers Andon calls and supports operators",
             [
                 Permissions.ElectronicRecords.Read,
+                Permissions.Models3D.Read,
                 Permissions.ElectronicRecords.Record,
                 Permissions.ElectronicRecords.Sign,
                 Permissions.Organization.Read,
@@ -322,6 +331,7 @@ public static class SystemRoles
             [QualityInspector] = ("Inspects incoming, in-process and final material and reports nonconformances",
             [
                 Permissions.ElectronicRecords.Read,
+                Permissions.Models3D.Read,
                 Permissions.ElectronicRecords.Record,
                 Permissions.ElectronicRecords.Sign,
                 Permissions.Organization.Read,
@@ -377,7 +387,9 @@ public static class SystemRoles
             [ProcessEngineer] = ("Designs processes and business rules; releases processes designed by others",
             [
                 Permissions.ElectronicRecords.Read,
+                Permissions.Models3D.Read,
                 Permissions.ElectronicRecords.Design,
+                Permissions.Models3D.Manage,
                 Permissions.Organization.Read,
                 Permissions.MasterData.Read,
                 Permissions.Engineering.Read,

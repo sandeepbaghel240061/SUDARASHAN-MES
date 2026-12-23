@@ -205,6 +205,14 @@ public static class Permissions
         public const string Manage = "emr.manage";
     }
 
+    public static class Models3D
+    {
+        /// <summary>Open 3D models, annotations and step-by-step 3D work instructions.</summary>
+        public const string Read = "models3d.read";
+        /// <summary>Upload, replace, link and annotate 3D models.</summary>
+        public const string Manage = "models3d.manage";
+    }
+
     public static class Electronics
     {
         /// <summary>View moisture sensitive packages and solder paste jars.</summary>
@@ -352,6 +360,8 @@ public static class Permissions
         new(ElectronicRecords.Record, "Electronic records", "Open reports, save records, annotate and request signatures"),
         new(ElectronicRecords.Sign, "Electronic records", "Sign records with the roles the user holds"),
         new(ElectronicRecords.Manage, "Electronic records", "Correct values, cancel records and signatures, change report status"),
+        new(Models3D.Read, "3D models", "Open 3D models, annotations and 3D work instructions"),
+        new(Models3D.Manage, "3D models", "Upload, replace, link and annotate 3D models"),
         new(Electronics.Read, "Electronics", "View moisture sensitive packages and solder paste"),
         new(Electronics.Operate, "Electronics", "Open, bake, store and use packages and solder paste"),
         new(Electronics.Manage, "Electronics", "Register packages and solder paste jars"),

@@ -60,6 +60,7 @@ public static class HelpCatalog
         topics.AddRange(IntegrationTopics.Create());
         topics.AddRange(IndustryTopics.Create());
         topics.AddRange(AnalyticsTopics.Create());
+        topics.AddRange(Models3DTopics.Create());
         topics.AddRange(ProcessBuilderTopics.Create());
         return topics;
     }

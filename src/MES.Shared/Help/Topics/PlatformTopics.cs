@@ -17,6 +17,17 @@ internal static class PlatformTopics
             .Example("In development the first administrator is the user named in the Seed settings (default: admin). The password is only in your local user-secrets, never in the repository.")
             .Build();
 
+        yield return HelpTopicBuilder.For("/help/portal-tools", "Scanner, keypad and table tools", "Helpers built into every portal screen: barcode scanner entry, an on-screen keypad for touch terminals, numeric-only fields, resizable and exportable tables, an idle sign-out warning and kiosk protection.")
+            .Operation("Scan codes one after another", "Click the first field and scan a barcode.", "The scanner's Enter moves the cursor to the next field.", "After the last field the Save button is pressed for you.")
+            .Operation("Use the on-screen keypad", "Tap a quantity field marked for the keypad.", "Tap the digits, the point or the minus key.", "Press Done, or press Escape, to close the keypad.")
+            .Operation("Resize a table column", "Drag the right edge of a column heading.", "The width is remembered in this browser.")
+            .Operation("Copy or export a table", "Press Copy to paste the table into a spreadsheet.", "Press CSV to download a file that opens in Excel.")
+            .Operation("Jump to search", "Press the / key when you are not typing in a field.")
+            .Field("Idle sign-out", "When the administrator sets Portal:IdleTimeoutMinutes, a yellow banner counts down the last minute of inactivity. Press Stay signed in to continue.")
+            .Field("Kiosk mode", "When Portal:KioskMode is on, Backspace outside a field, Alt+Left, Alt+Right and the right-click menu are blocked so a shared terminal cannot leave the screen by accident.")
+            .Example("Scan lot L-2026-001 into a lot field: a scanner that adds the prefix ~ and suffix # is cleaned to L-2026-001 and the cursor moves on.")
+            .Build();
+
         yield return HelpTopicBuilder.For("/account/access-denied", "Access denied", "You are signed in but your role does not include the permission this screen needs.")
             .Operation("Get access", "Ask an administrator to add the permission to your role under Security, Roles.")
             .Example("Operator role cannot open Security, Users. An administrator can grant security.users.view to a custom role.")

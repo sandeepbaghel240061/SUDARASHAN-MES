@@ -12,6 +12,7 @@
     <ProjectReference Include="..\..\src\MES.Traceability\MES.Traceability.csproj" />
     <ProjectReference Include="..\..\src\MES.Quality\MES.Quality.csproj" />
     <ProjectReference Include="..\..\src\MES.ElectronicRecords\MES.ElectronicRecords.csproj" />
+    <ProjectReference Include="..\..\src\MES.Models3D\MES.Models3D.csproj" />
     <ProjectReference Include="..\..\src\MES.Integration\MES.Integration.csproj" />
     <ProjectReference Include="..\..\src\MES.Reporting\MES.Reporting.csproj" />
     <ProjectReference Include="..\..\src\MES.Analytics\MES.Analytics.csproj" />
@@ -21,6 +22,7 @@
     <ProjectReference Include="..\..\src\MES.RuleEngine\MES.RuleEngine.csproj" />
     <ProjectReference Include="..\..\src\MES.MachineIntegration\MES.MachineIntegration.csproj" />
     <ProjectReference Include="..\..\src\MES.EdgeGateway\MES.EdgeGateway.csproj" />
+    <ProjectReference Include="..\..\src\MES.OpcSimulator\MES.OpcSimulator.csproj" />
     <ProjectReference Include="..\MES.PerformanceTests\MES.PerformanceTests.csproj" />
   </ItemGroup>
   <ItemGroup>
