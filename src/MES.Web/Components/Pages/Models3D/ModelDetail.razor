@@ -1,0 +1,321 @@
+@page "/models-3d/{Id:guid}"
+@page "/models-3d/for/{TargetKindText}/{TargetCode}"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>@(_model?.Code ?? "3D model") · SUDARASHAN-MES</PageTitle>
+
+@if (_notFoundMessage is not null)
+{
+    <PageHeader Title="3D model" Subtitle="@_notFoundMessage" />
+    <MudButton Href="/models-3d" StartIcon="@Icons.Material.Filled.ArrowBack">All 3D models</MudButton>
+}
+else if (_model is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <PageHeader Title="@($"{_model.Code} · {_model.Name}")" Subtitle="@($"Revision {_model.Revision} · {_model.FileName} · {_model.SizeBytes / 1024} KB{(_model.IsActive ? "" : " · retired")}")">
+        <Actions>
+            <MudButton Variant="Variant.Text" Href="/models-3d" StartIcon="@Icons.Material.Filled.ArrowBack">All 3D models</MudButton>
+            @if (CanManage)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="OpenEdit">Edit</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="ToggleActive">@(_model.IsActive ? "Retire" : "Activate")</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    @if (_alternatives.Count > 1)
+    {
+        <div class="d-flex flex-wrap gap-2 mb-2">
+            @foreach (var alternative in _alternatives)
+            {
+                <MudChip T="string" Variant="@(alternative.Id == _model.Id ? Variant.Filled : Variant.Outlined)" OnClick="@(() => Navigation.NavigateTo($"/models-3d/{alternative.Id}"))">@alternative.Code</MudChip>
+            }
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(_model.Description))
+    {
+        <MudText Typo="Typo.body2" Class="mb-2">@_model.Description</MudText>
+    }
+
+    <Model3DViewer @ref="_viewer" Model="_model" />
+
+    @if (CanManage)
+    {
+        <MudDivider Class="my-4" />
+        <MudGrid Spacing="3">
+            <MudItem xs="12" md="5">
+                <MudText Typo="Typo.h6" Class="mb-1">Shown with</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">The 3D button on these routings, operations, machines, tools and products opens this model.</MudText>
+                @foreach (var link in _model.Links)
+                {
+                    var capturedLink = link;
+                    <div class="d-flex align-center">
+                        <MudText Typo="Typo.body2" Class="flex-grow-1">@link.TargetKind @link.TargetCode</MudText>
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => Unlink(capturedLink.Id))" />
+                    </div>
+                }
+                <div class="d-flex align-center gap-2 mt-2">
+                    <MudSelect T="Model3DTargetKind" @bind-Value="_linkKind" Label="Kind" Dense="true" Style="max-width:140px">
+                        @foreach (var kind in Enum.GetValues<Model3DTargetKind>())
+                        {
+                            <MudSelectItem T="Model3DTargetKind" Value="kind">@kind</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudTextField @bind-Value="_linkCode" Label="Code" Dense="true" />
+                    <MudButton Variant="Variant.Outlined" OnClick="AddLink">Add</MudButton>
+                </div>
+
+                <MudText Typo="Typo.h6" Class="mt-4 mb-1">Replace file</MudText>
+                <MudTextField @bind-Value="_replaceRevision" Label="New revision" Dense="true" />
+                <InputFile OnChange="ReplaceFileSelected" accept=".glb,model/gltf-binary" class="mt-1" />
+            </MudItem>
+            <MudItem xs="12" md="7">
+                <div class="d-flex align-center">
+                    <MudText Typo="Typo.h6" Class="flex-grow-1">Annotations and steps</MudText>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenNewAnnotation">New</MudButton>
+                </div>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>Step</th><th>Title</th><th>Part</th><th>Marker</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var annotation in _model.Annotations)
+                        {
+                            var capturedAnnotation = annotation;
+                            <tr>
+                                <td>@(annotation.StepNumber == 0 ? "note" : annotation.StepNumber.ToString())</td>
+                                <td>@annotation.Title</td>
+                                <td>@annotation.HighlightPart</td>
+                                <td>@(annotation.AnchorPosition is null ? "" : "yes")</td>
+                                <td>
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEditAnnotation(capturedAnnotation))" />
+                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => RemoveAnnotation(capturedAnnotation.Id))" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudItem>
+        </MudGrid>
+    }
+
+    <FormDialog Visible="_editVisible" VisibleChanged="value => _editVisible = value" Title="Edit 3D model" OnSave="SaveDetails">
+        <MudTextField @bind-Value="_editName" Label="Name" Required="true" />
+        <MudTextField @bind-Value="_editRevision" Label="Revision" Required="true" />
+        <MudTextField @bind-Value="_editDescription" Label="Description" Lines="3" />
+    </FormDialog>
+
+    <FormDialog Visible="_annotationVisible" VisibleChanged="value => _annotationVisible = value" Title="@(_annotationId is null ? "New annotation" : "Edit annotation")" OnSave="SaveAnnotation">
+        <MudNumericField T="int" @bind-Value="_stepNumber" Label="Step number (0 = note)" Min="0" Max="999" />
+        <MudTextField @bind-Value="_title" Label="Title" Required="true" />
+        <MudTextField @bind-Value="_instruction" Label="Instruction" Lines="3" />
+        <MudSelect T="string" @bind-Value="_highlightPart" Label="Part to highlight" Clearable="true">
+            @foreach (var partName in _model.PartNames)
+            {
+                <MudSelectItem T="string" Value="partName">@partName</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_anchorPosition" Label="Marker position (x,y,z)" HelperText="Leave empty for no marker." />
+        <MudTextField @bind-Value="_cameraPosition" Label="Camera position (x,y,z)" />
+        <MudTextField @bind-Value="_cameraTarget" Label="Camera looks at (x,y,z)" />
+        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="UseCurrentView" Class="mt-1">Use the current view behind this dialog</MudButton>
+    </FormDialog>
+}
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+    [Parameter] public string? TargetKindText { get; set; }
+    [Parameter] public string? TargetCode { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    [Inject] private Model3DOptions Options { get; set; } = default!;
+
+    private Model3DViewer? _viewer;
+    private Model3DDto? _model;
+    private IReadOnlyList<Model3DSummaryDto> _alternatives = [];
+    private string? _notFoundMessage;
+
+    private bool _editVisible;
+    private string _editName = "";
+    private string _editRevision = "";
+    private string? _editDescription;
+
+    private Model3DTargetKind _linkKind = Model3DTargetKind.Operation;
+    private string _linkCode = "";
+    private string _replaceRevision = "";
+
+    private bool _annotationVisible;
+    private Guid? _annotationId;
+    private int _stepNumber;
+    private string _title = "";
+    private string? _instruction;
+    private string? _highlightPart;
+    private string? _anchorPosition;
+    private string? _cameraPosition;
+    private string? _cameraTarget;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Models3D.Manage);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _notFoundMessage = null;
+        _alternatives = [];
+        var modelId = Id;
+        if (modelId is null && TargetKindText is not null && TargetCode is not null)
+        {
+            modelId = await FindModelForTargetAsync();
+        }
+        if (modelId is null)
+        {
+            _model = null;
+            _notFoundMessage ??= "There is no 3D model for this item.";
+            return;
+        }
+        await LoadModelAsync(modelId.Value);
+    }
+
+    private async Task<Guid?> FindModelForTargetAsync()
+    {
+        if (!Enum.TryParse<Model3DTargetKind>(TargetKindText, ignoreCase: true, out var targetKind))
+        {
+            _notFoundMessage = $"{TargetKindText} is not a kind of item that has 3D models.";
+            return null;
+        }
+        var (_, found) = await Backend.TryAsync<IModel3DService, IReadOnlyList<Model3DSummaryDto>>(
+            modelService => modelService.FindForTargetAsync(targetKind, TargetCode!));
+        _alternatives = found ?? [];
+        return _alternatives.Count > 0 ? _alternatives[0].Id : null;
+    }
+
+    private async Task LoadModelAsync(Guid modelId)
+    {
+        var (succeeded, model) = await Backend.TryAsync<IModel3DService, Model3DDto>(modelService => modelService.GetAsync(modelId));
+        if (succeeded)
+        {
+            _model = model;
+        }
+        else
+        {
+            _notFoundMessage = "The 3D model could not be opened.";
+        }
+    }
+
+    private async Task Apply(Func<IModel3DService, Task<Model3DDto>> call, string? successMessage = null)
+    {
+        var (succeeded, model) = await Backend.TryAsync<IModel3DService, Model3DDto>(call, successMessage);
+        if (succeeded)
+        {
+            _model = model;
+        }
+    }
+
+    private void OpenEdit()
+    {
+        _editName = _model!.Name;
+        _editRevision = _model.Revision;
+        _editDescription = _model.Description;
+        _editVisible = true;
+    }
+
+    private async Task SaveDetails(FormDialogResult result)
+    {
+        var request = new Model3DUpdateRequest(_editName, _editDescription, _editRevision);
+        var modelId = _model!.Id;
+        await Apply(modelService => modelService.UpdateAsync(modelId, request));
+        result.Saved = true;
+    }
+
+    private async Task ToggleActive()
+    {
+        var modelId = _model!.Id;
+        var makeActive = !_model.IsActive;
+        await Apply(modelService => modelService.SetActiveAsync(modelId, makeActive));
+    }
+
+    private async Task AddLink()
+    {
+        var modelId = _model!.Id;
+        var request = new Model3DLinkRequest(_linkKind, _linkCode);
+        await Apply(modelService => modelService.LinkAsync(modelId, request));
+        _linkCode = "";
+    }
+
+    private async Task Unlink(Guid linkId)
+    {
+        var modelId = _model!.Id;
+        await Apply(modelService => modelService.UnlinkAsync(modelId, linkId));
+    }
+
+    private async Task ReplaceFileSelected(InputFileChangeEventArgs inputFileChangeEventArgs)
+    {
+        try
+        {
+            await using var stream = inputFileChangeEventArgs.File.OpenReadStream(maxAllowedSize: Options.MaxFileBytes);
+            var bytes = await ModelFileReader.ReadLimitedAsync(stream, Options.MaxFileBytes, CancellationToken.None);
+            var modelId = _model!.Id;
+            var revision = string.IsNullOrWhiteSpace(_replaceRevision) ? _model.Revision : _replaceRevision;
+            var request = new Model3DReplaceFileRequest(inputFileChangeEventArgs.File.Name, revision, bytes);
+            await Apply(modelService => modelService.ReplaceFileAsync(modelId, request), "File replaced.");
+        }
+        catch (Exception exception) when (exception is IOException or MES.Application.Common.ValidationFailedException)
+        {
+            Backend.Report(exception);
+        }
+    }
+
+    private void OpenNewAnnotation()
+    {
+        _annotationId = null;
+        _stepNumber = _model!.Annotations.Count == 0 ? 1 : _model.Annotations.Max(annotation => annotation.StepNumber) + 1;
+        _title = "";
+        _instruction = null;
+        _highlightPart = null;
+        _anchorPosition = null;
+        _cameraPosition = null;
+        _cameraTarget = null;
+        _annotationVisible = true;
+    }
+
+    private void OpenEditAnnotation(Model3DAnnotationDto annotation)
+    {
+        _annotationId = annotation.Id;
+        _stepNumber = annotation.StepNumber;
+        _title = annotation.Title;
+        _instruction = annotation.Instruction;
+        _highlightPart = annotation.HighlightPart;
+        _anchorPosition = annotation.AnchorPosition;
+        _cameraPosition = annotation.CameraPosition;
+        _cameraTarget = annotation.CameraTarget;
+        _annotationVisible = true;
+    }
+
+    private async Task UseCurrentView()
+    {
+        var view = _viewer is null ? null : await _viewer.CaptureViewAsync();
+        if (view is not null)
+        {
+            _cameraPosition = view.Value.Position;
+            _cameraTarget = view.Value.Target;
+        }
+    }
+
+    private async Task SaveAnnotation(FormDialogResult result)
+    {
+        var modelId = _model!.Id;
+        var annotationId = _annotationId;
+        var request = new Model3DAnnotationRequest(
+            _stepNumber, _title, _instruction, _anchorPosition, _highlightPart, _cameraPosition, _cameraTarget);
+        var before = _model;
+        await Apply(modelService => annotationId is null
+            ? modelService.AddAnnotationAsync(modelId, request)
+            : modelService.UpdateAnnotationAsync(modelId, annotationId.Value, request));
+        result.Saved = !ReferenceEquals(before, _model);
+    }
+
+    private async Task RemoveAnnotation(Guid annotationId)
+    {
+        var modelId = _model!.Id;
+        await Apply(modelService => modelService.RemoveAnnotationAsync(modelId, annotationId));
+    }
+}

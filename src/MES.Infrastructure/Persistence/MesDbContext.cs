@@ -19,6 +19,7 @@ using MES.Domain.Electronics;
 using MES.Domain.Integration;
 using MES.Domain.Reporting;
 using MES.Domain.ElectronicRecords;
+using MES.Domain.Models3D;
 using MES.Domain.Pharmaceutical;
 using MES.Domain.Maintenance;
 using MES.Domain.Quality;
@@ -130,6 +131,10 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<EmrSignatureDefinition> EmrSignatureDefinitions => Set<EmrSignatureDefinition>();
     public DbSet<EmrDefinition> EmrDefinitions => Set<EmrDefinition>();
     public DbSet<EmrHeader> EmrHeaders => Set<EmrHeader>();
+    public DbSet<Model3D> Models3D => Set<Model3D>();
+    public DbSet<Model3DContent> Model3DContents => Set<Model3DContent>();
+    public DbSet<Model3DLink> Model3DLinks => Set<Model3DLink>();
+    public DbSet<Model3DAnnotation> Model3DAnnotations => Set<Model3DAnnotation>();
     public DbSet<BatchRecordReview> BatchRecordReviews => Set<BatchRecordReview>();
     public DbSet<MoistureSensitiveItem> MoistureSensitiveItems => Set<MoistureSensitiveItem>();
     public DbSet<SolderPasteJar> SolderPasteJars => Set<SolderPasteJar>();
