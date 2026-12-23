@@ -1,0 +1,55 @@
+@page "/model-defects"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>3D defects · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Defects on 3D models" Subtitle="Open a model, click the place where you found a defect and record it. See where defects pile up on a heat-map and in a Pareto chart." />
+
+<MudTextField T="string" Value="_search" ValueChanged="SearchChanged" Label="Search code or name" Clearable="true" Style="max-width:320px" Class="mb-2" />
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Model</th><th>Name</th><th>Open defects</th><th>All defects</th><th>Parts mapped</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var summary in _summaries)
+        {
+            <tr>
+                <td>@summary.ModelCode</td>
+                <td>@summary.ModelName</td>
+                <td>@summary.OpenDefects</td>
+                <td>@summary.TotalDefects</td>
+                <td>@summary.MappedParts of @summary.PartCount</td>
+                <td>
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => Navigation.NavigateTo($"/model-defects/{summary.Model3DId}"))">Open</MudButton>
+                    <MudButton Size="Size.Small" OnClick="@(() => Navigation.NavigateTo($"/model-defects/{summary.Model3DId}/mapping"))">Mapping</MudButton>
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_summaries.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No active 3D models. Upload one under 3D models first.</MudText>
+}
+
+@code {
+    private IReadOnlyList<ModelDefectSummaryDto> _summaries = [];
+    private string? _search;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task SearchChanged(string? search)
+    {
+        _search = search;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var (succeeded, summaries) = await Backend.TryAsync<IModelDefectService, IReadOnlyList<ModelDefectSummaryDto>>(
+            service => service.ListModelSummariesAsync(_search));
+        _summaries = succeeded && summaries is not null ? summaries : [];
+    }
+}

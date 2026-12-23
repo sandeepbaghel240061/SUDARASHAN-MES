@@ -28,9 +28,9 @@ public static class ReasonCodeDefaults
     private static readonly ReasonContext[] CancelContexts =
         [ReasonContext.OrderCancel, ReasonContext.OrderShortClose, ReasonContext.MaintenanceCancel];
     private static readonly ReasonContext[] MaterialContexts =
-        [ReasonContext.LotStatusChange, ReasonContext.NonconformanceReport, ReasonContext.InspectionDecision];
+        [ReasonContext.LotStatusChange, ReasonContext.NonconformanceReport, ReasonContext.InspectionDecision, ReasonContext.ModelDefect];
     private static readonly ReasonContext[] DefectContexts =
-        [ReasonContext.NonconformanceReport, ReasonContext.InspectionDecision, ReasonContext.ScrapReport, ReasonContext.ReworkReport];
+        [ReasonContext.NonconformanceReport, ReasonContext.InspectionDecision, ReasonContext.ScrapReport, ReasonContext.ReworkReport, ReasonContext.ModelDefect];
 
     public static IReadOnlyList<ReasonCodeSpec> Specifications { get; } =
     [

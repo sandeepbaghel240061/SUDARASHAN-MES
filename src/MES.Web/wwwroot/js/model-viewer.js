@@ -289,23 +289,182 @@ export function setMarkers(element, markers, dotNetReference) {
         button.className = 'model-viewer-marker';
         button.textContent = markerData.label;
         button.title = markerData.title;
+        if (markerData.cssClass) {
+            button.classList.add(markerData.cssClass);
+        }
         button.addEventListener('click', () => dotNetReference?.invokeMethodAsync('OnMarkerClicked', markerData.id));
         viewer.markerLayer.appendChild(button);
-        viewer.markers.push({ position, button });
+        viewer.markers.push({ position, button, partName: markerData.partName ?? null });
     }
     viewer.needsRender = true;
+}
+
+/** Where a marker is drawn: its stored point, moved along with its part when the model is exploded. */
+function markerWorldPosition(viewer, marker) {
+    const position = marker.position.clone();
+    const part = marker.partName ? viewer.parts.get(marker.partName) : null;
+    if (part) {
+        position.add(part.node.getWorldPosition(new THREE.Vector3()).sub(part.originalWorldPosition));
+    }
+    return position;
 }
 
 function positionMarkers(viewer) {
     const width = viewer.element.clientWidth;
     const height = viewer.element.clientHeight;
     for (const marker of viewer.markers) {
-        const projected = marker.position.clone().project(viewer.camera);
+        const projected = markerWorldPosition(viewer, marker).project(viewer.camera);
         const isInFront = projected.z > -1 && projected.z < 1;
         marker.button.style.display = isInFront ? 'flex' : 'none';
         marker.button.style.left = `${(projected.x * 0.5 + 0.5) * width}px`;
         marker.button.style.top = `${(-projected.y * 0.5 + 0.5) * height}px`;
     }
+}
+
+// ---- quality defects: picking a point on the model, heat-map colours, focusing ------------------------
+
+/** The name of the part that an object of the scene belongs to, or null. */
+function partNameOfObject(viewer, object) {
+    for (let current = object; current; current = current.parent) {
+        for (const [partName, part] of viewer.parts) {
+            if (part.node === current) {
+                return partName;
+            }
+        }
+    }
+    return null;
+}
+
+/**
+ * Lets the user click on the model to choose a point. The point and the part under it are sent to
+ * dotNetReference.OnModelPicked(partName, "x,y,z"). The point is given for the assembled (not exploded) model.
+ * Dragging to rotate does not count as a click.
+ */
+export function setPicking(element, isEnabled, dotNetReference) {
+    const viewer = viewersByElement.get(element);
+    if (!viewer) {
+        return;
+    }
+    if (viewer.pickingHandlers) {
+        const canvas = viewer.renderer.domElement;
+        canvas.removeEventListener('pointerdown', viewer.pickingHandlers.down);
+        canvas.removeEventListener('pointerup', viewer.pickingHandlers.up);
+        viewer.pickingHandlers = null;
+    }
+    viewer.renderer.domElement.style.cursor = isEnabled ? 'crosshair' : '';
+    if (!isEnabled) {
+        return;
+    }
+    let pressedAt = null;
+    const down = event => { pressedAt = { x: event.clientX, y: event.clientY }; };
+    const up = event => {
+        if (!pressedAt || !viewer.model) {
+            return;
+        }
+        const movedFar = Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > 5;
+        pressedAt = null;
+        if (movedFar || event.button !== 0) {
+            return;
+        }
+        const bounds = viewer.renderer.domElement.getBoundingClientRect();
+        const pointer = new THREE.Vector2(
+            ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
+            -((event.clientY - bounds.top) / bounds.height) * 2 + 1);
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(pointer, viewer.camera);
+        const hits = raycaster.intersectObject(viewer.model, true).filter(hit => hit.object.visible);
+        if (hits.length === 0) {
+            return;
+        }
+        const hit = hits[0];
+        const partName = partNameOfObject(viewer, hit.object);
+        const point = hit.point.clone();
+        const part = partName ? viewer.parts.get(partName) : null;
+        if (part) {
+            point.sub(part.node.getWorldPosition(new THREE.Vector3()).sub(part.originalWorldPosition));
+        }
+        showPickMarker(viewer, point);
+        const format = number => Number(number.toFixed(4));
+        dotNetReference?.invokeMethodAsync('OnModelPickedByUser', partName, [point.x, point.y, point.z].map(format).join(','));
+    };
+    viewer.renderer.domElement.addEventListener('pointerdown', down);
+    viewer.renderer.domElement.addEventListener('pointerup', up);
+    viewer.pickingHandlers = { down, up };
+}
+
+/** A crosshair-like marker at the chosen point (a defect that is about to be recorded). */
+function showPickMarker(viewer, point) {
+    clearPickMarker(viewer);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'model-viewer-marker model-viewer-marker--pick';
+    button.textContent = '+';
+    viewer.markerLayer.appendChild(button);
+    viewer.pickMarker = { position: point, button, partName: null };
+    viewer.markers.push(viewer.pickMarker);
+    viewer.needsRender = true;
+}
+
+function clearPickMarker(viewer) {
+    if (!viewer.pickMarker) {
+        return;
+    }
+    viewer.pickMarker.button.remove();
+    viewer.markers = viewer.markers.filter(marker => marker !== viewer.pickMarker);
+    viewer.pickMarker = null;
+}
+
+export function clearPick(element) {
+    const viewer = viewersByElement.get(element);
+    if (viewer) {
+        clearPickMarker(viewer);
+        viewer.needsRender = true;
+    }
+}
+
+/**
+ * Colours parts by a heat-map: entries are { partName, colourHex }. Pass an empty list to restore the colours.
+ * The original colour of each material is kept and put back.
+ */
+export function setHeatMap(element, entries) {
+    const viewer = viewersByElement.get(element);
+    if (!viewer?.model) {
+        return;
+    }
+    forEachMaterial(viewer.model, material => {
+        if (material.userData.originalColour) {
+            material.color.copy(material.userData.originalColour);
+        }
+    });
+    for (const entry of entries ?? []) {
+        const part = viewer.parts.get(entry.partName);
+        if (!part) {
+            continue;
+        }
+        forEachMaterial(part.node, material => {
+            material.userData.originalColour ??= material.color.clone();
+            material.color.set(entry.colourHex);
+        });
+    }
+    viewer.needsRender = true;
+}
+
+/** Highlights a part and turns the camera towards a point on it, keeping the viewing direction. */
+export function focusPoint(element, pointText, partName) {
+    const viewer = viewersByElement.get(element);
+    if (!viewer) {
+        return;
+    }
+    highlightPart(element, partName || null);
+    const part = partName ? viewer.parts.get(partName) : null;
+    let target = parseVector(pointText);
+    if (target && part) {
+        target.add(part.node.getWorldPosition(new THREE.Vector3()).sub(part.originalWorldPosition));
+    }
+    target ??= part ? part.worldCentre.clone() : viewer.center.clone();
+    const direction = viewer.camera.position.clone().sub(viewer.controls.target).normalize();
+    const distance = viewer.radius * 1.1;
+    moveCamera(viewer, target.clone().addScaledVector(direction, distance), target, true);
 }
 
 export function disposeViewer(element) {

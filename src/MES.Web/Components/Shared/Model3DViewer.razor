@@ -90,6 +90,22 @@
     /// <summary>Set when the viewer is placed on a page that only shows the model (no editing).</summary>
     [Parameter] public EventCallback<Model3DAnnotationDto> OnStepShown { get; set; }
 
+    /// <summary>Extra markers drawn by the page, for example defects.</summary>
+    [Parameter] public IReadOnlyList<ViewerMarker>? ExtraMarkers { get; set; }
+
+    [Parameter] public EventCallback<Guid> OnExtraMarkerClicked { get; set; }
+
+    /// <summary>When true, a click on the model chooses a point and calls <see cref="OnModelPicked"/>.</summary>
+    [Parameter] public bool PickingEnabled { get; set; }
+
+    [Parameter] public EventCallback<ModelPick> OnModelPicked { get; set; }
+
+    /// <summary>Colours parts (heat-map). Null or empty shows the normal colours.</summary>
+    [Parameter] public IReadOnlyList<PartColour>? HeatMap { get; set; }
+
+    private bool _appliedPicking;
+    private string? _heatMapSignature;
+
     private ElementReference _container;
     private IJSObjectReference? _module;
     private DotNetObjectReference<Model3DViewer>? _selfReference;
@@ -128,11 +144,17 @@
         {
             await SendMarkersAsync(forceSend: false);
         }
+        if (_module is not null && _loadError is null && _loadedModelId == Model.Id)
+        {
+            await ApplyHeatMapAsync();
+            await ApplyPickingAsync();
+        }
     }
 
     private async Task LoadModelAsync()
     {
         _loadError = null;
+        _heatMapSignature = null;
         _explodeFactor = 0;
         _stepIndex = -1;
         _highlightedPart = null;
@@ -159,10 +181,24 @@
                 id = annotation.Id,
                 label = annotation.StepNumber > 0 ? annotation.StepNumber.ToString() : "i",
                 title = annotation.Title,
-                anchorPosition = annotation.AnchorPosition,
+                anchorPosition = (string?)annotation.AnchorPosition,
+                cssClass = (string?)null,
+                partName = (string?)null,
             })
             .ToList();
-        var signature = string.Join('|', markers.Select(marker => $"{marker.id}:{marker.label}:{marker.anchorPosition}"));
+        foreach (var extraMarker in ExtraMarkers ?? [])
+        {
+            markers.Add(new
+            {
+                id = extraMarker.Id,
+                label = extraMarker.Label,
+                title = extraMarker.Title,
+                anchorPosition = (string?)extraMarker.Position,
+                cssClass = (string?)extraMarker.CssClass,
+                partName = extraMarker.PartName,
+            });
+        }
+        var signature = string.Join('|', markers.Select(marker => $"{marker.id}:{marker.label}:{marker.anchorPosition}:{marker.cssClass}"));
         if (!forceSend && signature == _markerSignature)
         {
             return;
@@ -180,7 +216,57 @@
         {
             await GoToStepAsync(stepIndex);
         }
+        else if (ExtraMarkers?.Any(marker => marker.Id == annotationId) == true)
+        {
+            await OnExtraMarkerClicked.InvokeAsync(annotationId);
+        }
         StateHasChanged();
+    }
+
+    /// <summary>Called by the browser when the user clicked a point on the model while picking is on.</summary>
+    [JSInvokable]
+    public async Task OnModelPickedByUser(string? partName, string position)
+    {
+        await OnModelPicked.InvokeAsync(new ModelPick(partName, position));
+    }
+
+    /// <summary>Highlights a part and turns the camera to a point on it.</summary>
+    public async Task FocusPointAsync(string? position, string? partName)
+    {
+        if (_module is not null)
+        {
+            _highlightedPart = partName;
+            await _module.InvokeVoidAsync("focusPoint", _container, position, partName);
+        }
+    }
+
+    public async Task ClearPickAsync()
+    {
+        if (_module is not null)
+        {
+            await _module.InvokeVoidAsync("clearPick", _container);
+        }
+    }
+
+    private async Task ApplyPickingAsync()
+    {
+        if (_appliedPicking == PickingEnabled)
+        {
+            return;
+        }
+        _appliedPicking = PickingEnabled;
+        await _module!.InvokeVoidAsync("setPicking", _container, PickingEnabled, _selfReference);
+    }
+
+    private async Task ApplyHeatMapAsync()
+    {
+        var signature = HeatMap is null ? string.Empty : string.Join('|', HeatMap.Select(part => $"{part.PartName}:{part.ColourHex}"));
+        if (signature == _heatMapSignature)
+        {
+            return;
+        }
+        _heatMapSignature = signature;
+        await _module!.InvokeVoidAsync("setHeatMap", _container, (HeatMap ?? []).Select(part => new { partName = part.PartName, colourHex = part.ColourHex }).ToList());
     }
 
     /// <summary>The camera position and target as they are now, for storing in an annotation.</summary>

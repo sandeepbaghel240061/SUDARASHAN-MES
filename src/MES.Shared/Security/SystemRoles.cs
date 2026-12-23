@@ -32,6 +32,8 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ModelDefects.Read,
+                Permissions.ModelDefects.Resolve,
                 Permissions.ReasonCodes.Read,
                 Permissions.ReasonCodes.Record,
                 Permissions.ReasonCodes.Manage,
@@ -80,6 +82,8 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ModelDefects.Read,
+                Permissions.ModelDefects.Map,
                 Permissions.ReasonCodes.Read,
                 Permissions.ReasonCodes.Manage,
                 Permissions.ElectronicRecords.Design,
@@ -103,6 +107,10 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ModelDefects.Read,
+                Permissions.ModelDefects.Record,
+                Permissions.ModelDefects.Resolve,
+                Permissions.ModelDefects.Map,
                 Permissions.ReasonCodes.Read,
                 Permissions.ReasonCodes.Record,
                 Permissions.ReasonCodes.Manage,
@@ -149,6 +157,7 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ModelDefects.Read,
                 Permissions.ReasonCodes.Read,
                 Permissions.ElectronicRecords.Sign,
                 Permissions.Organization.Read,
@@ -182,6 +191,7 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ModelDefects.Read,
                 Permissions.ReasonCodes.Read,
                 Permissions.Reporting.Read,
                 Permissions.Analytics.Read,
@@ -208,6 +218,8 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ModelDefects.Read,
+                Permissions.ModelDefects.Record,
                 Permissions.ReasonCodes.Read,
                 Permissions.ReasonCodes.Record,
                 Permissions.ElectronicRecords.Record,
@@ -240,6 +252,9 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ModelDefects.Read,
+                Permissions.ModelDefects.Record,
+                Permissions.ModelDefects.Resolve,
                 Permissions.ReasonCodes.Read,
                 Permissions.ReasonCodes.Record,
                 Permissions.ElectronicRecords.Record,
@@ -278,6 +293,8 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ModelDefects.Read,
+                Permissions.ModelDefects.Record,
                 Permissions.ReasonCodes.Read,
                 Permissions.ReasonCodes.Record,
                 Permissions.ElectronicRecords.Record,
@@ -348,6 +365,9 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ModelDefects.Read,
+                Permissions.ModelDefects.Record,
+                Permissions.ModelDefects.Resolve,
                 Permissions.ReasonCodes.Read,
                 Permissions.ReasonCodes.Record,
                 Permissions.ElectronicRecords.Record,
@@ -406,6 +426,8 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ModelDefects.Read,
+                Permissions.ModelDefects.Map,
                 Permissions.ReasonCodes.Read,
                 Permissions.ElectronicRecords.Design,
                 Permissions.Models3D.Manage,

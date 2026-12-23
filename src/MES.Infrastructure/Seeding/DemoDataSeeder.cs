@@ -118,6 +118,7 @@ public sealed class DemoDataSeeder(ILogger<DemoDataSeeder> logger)
         await AddDemoReasonCodesIfMissingAsync(dbContext, cancellationToken);
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await DemoModelDefectSeeder.SeedAsync(dbContext, cancellationToken);
         logger.LogInformation("Demo data is in place (records with codes starting {Prefix}).", DemoDataSet.CodePrefix);
     }
 
@@ -138,7 +139,11 @@ public sealed class DemoDataSeeder(ILogger<DemoDataSeeder> logger)
             .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
         await TryDeleteAsync("customers", () => dbContext.Customers
             .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
+        await TryDeleteAsync("3D model defects", () => dbContext.ModelDefects
+            .Where(record => record.Number.StartsWith(DemoModelDefectSeeder.DefectNumberPrefix)).ExecuteDeleteAsync(cancellationToken));
         await TryDeleteAsync("3D models", () => dbContext.Models3D
+            .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
+        await TryDeleteAsync("demo defect types", () => dbContext.DefectCodes
             .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
         await TryDeleteAsync("sample reason events", () => dbContext.ReasonCodeUsages
             .Where(record => record.SourceType == DemoDataSet.ReasonEventSourceType).ExecuteDeleteAsync(cancellationToken));

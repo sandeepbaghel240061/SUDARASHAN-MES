@@ -131,6 +131,7 @@ internal sealed class ReasonCodeRecorder(
             ReasonContext.MaintenanceCancel => "cancelling a maintenance work order",
             ReasonContext.NonconformanceReport => "reporting a nonconformance",
             ReasonContext.InspectionDecision => "an inspection decision",
+            ReasonContext.ModelDefect => "a defect recorded on a 3D model",
             _ => context.ToString(),
         };
     }

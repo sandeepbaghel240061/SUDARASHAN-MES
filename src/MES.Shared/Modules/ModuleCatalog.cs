@@ -172,6 +172,12 @@ public static class ModuleCatalog
             ModuleStatus.Partial,
             "In development, not production-ready: upload of GLB models (checked on upload, stored in the production database with a size limit), links to products, routings, operations, machines and tools, a browser viewer (rotate, zoom, pan, exploded view, part list with show/hide and highlight, standard views), markers and numbered annotation steps that play as a step-by-step work instruction with highlighted parts and camera views, a 3D button on routings and the production terminal, download with cache tag. Not yet: CAD conversion (STEP, CATIA), measuring, sectioning, animation, markers placed by clicking on the model, link from the digital twin to machine models, large models streamed from file storage."),
         new(
+            "MES.ModelDefects",
+            "Quality defects on 3D models",
+            10,
+            ModuleStatus.Partial,
+            "In development, not production-ready: mapping of 3D model parts to BOM components, operations, machine parts, tools and products (name-based suggestions, manual edit, validation against master data); defects recorded on a part with a marker placed by clicking the model, defect type from the quality defect catalog, reason, severity, quantity, production order, lot, serial number, inspection lot and optional photo; optional nonconformance (NCR) raised in the quality module; defect list with click-to-focus camera; heat-map of the model by defect count, quantity or severity; Pareto by component, defect type or reason; filters by period, order, lot and serial number. Reasons come from the shared reason-code catalog (context ModelDefect). Not yet: archiving old defects to the historical database (ODS), defects raised from the production terminal, CAD conversion."),
+        new(
             "MES.Electronics",
             "Electronics industry package",
             8,

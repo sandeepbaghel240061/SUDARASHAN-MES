@@ -213,6 +213,18 @@ public static class Permissions
         public const string Manage = "models3d.manage";
     }
 
+    public static class ModelDefects
+    {
+        /// <summary>See defects on 3D models, the heat-map, the Pareto chart and the part mappings.</summary>
+        public const string Read = "modeldefects.read";
+        /// <summary>Record defects on a model part, add photos and raise a nonconformance.</summary>
+        public const string Record = "modeldefects.record";
+        /// <summary>Resolve or cancel defects.</summary>
+        public const string Resolve = "modeldefects.resolve";
+        /// <summary>Map model parts to BOM components, operations, machine parts and tools.</summary>
+        public const string Map = "modeldefects.map";
+    }
+
     public static class ReasonCodes
     {
         /// <summary>View the reason catalog and the Pareto analysis of reasons across modules.</summary>
@@ -372,6 +384,10 @@ public static class Permissions
         new(ElectronicRecords.Manage, "Electronic records", "Correct values, cancel records and signatures, change report status"),
         new(Models3D.Read, "3D models", "Open 3D models, annotations and 3D work instructions"),
         new(Models3D.Manage, "3D models", "Upload, replace, link and annotate 3D models"),
+        new(ModelDefects.Read, "3D defects", "See defects on 3D models, heat-map, Pareto chart and part mappings"),
+        new(ModelDefects.Record, "3D defects", "Record defects on 3D model parts, add photos, raise nonconformances"),
+        new(ModelDefects.Resolve, "3D defects", "Resolve or cancel defects recorded on 3D models"),
+        new(ModelDefects.Map, "3D defects", "Map 3D model parts to BOM components, operations, machine parts and tools"),
         new(ReasonCodes.Read, "Reason codes", "View the reason catalog and the Pareto analysis of reasons"),
         new(ReasonCodes.Record, "Reason codes", "Assign reasons to machine stops and import old free-text reasons"),
         new(ReasonCodes.Manage, "Reason codes", "Maintain reason codes, translations and quality rules"),
