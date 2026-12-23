@@ -10,6 +10,7 @@ using MES.Automotive;
 using MES.Analytics;
 using MES.Electronics;
 using MES.Integration;
+using MES.ElectronicRecords;
 using MES.Pharmaceutical;
 using MES.Reporting;
 using MES.Maintenance;
@@ -72,6 +73,7 @@ builder.Services.Configure<IntegrationOptions>(builder.Configuration.GetSection(
 builder.Services.AddMesIntegration();
 builder.Services.AddMesAutomotive();
 builder.Services.AddMesPharmaceutical();
+builder.Services.AddMesElectronicRecords();
 builder.Services.AddMesElectronics();
 builder.Services.AddMesReporting();
 builder.Services.Configure<AnalyticsOptions>(builder.Configuration.GetSection(AnalyticsOptions.Section));

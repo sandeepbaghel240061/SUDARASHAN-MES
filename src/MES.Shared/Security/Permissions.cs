@@ -191,6 +191,20 @@ public static class Permissions
         public const string Release = "pharma.release";
     }
 
+    public static class ElectronicRecords
+    {
+        /// <summary>View electronic manufacturing record designs, reports and signatures.</summary>
+        public const string Read = "emr.read";
+        /// <summary>Design record definitions and signature definitions.</summary>
+        public const string Design = "emr.design";
+        /// <summary>Open reports, save records, add annotations and request signatures.</summary>
+        public const string Record = "emr.record";
+        /// <summary>Give the signatures the roles of the user allow.</summary>
+        public const string Sign = "emr.sign";
+        /// <summary>Correct values, cancel or reactivate records, cancel signatures and change the report status.</summary>
+        public const string Manage = "emr.manage";
+    }
+
     public static class Electronics
     {
         /// <summary>View moisture sensitive packages and solder paste jars.</summary>
@@ -333,6 +347,11 @@ public static class Permissions
         new(Pharmaceutical.Read, "Pharmaceutical", "View batch record reviews and electronic signatures"),
         new(Pharmaceutical.Review, "Pharmaceutical", "Review batch records"),
         new(Pharmaceutical.Release, "Pharmaceutical", "Release or reject batches with an electronic signature"),
+        new(ElectronicRecords.Read, "Electronic records", "View record designs, reports and signatures"),
+        new(ElectronicRecords.Design, "Electronic records", "Design record definitions and signature definitions"),
+        new(ElectronicRecords.Record, "Electronic records", "Open reports, save records, annotate and request signatures"),
+        new(ElectronicRecords.Sign, "Electronic records", "Sign records with the roles the user holds"),
+        new(ElectronicRecords.Manage, "Electronic records", "Correct values, cancel records and signatures, change report status"),
         new(Electronics.Read, "Electronics", "View moisture sensitive packages and solder paste"),
         new(Electronics.Operate, "Electronics", "Open, bake, store and use packages and solder paste"),
         new(Electronics.Manage, "Electronics", "Register packages and solder paste jars"),
