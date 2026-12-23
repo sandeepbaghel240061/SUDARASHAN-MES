@@ -9,6 +9,7 @@ Quality defects recorded on the parts of a 3D model (module `MES.Models3D`), lin
   quantity + context (production order, lot, serial number, inspection lot) + optional photo + optional nonconformance
   (NCR) raised through `INonconformanceService`.
 - **Analysis**: heat-map per part and Pareto (component, defect type, reason) from `DefectAnalysis`.
-- **Reasons**: `IDefectReasonCatalog` is the seam for the shared reason-code catalog. Today `StandardDefectReasonCatalog`
-  (six cause groups) is registered.
+- **Reasons**: codes come from the shared reason-code catalog (`MES.ReasonCodes`, context `ModelDefect`) through
+  `IDefectReasonCatalog`; recording goes through `IReasonCodeRecorder`, which checks the code, counts the event for the
+  cross-module Pareto and runs the quality rule of the code (it can raise the nonconformance that the defect is linked to).
 - Defects stay in the live database (low volume); there is no ODS archive for them yet.

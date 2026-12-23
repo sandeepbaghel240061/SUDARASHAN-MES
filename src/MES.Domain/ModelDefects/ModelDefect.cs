@@ -78,6 +78,9 @@ public class ModelDefect : TenantEntity
     public Guid? DefectCodeId { get; private set; }
     public string DefectTypeCode { get; private set; } = default!;
     public string? ReasonCode { get; private set; }
+
+    /// <summary>The entry of the shared reason-code catalog (null when only the code text is known).</summary>
+    public Guid? ReasonCodeId { get; private set; }
     public DefectSeverity Severity { get; private set; }
     public decimal Quantity { get; private set; }
     public string? Notes { get; private set; }
@@ -118,6 +121,11 @@ public class ModelDefect : TenantEntity
         }
         NonconformanceId = nonconformanceId;
         NonconformanceNumber = Guard.Code(nonconformanceNumber, "Nonconformance number");
+    }
+
+    public void AttachReasonCode(Guid? reasonCodeId)
+    {
+        ReasonCodeId = reasonCodeId;
     }
 
     public void MarkPhotoStored()

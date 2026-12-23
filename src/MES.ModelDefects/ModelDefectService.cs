@@ -2,6 +2,7 @@ using MES.Application.Abstractions;
 using MES.Application.Common;
 using MES.Domain.Audit;
 using MES.Domain.ModelDefects;
+using MES.Domain.ReasonCodes;
 using MES.Domain.Quality;
 using MES.Quality;
 using MES.Shared.Paging;
@@ -42,6 +43,7 @@ internal sealed class ModelDefectService(
     IAuditTrail audit,
     IClock clock,
     IDefectReasonCatalog reasonCatalog,
+    IReasonCodeRecorder reasonRecorder,
     INonconformanceService nonconformances) : IModelDefectService
 {
     private const string NumberPrefix = "MDF";
@@ -108,7 +110,7 @@ internal sealed class ModelDefectService(
         var defectCode = await db.DefectCodes.AsNoTracking()
             .FirstOrDefaultAsync(existing => existing.Id == request.DefectCodeId && existing.IsActive, cancellationToken)
             ?? throw new ValidationFailedException("defectCodeId", "Choose a defect type from the quality defect catalog.");
-        var reasonCode = await ValidateReasonAsync(request.ReasonCode, cancellationToken);
+        var reasonCode = string.IsNullOrWhiteSpace(request.ReasonCode) ? null : request.ReasonCode.Trim().ToUpperInvariant();
 
         var context = await ResolveContextAsync(request, cancellationToken);
         request = request with
@@ -148,7 +150,33 @@ internal sealed class ModelDefectService(
             request.InspectionLotId);
         var defect = new ModelDefect(number, data, guard.ActorName);
 
-        if (request.RaiseNonconformance)
+        // The shared reason-code module checks the code (exists, active, allowed here, comment given), counts the event
+        // for the cross-module Pareto and runs the quality rule of the code, which can raise a nonconformance.
+        var resolution = await reasonRecorder.RecordAsync(
+            new ReasonCapture(
+                ReasonContext.ModelDefect,
+                reasonCode,
+                request.Notes,
+                new ReasonEventFacts(
+                    Quantity: request.Quantity,
+                    MaterialId: await MappedMaterialIdAsync(mapping, cancellationToken),
+                    MaterialLotId: request.MaterialLotId,
+                    ProductionOrderId: request.ProductionOrderId,
+                    SourceType: nameof(ModelDefect),
+                    SourceId: defect.Id)),
+            cancellationToken);
+        defect.AttachReasonCode(resolution.ReasonCodeId);
+
+        if (resolution.NonconformanceId is { } ruleNonconformanceId)
+        {
+            // The quality rule of the reason code already reported a nonconformance: link it, do not raise a second one.
+            var ruleNonconformance = await db.Nonconformances.FindAsync([ruleNonconformanceId], cancellationToken);
+            if (ruleNonconformance is not null)
+            {
+                defect.LinkNonconformance(ruleNonconformance.Id, ruleNonconformance.Number);
+            }
+        }
+        else if (request.RaiseNonconformance)
         {
             var nonconformance = await RaiseNonconformanceForAsync(defect, model.Code, mapping, cancellationToken);
             defect.LinkNonconformance(nonconformance.Nonconformance.Id, nonconformance.Nonconformance.Number);
@@ -358,22 +386,6 @@ internal sealed class ModelDefectService(
         return defects;
     }
 
-    private async Task<string?> ValidateReasonAsync(string? reasonCode, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(reasonCode))
-        {
-            return null;
-        }
-        var normalizedCode = reasonCode.Trim().ToUpperInvariant();
-        var reasons = await reasonCatalog.ListAsync(cancellationToken);
-        var known = reasons.Any(reason => string.Equals(reason.Code, normalizedCode, StringComparison.OrdinalIgnoreCase));
-        if (!known)
-        {
-            throw new ValidationFailedException("reasonCode", $"Reason code {normalizedCode} is not in the reason catalog.");
-        }
-        return normalizedCode;
-    }
-
     private sealed record DefectContext(
         Guid? ProductionOrderId,
         string? ProductionOrderNumber,
@@ -485,13 +497,7 @@ internal sealed class ModelDefectService(
         CancellationToken cancellationToken)
     {
         // The material of a mapped BOM component is given only when no lot is named: the lot decides the material.
-        Guid? materialId = null;
-        if (defect.MaterialLotId is null && mapping is { TargetKind: ComponentTargetKind.BomComponent })
-        {
-            var mappedMaterialCode = mapping.TargetCode;
-            materialId = await db.Materials.AsNoTracking()
-                .Where(material => material.Code == mappedMaterialCode).Select(material => (Guid?)material.Id).FirstOrDefaultAsync(cancellationToken);
-        }
+        var materialId = defect.MaterialLotId is null ? await MappedMaterialIdAsync(mapping, cancellationToken) : null;
         var description = $"Found on part '{defect.PartName}' of 3D model {modelCode}"
             + (defect.MarkerPosition is null ? "" : $" at {defect.MarkerPosition}")
             + $". Defect type {defect.DefectTypeCode}"
@@ -514,6 +520,18 @@ internal sealed class ModelDefectService(
             defect.Quantity,
             null);
         return await nonconformances.RaiseAsync(request, cancellationToken);
+    }
+
+    /// <summary>The material a part stands for, when it is mapped to a BOM component.</summary>
+    private async Task<Guid?> MappedMaterialIdAsync(ModelComponentMapping? mapping, CancellationToken cancellationToken)
+    {
+        if (mapping is not { TargetKind: ComponentTargetKind.BomComponent })
+        {
+            return null;
+        }
+        var materialCode = mapping.TargetCode;
+        return await db.Materials.AsNoTracking()
+            .Where(material => material.Code == materialCode).Select(material => (Guid?)material.Id).FirstOrDefaultAsync(cancellationToken);
     }
 
     private Task<string> NextNumberAsync(CancellationToken cancellationToken)

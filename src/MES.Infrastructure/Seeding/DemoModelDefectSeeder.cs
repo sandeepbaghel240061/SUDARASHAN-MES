@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
+using MES.Application.Abstractions;
 using MES.Domain.ModelDefects;
 using MES.Domain.Models3D;
 using MES.Domain.Quality;
@@ -43,7 +44,6 @@ internal static class DemoModelDefectSeeder
         string ModelCode,
         string PartName,
         string DefectCode,
-        string Reason,
         decimal Quantity,
         int DaysAgo,
         string OrderNumber,
@@ -54,22 +54,31 @@ internal static class DemoModelDefectSeeder
 
     private static readonly DefectSeed[] DefectSeeds =
     [
-        new(DemoDataSet.SamplePumpModelCode, "Pump housing", DemoDataSet.DefectScratchCode, "MAN", 1, 12, "DEMO-PO-1001", "DEMO-LOT-A", "DEMO-SN-0001", "Scratch from the fixture while loading."),
-        new(DemoDataSet.SamplePumpModelCode, "Pump housing", DemoDataSet.DefectScratchCode, "MAN", 1, 9, "DEMO-PO-1001", "DEMO-LOT-A", "DEMO-SN-0002", "Scratch near the inlet flange.", true),
-        new(DemoDataSet.SamplePumpModelCode, "Pump housing", DemoDataSet.DefectDentCode, "METHOD", 2, 6, "DEMO-PO-1002", "DEMO-LOT-B", "DEMO-SN-0007", "Dent from the stacking of housings."),
-        new(DemoDataSet.SamplePumpModelCode, "Pump housing", DemoDataSet.DefectCrackCode, "MATERIAL", 1, 3, "DEMO-PO-1002", "DEMO-LOT-B", "DEMO-SN-0009", "Hairline crack found at the dye penetrant check."),
-        new(DemoDataSet.SamplePumpModelCode, "Impeller", DemoDataSet.DefectDimensionCode, "MACHINE", 3, 8, "DEMO-PO-1001", "DEMO-LOT-A", null, "Vane thickness below the lower limit."),
-        new(DemoDataSet.SamplePumpModelCode, "Impeller", DemoDataSet.DefectScratchCode, "MAN", 1, 2, "DEMO-PO-1002", "DEMO-LOT-B", "DEMO-SN-0011", "Handling mark on a vane."),
-        new(DemoDataSet.SamplePumpModelCode, "Shaft seal", DemoDataSet.DefectLeakCode, "MATERIAL", 1, 10, "DEMO-PO-1001", "DEMO-LOT-A", "DEMO-SN-0003", "Seal leaks at the pressure test."),
-        new(DemoDataSet.SamplePumpModelCode, "Shaft seal", DemoDataSet.DefectLeakCode, "MATERIAL", 1, 5, "DEMO-PO-1002", "DEMO-LOT-B", "DEMO-SN-0008", "Seal leaks at the pressure test."),
-        new(DemoDataSet.SamplePumpModelCode, "Shaft seal", DemoDataSet.DefectLeakCode, "METHOD", 1, 1, "DEMO-PO-1002", "DEMO-LOT-B", "DEMO-SN-0012", "Seal fitted without lubricant."),
-        new(DemoDataSet.SamplePumpModelCode, "Cover bolt 2", DemoDataSet.DefectDimensionCode, "MEASUREMENT", 1, 4, "DEMO-PO-1002", "DEMO-LOT-B", "DEMO-SN-0008", "Thread gauge no-go does not enter."),
-        new(DemoDataSet.SampleGearboxModelCode, "Output gear", DemoDataSet.DefectDimensionCode, "MACHINE", 2, 7, "DEMO-PO-2001", "DEMO-LOT-C", null, "Tooth width out of tolerance."),
-        new(DemoDataSet.SampleGearboxModelCode, "Output gear", DemoDataSet.DefectDimensionCode, "MACHINE", 1, 2, "DEMO-PO-2001", "DEMO-LOT-C", null, "Tooth width out of tolerance."),
-        new(DemoDataSet.SampleGearboxModelCode, "Housing cover plate", DemoDataSet.DefectScratchCode, "MAN", 1, 11, "DEMO-PO-2001", "DEMO-LOT-C", null, "Scratch on the sealing face."),
-        new(DemoDataSet.SampleFixtureModelCode, "Locating pin left", DemoDataSet.DefectDimensionCode, "MEASUREMENT", 1, 6, "DEMO-PO-3001", "DEMO-LOT-D", null, "Pin diameter worn below the limit."),
-        new(DemoDataSet.SampleFixtureModelCode, "Clamp pad", DemoDataSet.DefectDentCode, "MAN", 1, 3, "DEMO-PO-3001", "DEMO-LOT-D", null, "Pad damaged by a dropped workpiece."),
+        new(DemoDataSet.SamplePumpModelCode, "Pump housing", DemoDataSet.DefectScratchCode, 1, 12, "DEMO-PO-1001", "DEMO-LOT-A", "DEMO-SN-0001", "Scratch from the fixture while loading."),
+        new(DemoDataSet.SamplePumpModelCode, "Pump housing", DemoDataSet.DefectScratchCode, 1, 9, "DEMO-PO-1001", "DEMO-LOT-A", "DEMO-SN-0002", "Scratch near the inlet flange.", true),
+        new(DemoDataSet.SamplePumpModelCode, "Pump housing", DemoDataSet.DefectDentCode, 2, 6, "DEMO-PO-1002", "DEMO-LOT-B", "DEMO-SN-0007", "Dent from the stacking of housings."),
+        new(DemoDataSet.SamplePumpModelCode, "Pump housing", DemoDataSet.DefectCrackCode, 1, 3, "DEMO-PO-1002", "DEMO-LOT-B", "DEMO-SN-0009", "Hairline crack found at the dye penetrant check."),
+        new(DemoDataSet.SamplePumpModelCode, "Impeller", DemoDataSet.DefectDimensionCode, 3, 8, "DEMO-PO-1001", "DEMO-LOT-A", null, "Vane thickness below the lower limit."),
+        new(DemoDataSet.SamplePumpModelCode, "Impeller", DemoDataSet.DefectScratchCode, 1, 2, "DEMO-PO-1002", "DEMO-LOT-B", "DEMO-SN-0011", "Handling mark on a vane."),
+        new(DemoDataSet.SamplePumpModelCode, "Shaft seal", DemoDataSet.DefectLeakCode, 1, 10, "DEMO-PO-1001", "DEMO-LOT-A", "DEMO-SN-0003", "Seal leaks at the pressure test."),
+        new(DemoDataSet.SamplePumpModelCode, "Shaft seal", DemoDataSet.DefectLeakCode, 1, 5, "DEMO-PO-1002", "DEMO-LOT-B", "DEMO-SN-0008", "Seal leaks at the pressure test."),
+        new(DemoDataSet.SamplePumpModelCode, "Shaft seal", DemoDataSet.DefectLeakCode, 1, 1, "DEMO-PO-1002", "DEMO-LOT-B", "DEMO-SN-0012", "Seal fitted without lubricant."),
+        new(DemoDataSet.SamplePumpModelCode, "Cover bolt 2", DemoDataSet.DefectDimensionCode, 1, 4, "DEMO-PO-1002", "DEMO-LOT-B", "DEMO-SN-0008", "Thread gauge no-go does not enter."),
+        new(DemoDataSet.SampleGearboxModelCode, "Output gear", DemoDataSet.DefectDimensionCode, 2, 7, "DEMO-PO-2001", "DEMO-LOT-C", null, "Tooth width out of tolerance."),
+        new(DemoDataSet.SampleGearboxModelCode, "Output gear", DemoDataSet.DefectDimensionCode, 1, 2, "DEMO-PO-2001", "DEMO-LOT-C", null, "Tooth width out of tolerance."),
+        new(DemoDataSet.SampleGearboxModelCode, "Housing cover plate", DemoDataSet.DefectScratchCode, 1, 11, "DEMO-PO-2001", "DEMO-LOT-C", null, "Scratch on the sealing face."),
+        new(DemoDataSet.SampleFixtureModelCode, "Locating pin left", DemoDataSet.DefectDimensionCode, 1, 6, "DEMO-PO-3001", "DEMO-LOT-D", null, "Pin diameter worn below the limit."),
+        new(DemoDataSet.SampleFixtureModelCode, "Clamp pad", DemoDataSet.DefectDentCode, 1, 3, "DEMO-PO-3001", "DEMO-LOT-D", null, "Pad damaged by a dropped workpiece."),
     ];
+
+    /// <summary>The reason code of the shared catalog that fits each demo defect type.</summary>
+    private static string ReasonFor(string defectCode) => defectCode switch
+    {
+        DemoDataSet.DefectScratchCode or DemoDataSet.DefectDentCode => "DEF-SURFACE",
+        DemoDataSet.DefectDimensionCode => "DEF-DIMENSION",
+        DemoDataSet.DefectCrackCode => "MAT-SUPPLIER-DEFECT",
+        _ => "DEF-FUNCTION",
+    };
 
     /// <summary>Mappings of sample parts: part name, kind, code. Skipped when the target does not exist.</summary>
     private static readonly (string ModelCode, string PartName, ComponentTargetKind Kind, string TargetCode)[] MappingSeeds =
@@ -116,6 +125,7 @@ internal static class DemoModelDefectSeeder
             }
             defectCodes[seed.Code] = defectCode;
         }
+        await ReasonCodeSeeding.AddMissingDefaultsAsync(dbContext, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
 
         await AddMappingsAsync(dbContext, models, cancellationToken);
@@ -164,6 +174,7 @@ internal static class DemoModelDefectSeeder
         var mappings = await dbContext.ModelComponentMappings
             .Where(mapping => models.Values.Select(entry => entry.Model.Id).Contains(mapping.Model3DId))
             .ToListAsync(cancellationToken);
+        var reasonCodes = await dbContext.ReasonCodes.AsNoTracking().ToListAsync(cancellationToken);
         var now = DateTimeOffset.UtcNow;
         var number = 0;
         foreach (var seed in DefectSeeds)
@@ -177,11 +188,13 @@ internal static class DemoModelDefectSeeder
             var defectCode = defectCodes[seed.DefectCode];
             var mapping = mappings.Where(entry => entry.Model3DId == model.Id && entry.PartName == seed.PartName).OrderBy(entry => entry.TargetKind).FirstOrDefault();
             var occurredAt = now.AddDays(-seed.DaysAgo);
+            var reasonCode = reasonCodes.FirstOrDefault(entry => entry.Code == ReasonFor(seed.DefectCode));
             var data = new ModelDefectData(
-                model.Id, seed.PartName, markerPosition, defectCode.Id, defectCode.Code, seed.Reason, defectCode.DefaultSeverity,
+                model.Id, seed.PartName, markerPosition, defectCode.Id, defectCode.Code, ReasonFor(seed.DefectCode), defectCode.DefaultSeverity,
                 seed.Quantity, seed.Notes, occurredAt, mapping?.TargetKind, mapping?.TargetCode,
                 null, seed.OrderNumber, null, seed.LotNumber, null, seed.SerialNumber, null);
             var defect = new ModelDefect($"{DefectNumberPrefix}{number:0000}", data, "demo.inspector");
+            defect.AttachReasonCode(reasonCode?.Id);
             if (seed.Resolved)
             {
                 defect.Resolve("Reworked and re-inspected (demo).", occurredAt.AddDays(1), "demo.inspector");

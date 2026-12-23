@@ -1,6 +1,7 @@
 using MES.Domain.ModelDefects;
 using MES.Domain.Models3D;
 using MES.Domain.Quality;
+using MES.Domain.ReasonCodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -55,6 +56,7 @@ internal sealed class ModelDefectConfiguration : IEntityTypeConfiguration<ModelD
         builder.HasOne<Model3D>().WithMany().HasForeignKey(defect => defect.Model3DId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<DefectCode>().WithMany().HasForeignKey(defect => defect.DefectCodeId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Nonconformance>().WithMany().HasForeignKey(defect => defect.NonconformanceId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ReasonCode>().WithMany().HasForeignKey(defect => defect.ReasonCodeId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex("TenantId", nameof(ModelDefect.Number)).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
         builder.HasIndex(defect => new { defect.Model3DId, defect.OccurredAtUtc });
         builder.HasIndex(defect => new { defect.Model3DId, defect.PartName });

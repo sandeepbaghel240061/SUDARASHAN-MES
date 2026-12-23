@@ -46,6 +46,8 @@ public enum ReasonContext
     MaintenanceCancel = 10,
     NonconformanceReport = 11,
     InspectionDecision = 12,
+    /// <summary>A defect recorded on a part of a 3D model (module quality defects on 3D models).</summary>
+    ModelDefect = 13,
 }
 
 /// <summary>What the quality module does when this reason is recorded.</summary>
@@ -82,7 +84,7 @@ public static class ReasonContextModules
             ReasonContext.MachineDowntime => "Machines",
             ReasonContext.LotStatusChange => "Material and traceability",
             ReasonContext.MaintenanceHold or ReasonContext.MaintenanceCancel => "Maintenance",
-            ReasonContext.NonconformanceReport or ReasonContext.InspectionDecision => "Quality",
+            ReasonContext.NonconformanceReport or ReasonContext.InspectionDecision or ReasonContext.ModelDefect => "Quality",
             _ => "Other",
         };
     }

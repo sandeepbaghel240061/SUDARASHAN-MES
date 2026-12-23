@@ -84,22 +84,34 @@ public class ModelDefectApiTests(MesApiFactory factory)
         var first = await Ok(inspector.PostJsonAsync(Defects, new
         {
             model3DId = modelId, partName = "HOUSING", markerPosition = "0,1,0", defectCodeId,
-            reasonCode = "machine", quantity = 2, notes = "Crack at the port",
+            reasonCode = "def-surface", quantity = 2, notes = "Crack at the port",
         }));
         first.GetProperty("severity").GetString().ShouldBe("Major");
         first.GetProperty("componentCode").GetString().ShouldBe("MDF-HOUSING");
-        first.GetProperty("reasonCode").GetString().ShouldBe("MACHINE");
+        first.GetProperty("reasonCode").GetString().ShouldBe("DEF-SURFACE");
         first.GetProperty("status").GetString().ShouldBe("Open");
         var firstId = first.GetProperty("id").GetGuid();
+
+        // A reason code allowed in another context only (scrap) is refused.
+        (await inspector.PostJsonAsync(Defects, new { model3DId = modelId, partName = "HOUSING", defectCodeId, reasonCode = "SCRAP-TOOL", quantity = 1 }))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
         var second = await Ok(inspector.PostJsonAsync(Defects, new
         {
             model3DId = modelId, partName = "HOUSING", markerPosition = "0.5,1,0", defectCodeId, severity = "Critical", quantity = 1, raiseNonconformance = true,
         }));
         second.GetProperty("nonconformanceNumber").GetString().ShouldStartWith("NC-");
+
+        // The quality rule of MAT-SUPPLIER-DEFECT raises the nonconformance by itself; the defect is linked to it.
+        var byRule = await Ok(inspector.PostJsonAsync(Defects, new
+        {
+            model3DId = modelId, partName = "COVER", markerPosition = "0,1.1,0", defectCodeId, reasonCode = "MAT-SUPPLIER-DEFECT", quantity = 1, raiseNonconformance = true,
+        }));
+        byRule.GetProperty("nonconformanceNumber").GetString().ShouldStartWith("NC-");
+        byRule.GetProperty("nonconformanceNumber").GetString().ShouldNotBe(second.GetProperty("nonconformanceNumber").GetString());
         var third = await Ok(inspector.PostJsonAsync(Defects, new
         {
-            model3DId = modelId, partName = "SHAFT", markerPosition = "0.4,0.6,0", defectCodeId, quantity = 1, reasonCode = "MATERIAL",
+            model3DId = modelId, partName = "SHAFT", markerPosition = "0.4,0.6,0", defectCodeId, quantity = 1, reasonCode = "DEF-DIMENSION",
         }));
         var thirdId = third.GetProperty("id").GetGuid();
 
@@ -123,18 +135,18 @@ public class ModelDefectApiTests(MesApiFactory factory)
 
         // ---- heat-map and Pareto ---------------------------------------------------------------------------
         var heatMap = await Ok(operatorClient.GetAsync($"{Defects}/models/{modelId}/heat-map?metric=DefectCount"));
-        heatMap.GetProperty("totalDefects").GetInt32().ShouldBe(3);
+        heatMap.GetProperty("totalDefects").GetInt32().ShouldBe(4);
         var parts = heatMap.GetProperty("parts").EnumerateArray().ToList();
         var housing = parts.First(entry => entry.GetProperty("partName").GetString() == "HOUSING");
         housing.GetProperty("defectCount").GetInt32().ShouldBe(2);
         housing.GetProperty("intensity").GetDouble().ShouldBe(1.0);
         housing.GetProperty("worstSeverity").GetString().ShouldBe("Critical");
-        parts.First(entry => entry.GetProperty("partName").GetString() == "COVER").GetProperty("defectCount").GetInt32().ShouldBe(0);
+        parts.First(entry => entry.GetProperty("partName").GetString() == "FLANGE").GetProperty("defectCount").GetInt32().ShouldBe(0);
 
         var pareto = await Ok(operatorClient.GetAsync($"{Defects}/models/{modelId}/pareto?groupBy=Component"));
         pareto[0].GetProperty("label").GetString().ShouldBe("HOUSING [MDF-HOUSING]");
-        pareto[0].GetProperty("cumulativePercent").GetDouble().ShouldBe(66.7);
-        pareto[1].GetProperty("cumulativePercent").GetDouble().ShouldBe(100.0);
+        pareto[0].GetProperty("cumulativePercent").GetDouble().ShouldBe(50.0);
+        pareto[pareto.GetArrayLength() - 1].GetProperty("cumulativePercent").GetDouble().ShouldBe(100.0);
 
         // A period in the future shows nothing.
         var future = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddDays(30).ToString("o"));
@@ -152,13 +164,13 @@ public class ModelDefectApiTests(MesApiFactory factory)
         resolved.GetProperty("status").GetString().ShouldBe("Resolved");
 
         var afterClose = await Ok(operatorClient.GetAsync($"{Defects}/models/{modelId}/heat-map"));
-        afterClose.GetProperty("totalDefects").GetInt32().ShouldBe(2); // the cancelled defect no longer counts
+        afterClose.GetProperty("totalDefects").GetInt32().ShouldBe(3); // the cancelled defect no longer counts
         var openOnly = await Ok(operatorClient.GetAsync($"{Defects}?modelId={modelId}&status=Open"));
-        openOnly.GetProperty("items").GetArrayLength().ShouldBe(1);
+        openOnly.GetProperty("items").GetArrayLength().ShouldBe(2);
 
         var summaries = await Ok(operatorClient.GetAsync($"{Defects}/models?search=MDF-PUMP"));
         summaries[0].GetProperty("mappedParts").GetInt32().ShouldBe(2);
-        summaries[0].GetProperty("totalDefects").GetInt32().ShouldBe(2);
+        summaries[0].GetProperty("totalDefects").GetInt32().ShouldBe(3);
     }
 
     [Fact]
@@ -168,7 +180,7 @@ public class ModelDefectApiTests(MesApiFactory factory)
 
         var choices = await Ok(admin.GetAsync($"{Defects}/choices"));
 
-        choices.GetProperty("reasons").EnumerateArray().Select(entry => entry.GetProperty("code").GetString()).ShouldContain("MACHINE");
+        choices.GetProperty("reasons").EnumerateArray().Select(entry => entry.GetProperty("code").GetString()).ShouldContain("DEF-SURFACE");
         choices.GetProperty("defectTypes").EnumerateArray().Select(entry => entry.GetProperty("code").GetString()).ShouldContain(DemoDataSet.DefectCrackCode);
     }
 

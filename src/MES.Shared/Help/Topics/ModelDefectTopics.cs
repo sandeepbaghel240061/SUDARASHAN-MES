@@ -19,7 +19,7 @@ internal static class ModelDefectTopics
             .Operation("Rank the causes", "Open the Pareto tab and choose Component, Defect type or Reason; the longest bar is the biggest cause.")
             .Operation("Close a defect", "Open the defect in the Defects tab and press Resolve with a comment on how it was dealt with, or Cancel defect when it was recorded by mistake.", "Press Report NCR to send an open defect to the quality module.")
             .Field("Defect type", "From the defect catalog of the quality module; it sets the default severity.")
-            .Field("Reason", "The cause group. This list will be replaced by the shared reason-code catalog.")
+            .Field("Reason", "A code of the shared reason catalog (Reason codes). Some codes also report a nonconformance by themselves.")
             .Field("Severity", "Critical, major or minor. Leave empty to take the default of the defect type.")
             .Field("Component", "What the part is in the MES (from the mapping), copied into the defect when it is recorded.")
             .Example($"Open {DemoDataSet.SamplePumpModelCode}, switch on Colour by defects and open the Pareto tab: the pump housing and the shaft seal lead.")

@@ -8322,3 +8322,233 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    IF SCHEMA_ID(N'modeldefects') IS NULL EXEC(N'CREATE SCHEMA [modeldefects];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    CREATE TABLE [modeldefects].[ComponentMappings] (
+        [Id] uniqueidentifier NOT NULL,
+        [Model3DId] uniqueidentifier NOT NULL,
+        [PartName] nvarchar(200) NOT NULL,
+        [TargetKind] nvarchar(50) NOT NULL,
+        [TargetCode] nvarchar(50) NOT NULL,
+        [TargetName] nvarchar(200) NULL,
+        [Source] nvarchar(50) NOT NULL,
+        [Notes] nvarchar(500) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_ComponentMappings] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ComponentMappings_Models_Model3DId] FOREIGN KEY ([Model3DId]) REFERENCES [models3d].[Models] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    CREATE TABLE [modeldefects].[Defects] (
+        [Id] uniqueidentifier NOT NULL,
+        [Number] nvarchar(50) NOT NULL,
+        [Model3DId] uniqueidentifier NOT NULL,
+        [PartName] nvarchar(200) NOT NULL,
+        [MarkerPosition] nvarchar(100) NULL,
+        [DefectCodeId] uniqueidentifier NULL,
+        [DefectTypeCode] nvarchar(50) NOT NULL,
+        [ReasonCode] nvarchar(50) NULL,
+        [ReasonCodeId] uniqueidentifier NULL,
+        [Severity] nvarchar(50) NOT NULL,
+        [Quantity] decimal(18,3) NOT NULL,
+        [Notes] nvarchar(2000) NULL,
+        [OccurredAtUtc] datetimeoffset NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [ReportedBy] nvarchar(256) NOT NULL,
+        [ComponentKind] nvarchar(50) NULL,
+        [ComponentCode] nvarchar(50) NULL,
+        [ProductionOrderId] uniqueidentifier NULL,
+        [ProductionOrderNumber] nvarchar(50) NULL,
+        [MaterialLotId] uniqueidentifier NULL,
+        [LotNumber] nvarchar(100) NULL,
+        [SerialUnitId] uniqueidentifier NULL,
+        [SerialNumber] nvarchar(100) NULL,
+        [InspectionLotId] uniqueidentifier NULL,
+        [NonconformanceId] uniqueidentifier NULL,
+        [NonconformanceNumber] nvarchar(50) NULL,
+        [ResolutionComment] nvarchar(1000) NULL,
+        [ResolvedBy] nvarchar(256) NULL,
+        [ResolvedAtUtc] datetimeoffset NULL,
+        [HasPhoto] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Defects] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Defects_DefectCodes_DefectCodeId] FOREIGN KEY ([DefectCodeId]) REFERENCES [quality].[DefectCodes] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Defects_Models_Model3DId] FOREIGN KEY ([Model3DId]) REFERENCES [models3d].[Models] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Defects_Nonconformances_NonconformanceId] FOREIGN KEY ([NonconformanceId]) REFERENCES [quality].[Nonconformances] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Defects_ReasonCodes_ReasonCodeId] FOREIGN KEY ([ReasonCodeId]) REFERENCES [reasoncodes].[ReasonCodes] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    CREATE TABLE [modeldefects].[DefectPhotos] (
+        [Id] uniqueidentifier NOT NULL,
+        [ModelDefectId] uniqueidentifier NOT NULL,
+        [ContentType] nvarchar(50) NOT NULL,
+        [Bytes] varbinary(max) NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_DefectPhotos] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_DefectPhotos_Defects_ModelDefectId] FOREIGN KEY ([ModelDefectId]) REFERENCES [modeldefects].[Defects] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    CREATE INDEX [IX_ComponentMappings_Model3DId] ON [modeldefects].[ComponentMappings] ([Model3DId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    CREATE INDEX [IX_ComponentMappings_TargetKind_TargetCode] ON [modeldefects].[ComponentMappings] ([TargetKind], [TargetCode]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_ComponentMappings_TenantId_Model3DId_PartName_TargetKind] ON [modeldefects].[ComponentMappings] ([TenantId], [Model3DId], [PartName], [TargetKind]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    CREATE INDEX [IX_DefectPhotos_ModelDefectId] ON [modeldefects].[DefectPhotos] ([ModelDefectId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_DefectPhotos_TenantId_ModelDefectId] ON [modeldefects].[DefectPhotos] ([TenantId], [ModelDefectId]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    CREATE INDEX [IX_Defects_DefectCodeId] ON [modeldefects].[Defects] ([DefectCodeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    CREATE INDEX [IX_Defects_LotNumber] ON [modeldefects].[Defects] ([LotNumber]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    CREATE INDEX [IX_Defects_Model3DId_OccurredAtUtc] ON [modeldefects].[Defects] ([Model3DId], [OccurredAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    CREATE INDEX [IX_Defects_Model3DId_PartName] ON [modeldefects].[Defects] ([Model3DId], [PartName]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    CREATE INDEX [IX_Defects_NonconformanceId] ON [modeldefects].[Defects] ([NonconformanceId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    CREATE INDEX [IX_Defects_ProductionOrderNumber] ON [modeldefects].[Defects] ([ProductionOrderNumber]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    CREATE INDEX [IX_Defects_ReasonCodeId] ON [modeldefects].[Defects] ([ReasonCodeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Defects_TenantId_Number] ON [modeldefects].[Defects] ([TenantId], [Number]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223075741_ModelDefects'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261223075741_ModelDefects', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

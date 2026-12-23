@@ -223,6 +223,8 @@ public static class Permissions
         public const string Resolve = "modeldefects.resolve";
         /// <summary>Map model parts to BOM components, operations, machine parts and tools.</summary>
         public const string Map = "modeldefects.map";
+    }
+
     public static class ReasonCodes
     {
         /// <summary>View the reason catalog and the Pareto analysis of reasons across modules.</summary>

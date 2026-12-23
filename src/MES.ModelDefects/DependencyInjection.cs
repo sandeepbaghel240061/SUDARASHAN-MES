@@ -12,8 +12,7 @@ public static class DependencyInjection
     {
         services.AddScoped<IModelComponentMappingService, ModelComponentMappingService>();
         services.AddScoped<IModelDefectService, ModelDefectService>();
-        // Replace this registration when the shared reason-code catalog of the quality module exists.
-        services.AddSingleton<IDefectReasonCatalog, StandardDefectReasonCatalog>();
+        services.AddScoped<IDefectReasonCatalog, SharedCatalogDefectReasonCatalog>();
         return services;
     }
 }
