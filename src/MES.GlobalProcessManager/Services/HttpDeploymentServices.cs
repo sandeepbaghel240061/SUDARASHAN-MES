@@ -176,3 +176,40 @@ internal sealed class HttpDeploymentLandscapeService(GpmApiClient api) : IDeploy
     public Task RecordNotificationAsync(DeploymentNotificationRequest request, CancellationToken cancellationToken = default)
         => api.SendAsync(HttpMethod.Post, "deployment/notifications", request, cancellationToken);
 }
+
+internal sealed class HttpDeploymentServiceHub(GpmApiClient api) : IDeploymentServiceHub
+{
+    public Task<ServiceHubDto> OverviewAsync(CancellationToken cancellationToken = default)
+        => api.GetAsync<ServiceHubDto>("deployment/services", cancellationToken);
+
+    public Task<ServiceDto> RegisterAsync(ServiceRequest request, CancellationToken cancellationToken = default)
+        => api.SendAsync<ServiceDto>(HttpMethod.Post, "deployment/services", request, cancellationToken);
+
+    public Task<ServiceDto> UpdateAsync(Guid serviceId, ServiceRequest request, CancellationToken cancellationToken = default)
+        => api.SendAsync<ServiceDto>(HttpMethod.Put, $"deployment/services/{serviceId}", request, cancellationToken);
+
+    public Task<ServiceDto> SetActiveAsync(Guid serviceId, bool isActive, CancellationToken cancellationToken = default)
+        => api.SendAsync<ServiceDto>(HttpMethod.Post, $"deployment/services/{serviceId}/active", new { Active = isActive }, cancellationToken);
+
+    public async Task<IReadOnlyList<ServiceDto>> CheckNowAsync(Guid? serviceId, CancellationToken cancellationToken = default)
+        => await api.SendAsync<List<ServiceDto>>(
+            HttpMethod.Post,
+            QueryText.Build("deployment/services/check", ("id", serviceId)),
+            null,
+            cancellationToken);
+
+    public Task<ServiceDriftDto> DriftAsync(Guid serviceId, CancellationToken cancellationToken = default)
+        => api.GetAsync<ServiceDriftDto>($"deployment/services/{serviceId}/drift", cancellationToken);
+
+    public async Task<IReadOnlyList<ServiceEventDto>> EventsAsync(Guid serviceId, int take, CancellationToken cancellationToken = default)
+        => await api.GetAsync<List<ServiceEventDto>>($"deployment/services/{serviceId}/events?take={take}", cancellationToken);
+
+    public Task<ServiceDto> HeartbeatAsync(HeartbeatRequest request, CancellationToken cancellationToken = default)
+        => api.SendAsync<ServiceDto>(HttpMethod.Post, "deployment/services/heartbeat", request, cancellationToken);
+
+    public Task<PushResultDto> PushPackageAsync(PushRequest request, CancellationToken cancellationToken = default)
+        => api.SendAsync<PushResultDto>(HttpMethod.Post, "deployment/services/push", request, cancellationToken);
+
+    public Task<NodeInfoDto> NodeInfoAsync(CancellationToken cancellationToken = default)
+        => api.GetAsync<NodeInfoDto>("deployment/node-info", cancellationToken);
+}

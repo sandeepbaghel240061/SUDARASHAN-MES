@@ -143,6 +143,8 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<DeploymentProject> DeploymentProjects => Set<DeploymentProject>();
     public DbSet<DeploymentPackage> DeploymentPackages => Set<DeploymentPackage>();
     public DbSet<DeploymentAction> DeploymentActions => Set<DeploymentAction>();
+    public DbSet<ManagedService> ManagedServices => Set<ManagedService>();
+    public DbSet<ServiceEvent> ServiceEvents => Set<ServiceEvent>();
     public DbSet<Model3D> Models3D => Set<Model3D>();
     public DbSet<Model3DContent> Model3DContents => Set<Model3DContent>();
     public DbSet<Model3DLink> Model3DLinks => Set<Model3DLink>();

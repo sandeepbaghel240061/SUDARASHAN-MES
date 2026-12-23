@@ -74,6 +74,19 @@ internal static class DeploymentTopics
             .InApplication(HelpApplication.GlobalProcessManager)
             .Build();
 
+        yield return HelpTopicBuilder.For("/services", "Service hub", "Every service the Global Process Manager keeps in touch with: MES API instances, portal, Process Builder, edge gateway, integration services and other sites. It checks health, records versions, compares the builds each service holds with what is expected, and pushes packages to all of them.")
+            .Operation("Register a service", "Press Register service.", "Enter a code, name, kind and the address, for example http://localhost:5102 for the Process Builder.", "Tick Holds packages for an MES API; enter the node (environment) it belongs to and the secret name for its token.", "Save; the hub checks it within a minute.")
+            .Operation("Check health now", "Press Check all now, or Check on one row.", "The hub also checks every service by itself (Deployment:ServiceCheckIntervalSeconds, default 60 seconds) and the page refreshes every 15 seconds.")
+            .Operation("Find drift", "Look at the column Builds: Drifted means the service holds other builds than expected. Press Drift to see each project: Behind, Ahead or Missing.", "Fix it by pushing or deploying the newest package.")
+            .Operation("Push a package to every service", "Under Push a package to every service pick the package, tick Deploy it there too if wanted and press Push to all.", "Each service that holds packages answers Sent, Deployed, Skipped or Failed.")
+            .Operation("See what happened", "Press Events on a row, or read Latest events: health changes, drift and pushes.")
+            .Field("Health", "Healthy answers the health address. Degraded failed once. Down failed several times in a row.")
+            .Field("Builds", "In step, Drifted, Unreachable (service down), Unknown (not reported yet) or Not applicable (it reads processes and rules from an API, so only its health counts).")
+            .Field("Node", "The environment the service belongs to. Empty means this system.")
+            .Example($"Register {DemoDataSet.ProcessBuilderServiceCode} at http://localhost:5102 and see it turn Healthy while the Process Builder runs.")
+            .InApplication(HelpApplication.GlobalProcessManager)
+            .Build();
+
         yield return HelpTopicBuilder.For("/signin", "Sign in", "Sign in to the Global Process Manager with your MES account.")
             .Operation("Sign in", "Enter user name and password and press Sign in.", "You need a deployment permission (read, design, generate, deploy, approve or manage) to see anything.")
             .Example("The same administrator you use in the portal.")

@@ -41,6 +41,19 @@ public sealed class Backend(IServiceProvider services, ISnackbar snackbar, ILogg
         return succeeded;
     }
 
+    /// <summary>Runs a call for a background refresh: failures are ignored (null), no message is shown.</summary>
+    public async Task<TResult?> QueryQuietlyAsync<TService, TResult>(Func<TService, Task<TResult>> call) where TService : notnull
+    {
+        try
+        {
+            return await call(services.GetRequiredService<TService>());
+        }
+        catch (MesApiException)
+        {
+            return default;
+        }
+    }
+
     public void Warn(string message) => snackbar.Add(message, Severity.Warning);
 
     public void Inform(string message) => snackbar.Add(message, Severity.Success);

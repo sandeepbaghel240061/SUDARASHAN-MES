@@ -44,6 +44,17 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/error", createScopeForErrors: true);
     app.UseHsts();
 }
+// Tell the Global Process Manager hub which version this service is (it reads the header when it checks health).
+var serviceVersion = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+app.Use(async (context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers["X-Mes-Version"] = serviceVersion;
+        return Task.CompletedTask;
+    });
+    await next();
+});
 app.UseHttpsRedirection();
 app.UseAntiforgery();
 app.MapStaticAssets();

@@ -51,6 +51,10 @@ public static class DemoDataSet
     public const string StartDeviationRuleCode = "DEMO-START-DEVIATION";
     public const string TestEnvironmentCode = "DEMO-TEST";
     public const string PlantBEnvironmentCode = "DEMO-PLANT-B";
+    public const string ApiServiceCode = "DEMO-API";
+    public const string PortalServiceCode = "DEMO-PORTAL";
+    public const string ProcessBuilderServiceCode = "DEMO-PROCESS-BUILDER";
+    public const string PlantBApiServiceCode = "DEMO-PLANT-B-API";
 
     public const string FirstOperatorNumber = "DEMO-OP-01";
     public const string SecondOperatorNumber = "DEMO-OP-02";

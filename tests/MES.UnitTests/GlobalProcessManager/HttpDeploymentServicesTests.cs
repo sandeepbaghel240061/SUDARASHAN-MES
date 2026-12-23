@@ -90,4 +90,32 @@ public class HttpDeploymentServicesTests
         failure.Message.ShouldBe("An environment with code PLANT-B already exists.");
         failure.StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
+
+    [Fact]
+    public async Task Checking_one_service_now_posts_its_id_and_registering_posts_the_request()
+    {
+        var serviceId = Guid.NewGuid();
+        var handler = new RecordingHandler(_ => Json("[]"));
+        var hub = new HttpDeploymentServiceHub(SignedInClient(handler));
+
+        await hub.CheckNowAsync(serviceId);
+        await hub.CheckNowAsync(null);
+
+        handler.Calls[0].PathAndQuery.ShouldBe($"/api/v1/deployment/services/check?id={serviceId}");
+        handler.Calls[1].PathAndQuery.ShouldBe("/api/v1/deployment/services/check");
+    }
+
+    [Fact]
+    public async Task Pushing_a_package_posts_to_the_push_endpoint()
+    {
+        var packageId = Guid.NewGuid();
+        var handler = new RecordingHandler(_ => Json($$"""{"packageId":"{{packageId}}","projectCode":"P","buildNumber":1,"results":[{"serviceCode":"A","outcome":"Sent","message":"ok"}]}"""));
+        var hub = new HttpDeploymentServiceHub(SignedInClient(handler));
+
+        var result = await hub.PushPackageAsync(new PushRequest(packageId, true, null));
+
+        result.Results.Single().Outcome.ShouldBe("Sent");
+        handler.Calls.Single().PathAndQuery.ShouldBe("/api/v1/deployment/services/push");
+        handler.Calls.Single().Body.ShouldContain("\"deployAfterSend\":true");
+    }
 }

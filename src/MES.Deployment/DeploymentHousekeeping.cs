@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 
 namespace MES.Deployment;
 
-public sealed record DeploymentHousekeepingResult(int ScheduledActionsRun, int NotificationsSent, int NotificationsDropped);
+public sealed record DeploymentHousekeepingResult(int ScheduledActionsRun, int NotificationsSent, int NotificationsDropped, int ServicesChecked = 0);
 
 public interface IDeploymentHousekeeping
 {
@@ -18,13 +18,14 @@ public interface IDeploymentHousekeeping
 }
 
 /// <summary>
-/// Background work of the Global Process Manager: runs deployments whose scheduled time has come, and tells the
+/// Background work of the Global Process Manager: checks the health of every registered service, runs deployments whose scheduled time has come, and tells the
 /// primary site about deployments it has not heard of yet. Notifications that cannot be delivered for several
 /// days are dropped, as the primary site does when its own message queue holds them too long.
 /// </summary>
 internal sealed class DeploymentHousekeeping(
     IApplicationDbContext db,
     DeploymentExecutor executor,
+    DeploymentServiceHub serviceHub,
     IClock clock) : IDeploymentHousekeeping
 {
     private const int RoundLimit = 20;
@@ -69,7 +70,8 @@ internal sealed class DeploymentHousekeeping(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        return new DeploymentHousekeepingResult(dueActions.Count, sent, dropped);
+        var servicesChecked = await serviceHub.CheckDueServicesAsync(cancellationToken);
+        return new DeploymentHousekeepingResult(dueActions.Count, sent, dropped, servicesChecked);
     }
 }
 
@@ -128,7 +130,7 @@ internal sealed class DeploymentHousekeepingService(
                 tenantScope.Enter(tenantId, "system:deployment");
                 var housekeeping = tenantServiceScope.ServiceProvider.GetRequiredService<IDeploymentHousekeeping>();
                 var result = await housekeeping.RunAsync(stoppingToken);
-                if (result != new DeploymentHousekeepingResult(0, 0, 0))
+                if (result.ScheduledActionsRun + result.NotificationsSent + result.NotificationsDropped > 0)
                 {
                     logger.LogInformation("Deployment housekeeping for tenant {TenantId}: {Result}", tenantId, result);
                 }

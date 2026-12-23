@@ -22,6 +22,7 @@ Set the API address in `appsettings.json` (`MesApi:BaseUrl`). In Visual Studio u
 | Projects (`/projects`) | Projects with folders, items (processes, rules), automatic dependencies, required projects, change detection, package generation. |
 | Package repository (`/packages`) | Packages, comparison with this system, package files, send to other nodes, deploy. |
 | History and approvals (`/actions`) | Deployments with approval by a second person (password), redeploy, mark as deployed, rollback, cancel. |
+| Service hub (`/services`) | The hub of every service: registry (MES API instances, portal, Process Builder, edge gateway, integration services, other sites), health checks (background every 60 s and on demand), version (`X-Mes-Version` header), builds each API holds (read from `GET /deployment/node-info` or reported by heartbeat), drift against the builds the hub expects (Behind / Ahead / Missing), event history, and **push of a package to every service that holds packages**. |
 | Environments (`/environments`) | The node registry: this system and the other sites, stage, address, secret name, approval rule. |
 | Help (`/help`) | HTML help topics for every screen (the `?` button in the title bar). |
 
@@ -29,6 +30,8 @@ How it is built: the pages use the service interfaces of `MES.Deployment`; in th
 answered by an HTTP call (`Services/HttpDeploymentServices.cs`). `GET /api/v1/auth/permissions` tells the app which
 buttons to show. The portal link "Global Process Manager" (setting `GlobalProcessManager:Url` in the portal) and the old
 `/deployment` addresses lead here.
+
+Hub rules: services that hold packages (kind MES API) get packages pushed and their builds compared; the others (portal, Process Builder, edge gateway) read processes and rules from an API, so only health and version count (sync status "Not applicable"). A service on this system shares the database, so it is in step whenever it is healthy. A remote API needs a token under `Deployment:Secrets:<name>`. Services can also report in on their own with `POST /api/v1/deployment/services/heartbeat`. Settings: `Deployment:ServiceCheckIntervalSeconds` (60), `Deployment:ServiceFailuresBeforeDown` (2).
 
 Installers: `deployment/Installation` installs it as service `mes-gpm` / `SudarshanMES-GlobalProcessManager`
 (port 5103); Docker file `deployment/Docker/globalprocessmanager.Dockerfile`. Kubernetes manifests are not added yet.
