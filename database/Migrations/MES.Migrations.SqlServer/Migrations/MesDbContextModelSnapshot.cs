@@ -8916,6 +8916,9 @@ namespace MES.Migrations.SqlServer.Migrations
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)");
 
+                    b.Property<Guid?>("ReworkReasonCodeId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<decimal>("ScrapQuantity")
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)");
@@ -8923,6 +8926,9 @@ namespace MES.Migrations.SqlServer.Migrations
                     b.Property<string>("ScrapReason")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("ScrapReasonCodeId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("WorkCenterId")
                         .HasColumnType("uniqueidentifier");
@@ -8938,6 +8944,8 @@ namespace MES.Migrations.SqlServer.Migrations
                     b.HasIndex("ProductionOrderId");
 
                     b.HasIndex("ReversalOfId");
+
+                    b.HasIndex("ScrapReasonCodeId");
 
                     b.HasIndex("WorkCenterId");
 
@@ -9935,6 +9943,9 @@ namespace MES.Migrations.SqlServer.Migrations
                     b.Property<Guid?>("QualityCheckpointId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("ReasonCodeId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset>("ReportedAtUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -9993,6 +10004,8 @@ namespace MES.Migrations.SqlServer.Migrations
                     b.HasIndex("PlantId");
 
                     b.HasIndex("ProductionOrderId");
+
+                    b.HasIndex("ReasonCodeId");
 
                     b.HasIndex("SerialUnitId");
 
@@ -10248,6 +10261,241 @@ namespace MES.Migrations.SqlServer.Migrations
                         .IsUnique();
 
                     b.ToTable("SamplingPlanRows", "quality");
+                });
+
+            modelBuilder.Entity("MES.Domain.ReasonCodes.ReasonCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("ContextList")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTimeOffset?>("DeletedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DeletedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("ModifiedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("QualityAction")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid?>("QualityDefectCodeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("QualityMinimumQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<bool>("RequiresComment")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("RetiredAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("Category", "IsActive");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("ReasonCodes", "reasoncodes");
+                });
+
+            modelBuilder.Entity("MES.Domain.ReasonCodes.ReasonCodeTranslation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Culture")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("ReasonCodeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReasonCodeId", "Culture")
+                        .IsUnique();
+
+                    b.ToTable("Translations", "reasoncodes");
+                });
+
+            modelBuilder.Entity("MES.Domain.ReasonCodes.ReasonCodeUsage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Context")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid?>("MachineId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("MaintenanceWorkOrderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("MaterialId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("MaterialLotId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("Minutes")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("NonconformanceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("OrderOperationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ParentCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid?>("PlantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ProductionOrderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("ReasonCodeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RecordedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid?>("SourceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SourceType")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MachineId");
+
+                    b.HasIndex("NonconformanceId");
+
+                    b.HasIndex("Category", "OccurredAtUtc");
+
+                    b.HasIndex("ReasonCodeId", "OccurredAtUtc");
+
+                    b.HasIndex("SourceType", "SourceId");
+
+                    b.HasIndex("TenantId", "OccurredAtUtc");
+
+                    b.ToTable("Usages", "reasoncodes");
                 });
 
             modelBuilder.Entity("MES.Domain.Reporting.ReportDefinition", b =>
@@ -12464,6 +12712,15 @@ namespace MES.Migrations.SqlServer.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("MES.Domain.ReasonCodes.ReasonCodeTranslation", b =>
+                {
+                    b.HasOne("MES.Domain.ReasonCodes.ReasonCode", null)
+                        .WithMany("Translations")
+                        .HasForeignKey("ReasonCodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MES.Domain.Workforce.OperatorQualification", b =>
                 {
                     b.HasOne("MES.Domain.MasterData.Operator", null)
@@ -12727,6 +12984,11 @@ namespace MES.Migrations.SqlServer.Migrations
             modelBuilder.Entity("MES.Domain.Quality.SamplingPlan", b =>
                 {
                     b.Navigation("Rows");
+                });
+
+            modelBuilder.Entity("MES.Domain.ReasonCodes.ReasonCode", b =>
+                {
+                    b.Navigation("Translations");
                 });
 #pragma warning restore 612, 618
         }

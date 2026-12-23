@@ -239,6 +239,7 @@ internal sealed class ProductionConfirmationConfiguration : IEntityTypeConfigura
         builder.Property(productionConfirmation => productionConfirmation.LaborMinutes).HasPrecision(12, 3);
         builder.Property(productionConfirmation => productionConfirmation.ScrapReason).HasMaxLength(200);
         builder.Property(productionConfirmation => productionConfirmation.Comment).HasMaxLength(1000);
+        builder.HasIndex(productionConfirmation => productionConfirmation.ScrapReasonCodeId);
         builder.Property(productionConfirmation => productionConfirmation.ConfirmedBy).HasMaxLength(256).IsRequired();
         builder.Ignore(productionConfirmation => productionConfirmation.IsReversal);
         builder

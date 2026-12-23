@@ -81,6 +81,8 @@ public class Nonconformance : TenantEntity
     public Guid? SupplierId { get; private set; }
     public Guid? CustomerId { get; private set; }
     public decimal? AffectedQuantity { get; private set; }
+    /// <summary>The entry of the shared reason catalog that explains the nonconformance (all modules use the same catalog).</summary>
+    public Guid? ReasonCodeId { get; private set; }
     /// <summary>Immediate action that protects the customer (for example "lot blocked, line stock sorted").</summary>
     public string? ContainmentAction { get; private set; }
     public NonconformanceStatus Status { get; private set; }
@@ -95,6 +97,11 @@ public class Nonconformance : TenantEntity
     public DateTimeOffset? ClosedAtUtc { get; private set; }
     /// <summary>The CAPA that removes the cause.</summary>
     public Guid? CorrectiveActionId { get; private set; }
+
+    public void LinkReasonCode(Guid? reasonCodeId)
+    {
+        ReasonCodeId = reasonCodeId;
+    }
 
     public bool IsFinished => Status is NonconformanceStatus.Closed or NonconformanceStatus.Cancelled;
 

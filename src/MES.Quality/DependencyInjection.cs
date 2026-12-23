@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<IQualityHousekeeping, QualityHousekeeping>();
         services.Replace(ServiceDescriptor.Scoped<IQualityInspectionRequests, InspectionRequests>());
         services.Replace(ServiceDescriptor.Scoped<IDeviationReporter, DeviationReporter>());
+        services.Replace(ServiceDescriptor.Scoped<IReasonQualityActions, ReasonQualityActions>());
         services.Replace(ServiceDescriptor.Scoped<IOperationQualityGate>(
             serviceProvider => serviceProvider.GetRequiredService<CheckpointService>()));
         return services;

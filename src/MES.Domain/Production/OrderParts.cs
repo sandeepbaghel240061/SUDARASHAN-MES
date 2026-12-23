@@ -283,6 +283,8 @@ public class ProductionConfirmation : Entity
         ScrapQuantity = confirmationData.ScrapQuantity;
         ReworkQuantity = confirmationData.ReworkQuantity;
         ScrapReason = Guard.Optional(confirmationData.ScrapReason, "Scrap reason", 200);
+        ScrapReasonCodeId = confirmationData.ScrapReasonCodeId;
+        ReworkReasonCodeId = confirmationData.ReworkReasonCodeId;
         OperatorId = confirmationData.OperatorId ?? operation.AssignedOperatorId;
         MachineId = confirmationData.MachineId ?? operation.AssignedMachineId;
         LaborMinutes = confirmationData.LaborMinutes;
@@ -300,6 +302,10 @@ public class ProductionConfirmation : Entity
     public decimal ScrapQuantity { get; private set; }
     public decimal ReworkQuantity { get; private set; }
     public string? ScrapReason { get; private set; }
+    /// <summary>The entry of the shared reason catalog chosen for the scrap (the text above keeps the old free text).</summary>
+    public Guid? ScrapReasonCodeId { get; private set; }
+    /// <summary>The entry of the shared reason catalog chosen for the rework.</summary>
+    public Guid? ReworkReasonCodeId { get; private set; }
     public Guid? OperatorId { get; private set; }
     public Guid? MachineId { get; private set; }
     public decimal? LaborMinutes { get; private set; }

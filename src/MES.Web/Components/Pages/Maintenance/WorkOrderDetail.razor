@@ -215,7 +215,14 @@ else
 }
 
 <FormDialog @bind-Visible="_reasonVisible" Title="@_reasonTitle" SaveText="@_reasonSaveText" OnSave="SaveReason">
-    <MudTextField @bind-Value="_reason" Label="@_reasonLabel" Lines="2" />
+    @if (_reasonContext is { } reasonContext)
+    {
+        <ReasonCodePicker Context="reasonContext" @bind-Code="_reasonCode" @bind-Text="_reason" CodeLabel="Reason code" TextLabel="@_reasonLabel" Lines="2" Required="true" />
+    }
+    else
+    {
+        <MudTextField @bind-Value="_reason" Label="@_reasonLabel" Lines="2" />
+    }
 </FormDialog>
 
 <FormDialog @bind-Visible="_assignVisible" Title="Assign technician" SaveText="Assign" OnSave="Assign">
@@ -285,6 +292,8 @@ else
     private string _reasonSaveText = "";
     private string _reasonLabel = "Reason";
     private string? _reason;
+    private string? _reasonCode;
+    private ReasonContext? _reasonContext;
     private Func<string?, Task<bool>>? _reasonAction;
 
     private bool _assignVisible;
@@ -374,11 +383,13 @@ else
         await Run(workOrderService => workOrderService.CloseAsync(WorkOrderId), "Work order closed.");
     }
 
-    private void OpenReasonDialog(string title, string saveText, Func<string?, Task<bool>> action)
+    private void OpenReasonDialog(string title, string saveText, Func<string?, Task<bool>> action, ReasonContext? context = null)
     {
         _reasonTitle = title;
         _reasonSaveText = saveText;
         _reason = null;
+        _reasonCode = null;
+        _reasonContext = context;
         _reasonAction = action;
         _reasonVisible = true;
     }
@@ -386,8 +397,9 @@ else
     private void OpenHold()
     {
         OpenReasonDialog("Put on hold", "Hold", reason => Run(
-            workOrderService => workOrderService.HoldAsync(WorkOrderId, new WorkOrderReasonRequest(reason)),
-            "Work order on hold."));
+            workOrderService => workOrderService.HoldAsync(WorkOrderId, new WorkOrderReasonRequest(reason, _reasonCode)),
+            "Work order on hold."),
+            ReasonContext.MaintenanceHold);
     }
 
     private void OpenReopen()
@@ -400,8 +412,9 @@ else
     private void OpenCancel()
     {
         OpenReasonDialog("Cancel work order", "Cancel work order", reason => Run(
-            workOrderService => workOrderService.CancelAsync(WorkOrderId, new WorkOrderReasonRequest(reason)),
-            "Work order cancelled."));
+            workOrderService => workOrderService.CancelAsync(WorkOrderId, new WorkOrderReasonRequest(reason, _reasonCode)),
+            "Work order cancelled."),
+            ReasonContext.MaintenanceCancel);
     }
 
     private async Task SaveReason(FormDialogResult dialogResult)

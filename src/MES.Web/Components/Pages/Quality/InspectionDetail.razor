@@ -199,7 +199,15 @@ else
             <MudRadio T="UsageDecision" Value="decision">@Formatting.Humanize(decision)</MudRadio>
         }
     </MudRadioGroup>
-    <MudTextField @bind-Value="_reason" Label="Reason (required for reject and deviation)" Lines="2" />
+    @if (_decision is UsageDecision.Reject or UsageDecision.AcceptWithDeviation)
+    {
+        <ReasonCodePicker Context="ReasonContext.InspectionDecision" @bind-Code="_reasonCode" @bind-Text="_reason" CodeLabel="Reason code (defect, material reject)"
+                          TextLabel="Reason (required for reject and deviation)" Lines="2" />
+    }
+    else
+    {
+        <MudTextField @bind-Value="_reason" Label="Reason" Lines="2" />
+    }
 </FormDialog>
 
 <FormDialog @bind-Visible="_cancelVisible" Title="Cancel inspection lot" SaveText="Cancel lot" OnSave="Cancel">
@@ -228,6 +236,7 @@ else
     private Guid? _defectCodeId;
     private string? _comment;
     private string? _reason;
+    private string? _reasonCode;
     private UsageDecision _decision = UsageDecision.Accept;
 
     protected override async Task OnParametersSetAsync()
@@ -276,6 +285,7 @@ else
     {
         _decision = _inspection?.Lot.Verdict == InspectionVerdict.Fail ? UsageDecision.Reject : UsageDecision.Accept;
         _reason = null;
+        _reasonCode = null;
         _decisionVisible = true;
     }
 
@@ -354,7 +364,7 @@ else
 
     private async Task Decide(FormDialogResult dialogResult)
     {
-        var request = new UsageDecisionRequest(_decision, _reason, _inspection!.Lot.Version);
+        var request = new UsageDecisionRequest(_decision, _reason, _inspection!.Lot.Version, _reasonCode);
         var (succeeded, inspection) = await Backend.TryAsync<IInspectionService, InspectionLotDetailDto>(
             inspectionService => inspectionService.DecideAsync(InspectionLotId, request),
             "Usage decision recorded.");

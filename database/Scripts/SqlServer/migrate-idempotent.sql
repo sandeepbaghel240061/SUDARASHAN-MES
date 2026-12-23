@@ -8099,3 +8099,226 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    IF SCHEMA_ID(N'reasoncodes') IS NULL EXEC(N'CREATE SCHEMA [reasoncodes];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    ALTER TABLE [quality].[Nonconformances] ADD [ReasonCodeId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    ALTER TABLE [production].[Confirmations] ADD [ReworkReasonCodeId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    ALTER TABLE [production].[Confirmations] ADD [ScrapReasonCodeId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    CREATE TABLE [reasoncodes].[ReasonCodes] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Description] nvarchar(1000) NULL,
+        [Category] nvarchar(50) NOT NULL,
+        [ParentId] uniqueidentifier NULL,
+        [ContextList] nvarchar(400) NOT NULL,
+        [Severity] nvarchar(50) NOT NULL,
+        [RequiresComment] bit NOT NULL,
+        [IsActive] bit NOT NULL,
+        [RetiredAtUtc] datetimeoffset NULL,
+        [QualityAction] nvarchar(50) NOT NULL,
+        [QualityDefectCodeId] uniqueidentifier NULL,
+        [QualityMinimumQuantity] decimal(18,4) NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_ReasonCodes] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    CREATE TABLE [reasoncodes].[Usages] (
+        [Id] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        [ReasonCodeId] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Category] nvarchar(50) NOT NULL,
+        [ParentCode] nvarchar(50) NULL,
+        [Context] nvarchar(50) NOT NULL,
+        [OccurredAtUtc] datetimeoffset NOT NULL,
+        [RecordedBy] nvarchar(256) NOT NULL,
+        [Comment] nvarchar(500) NULL,
+        [Quantity] decimal(18,4) NULL,
+        [Minutes] decimal(18,2) NULL,
+        [PlantId] uniqueidentifier NULL,
+        [MaterialId] uniqueidentifier NULL,
+        [MaterialLotId] uniqueidentifier NULL,
+        [ProductionOrderId] uniqueidentifier NULL,
+        [OrderOperationId] uniqueidentifier NULL,
+        [MachineId] uniqueidentifier NULL,
+        [MaintenanceWorkOrderId] uniqueidentifier NULL,
+        [NonconformanceId] uniqueidentifier NULL,
+        [SourceType] nvarchar(50) NULL,
+        [SourceId] uniqueidentifier NULL,
+        CONSTRAINT [PK_Usages] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    CREATE TABLE [reasoncodes].[Translations] (
+        [Id] uniqueidentifier NOT NULL,
+        [ReasonCodeId] uniqueidentifier NOT NULL,
+        [Culture] nvarchar(10) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Description] nvarchar(1000) NULL,
+        CONSTRAINT [PK_Translations] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Translations_ReasonCodes_ReasonCodeId] FOREIGN KEY ([ReasonCodeId]) REFERENCES [reasoncodes].[ReasonCodes] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    CREATE INDEX [IX_Nonconformances_ReasonCodeId] ON [quality].[Nonconformances] ([ReasonCodeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    CREATE INDEX [IX_Confirmations_ScrapReasonCodeId] ON [production].[Confirmations] ([ScrapReasonCodeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    CREATE INDEX [IX_ReasonCodes_Category_IsActive] ON [reasoncodes].[ReasonCodes] ([Category], [IsActive]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    CREATE INDEX [IX_ReasonCodes_ParentId] ON [reasoncodes].[ReasonCodes] ([ParentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_ReasonCodes_TenantId_Code] ON [reasoncodes].[ReasonCodes] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Translations_ReasonCodeId_Culture] ON [reasoncodes].[Translations] ([ReasonCodeId], [Culture]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    CREATE INDEX [IX_Usages_Category_OccurredAtUtc] ON [reasoncodes].[Usages] ([Category], [OccurredAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    CREATE INDEX [IX_Usages_MachineId] ON [reasoncodes].[Usages] ([MachineId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    CREATE INDEX [IX_Usages_NonconformanceId] ON [reasoncodes].[Usages] ([NonconformanceId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    CREATE INDEX [IX_Usages_ReasonCodeId_OccurredAtUtc] ON [reasoncodes].[Usages] ([ReasonCodeId], [OccurredAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    CREATE INDEX [IX_Usages_SourceType_SourceId] ON [reasoncodes].[Usages] ([SourceType], [SourceId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    CREATE INDEX [IX_Usages_TenantId_OccurredAtUtc] ON [reasoncodes].[Usages] ([TenantId], [OccurredAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223073720_ReasonCodes'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261223073720_ReasonCodes', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

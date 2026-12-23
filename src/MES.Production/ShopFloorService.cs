@@ -3,6 +3,7 @@ using MES.Application.Common;
 using MES.Domain.Audit;
 using MES.Domain.Common;
 using MES.Domain.Production;
+using MES.Domain.ReasonCodes;
 using MES.Shared.Security;
 using MES.Shared.Time;
 using Microsoft.EntityFrameworkCore;
@@ -41,7 +42,7 @@ public interface IShopFloorService
         StartRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<DispatchItemDto> PauseAsync(Guid operationId, string? reason, CancellationToken cancellationToken = default);
+    Task<DispatchItemDto> PauseAsync(Guid operationId, string? reason, CancellationToken cancellationToken = default, string? reasonCode = null);
     Task<DispatchItemDto> ResumeAsync(Guid operationId, CancellationToken cancellationToken = default);
 
     Task<DispatchItemDto> ConfirmAsync(
@@ -81,7 +82,8 @@ internal sealed class ShopFloorService(
     IEnumerable<IOperationReadinessCheck> readinessChecks,
     IEnumerable<IOperationUsageRecorder> usageRecorders,
     IBusinessRuleGate businessRuleGate,
-    IOutboundEventPublisher outboundEvents) : IShopFloorService
+    IOutboundEventPublisher outboundEvents,
+    IReasonCodeRecorder reasonCodeRecorder) : IShopFloorService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -300,11 +302,25 @@ internal sealed class ShopFloorService(
     public async Task<DispatchItemDto> PauseAsync(
         Guid operationId,
         string? reason,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? reasonCode = null)
     {
         await guard.DemandAsync(Permissions.Production.Execute, cancellationToken);
         var order = await LoadByOperationAsync(operationId, cancellationToken);
-        order.PauseOperation(operationId, reason, clock.UtcNow, guard.ActorName);
+        var resolution = await reasonCodeRecorder.RecordAsync(
+            new ReasonCapture(
+                ReasonContext.OperationPause,
+                reasonCode,
+                reason,
+                new ReasonEventFacts(
+                    PlantId: order.PlantId,
+                    ProductionOrderId: order.Id,
+                    OrderOperationId: operationId,
+                    MachineId: order.GetOperation(operationId).AssignedMachineId,
+                    SourceType: nameof(OrderOperation),
+                    SourceId: operationId)),
+            cancellationToken);
+        order.PauseOperation(operationId, resolution.Text, clock.UtcNow, guard.ActorName);
         return await SaveAsync(order, operationId, null, cancellationToken);
     }
 
@@ -360,18 +376,55 @@ internal sealed class ShopFloorService(
                 cancellationToken);
         }
         var consumptionBefore = BackflushedConsumption(order);
+        var machineId = request.MachineId ?? operation.AssignedMachineId;
+        var scrapResolution = new ReasonResolution(null, request.ScrapReason, null);
+        if (request.ScrapQuantity > 0)
+        {
+            scrapResolution = await reasonCodeRecorder.RecordAsync(
+                new ReasonCapture(
+                    ReasonContext.ScrapReport,
+                    request.ScrapReasonCode,
+                    request.ScrapReason,
+                    new ReasonEventFacts(
+                        Quantity: request.ScrapQuantity,
+                        PlantId: order.PlantId,
+                        ProductionOrderId: order.Id,
+                        OrderOperationId: operationId,
+                        MachineId: machineId,
+                        SourceType: nameof(ProductionConfirmation))),
+                cancellationToken);
+        }
+        var reworkResolution = new ReasonResolution(null, null, null);
+        if (request.ReworkQuantity > 0)
+        {
+            reworkResolution = await reasonCodeRecorder.RecordAsync(
+                new ReasonCapture(
+                    ReasonContext.ReworkReport,
+                    request.ReworkReasonCode,
+                    request.Comment,
+                    new ReasonEventFacts(
+                        Quantity: request.ReworkQuantity,
+                        PlantId: order.PlantId,
+                        ProductionOrderId: order.Id,
+                        OrderOperationId: operationId,
+                        MachineId: machineId,
+                        SourceType: nameof(ProductionConfirmation))),
+                cancellationToken);
+        }
         order.Confirm(
             operationId,
             new ConfirmationData(
                 request.GoodQuantity,
                 request.ScrapQuantity,
                 request.ReworkQuantity,
-                request.ScrapReason,
+                scrapResolution.Text,
                 request.OperatorId,
                 request.MachineId,
                 request.LaborMinutes,
                 request.IsFinal,
-                request.Comment),
+                request.Comment,
+                scrapResolution.ReasonCodeId,
+                reworkResolution.ReasonCodeId),
             clock.UtcNow,
             guard.ActorName);
         await PostBackflushedStockAsync(order, operation.OperationNumber, consumptionBefore, cancellationToken);

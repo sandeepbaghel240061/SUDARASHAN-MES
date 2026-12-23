@@ -1,4 +1,5 @@
 using MES.Application.Abstractions;
+using MES.Domain.ReasonCodes;
 using Microsoft.EntityFrameworkCore;
 
 namespace MES.Infrastructure.Archive;
@@ -109,6 +110,35 @@ public class QualityMeasurementRecord
     public bool IsValid { get; set; }
     public DateTimeOffset RecordedAtUtc { get; set; }
     public string RecordedBy { get; set; } = "";
+    public DateTimeOffset ArchivedAtUtc { get; set; }
+}
+
+/// <summary>Archived recorded reason (historical database), the history of the cross-module Pareto analysis.</summary>
+public class ReasonUsageRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid ReasonCodeId { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Category { get; set; } = "";
+    public string? ParentCode { get; set; }
+    public string Context { get; set; } = "";
+    public DateTimeOffset OccurredAtUtc { get; set; }
+    public string RecordedBy { get; set; } = "";
+    public string? Comment { get; set; }
+    public decimal? Quantity { get; set; }
+    public decimal? Minutes { get; set; }
+    public Guid? PlantId { get; set; }
+    public Guid? MaterialId { get; set; }
+    public Guid? MaterialLotId { get; set; }
+    public Guid? ProductionOrderId { get; set; }
+    public Guid? OrderOperationId { get; set; }
+    public Guid? MachineId { get; set; }
+    public Guid? MaintenanceWorkOrderId { get; set; }
+    public Guid? NonconformanceId { get; set; }
+    public string? SourceType { get; set; }
+    public Guid? SourceId { get; set; }
     public DateTimeOffset ArchivedAtUtc { get; set; }
 }
 
@@ -225,6 +255,7 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
     public DbSet<MachineAlarmRecord> MachineAlarms => Set<MachineAlarmRecord>();
     public DbSet<InventoryMovementRecord> InventoryMovements => Set<InventoryMovementRecord>();
     public DbSet<QualityMeasurementRecord> QualityMeasurements => Set<QualityMeasurementRecord>();
+    public DbSet<ReasonUsageRecord> ReasonUsages => Set<ReasonUsageRecord>();
     public DbSet<ToolUsageHistoryRecord> ToolUsage => Set<ToolUsageHistoryRecord>();
     public DbSet<ProcessStepHistoryRecord> ProcessSteps => Set<ProcessStepHistoryRecord>();
     public DbSet<RuleEvaluationHistoryRecord> RuleEvaluations => Set<RuleEvaluationHistoryRecord>();
@@ -307,6 +338,25 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
             entity.HasIndex(record => new { record.QualityCheckpointId, record.RecordedAtUtc });
             entity.HasIndex(record => record.InspectionLotId);
             entity.HasIndex(record => record.OrderOperationId);
+        });
+
+        modelBuilder.Entity<ReasonUsageRecord>(entity =>
+        {
+            entity.ToTable("ReasonUsages");
+            entity.Property(record => record.Id).ValueGeneratedNever();
+            entity.Property(record => record.Code).HasMaxLength(50).IsRequired();
+            entity.Property(record => record.Name).HasMaxLength(200).IsRequired();
+            entity.Property(record => record.Category).HasMaxLength(30).IsRequired();
+            entity.Property(record => record.ParentCode).HasMaxLength(50);
+            entity.Property(record => record.Context).HasMaxLength(30).IsRequired();
+            entity.Property(record => record.RecordedBy).HasMaxLength(256).IsRequired();
+            entity.Property(record => record.Comment).HasMaxLength(500);
+            entity.Property(record => record.Quantity).HasPrecision(18, 4);
+            entity.Property(record => record.Minutes).HasPrecision(18, 2);
+            entity.Property(record => record.SourceType).HasMaxLength(50);
+            entity.HasIndex(record => new { record.TenantId, record.OccurredAtUtc });
+            entity.HasIndex(record => new { record.Category, record.OccurredAtUtc });
+            entity.HasIndex(record => record.MachineId);
         });
 
         modelBuilder.Entity<ToolUsageHistoryRecord>(entity =>
@@ -869,6 +919,123 @@ internal sealed class QualityHistoryArchive(MesArchiveDbContext archiveDbContext
     }
 }
 
+/// <summary>Reason usage archive over <see cref="MesArchiveDbContext"/> when the "MesArchive" connection string is set.</summary>
+internal sealed class ReasonCodeHistoryArchive(MesArchiveDbContext archiveDbContext) : IReasonCodeHistoryArchive
+{
+    public bool IsConfigured => true;
+
+    public async Task ArchiveAsync(IReadOnlyList<ArchivedReasonUsage> usages, CancellationToken cancellationToken = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var usageIds = usages.Select(usage => usage.Id).ToList();
+        var alreadyArchivedIds = (await archiveDbContext.ReasonUsages
+            .Where(record => usageIds.Contains(record.Id))
+            .Select(record => record.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        foreach (var usage in usages)
+        {
+            if (alreadyArchivedIds.Contains(usage.Id))
+            {
+                continue;
+            }
+            archiveDbContext.ReasonUsages.Add(new ReasonUsageRecord
+            {
+                Id = usage.Id,
+                TenantId = usage.TenantId,
+                ReasonCodeId = usage.ReasonCodeId,
+                Code = usage.Code,
+                Name = usage.Name,
+                Category = usage.Category,
+                ParentCode = usage.ParentCode,
+                Context = usage.Context,
+                OccurredAtUtc = usage.OccurredAtUtc,
+                RecordedBy = usage.RecordedBy,
+                Comment = usage.Comment,
+                Quantity = usage.Quantity,
+                Minutes = usage.Minutes,
+                PlantId = usage.PlantId,
+                MaterialId = usage.MaterialId,
+                MaterialLotId = usage.MaterialLotId,
+                ProductionOrderId = usage.ProductionOrderId,
+                OrderOperationId = usage.OrderOperationId,
+                MachineId = usage.MachineId,
+                MaintenanceWorkOrderId = usage.MaintenanceWorkOrderId,
+                NonconformanceId = usage.NonconformanceId,
+                SourceType = usage.SourceType,
+                SourceId = usage.SourceId,
+                ArchivedAtUtc = now,
+            });
+        }
+        await archiveDbContext.SaveChangesAsync(cancellationToken);
+        archiveDbContext.ChangeTracker.Clear();
+    }
+
+    public async Task<IReadOnlyList<ArchivedReasonUsage>> UsagesAsync(
+        ReasonUsageHistoryQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var records = archiveDbContext.ReasonUsages.AsNoTracking().Where(record => record.TenantId == query.TenantId);
+        if (query.FromUtc is { } fromUtc)
+        {
+            records = records.Where(record => record.OccurredAtUtc >= fromUtc);
+        }
+        if (query.ToUtc is { } toUtc)
+        {
+            records = records.Where(record => record.OccurredAtUtc < toUtc);
+        }
+        if (query.Category is { } category)
+        {
+            var categoryText = category.ToString();
+            records = records.Where(record => record.Category == categoryText);
+        }
+        if (query.Context is { } context)
+        {
+            var contextText = context.ToString();
+            records = records.Where(record => record.Context == contextText);
+        }
+        if (query.PlantId is { } plantId)
+        {
+            records = records.Where(record => record.PlantId == plantId);
+        }
+        if (query.MachineId is { } machineId)
+        {
+            records = records.Where(record => record.MachineId == machineId);
+        }
+        if (query.MaterialId is { } materialId)
+        {
+            records = records.Where(record => record.MaterialId == materialId);
+        }
+        var found = await records
+            .OrderByDescending(record => record.OccurredAtUtc)
+            .Take(Math.Max(1, query.MaximumRows))
+            .ToListAsync(cancellationToken);
+        return found.Select(record => new ArchivedReasonUsage(
+            record.Id,
+            record.TenantId,
+            record.ReasonCodeId,
+            record.Code,
+            record.Name,
+            record.Category,
+            record.ParentCode,
+            record.Context,
+            record.OccurredAtUtc,
+            record.RecordedBy,
+            record.Comment,
+            record.Quantity,
+            record.Minutes,
+            record.PlantId,
+            record.MaterialId,
+            record.MaterialLotId,
+            record.ProductionOrderId,
+            record.OrderOperationId,
+            record.MachineId,
+            record.MaintenanceWorkOrderId,
+            record.NonconformanceId,
+            record.SourceType,
+            record.SourceId)).ToList();
+    }
+}
+
 /// <summary>Used when no historical database is configured: the live database keeps every quality measurement.</summary>
 internal sealed class NoQualityHistoryArchive : IQualityHistoryArchive
 {
@@ -1352,5 +1519,23 @@ internal sealed class NoActionExecutionArchive : IActionExecutionArchive
         CancellationToken cancellationToken = default)
     {
         throw new InvalidOperationException("No historical database is configured (connection string MesArchive).");
+    }
+}
+
+/// <summary>Used when no historical database is configured.</summary>
+internal sealed class NoReasonCodeHistoryArchive : IReasonCodeHistoryArchive
+{
+    public bool IsConfigured => false;
+
+    public Task ArchiveAsync(IReadOnlyList<ArchivedReasonUsage> usages, CancellationToken cancellationToken = default)
+    {
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<ArchivedReasonUsage>> UsagesAsync(
+        ReasonUsageHistoryQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<IReadOnlyList<ArchivedReasonUsage>>([]);
     }
 }

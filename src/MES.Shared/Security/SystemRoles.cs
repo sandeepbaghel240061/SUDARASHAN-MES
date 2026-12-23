@@ -32,6 +32,9 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ReasonCodes.Read,
+                Permissions.ReasonCodes.Record,
+                Permissions.ReasonCodes.Manage,
                 Permissions.ElectronicRecords.Sign,
                 Permissions.ElectronicRecords.Manage,
                 Permissions.Reporting.Read,
@@ -77,6 +80,8 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ReasonCodes.Read,
+                Permissions.ReasonCodes.Manage,
                 Permissions.ElectronicRecords.Design,
                 Permissions.Models3D.Manage,
                 Permissions.Reporting.Read,
@@ -98,6 +103,9 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ReasonCodes.Read,
+                Permissions.ReasonCodes.Record,
+                Permissions.ReasonCodes.Manage,
                 Permissions.ElectronicRecords.Sign,
                 Permissions.ElectronicRecords.Manage,
                 Permissions.Reporting.Read,
@@ -141,6 +149,7 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ReasonCodes.Read,
                 Permissions.ElectronicRecords.Sign,
                 Permissions.Organization.Read,
                 Permissions.MasterData.Read,
@@ -173,6 +182,7 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ReasonCodes.Read,
                 Permissions.Reporting.Read,
                 Permissions.Analytics.Read,
                 Permissions.Organization.Read,
@@ -198,6 +208,8 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ReasonCodes.Read,
+                Permissions.ReasonCodes.Record,
                 Permissions.ElectronicRecords.Record,
                 Permissions.Organization.Read, Permissions.MasterData.Read, Permissions.Engineering.Read,
                 Permissions.Production.Read, Permissions.Production.Execute,
@@ -228,6 +240,8 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ReasonCodes.Read,
+                Permissions.ReasonCodes.Record,
                 Permissions.ElectronicRecords.Record,
                 Permissions.ElectronicRecords.Sign,
                 Permissions.ElectronicRecords.Manage,
@@ -264,6 +278,8 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ReasonCodes.Read,
+                Permissions.ReasonCodes.Record,
                 Permissions.ElectronicRecords.Record,
                 Permissions.ElectronicRecords.Sign,
                 Permissions.Organization.Read,
@@ -332,6 +348,8 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ReasonCodes.Read,
+                Permissions.ReasonCodes.Record,
                 Permissions.ElectronicRecords.Record,
                 Permissions.ElectronicRecords.Sign,
                 Permissions.Organization.Read,
@@ -388,6 +406,7 @@ public static class SystemRoles
             [
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
+                Permissions.ReasonCodes.Read,
                 Permissions.ElectronicRecords.Design,
                 Permissions.Models3D.Manage,
                 Permissions.Organization.Read,

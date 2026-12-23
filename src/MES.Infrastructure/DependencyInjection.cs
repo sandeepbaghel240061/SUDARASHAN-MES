@@ -54,6 +54,7 @@ public static class DependencyInjection
             services.AddScoped<IMachineHistoryArchive, NoMachineHistoryArchive>();
             services.AddScoped<IInventoryHistoryArchive, NoInventoryHistoryArchive>();
             services.AddScoped<IQualityHistoryArchive, NoQualityHistoryArchive>();
+            services.AddScoped<IReasonCodeHistoryArchive, NoReasonCodeHistoryArchive>();
             services.AddScoped<IToolUsageArchive, NoToolUsageArchive>();
             services.AddScoped<IProcessHistoryArchive, NoProcessHistoryArchive>();
             services.AddScoped<IIntegrationHistoryArchive, NoIntegrationHistoryArchive>();
@@ -68,6 +69,7 @@ public static class DependencyInjection
             services.AddScoped<IMachineHistoryArchive, MachineHistoryArchive>();
             services.AddScoped<IInventoryHistoryArchive, InventoryHistoryArchive>();
             services.AddScoped<IQualityHistoryArchive, QualityHistoryArchive>();
+            services.AddScoped<IReasonCodeHistoryArchive, ReasonCodeHistoryArchive>();
             services.AddScoped<IToolUsageArchive, ToolUsageArchive>();
             services.AddScoped<IProcessHistoryArchive, ProcessHistoryArchive>();
             services.AddScoped<IIntegrationHistoryArchive, IntegrationHistoryArchive>();

@@ -105,6 +105,7 @@ else
                             }
                             @if (job.Status == OperationStatus.Running)
                             {
+                                <div style="min-width:240px"><ReasonCodePicker Context="ReasonContext.OperationPause" @bind-Code="_pauseReasonCode" ShowText="false" CodeLabel="Pause reason" /></div>
                                 <MudButton Variant="Variant.Filled" Color="Color.Warning" Size="Size.Large" StartIcon="@Icons.Material.Filled.Pause" OnClick="Pause">Pause</MudButton>
                             }
                             @if (job.Status == OperationStatus.Paused)
@@ -125,7 +126,17 @@ else
                                 <MudItem xs="4"><MudNumericField T="decimal" @bind-Value="_rework" Label="Rework" Min="0" Variant="Variant.Outlined" /></MudItem>
                                 @if (_scrap > 0)
                                 {
-                                    <MudItem xs="12" sm="6"><MudTextField @bind-Value="_scrapReason" Label="Scrap reason" Variant="Variant.Outlined" /></MudItem>
+                                    <MudItem xs="12" sm="6">
+                                        <ReasonCodePicker Context="ReasonContext.ScrapReport" @bind-Code="_scrapReasonCode" @bind-Text="_scrapReason"
+                                                          CodeLabel="Scrap reason code" TextLabel="Scrap reason / comment" Variant="Variant.Outlined" Required="true" />
+                                    </MudItem>
+                                }
+                                @if (_rework > 0)
+                                {
+                                    <MudItem xs="12" sm="6">
+                                        <ReasonCodePicker Context="ReasonContext.ReworkReport" @bind-Code="_reworkReasonCode" ShowText="false"
+                                                          CodeLabel="Rework reason code" Variant="Variant.Outlined" />
+                                    </MudItem>
                                 }
                                 <MudItem xs="6" sm="3"><MudNumericField T="decimal?" @bind-Value="_labor" Label="Labor minutes" Min="0" Variant="Variant.Outlined" /></MudItem>
                                 <MudItem xs="12" sm="@(_scrap > 0 ? 3 : 9)"><MudTextField @bind-Value="_comment" Label="Comment" Variant="Variant.Outlined" /></MudItem>
@@ -159,7 +170,7 @@ else
     private Guid? _operatorId, _machineId;
     private decimal _good, _scrap, _rework;
     private decimal? _labor;
-    private string? _scrapReason, _comment;
+    private string? _scrapReason, _comment, _scrapReasonCode, _reworkReasonCode, _pauseReasonCode;
     private bool _final;
     private Timer? _timer;
     private WorkCenterOptionDto? Wc => _workCenters.FirstOrDefault(workCenter => workCenter.Id == WorkCenterId);
@@ -237,7 +248,7 @@ else
     {
         _good = _scrap = _rework = 0;
         _labor = null;
-        _scrapReason = _comment = null;
+        _scrapReason = _comment = _scrapReasonCode = _reworkReasonCode = null;
         _final = false;
     }
 
@@ -264,7 +275,7 @@ else
 
     private Task<bool> Pause()
     {
-        return Act(shopFloorService => shopFloorService.PauseAsync(_job!.OperationId, null), "Operation paused.");
+        return Act(shopFloorService => shopFloorService.PauseAsync(_job!.OperationId, null, default, _pauseReasonCode), "Operation paused.");
     }
 
     private Task<bool> Resume()
@@ -290,7 +301,9 @@ else
             _machineId,
             _labor,
             _final,
-            _comment);
+            _comment,
+            _scrapReasonCode,
+            _reworkReasonCode);
         if (await Act(
             shopFloorService => shopFloorService.ConfirmAsync(_job!.OperationId, request),
             "Production reported."))

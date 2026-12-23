@@ -142,7 +142,8 @@ else
 }
 
 <FormDialog @bind-Visible="_statusVisible" Title="@($"{_targetStatus} lot {_lot?.Lot.LotNumber}")" SaveText="@(_targetStatus.ToString())" OnSave="ChangeStatus">
-    <MudTextField @bind-Value="_reason" Label="Reason (inspection result, deviation, recall number)" Lines="2" />
+    <ReasonCodePicker Context="ReasonContext.LotStatusChange" @bind-Code="_reasonCode" @bind-Text="_reason" CodeLabel="Reason code"
+                      TextLabel="Reason (inspection result, deviation, recall number)" Lines="2" Required="@(_targetStatus is LotStatus.Blocked or LotStatus.Rejected or LotStatus.Quarantine)" />
 </FormDialog>
 
 <FormDialog @bind-Visible="_expiryVisible" Title="@($"Expiry date of lot {_lot?.Lot.LotNumber}")" OnSave="ChangeExpiry">
@@ -161,6 +162,7 @@ else
     private bool _expiryVisible;
     private LotStatus _targetStatus;
     private string? _reason;
+    private string? _reasonCode;
     private DateTime? _expiresOn;
 
     protected override async Task OnParametersSetAsync()
@@ -191,6 +193,7 @@ else
     {
         _targetStatus = status;
         _reason = null;
+        _reasonCode = null;
         _statusVisible = true;
     }
 
@@ -203,7 +206,7 @@ else
 
     private async Task ChangeStatus(FormDialogResult dialogResult)
     {
-        var request = new LotStatusRequest(_targetStatus, _reason, _lot!.Lot.Version);
+        var request = new LotStatusRequest(_targetStatus, _reason, _lot!.Lot.Version, _reasonCode);
         var (succeeded, lot) = await Backend.TryAsync<ILotService, LotDetailDto>(
             lotService => lotService.ChangeLotStatusAsync(LotId, request),
             $"Lot is now {_targetStatus}.");

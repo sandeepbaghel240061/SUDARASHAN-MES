@@ -213,6 +213,16 @@ public static class Permissions
         public const string Manage = "models3d.manage";
     }
 
+    public static class ReasonCodes
+    {
+        /// <summary>View the reason catalog and the Pareto analysis of reasons across modules.</summary>
+        public const string Read = "reasoncodes.read";
+        /// <summary>Assign reasons to machine stops and import reasons from old free text.</summary>
+        public const string Record = "reasoncodes.record";
+        /// <summary>Create, change, retire and translate reason codes and set their quality rules.</summary>
+        public const string Manage = "reasoncodes.manage";
+    }
+
     public static class Electronics
     {
         /// <summary>View moisture sensitive packages and solder paste jars.</summary>
@@ -362,6 +372,9 @@ public static class Permissions
         new(ElectronicRecords.Manage, "Electronic records", "Correct values, cancel records and signatures, change report status"),
         new(Models3D.Read, "3D models", "Open 3D models, annotations and 3D work instructions"),
         new(Models3D.Manage, "3D models", "Upload, replace, link and annotate 3D models"),
+        new(ReasonCodes.Read, "Reason codes", "View the reason catalog and the Pareto analysis of reasons"),
+        new(ReasonCodes.Record, "Reason codes", "Assign reasons to machine stops and import old free-text reasons"),
+        new(ReasonCodes.Manage, "Reason codes", "Maintain reason codes, translations and quality rules"),
         new(Electronics.Read, "Electronics", "View moisture sensitive packages and solder paste"),
         new(Electronics.Operate, "Electronics", "Open, bake, store and use packages and solder paste"),
         new(Electronics.Manage, "Electronics", "Register packages and solder paste jars"),

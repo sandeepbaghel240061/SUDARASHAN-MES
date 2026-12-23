@@ -282,7 +282,11 @@ else
             <MudCheckBox T="bool" Value="_mergeSelected.Contains(mergeCandidate.Id)" ValueChanged="isChecked => ToggleMerge(mergeCandidate.Id, isChecked)" Label="@($"{mergeCandidate.Number} · {mergeCandidate.Quantity:0.###} · due {Formatting.Local(mergeCandidate.DueDate)}")" />
         }
     }
-    @if (_ask is AskKind.Hold or AskKind.Cancel or AskKind.CompleteShort or AskKind.Reverse)
+    @if (_ask is AskKind.Hold or AskKind.Cancel or AskKind.CompleteShort)
+    {
+        <ReasonCodePicker Context="AskContext" @bind-Code="_askReasonCode" @bind-Text="_askText" CodeLabel="Reason code" TextLabel="Reason" Required="true" Lines="2" />
+    }
+    @if (_ask == AskKind.Reverse)
     {
         <MudTextField @bind-Value="_askText" Label="Reason" Required="true" Lines="2" />
     }
@@ -315,7 +319,14 @@ else
     private AskKind _ask;
     private bool _askVisible, _planningVisible;
     private decimal _askQuantity, _overDeliveryTolerancePercent;
-    private string? _askText, _planningBatchNumber, _planningNotes;
+    private string? _askText, _askReasonCode, _planningBatchNumber, _planningNotes;
+
+    private ReasonContext AskContext => _ask switch
+    {
+        AskKind.Hold => ReasonContext.OrderHold,
+        AskKind.Cancel => ReasonContext.OrderCancel,
+        _ => ReasonContext.OrderShortClose,
+    };
     private int _planningPriority;
     private DateTime? _planningStart, _planningDue;
     private ConfirmationDto? _reverseTarget;
@@ -354,6 +365,7 @@ else
     {
         _ask = kind;
         _askText = null;
+        _askReasonCode = null;
         _askQuantity = kind == AskKind.Rework ? _order!.ReworkOpenQuantity : 0;
         if (kind == AskKind.Merge)
         {
@@ -410,13 +422,13 @@ else
                     new MergeRequest(_mergeSelected.ToList())),
                 "Orders merged."),
             AskKind.Hold => await Backend.TryAsync<IProductionOrderService, OrderDto>(
-                productionOrderService => productionOrderService.HoldAsync(Id, _askText),
+                productionOrderService => productionOrderService.HoldAsync(Id, _askText, default, _askReasonCode),
                 "Order on hold."),
             AskKind.Cancel => await Backend.TryAsync<IProductionOrderService, OrderDto>(
-                productionOrderService => productionOrderService.CancelAsync(Id, _askText),
+                productionOrderService => productionOrderService.CancelAsync(Id, _askText, default, _askReasonCode),
                 "Order cancelled."),
             AskKind.CompleteShort => await Backend.TryAsync<IProductionOrderService, OrderDto>(
-                productionOrderService => productionOrderService.CompleteAsync(Id, _askText),
+                productionOrderService => productionOrderService.CompleteAsync(Id, _askText, default, _askReasonCode),
                 "Order completed."),
             AskKind.Reverse => await Backend.TryAsync<IShopFloorService, OrderDto>(
                 shopFloorService => shopFloorService.ReverseConfirmationAsync(Id, _reverseTarget!.Id, _askText),

@@ -106,6 +106,7 @@
             <MudSelectItem T="Guid?" Value="defectCode.Id">@defectCode.Code · @defectCode.Name</MudSelectItem>
         }
     </MudSelect>
+    <ReasonCodePicker Context="ReasonContext.NonconformanceReport" @bind-Code="_reasonCode" ShowText="false" CodeLabel="Reason code (shared catalog)" />
     <MudAutocomplete T="LotSummaryDto" @bind-Value="_lot" SearchFunc="SearchLots" ToStringFunc="@(lot => lot is null ? "" : $"{lot.LotNumber} · {lot.MaterialCode} ({lot.Status})")" Label="Lot (optional)" Clearable="true" ResetValueOnEmptyText="true" />
     @if (_lot is null)
     {
@@ -151,6 +152,7 @@
     private MaterialOptionDto? _material;
     private PartnerDto? _supplier;
     private bool _blockLot = true;
+    private string? _reasonCode;
     private decimal? _affectedQuantity;
     private string? _containmentAction;
 
@@ -255,6 +257,7 @@
         _material = null;
         _supplier = null;
         _blockLot = true;
+        _reasonCode = null;
         _affectedQuantity = null;
         _containmentAction = null;
         _raiseVisible = true;
@@ -279,7 +282,8 @@
             null,
             _affectedQuantity,
             _containmentAction,
-            _lot is not null && _blockLot);
+            _lot is not null && _blockLot,
+            _reasonCode);
         var (succeeded, nonconformance) = await Backend.TryAsync<INonconformanceService, NonconformanceDetailDto>(
             nonconformanceService => nonconformanceService.RaiseAsync(request),
             "Nonconformance raised.");
