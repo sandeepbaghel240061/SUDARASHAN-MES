@@ -14,7 +14,7 @@ Regenerate: `pip install numpy && python3 tools/sample-models/generate_sample_mo
 ## How to upload
 
 1. Sign in to the portal and open **3D Models** (`/models-3d`).
-2. Choose **Upload**, pick a `.glb` file, enter a name, and save.
+2. Click **Upload model**, enter a code and name, pick a `.glb` file and click Upload.
 3. Optional: link the model to a routing operation (link code `ROUTINGCODE/OPNO`) so the 3D button appears on that routing.
 
 ## Things to try
