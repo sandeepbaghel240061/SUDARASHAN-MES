@@ -1,0 +1,136 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject GpmSession Session
+@inject GpmApiClient Api
+@inject NavigationManager Navigation
+
+<MudThemeProvider Theme="_theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1" Dense="true" Color="Color.Primary">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="() => _drawerIsOpen = !_drawerIsOpen" />
+        <MudText Typo="Typo.h6" Class="ml-2">SUDARASHAN · Global Process Manager</MudText>
+        <MudSpacer />
+        <HelpButton />
+        @if (Session.IsSignedIn)
+        {
+            <MudText Typo="Typo.body2" Class="mx-3">@Session.UserName</MudText>
+            <MudButton Color="Color.Inherit" StartIcon="@Icons.Material.Filled.Logout" Size="Size.Small" OnClick="SignOutAsync">Sign out</MudButton>
+        }
+    </MudAppBar>
+    @if (Session.IsSignedIn)
+    {
+        <MudDrawer @bind-Open="_drawerIsOpen" ClipMode="DrawerClipMode.Always" Elevation="1" Variant="DrawerVariant.Responsive">
+            <MudNavMenu>
+                <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Public">Global view</MudNavLink>
+                <MudNavLink Href="/projects" Icon="@Icons.Material.Filled.FolderSpecial">Projects</MudNavLink>
+                <MudNavLink Href="/packages" Icon="@Icons.Material.Filled.Inventory2">Package repository</MudNavLink>
+                <MudNavLink Href="/actions" Icon="@Icons.Material.Filled.History">History and approvals</MudNavLink>
+                <MudNavLink Href="/environments" Icon="@Icons.Material.Filled.Hub">Environments (nodes)</MudNavLink>
+            </MudNavMenu>
+        </MudDrawer>
+    }
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-4">
+            @if (_sessionChecked && (Session.IsSignedIn || IsSignInPage))
+            {
+                <CascadingValue Value="_permissions">
+                    @Body
+                </CascadingValue>
+            }
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool _drawerIsOpen = true;
+    private bool _sessionChecked;
+    private PermissionSet _permissions = PermissionSet.Empty;
+
+    private readonly MudTheme _theme = new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#1e5aa8",
+            Secondary = "#5b6b7f",
+            AppbarBackground = "#1e3a5f",
+            Background = "#f5f7fa",
+        },
+    };
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Session.RestoreAsync();
+            await LoadPermissionsAsync();
+            _sessionChecked = true;
+            RedirectWhenNotSignedIn();
+            StateHasChanged();
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_sessionChecked)
+        {
+            RedirectWhenNotSignedIn();
+        }
+    }
+
+    private async Task LoadPermissionsAsync()
+    {
+        if (!Session.IsSignedIn)
+        {
+            _permissions = PermissionSet.Empty;
+            return;
+        }
+        try
+        {
+            var permissionNames = await Api.PermissionsOfCurrentUserAsync();
+            _permissions = new PermissionSet(permissionNames.ToHashSet());
+        }
+        catch (MesApiException)
+        {
+            // The pages still ask the API for everything and show its answer; only the buttons stay hidden.
+            _permissions = PermissionSet.Empty;
+        }
+    }
+
+    private bool IsSignInPage
+        => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("signin", StringComparison.OrdinalIgnoreCase);
+
+    private void RedirectWhenNotSignedIn()
+    {
+        if (!Session.IsSignedIn && !IsSignInPage)
+        {
+            Navigation.NavigateTo("signin");
+        }
+    }
+
+    private async Task SignOutAsync()
+    {
+        await Session.SignOutAsync();
+        _permissions = PermissionSet.Empty;
+        Navigation.NavigateTo("signin");
+    }
+
+    private async void OnSessionChanged()
+    {
+        await LoadPermissionsAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+    }
+}

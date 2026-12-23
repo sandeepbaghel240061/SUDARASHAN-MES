@@ -20,7 +20,7 @@ if (-not (New-Object Security.Principal.WindowsPrincipal($identity)).IsInRole([S
     throw 'Run this script in an elevated PowerShell (Run as administrator).'
 }
 
-foreach ($serviceName in 'SudarshanMES-ProcessBuilder', 'SudarshanMES-Web', 'SudarshanMES-Api') {
+foreach ($serviceName in 'SudarshanMES-GlobalProcessManager', 'SudarshanMES-ProcessBuilder', 'SudarshanMES-Web', 'SudarshanMES-Api') {
     $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
     if (-not $service) { continue }
     if ($PSCmdlet.ShouldProcess($serviceName, 'Stop and delete service')) {
@@ -33,7 +33,7 @@ foreach ($serviceName in 'SudarshanMES-ProcessBuilder', 'SudarshanMES-Web', 'Sud
     }
 }
 
-foreach ($ruleName in 'SUDARASHAN-MES API', 'SUDARASHAN-MES Portal', 'SUDARASHAN-MES Process Builder') {
+foreach ($ruleName in 'SUDARASHAN-MES API', 'SUDARASHAN-MES Portal', 'SUDARASHAN-MES Process Builder', 'SUDARASHAN-MES Global Process Manager') {
     $rule = Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue
     if ($rule -and $PSCmdlet.ShouldProcess($ruleName, 'Remove firewall rule')) {
         $rule | Remove-NetFirewallRule

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <title>SUDARASHAN Global Process Manager</title>
+    <ResourcePreloader />
+    <link href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" rel="stylesheet" />
+    <ImportMap />
+    <HeadOutlet @rendermode="_interactiveWithoutPrerendering" />
+</head>
+
+<body>
+    <Routes @rendermode="_interactiveWithoutPrerendering" />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
+    <script src="@Assets["gpm.js"]"></script>
+</body>
+
+</html>
+
+@code {
+    // No server-side prerendering: the sign-in is read from the browser, which is only possible once the page is live.
+    private static readonly InteractiveServerRenderMode _interactiveWithoutPrerendering = new(prerender: false);
+}

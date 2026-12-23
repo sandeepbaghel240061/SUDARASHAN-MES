@@ -12,7 +12,6 @@ using MES.Electronics;
 using MES.ModelDefects;
 using MES.Models3D;
 using MES.Integration;
-using MES.Deployment;
 using MES.ElectronicRecords;
 using MES.Pharmaceutical;
 using MES.Reporting;
@@ -82,9 +81,6 @@ builder.Services.AddMesIntegration();
 builder.Services.AddMesAutomotive();
 builder.Services.AddMesPharmaceutical();
 builder.Services.AddMesElectronicRecords();
-builder.Services.AddMesDeployment(builder.Configuration);
-builder.Services.AddMesDeploymentHousekeeping(
-    builder.Configuration.GetValue($"{DeploymentSettings.Section}:RunHousekeeping", false));
 builder.Services.AddMesElectronics();
 builder.Services.AddMesModels3D(builder.Configuration.GetValue("Models3D:MaxFileMegabytes", 50));
 builder.Services.AddMesModelDefects();
@@ -171,6 +167,14 @@ app.MapAccountEndpoints();
 app.MapModel3DFile();
 app.MapModelDefectPhoto();
 app.MapHelpPages(MES.Shared.Help.HelpApplication.Portal);
+
+// The Global Process Manager moved into its own application: old /deployment links go there.
+app.MapGet("/deployment/{**path}", (string? path, IConfiguration configuration) =>
+{
+    var globalProcessManagerUrl = (configuration["GlobalProcessManager:Url"] ?? "http://localhost:5103").TrimEnd('/');
+    var newPath = string.IsNullOrWhiteSpace(path) ? "" : "/" + path.Trim('/');
+    return Results.Redirect(globalProcessManagerUrl + newPath);
+}).AllowAnonymous();
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 

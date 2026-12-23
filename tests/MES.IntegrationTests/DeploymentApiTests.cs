@@ -365,4 +365,23 @@ public class DeploymentApiTests(MesApiFactory factory)
         rolledBack.GetProperty("status").GetString().ShouldBe("Succeeded");
         (await Ok(engineer.GetAsync($"{Processes}/definitions/GPMF-NEW"))).GetProperty("isActive").GetBoolean().ShouldBeFalse();
     }
+
+    [Fact]
+    public async Task The_separate_global_process_manager_app_can_read_the_permissions_of_the_signed_in_user()
+    {
+        var admin = await factory.LoginAsync();
+        await TestUsers.CreateAsync(admin, "gpm.app.engineer", "ProcessEngineer");
+        await TestUsers.CreateAsync(admin, "gpm.app.operator", "Operator");
+        var engineer = await factory.LoginAsync("gpm.app.engineer", TestUsers.Password);
+        var operatorClient = await factory.LoginAsync("gpm.app.operator", TestUsers.Password);
+
+        var engineerPermissions = (await Ok(engineer.GetAsync("/api/v1/auth/permissions")))
+            .EnumerateArray().Select(permission => permission.GetString()).ToList();
+        engineerPermissions.ShouldContain("gpm.design");
+
+        var operatorPermissions = (await Ok(operatorClient.GetAsync("/api/v1/auth/permissions")))
+            .EnumerateArray().Select(permission => permission.GetString()).ToList();
+        operatorPermissions.ShouldNotContain("gpm.design");
+        operatorPermissions.ShouldNotContain("gpm.deploy");
+    }
 }

@@ -1,4 +1,5 @@
 using MES.API.Infrastructure;
+using MES.Application.Abstractions;
 using MES.Application.Common;
 using MES.Application.Security;
 using MES.Domain.Security;
@@ -105,6 +106,24 @@ internal static class AuthEndpoints
                     IMesAuthenticationService authenticationService,
                     CancellationToken cancellationToken) => authenticationService.GetProfileAsync(cancellationToken))
             .RequireAuthorization();
+
+        group
+            .MapGet(
+                "/permissions",
+                async (
+                    ICurrentUser currentUser,
+                    IPermissionService permissionService,
+                    CancellationToken cancellationToken) =>
+                {
+                    if (currentUser.UserId is not { } userId)
+                    {
+                        throw new UnauthenticatedException();
+                    }
+                    var permissionNames = await permissionService.GetPermissionsAsync(userId, cancellationToken);
+                    return permissionNames.Order().ToList();
+                })
+            .RequireAuthorization()
+            .WithSummary("The permissions of the signed-in user (separate applications use them to hide buttons).");
 
         group
             .MapPost(
