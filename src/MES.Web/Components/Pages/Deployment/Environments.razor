@@ -1,0 +1,151 @@
+@page "/deployment/environments"
+@inject Backend Backend
+
+<PageTitle>Environments · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Deployment environments" Subtitle="The places packages go: this system and other sites or stages. The primary environment collects what the others report.">
+    <Actions>
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenNewEnvironment">New environment</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Code</th><th>Name</th><th>Stage</th><th>Site</th><th>Region</th><th>Address</th><th>Approval</th><th>Primary</th><th>Last report</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var environment in _environments)
+        {
+            var capturedEnvironment = environment;
+            <tr>
+                <td>@environment.Code @(environment.IsLocal ? "(this system)" : "")</td>
+                <td>@environment.Name</td>
+                <td>@environment.Kind</td>
+                <td>@environment.SiteName</td>
+                <td>@environment.Region</td>
+                <td>@environment.Address</td>
+                <td>@(environment.RequiresApproval ? "second person" : "no")</td>
+                <td>@(environment.IsPrimary ? "yes" : "")</td>
+                <td>@(environment.LastNotificationAtUtc?.ToLocalTime().ToString("g"))</td>
+                <td>@(environment.IsActive ? "on" : "off")</td>
+                <td>
+                    @if (CanManage)
+                    {
+                        <MudButton Size="Size.Small" OnClick="@(() => OpenEdit(capturedEnvironment))">Change</MudButton>
+                        @if (!environment.IsLocal)
+                        {
+                            <MudButton Size="Size.Small" OnClick="@(() => ToggleActive(capturedEnvironment))">@(environment.IsActive ? "Switch off" : "Switch on")</MudButton>
+                        }
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+
+<FormDialog @bind-Visible="_formVisible" Title="@(_editingId is null ? "New environment" : "Change environment")" OnSave="SaveEnvironment">
+    <MudTextField @bind-Value="_code" Label="Code" Required="true" Disabled="@(_editingId is not null)" />
+    <MudTextField @bind-Value="_name" Label="Name" Required="true" />
+    <MudSelect T="EnvironmentKind" @bind-Value="_kind" Label="Stage">
+        @foreach (var kind in Enum.GetValues<EnvironmentKind>())
+        {
+            <MudSelectItem T="EnvironmentKind" Value="kind">@kind</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_siteName" Label="Site" />
+    <MudTextField @bind-Value="_region" Label="Region" />
+    @if (!_editingIsLocal)
+    {
+        <MudTextField @bind-Value="_address" Label="API address (https://...)" Required="true" />
+        <MudTextField @bind-Value="_secretName" Label="Secret name (value is set in the server configuration, Deployment:Secrets)" />
+    }
+    <MudCheckBox T="bool" @bind-Value="_isPrimary" Label="Primary environment (collects deployment reports)" />
+    <MudCheckBox T="bool" @bind-Value="_requiresApproval" Label="Every deployment needs the approval of a second person" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Deployment.Manage);
+
+    private IReadOnlyList<EnvironmentDto> _environments = [];
+    private bool _formVisible;
+    private Guid? _editingId;
+    private bool _editingIsLocal;
+    private string? _code;
+    private string? _name;
+    private EnvironmentKind _kind = EnvironmentKind.Test;
+    private string? _siteName;
+    private string? _region;
+    private string? _address;
+    private string? _secretName;
+    private bool _isPrimary;
+    private bool _requiresApproval;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, environments) = await Backend.TryAsync<IDeploymentEnvironmentService, IReadOnlyList<EnvironmentDto>>(
+            environmentService => environmentService.ListAsync());
+        _environments = environments ?? [];
+    }
+
+    private void OpenNewEnvironment()
+    {
+        _editingId = null;
+        _editingIsLocal = false;
+        _code = _name = _siteName = _region = _address = _secretName = null;
+        _kind = EnvironmentKind.Test;
+        _isPrimary = false;
+        _requiresApproval = false;
+        _formVisible = true;
+    }
+
+    private void OpenEdit(EnvironmentDto environment)
+    {
+        _editingId = environment.Id;
+        _editingIsLocal = environment.IsLocal;
+        _code = environment.Code;
+        _name = environment.Name;
+        _kind = environment.Kind;
+        _siteName = environment.SiteName;
+        _region = environment.Region;
+        _address = environment.Address;
+        _secretName = environment.SecretName;
+        _isPrimary = environment.IsPrimary;
+        _requiresApproval = environment.RequiresApproval;
+        _formVisible = true;
+    }
+
+    private async Task SaveEnvironment(FormDialogResult dialogResult)
+    {
+        var request = new EnvironmentRequest(_code ?? "", _name ?? "", _kind, _siteName, _region, _address, _secretName, _isPrimary, _requiresApproval);
+        var editingId = _editingId;
+        var (succeeded, _) = await Backend.TryAsync<IDeploymentEnvironmentService, EnvironmentDto>(
+            environmentService => editingId is { } environmentId
+                ? environmentService.UpdateAsync(environmentId, request)
+                : environmentService.CreateAsync(request),
+            "Environment saved.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task ToggleActive(EnvironmentDto environment)
+    {
+        var environmentId = environment.Id;
+        var makeActive = !environment.IsActive;
+        var (succeeded, _) = await Backend.TryAsync<IDeploymentEnvironmentService, EnvironmentDto>(
+            environmentService => environmentService.SetActiveAsync(environmentId, makeActive));
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+}

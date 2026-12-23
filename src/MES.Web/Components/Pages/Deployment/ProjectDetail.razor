@@ -1,0 +1,322 @@
+@page "/deployment/projects/{Id:guid}"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Deployment project · SUDARASHAN-MES</PageTitle>
+
+@if (_project is null)
+{
+    <MudText Color="Color.Secondary">Loading project...</MudText>
+    return;
+}
+
+<PageHeader Title="@($"{_project.Code} · {_project.Name}")"
+            Subtitle="@($"Made on {_project.OwnerSiteCode}{(_project.IsImported ? " (imported, read-only here)" : "")} · newest build {(_project.LastBuildNumber == 0 ? "none yet" : _project.LastBuildNumber.ToString())}")">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" Class="mr-2" OnClick="@(() => Navigation.NavigateTo("/deployment/projects"))">All projects</MudButton>
+        <MudButton Variant="Variant.Outlined" Class="mr-2" OnClick="DetectChanges">Detect changes</MudButton>
+        @if (CanGenerate && !_project.IsImported)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="OpenGenerate">Generate package</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+@if (!string.IsNullOrEmpty(_project.Description))
+{
+    <MudText Typo="Typo.body2" Class="mb-2">@_project.Description</MudText>
+}
+
+<MudText Typo="Typo.subtitle1">Items</MudText>
+<MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="mb-2">
+    <thead><tr><th>Kind</th><th>Code</th><th>Name</th><th>State</th><th>Last in build</th><th>Since last package</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var item in _project.Items)
+        {
+            var capturedItem = item;
+            var change = _changes.FirstOrDefault(candidate => candidate.ItemId == item.Id);
+            <tr>
+                <td>@item.Kind</td>
+                <td>@item.Code</td>
+                <td>@item.Name @(item.IsAutomaticDependency ? "(added automatically: needed by another item)" : "")</td>
+                <td>@item.Status</td>
+                <td>@(item.LastPackagedBuild?.ToString() ?? "-")</td>
+                <td>@(change is null ? "" : $"{change.Change}{(change.Detail is null ? "" : " · " + change.Detail)}")</td>
+                <td>
+                    @if (CanDesign && !_project.IsImported)
+                    {
+                        <MudButton Size="Size.Small" OnClick="@(() => ToggleIgnored(capturedItem))">@(item.Status == ProjectItemStatus.Ignored ? "Include" : "Ignore")</MudButton>
+                        <MudButton Size="Size.Small" Color="Color.Error" OnClick="@(() => RemoveItem(capturedItem))">Remove</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (CanDesign && !_project.IsImported)
+{
+    <MudButton Variant="Variant.Outlined" OnClick="OpenAddItem">Add item</MudButton>
+}
+
+<MudText Typo="Typo.subtitle1" Class="mt-4">Required projects</MudText>
+<MudText Typo="Typo.body2" Color="Color.Secondary">Their packages must be deployed before the packages of this project.</MudText>
+@foreach (var requiredCode in _project.RequiredProjectCodes)
+{
+    var capturedCode = requiredCode;
+    <MudChip T="string" Size="Size.Small" OnClose="@(() => RemoveRequirement(capturedCode))" CloseIcon="@(CanDesign && !_project.IsImported ? Icons.Material.Filled.Close : null)">@requiredCode</MudChip>
+}
+@if (_project.RequiredProjectCodes.Count == 0)
+{
+    <MudText Typo="Typo.body2">None.</MudText>
+}
+@if (CanDesign && !_project.IsImported)
+{
+    <div><MudButton Size="Size.Small" OnClick="OpenAddRequirement">Add required project</MudButton></div>
+}
+
+<FormDialog @bind-Visible="_addItemVisible" Title="Add item" OnSave="SaveItem" SaveText="Add">
+    <MudSelect T="DeploymentItemKind?" @bind-Value="_itemKindFilter" Label="Kind" Clearable="true" SelectedValuesChanged="@(_ => SearchItems())">
+        @foreach (var kind in Enum.GetValues<DeploymentItemKind>())
+        {
+            <MudSelectItem T="DeploymentItemKind?" Value="kind">@kind</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_itemSearch" Label="Search code or name" OnKeyUp="ItemSearchKeyUp" />
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0" Style="max-height: 280px; overflow-y: auto">
+        <tbody>
+            @foreach (var candidate in _itemCandidates)
+            {
+                var capturedCandidate = candidate;
+                <tr style="cursor: pointer" @onclick="@(() => _pickedItem = capturedCandidate)">
+                    <td>@(_pickedItem == candidate ? "●" : "○")</td>
+                    <td>@candidate.Kind</td><td>@candidate.Code</td><td>@candidate.Name</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <MudText Typo="Typo.caption">Items that the picked item needs (for example the process a rule starts) are added automatically.</MudText>
+</FormDialog>
+
+<FormDialog @bind-Visible="_addRequirementVisible" Title="Add required project" OnSave="SaveRequirement" SaveText="Add">
+    <MudSelect T="string" @bind-Value="_requiredProjectCode" Label="Project">
+        @foreach (var otherProject in _otherProjects)
+        {
+            <MudSelectItem T="string" Value="otherProject.Code">@otherProject.Code · @otherProject.Name</MudSelectItem>
+        }
+    </MudSelect>
+</FormDialog>
+
+<FormDialog @bind-Visible="_generateVisible" Title="Generate package" OnSave="Generate" SaveText="Generate">
+    <MudSelect T="PackageGenerationMethod" @bind-Value="_method" Label="Content">
+        <MudSelectItem T="PackageGenerationMethod" Value="PackageGenerationMethod.Everything">Everything (needed first on every environment)</MudSelectItem>
+        <MudSelectItem T="PackageGenerationMethod" Value="PackageGenerationMethod.LatestChanges">Latest changes (since the previous package)</MudSelectItem>
+        <MudSelectItem T="PackageGenerationMethod" Value="PackageGenerationMethod.AllChanges">All changes (since the last Everything package)</MudSelectItem>
+        <MudSelectItem T="PackageGenerationMethod" Value="PackageGenerationMethod.FromSelection">Only the items I pick</MudSelectItem>
+    </MudSelect>
+    @if (_method == PackageGenerationMethod.FromSelection)
+    {
+        @foreach (var item in _project.Items.Where(candidate => candidate.Status == ProjectItemStatus.Active))
+        {
+            var capturedItemId = item.Id;
+            <MudCheckBox T="bool" Value="@_selectedItemIds.Contains(capturedItemId)" ValueChanged="@(isChecked => ToggleSelected(capturedItemId, isChecked))" Label="@($"{item.Kind} {item.Code}")" />
+        }
+    }
+    <MudTextField @bind-Value="_caseReference" Label="Case reference (ticket or change request)" />
+    <MudTextField @bind-Value="_note" Label="Note" Lines="2" />
+</FormDialog>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanDesign => Permissions.Has(MES.Shared.Security.Permissions.Deployment.Design);
+    private bool CanGenerate => Permissions.Has(MES.Shared.Security.Permissions.Deployment.Generate);
+
+    private ProjectDto? _project;
+    private IReadOnlyList<DetectedChangeDto> _changes = [];
+
+    private bool _addItemVisible;
+    private DeploymentItemKind? _itemKindFilter;
+    private string? _itemSearch;
+    private IReadOnlyList<ItemSummaryDto> _itemCandidates = [];
+    private ItemSummaryDto? _pickedItem;
+
+    private bool _addRequirementVisible;
+    private IReadOnlyList<ProjectSummaryDto> _otherProjects = [];
+    private string? _requiredProjectCode;
+
+    private bool _generateVisible;
+    private PackageGenerationMethod _method = PackageGenerationMethod.Everything;
+    private readonly HashSet<Guid> _selectedItemIds = [];
+    private string? _caseReference;
+    private string? _note;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var projectId = Id;
+        var (_, project) = await Backend.TryAsync<IDeploymentProjectService, ProjectDto>(projectService => projectService.GetAsync(projectId));
+        _project = project;
+    }
+
+    private async Task DetectChanges()
+    {
+        var projectId = Id;
+        var (_, changes) = await Backend.TryAsync<IDeploymentProjectService, IReadOnlyList<DetectedChangeDto>>(
+            projectService => projectService.DetectChangesAsync(projectId));
+        _changes = changes ?? [];
+    }
+
+    private async Task RunDesign(Func<IDeploymentProjectService, Task<ProjectDto>> call, string? message = null)
+    {
+        var (succeeded, project) = await Backend.TryAsync<IDeploymentProjectService, ProjectDto>(call, message);
+        if (succeeded)
+        {
+            _project = project;
+            _changes = [];
+        }
+    }
+
+    // ---- items ----------------------------------------------------------------------------------
+
+    private async Task OpenAddItem()
+    {
+        _itemSearch = null;
+        _pickedItem = null;
+        await SearchItems();
+        _addItemVisible = true;
+    }
+
+    private async Task SearchItems()
+    {
+        var kind = _itemKindFilter;
+        var searchText = _itemSearch;
+        var (_, candidates) = await Backend.TryAsync<IDeploymentProjectService, IReadOnlyList<ItemSummaryDto>>(
+            projectService => projectService.SearchItemsAsync(kind, searchText));
+        _itemCandidates = candidates ?? [];
+    }
+
+    private async Task ItemSearchKeyUp(KeyboardEventArgs keyboardEventArgs)
+    {
+        if (keyboardEventArgs.Key == "Enter")
+        {
+            await SearchItems();
+        }
+    }
+
+    private async Task SaveItem(FormDialogResult dialogResult)
+    {
+        if (_pickedItem is null)
+        {
+            Backend.Warn("Pick an item first.");
+            return;
+        }
+        var projectId = Id;
+        var request = new AddProjectItemRequest(_pickedItem.Kind, _pickedItem.Code);
+        var (succeeded, project) = await Backend.TryAsync<IDeploymentProjectService, ProjectDto>(
+            projectService => projectService.AddItemAsync(projectId, request),
+            "Item added.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            _project = project;
+            _changes = [];
+        }
+    }
+
+    private Task ToggleIgnored(ProjectItemDto item)
+    {
+        var projectId = Id;
+        var itemId = item.Id;
+        var ignore = item.Status != ProjectItemStatus.Ignored;
+        return RunDesign(projectService => projectService.SetItemIgnoredAsync(projectId, itemId, ignore));
+    }
+
+    private Task RemoveItem(ProjectItemDto item)
+    {
+        var projectId = Id;
+        var itemId = item.Id;
+        return RunDesign(projectService => projectService.RemoveItemAsync(projectId, itemId), "Item removed.");
+    }
+
+    // ---- required projects ----------------------------------------------------------------------
+
+    private async Task OpenAddRequirement()
+    {
+        var (_, projects) = await Backend.TryAsync<IDeploymentProjectService, IReadOnlyList<ProjectSummaryDto>>(
+            projectService => projectService.ListAsync(null));
+        _otherProjects = (projects ?? []).Where(candidate => candidate.Id != Id && !_project!.RequiredProjectCodes.Contains(candidate.Code)).ToList();
+        _requiredProjectCode = null;
+        _addRequirementVisible = true;
+    }
+
+    private async Task SaveRequirement(FormDialogResult dialogResult)
+    {
+        var projectId = Id;
+        var request = new RequiredProjectRequest(_requiredProjectCode ?? "");
+        var (succeeded, project) = await Backend.TryAsync<IDeploymentProjectService, ProjectDto>(
+            projectService => projectService.AddRequiredProjectAsync(projectId, request),
+            "Requirement added.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            _project = project;
+        }
+    }
+
+    private Task RemoveRequirement(string requiredCode)
+    {
+        if (!CanDesign || _project!.IsImported)
+        {
+            return Task.CompletedTask;
+        }
+        var projectId = Id;
+        return RunDesign(projectService => projectService.RemoveRequiredProjectAsync(projectId, requiredCode));
+    }
+
+    // ---- generate -------------------------------------------------------------------------------
+
+    private void OpenGenerate()
+    {
+        _method = _project!.LastBuildNumber == 0 ? PackageGenerationMethod.Everything : PackageGenerationMethod.LatestChanges;
+        _selectedItemIds.Clear();
+        _caseReference = _note = null;
+        _generateVisible = true;
+    }
+
+    private void ToggleSelected(Guid itemId, bool isChecked)
+    {
+        if (isChecked)
+        {
+            _selectedItemIds.Add(itemId);
+        }
+        else
+        {
+            _selectedItemIds.Remove(itemId);
+        }
+    }
+
+    private async Task Generate(FormDialogResult dialogResult)
+    {
+        var request = new GeneratePackageRequest(
+            Id,
+            _method,
+            _method == PackageGenerationMethod.FromSelection ? _selectedItemIds.ToList() : null,
+            _caseReference,
+            _note);
+        var (succeeded, package) = await Backend.TryAsync<IDeploymentPackageService, PackageDto>(
+            packageService => packageService.GenerateAsync(request));
+        if (succeeded && package is not null)
+        {
+            dialogResult.Saved = true;
+            Backend.Inform($"Package {package.ProjectCode} build {package.BuildNumber} generated with {package.Items.Count} items.");
+            await Load();
+            _changes = [];
+        }
+    }
+}

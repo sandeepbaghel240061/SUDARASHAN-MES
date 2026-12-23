@@ -1,0 +1,128 @@
+@page "/deployment"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Global deployment view · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Global deployment view" Subtitle="Which build of every project is in place on every environment, what waits for approval, what failed and where local changes override packages.">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" Class="mr-2" OnClick="@(() => Navigation.NavigateTo("/deployment/projects"))">Projects</MudButton>
+        <MudButton Variant="Variant.Outlined" Class="mr-2" OnClick="@(() => Navigation.NavigateTo("/deployment/packages"))">Packages</MudButton>
+        <MudButton Variant="Variant.Outlined" Class="mr-2" OnClick="@(() => Navigation.NavigateTo("/deployment/actions"))">History</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="@(() => Navigation.NavigateTo("/deployment/environments"))">Environments</MudButton>
+    </Actions>
+</PageHeader>
+
+@if (_dashboard is not null)
+{
+    <div class="d-flex flex-wrap gap-4 mb-4">
+        <MudPaper Outlined="true" Class="pa-3"><MudText Typo="Typo.h5">@_dashboard.ProjectCount</MudText><MudText Typo="Typo.caption">projects</MudText></MudPaper>
+        <MudPaper Outlined="true" Class="pa-3"><MudText Typo="Typo.h5">@_dashboard.PackageCount</MudText><MudText Typo="Typo.caption">packages</MudText></MudPaper>
+        <MudPaper Outlined="true" Class="pa-3"><MudText Typo="Typo.h5">@_dashboard.ActionsPendingApproval</MudText><MudText Typo="Typo.caption">waiting for approval</MudText></MudPaper>
+        <MudPaper Outlined="true" Class="pa-3"><MudText Typo="Typo.h5">@_dashboard.ActionsScheduled</MudText><MudText Typo="Typo.caption">scheduled</MudText></MudPaper>
+        <MudPaper Outlined="true" Class="pa-3"><MudText Typo="Typo.h5">@_dashboard.FailedActions</MudText><MudText Typo="Typo.caption">failed (redeploy)</MudText></MudPaper>
+        <MudPaper Outlined="true" Class="pa-3"><MudText Typo="Typo.h5">@_dashboard.LocalOverrideCount</MudText><MudText Typo="Typo.caption">local overrides</MudText></MudPaper>
+    </div>
+}
+
+<MudText Typo="Typo.subtitle1">Deployed builds</MudText>
+@if (_landscape is null || _landscape.Rows.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No packages yet. Make a project, generate a package and deploy it.</MudText>
+}
+else
+{
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="mb-4">
+        <thead>
+            <tr>
+                <th>Project</th><th>Newest build</th>
+                @foreach (var environment in _landscape.Environments)
+                {
+                    <th>@environment.Code<br /><span style="font-weight:normal">@environment.Kind @(string.IsNullOrEmpty(environment.SiteName) ? "" : "· " + environment.SiteName)</span></th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in _landscape.Rows)
+            {
+                <tr>
+                    <td>@row.ProjectCode · @row.ProjectName</td>
+                    <td>@row.NewestBuildNumber</td>
+                    @foreach (var cell in row.Cells)
+                    {
+                        <td>
+                            <MudChip T="string" Size="Size.Small" Color="@ColorOf(cell.State)">
+                                @(cell.DeployedBuildNumber is { } build ? $"build {build}" : "not deployed")@(cell.State == LandscapeState.Behind ? " (behind)" : "")
+                            </MudChip>
+                            @if (cell.DeployedAtUtc is { } deployedAt)
+                            {
+                                <MudText Typo="Typo.caption">@deployedAt.ToLocalTime().ToString("g")</MudText>
+                            }
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+}
+
+@if (_dashboard is { RecentActions.Count: > 0 })
+{
+    <MudText Typo="Typo.subtitle1">Recent actions</MudText>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="mb-4">
+        <thead><tr><th>Requested</th><th>Action</th><th>Project</th><th>Build</th><th>Environment</th><th>Status</th><th>By</th></tr></thead>
+        <tbody>
+            @foreach (var action in _dashboard.RecentActions)
+            {
+                <tr>
+                    <td>@action.RequestedAtUtc.ToLocalTime().ToString("g")</td><td>@action.Type</td><td>@action.ProjectCode</td>
+                    <td>@action.BuildNumber</td><td>@action.EnvironmentCode</td><td>@action.Status</td><td>@action.RequestedBy</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+}
+
+<MudText Typo="Typo.subtitle1">Local overrides</MudText>
+<MudText Typo="Typo.body2" Color="Color.Secondary">Items that were changed on this system after a package put them here. The next deployment leaves them alone unless you choose to overwrite local changes.</MudText>
+@if (_overrides.Count == 0)
+{
+    <MudText Typo="Typo.body2" Class="pa-2">None.</MudText>
+}
+else
+{
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Item</th><th>Deployed by project</th><th>Build</th><th>From site</th><th>Deployed</th></tr></thead>
+        <tbody>
+            @foreach (var localOverride in _overrides)
+            {
+                <tr>
+                    <td>@localOverride.Kind @localOverride.Code</td><td>@localOverride.ProjectCode</td><td>@localOverride.DeployedBuildNumber</td>
+                    <td>@localOverride.SourceSite</td><td>@localOverride.DeployedAtUtc.ToLocalTime().ToString("g")</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+}
+
+@code {
+    private LandscapeDto? _landscape;
+    private DeploymentDashboardDto? _dashboard;
+    private IReadOnlyList<LocalOverrideDto> _overrides = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (_, landscape) = await Backend.TryAsync<IDeploymentLandscapeService, LandscapeDto>(landscapeService => landscapeService.LandscapeAsync());
+        _landscape = landscape;
+        var (_, dashboard) = await Backend.TryAsync<IDeploymentLandscapeService, DeploymentDashboardDto>(landscapeService => landscapeService.DashboardAsync());
+        _dashboard = dashboard;
+        var (_, overrides) = await Backend.TryAsync<IDeploymentLandscapeService, IReadOnlyList<LocalOverrideDto>>(landscapeService => landscapeService.LocalOverridesAsync());
+        _overrides = overrides ?? [];
+    }
+
+    private static Color ColorOf(LandscapeState state) => state switch
+    {
+        LandscapeState.UpToDate => Color.Success,
+        LandscapeState.Behind => Color.Warning,
+        _ => Color.Default,
+    };
+}

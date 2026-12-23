@@ -139,6 +139,17 @@
         </MudNavGroup>
     }
 
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Deployment.Read))
+    {
+        <MudNavGroup Title="Global Process Manager" Icon="@Icons.Material.Filled.CloudSync" Expanded="false">
+            <MudNavLink Href="/deployment" Match="NavLinkMatch.All">Global view</MudNavLink>
+            <MudNavLink Href="/deployment/projects">Projects</MudNavLink>
+            <MudNavLink Href="/deployment/packages">Package repository</MudNavLink>
+            <MudNavLink Href="/deployment/actions">History and approvals</MudNavLink>
+            <MudNavLink Href="/deployment/environments">Environments</MudNavLink>
+        </MudNavGroup>
+    }
+
     @if (Permissions.Has(MES.Shared.Security.Permissions.Models3D.Read))
     {
         <MudNavLink Href="/models-3d" Icon="@Icons.Material.Filled.ViewInAr">3D models</MudNavLink>

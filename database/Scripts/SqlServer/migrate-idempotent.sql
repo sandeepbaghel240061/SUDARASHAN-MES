@@ -8099,3 +8099,372 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    IF SCHEMA_ID(N'gpm') IS NULL EXEC(N'CREATE SCHEMA [gpm];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    CREATE TABLE [gpm].[Actions] (
+        [Id] uniqueidentifier NOT NULL,
+        [DeploymentPackageId] uniqueidentifier NOT NULL,
+        [ProjectCode] nvarchar(50) NOT NULL,
+        [BuildNumber] int NOT NULL,
+        [EnvironmentId] uniqueidentifier NOT NULL,
+        [EnvironmentCode] nvarchar(50) NOT NULL,
+        [Type] nvarchar(50) NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [OptionsJson] nvarchar(max) NOT NULL,
+        [RequestedBy] nvarchar(200) NOT NULL,
+        [RequestedAtUtc] datetimeoffset NOT NULL,
+        [ScheduledForUtc] datetimeoffset NULL,
+        [DecidedBy] nvarchar(200) NULL,
+        [DecidedAtUtc] datetimeoffset NULL,
+        [DecisionComment] nvarchar(1000) NULL,
+        [ProcessedAtUtc] datetimeoffset NULL,
+        [ErrorDescription] nvarchar(1000) NULL,
+        [RelatedActionId] uniqueidentifier NULL,
+        [PrimaryNotifiedAtUtc] datetimeoffset NULL,
+        [PrimaryNotificationNeeded] bit NOT NULL,
+        [RemoteReference] nvarchar(200) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Actions] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    CREATE TABLE [gpm].[DeployedItems] (
+        [Id] uniqueidentifier NOT NULL,
+        [Kind] nvarchar(50) NOT NULL,
+        [ItemCode] nvarchar(50) NOT NULL,
+        [ContentHash] nvarchar(100) NOT NULL,
+        [ProjectCode] nvarchar(50) NOT NULL,
+        [BuildNumber] int NOT NULL,
+        [SourceSite] nvarchar(50) NOT NULL,
+        [DeployedAtUtc] datetimeoffset NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_DeployedItems] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    CREATE TABLE [gpm].[EnvironmentBuilds] (
+        [Id] uniqueidentifier NOT NULL,
+        [EnvironmentId] uniqueidentifier NOT NULL,
+        [ProjectCode] nvarchar(50) NOT NULL,
+        [BuildNumber] int NOT NULL,
+        [DeployedAtUtc] datetimeoffset NOT NULL,
+        [DeployedBy] nvarchar(200) NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_EnvironmentBuilds] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    CREATE TABLE [gpm].[Environments] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Kind] nvarchar(50) NOT NULL,
+        [SiteName] nvarchar(100) NULL,
+        [Region] nvarchar(100) NULL,
+        [Address] nvarchar(500) NULL,
+        [SecretName] nvarchar(100) NULL,
+        [IsLocal] bit NOT NULL,
+        [IsPrimary] bit NOT NULL,
+        [RequiresApproval] bit NOT NULL,
+        [IsActive] bit NOT NULL,
+        [LastNotificationAtUtc] datetimeoffset NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Environments] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    CREATE TABLE [gpm].[Packages] (
+        [Id] uniqueidentifier NOT NULL,
+        [ProjectCode] nvarchar(50) NOT NULL,
+        [ProjectName] nvarchar(200) NOT NULL,
+        [BuildNumber] int NOT NULL,
+        [Method] nvarchar(50) NOT NULL,
+        [Origin] nvarchar(50) NOT NULL,
+        [SourceSite] nvarchar(50) NOT NULL,
+        [ContentJson] nvarchar(max) NOT NULL,
+        [Checksum] nvarchar(100) NOT NULL,
+        [SizeBytes] int NOT NULL,
+        [ItemCount] int NOT NULL,
+        [CaseReference] nvarchar(100) NULL,
+        [Note] nvarchar(1000) NULL,
+        [PackageCreatedBy] nvarchar(200) NOT NULL,
+        [PackageCreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Packages] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    CREATE TABLE [gpm].[Projects] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Description] nvarchar(1000) NULL,
+        [FolderPath] nvarchar(300) NULL,
+        [OwnerSiteCode] nvarchar(50) NOT NULL,
+        [IsImported] bit NOT NULL,
+        [LastBuildNumber] int NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Projects] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    CREATE TABLE [gpm].[ItemResults] (
+        [Id] uniqueidentifier NOT NULL,
+        [DeploymentActionId] uniqueidentifier NOT NULL,
+        [Kind] nvarchar(50) NOT NULL,
+        [ItemCode] nvarchar(50) NOT NULL,
+        [Outcome] nvarchar(50) NOT NULL,
+        [Message] nvarchar(500) NOT NULL,
+        [PreviousStateJson] nvarchar(max) NULL,
+        CONSTRAINT [PK_ItemResults] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ItemResults_Actions_DeploymentActionId] FOREIGN KEY ([DeploymentActionId]) REFERENCES [gpm].[Actions] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    CREATE TABLE [gpm].[PackageDependencies] (
+        [Id] uniqueidentifier NOT NULL,
+        [DeploymentPackageId] uniqueidentifier NOT NULL,
+        [RequiredProjectCode] nvarchar(50) NOT NULL,
+        [RequiredBuildNumber] int NOT NULL,
+        CONSTRAINT [PK_PackageDependencies] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_PackageDependencies_Packages_DeploymentPackageId] FOREIGN KEY ([DeploymentPackageId]) REFERENCES [gpm].[Packages] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    CREATE TABLE [gpm].[ProjectItems] (
+        [Id] uniqueidentifier NOT NULL,
+        [DeploymentProjectId] uniqueidentifier NOT NULL,
+        [Kind] nvarchar(50) NOT NULL,
+        [ItemCode] nvarchar(50) NOT NULL,
+        [ItemName] nvarchar(200) NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [IsAutomaticDependency] bit NOT NULL,
+        [LastPackagedHash] nvarchar(100) NULL,
+        [LastPackagedBuild] int NULL,
+        CONSTRAINT [PK_ProjectItems] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ProjectItems_Projects_DeploymentProjectId] FOREIGN KEY ([DeploymentProjectId]) REFERENCES [gpm].[Projects] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    CREATE TABLE [gpm].[ProjectRequirements] (
+        [Id] uniqueidentifier NOT NULL,
+        [DeploymentProjectId] uniqueidentifier NOT NULL,
+        [RequiredProjectCode] nvarchar(50) NOT NULL,
+        CONSTRAINT [PK_ProjectRequirements] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ProjectRequirements_Projects_DeploymentProjectId] FOREIGN KEY ([DeploymentProjectId]) REFERENCES [gpm].[Projects] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    CREATE INDEX [IX_Actions_DeploymentPackageId] ON [gpm].[Actions] ([DeploymentPackageId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    CREATE INDEX [IX_Actions_TenantId_EnvironmentId_ProjectCode_RequestedAtUtc] ON [gpm].[Actions] ([TenantId], [EnvironmentId], [ProjectCode], [RequestedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    CREATE INDEX [IX_Actions_TenantId_Status_ScheduledForUtc] ON [gpm].[Actions] ([TenantId], [Status], [ScheduledForUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_DeployedItems_TenantId_Kind_ItemCode] ON [gpm].[DeployedItems] ([TenantId], [Kind], [ItemCode]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_EnvironmentBuilds_TenantId_EnvironmentId_ProjectCode] ON [gpm].[EnvironmentBuilds] ([TenantId], [EnvironmentId], [ProjectCode]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Environments_TenantId_Code] ON [gpm].[Environments] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    CREATE INDEX [IX_ItemResults_DeploymentActionId] ON [gpm].[ItemResults] ([DeploymentActionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_PackageDependencies_DeploymentPackageId_RequiredProjectCode_RequiredBuildNumber] ON [gpm].[PackageDependencies] ([DeploymentPackageId], [RequiredProjectCode], [RequiredBuildNumber]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Packages_TenantId_ProjectCode_BuildNumber_SourceSite] ON [gpm].[Packages] ([TenantId], [ProjectCode], [BuildNumber], [SourceSite]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_ProjectItems_DeploymentProjectId_Kind_ItemCode] ON [gpm].[ProjectItems] ([DeploymentProjectId], [Kind], [ItemCode]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_ProjectRequirements_DeploymentProjectId_RequiredProjectCode] ON [gpm].[ProjectRequirements] ([DeploymentProjectId], [RequiredProjectCode]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Projects_TenantId_Code] ON [gpm].[Projects] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223074458_GlobalProcessManager'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261223074458_GlobalProcessManager', N'10.0.16');
+END;
+
+COMMIT;
+GO
+
