@@ -4,6 +4,7 @@ using MES.Domain.Audit;
 using MES.Domain.Engineering;
 using MES.Domain.Machines;
 using MES.Domain.Maintenance;
+using MES.Domain.ReasonCodes;
 using MES.Domain.MasterData;
 using MES.Shared.Paging;
 using MES.Shared.Security;
@@ -90,7 +91,8 @@ internal sealed class MaintenanceWorkOrderService(
     MaintenanceData data,
     IAccessGuard guard,
     IAuditTrail audit,
-    ISparePartStock sparePartStock) : IMaintenanceWorkOrderService
+    ISparePartStock sparePartStock,
+    IReasonCodeRecorder reasonCodeRecorder) : IMaintenanceWorkOrderService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -291,8 +293,9 @@ internal sealed class MaintenanceWorkOrderService(
     {
         await guard.DemandAsync(Permissions.Maintenance.Execute, cancellationToken);
         var workOrder = await data.WorkOrderAsync(workOrderId, cancellationToken);
-        workOrder.Hold(request.Reason ?? "");
-        return await SaveAsync(workOrder, $"put on hold ({request.Reason})", cancellationToken);
+        var resolution = await RecordReasonAsync(ReasonContext.MaintenanceHold, request, workOrder, cancellationToken);
+        workOrder.Hold(resolution.Text ?? "");
+        return await SaveAsync(workOrder, $"put on hold ({resolution.Text})", cancellationToken);
     }
 
     public async Task<WorkOrderDetailDto> ResumeAsync(Guid workOrderId, CancellationToken cancellationToken = default)
@@ -459,9 +462,29 @@ internal sealed class MaintenanceWorkOrderService(
     {
         await guard.DemandAsync(Permissions.Maintenance.Supervise, cancellationToken);
         var workOrder = await data.WorkOrderAsync(workOrderId, cancellationToken);
-        workOrder.Cancel(request.Reason ?? "", data.Now, guard.ActorName);
+        var resolution = await RecordReasonAsync(ReasonContext.MaintenanceCancel, request, workOrder, cancellationToken);
+        workOrder.Cancel(resolution.Text ?? "", data.Now, guard.ActorName);
         await ReturnToServiceAsync(workOrder, cancellationToken);
-        return await SaveAsync(workOrder, $"cancelled ({request.Reason})", cancellationToken);
+        return await SaveAsync(workOrder, $"cancelled ({resolution.Text})", cancellationToken);
+    }
+
+    /// <summary>Checks the reason code in the shared catalog and records the event; the text goes into the work order's own reason field.</summary>
+    private Task<ReasonResolution> RecordReasonAsync(
+        ReasonContext context,
+        WorkOrderReasonRequest request,
+        MaintenanceWorkOrder workOrder,
+        CancellationToken cancellationToken)
+    {
+        return reasonCodeRecorder.RecordAsync(
+            new ReasonCapture(
+                context,
+                request.ReasonCode,
+                request.Reason,
+                new ReasonEventFacts(
+                    MaintenanceWorkOrderId: workOrder.Id,
+                    SourceType: nameof(MaintenanceWorkOrder),
+                    SourceId: workOrder.Id)),
+            cancellationToken);
     }
 
     /// <summary>

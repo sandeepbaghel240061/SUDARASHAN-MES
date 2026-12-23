@@ -1,0 +1,80 @@
+@using MES.Domain.ReasonCodes
+@using MES.ReasonCodes
+@inject Backend Backend
+@* Picks a code from the shared reason catalog for one context and, when wanted, takes a comment next to it.
+   Without codes in the catalog (or without permission to read it) only the free-text field is shown, so screens keep working. *@
+
+@if (_choices.Count > 0)
+{
+    <MudSelect T="string" Value="Code" ValueChanged="CodeSelected" Label="@CodeLabel" Clearable="true" Variant="@Variant"
+               Required="@Required" HelperText="@HelperTextFor(_selected)" AnchorOrigin="Origin.BottomCenter">
+        @foreach (var choice in _choices)
+        {
+            <MudSelectItem T="string" Value="@choice.Code">@choice.Path@(choice.HasQualityRule ? " · quality case" : "")</MudSelectItem>
+        }
+    </MudSelect>
+}
+@if (ShowText)
+{
+    <MudTextField T="string" Value="Text" ValueChanged="TextEdited" Label="@TextLabel" Variant="@Variant"
+                  Required="@(Required && _choices.Count == 0 || (_selected?.RequiresComment ?? false))" Lines="@Lines" />
+}
+
+@code {
+    /// <summary>Where the reason is asked for; only codes allowed in this context are offered.</summary>
+    [Parameter, EditorRequired] public ReasonContext Context { get; set; }
+    [Parameter] public string? Code { get; set; }
+    [Parameter] public EventCallback<string?> CodeChanged { get; set; }
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public EventCallback<string?> TextChanged { get; set; }
+    [Parameter] public string CodeLabel { get; set; } = "Reason code";
+    [Parameter] public string TextLabel { get; set; } = "Comment";
+    [Parameter] public bool ShowText { get; set; } = true;
+    [Parameter] public bool Required { get; set; }
+    [Parameter] public int Lines { get; set; } = 1;
+    [Parameter] public Variant Variant { get; set; } = Variant.Text;
+
+    private IReadOnlyList<ReasonCodeChoiceDto> _choices = [];
+    private ReasonCodeChoiceDto? _selected => _choices.FirstOrDefault(choice => choice.Code == Code);
+    private ReasonContext? _loadedContext;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedContext == Context)
+        {
+            return;
+        }
+        _loadedContext = Context;
+        try
+        {
+            _choices = await Backend.QueryAsync<IReasonCodeCatalogService, IReadOnlyList<ReasonCodeChoiceDto>>(
+                catalogService => catalogService.ChoicesAsync(Context, System.Globalization.CultureInfo.CurrentUICulture.Name));
+        }
+        catch (Exception)
+        {
+            // No permission or no catalog: the screen works with the free text only.
+            _choices = [];
+        }
+    }
+
+    private async Task CodeSelected(string? code)
+    {
+        Code = code;
+        await CodeChanged.InvokeAsync(code);
+    }
+
+    private async Task TextEdited(string? text)
+    {
+        Text = text;
+        await TextChanged.InvokeAsync(text);
+    }
+
+    private static string? HelperTextFor(ReasonCodeChoiceDto? choice)
+    {
+        if (choice is null)
+        {
+            return null;
+        }
+        return choice.RequiresComment ? "This reason needs a comment." : null;
+    }
+}

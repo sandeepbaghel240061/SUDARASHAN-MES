@@ -1,0 +1,141 @@
+@page "/reason-codes/analysis"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Reason Pareto · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Reasons across modules" Subtitle="Which reasons cost the most in production, machines, material, maintenance and quality, and which of them raised quality cases.">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" OnClick="@(() => Navigation.NavigateTo("/reason-codes"))">Reason catalog</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="@(() => Navigation.NavigateTo("/reason-codes/downtime"))">Machine stops</MudButton>
+    </Actions>
+</PageHeader>
+
+<div class="d-flex gap-3 flex-wrap mb-3">
+    <MudSelect T="int" Value="_days" ValueChanged="DaysChanged" Label="Period" Style="max-width:200px">
+        <MudSelectItem T="int" Value="7">Last 7 days</MudSelectItem>
+        <MudSelectItem T="int" Value="30">Last 30 days</MudSelectItem>
+        <MudSelectItem T="int" Value="90">Last 90 days</MudSelectItem>
+        <MudSelectItem T="int" Value="365">Last year</MudSelectItem>
+    </MudSelect>
+    <MudSelect T="ReasonCategory?" Value="_category" ValueChanged="CategoryChanged" Label="Category" Clearable="true" Style="max-width:220px">
+        @foreach (var category in Enum.GetValues<ReasonCategory>())
+        {
+            <MudSelectItem T="ReasonCategory?" Value="category">@Formatting.Humanize(category)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="ReasonMeasure" Value="_measure" ValueChanged="MeasureChanged" Label="Rank by" Style="max-width:200px">
+        <MudSelectItem T="ReasonMeasure" Value="ReasonMeasure.Occurrences">Times recorded</MudSelectItem>
+        <MudSelectItem T="ReasonMeasure" Value="ReasonMeasure.Quantity">Quantity (scrap, rework)</MudSelectItem>
+        <MudSelectItem T="ReasonMeasure" Value="ReasonMeasure.Minutes">Minutes (machine stops)</MudSelectItem>
+    </MudSelect>
+    <MudSwitch T="bool" Value="_groupByParent" ValueChanged="GroupChanged" Label="Group by parent code" Color="Color.Primary" />
+</div>
+
+@if (_pareto is not null)
+{
+    <MudText Typo="Typo.subtitle1">Pareto: @_pareto.TotalOccurrences events, total @_pareto.Total.ToString("0.##")@(_pareto.IncludesArchive ? " (includes history from the historical database)" : "")</MudText>
+    @if (_pareto.Items.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">Nothing recorded in this period. Reasons are recorded when screens are used with a reason code.</MudText>
+    }
+    else
+    {
+        var maximum = _pareto.Items.Max(item => item.Value);
+        <MudSimpleTable Dense="true" Elevation="0" Class="mb-4">
+            <thead><tr><th>Reason</th><th style="width:40%">@Formatting.Humanize(_pareto.Measure)</th><th>Share</th><th>Cumulative</th><th>Times</th><th>Quality cases</th></tr></thead>
+            <tbody>
+                @foreach (var item in _pareto.Items)
+                {
+                    <tr>
+                        <td>@item.Code · @item.Name</td>
+                        <td>
+                            <div style="background:var(--mud-palette-primary);height:14px;width:@(maximum == 0 ? 0 : (int)(item.Value * 100 / maximum))%;min-width:2px" title="@item.Value.ToString("0.##")"></div>
+                            <span class="mud-typography-caption">@item.Value.ToString("0.##")</span>
+                        </td>
+                        <td>@item.Percent.ToString("0.#") %</td>
+                        <td>@item.CumulativePercent.ToString("0.#") %</td>
+                        <td>@item.Occurrences</td>
+                        <td>@item.QualityCases</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+}
+
+<MudText Typo="Typo.subtitle1">Use by module</MudText>
+<MudSimpleTable Dense="true" Elevation="0" Class="mb-4">
+    <thead><tr><th>Module</th><th>Asked when</th><th>Events</th><th>Quantity</th><th>Minutes</th><th>Quality cases</th><th>Most frequent reason</th></tr></thead>
+    <tbody>
+        @foreach (var summary in _summary)
+        {
+            <tr>
+                <td>@summary.Module</td>
+                <td>@Formatting.Humanize(summary.Context)</td>
+                <td>@summary.Occurrences</td>
+                <td>@summary.Quantity.ToString("0.##")</td>
+                <td>@summary.Minutes.ToString("0.#")</td>
+                <td>@summary.QualityCases</td>
+                <td>@summary.TopReasonCode · @summary.TopReasonName</td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+
+<MudText Typo="Typo.subtitle1">Latest events that raised a quality case</MudText>
+<MudSimpleTable Dense="true" Elevation="0">
+    <thead><tr><th>When</th><th>Module</th><th>Reason</th><th>Quantity</th><th>By</th><th>Nonconformance</th></tr></thead>
+    <tbody>
+        @foreach (var usage in _qualityCases)
+        {
+            <tr>
+                <td>@Formatting.Local(usage.OccurredAtUtc)</td>
+                <td>@ReasonContextInfo.ModuleOf(usage.Context)</td>
+                <td>@usage.Code · @usage.Name</td>
+                <td>@usage.Quantity?.ToString("0.##")</td>
+                <td>@usage.RecordedBy</td>
+                <td>
+                    @if (usage.NonconformanceId is { } nonconformanceId)
+                    {
+                        <MudLink Href="@($"/quality/nonconformances/{nonconformanceId}")">@(usage.NonconformanceNumber ?? "open")</MudLink>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+
+@code {
+    private int _days = 30;
+    private ReasonCategory? _category;
+    private ReasonMeasure _measure = ReasonMeasure.Occurrences;
+    private bool _groupByParent;
+    private ParetoDto? _pareto;
+    private IReadOnlyList<ContextSummaryDto> _summary = [];
+    private IReadOnlyList<ReasonUsageDto> _qualityCases = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task DaysChanged(int days) { _days = days; await Load(); }
+    private async Task CategoryChanged(ReasonCategory? category) { _category = category; await Load(); }
+    private async Task MeasureChanged(ReasonMeasure measure) { _measure = measure; await Load(); }
+    private async Task GroupChanged(bool groupByParent) { _groupByParent = groupByParent; await Load(); }
+
+    private async Task Load()
+    {
+        var fromUtc = DateTimeOffset.UtcNow.AddDays(-_days);
+        var request = new ParetoRequest(fromUtc, null, _category, null, null, null, null, _measure, _groupByParent, 15);
+        var (_, pareto) = await Backend.TryAsync<IReasonAnalysisService, ParetoDto>(service => service.ParetoAsync(request));
+        _pareto = pareto;
+        var (_, summary) = await Backend.TryAsync<IReasonAnalysisService, IReadOnlyList<ContextSummaryDto>>(
+            service => service.ContextSummaryAsync(fromUtc, null));
+        _summary = summary ?? [];
+        var filter = new ReasonUsageFilter(_category, null, null, null, null, null, null, null, fromUtc, null, true);
+        var (_, cases) = await Backend.TryAsync<IReasonAnalysisService, PagedResult<ReasonUsageDto>>(
+            service => service.UsagesAsync(new PageRequest(1, 10), filter));
+        _qualityCases = cases?.Items ?? [];
+    }
+}

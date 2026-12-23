@@ -43,7 +43,9 @@ public sealed record ConfirmationData(
     Guid? MachineId = null,
     decimal? LaborMinutes = null,
     bool IsFinal = false,
-    string? Comment = null);
+    string? Comment = null,
+    Guid? ScrapReasonCodeId = null,
+    Guid? ReworkReasonCodeId = null);
 
 /// <summary>
 /// Production order (aggregate root). It is the manufacturing order, batch order or rework order for one product,

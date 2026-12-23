@@ -1,5 +1,7 @@
 using MES.Domain.MasterData;
+using MES.Application.Abstractions;
 using MES.Domain.Models3D;
+using MES.Domain.ReasonCodes;
 using MES.Domain.Organization;
 using MES.Infrastructure.Persistence;
 using MES.Shared.Help;
@@ -113,6 +115,7 @@ public sealed class DemoDataSeeder(ILogger<DemoDataSeeder> logger)
         await AddOperatorIfMissingAsync(dbContext, DemoDataSet.SecondOperatorNumber, "Ravi", "Kulkarni", "DEMO-B02", cancellationToken);
 
         await AddDemoModelIfMissingAsync(dbContext, cancellationToken);
+        await AddDemoReasonCodesIfMissingAsync(dbContext, cancellationToken);
 
         await dbContext.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Demo data is in place (records with codes starting {Prefix}).", DemoDataSet.CodePrefix);
@@ -137,8 +140,65 @@ public sealed class DemoDataSeeder(ILogger<DemoDataSeeder> logger)
             .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
         await TryDeleteAsync("3D models", () => dbContext.Models3D
             .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
+        await TryDeleteAsync("sample reason events", () => dbContext.ReasonCodeUsages
+            .Where(record => record.SourceType == DemoDataSet.ReasonEventSourceType).ExecuteDeleteAsync(cancellationToken));
         await TryDeleteAsync("operators", () => dbContext.Operators
             .Where(record => record.EmployeeNumber.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
+    }
+
+    /// <summary>
+    /// The starter reason catalog (when the catalog is empty) and about 40 sample events of the last month, so the
+    /// Pareto analysis has something to show. The events carry the source type "DemoData"; the reset removes them.
+    /// </summary>
+    private static async Task AddDemoReasonCodesIfMissingAsync(MesDbContext dbContext, CancellationToken cancellationToken)
+    {
+        if (await dbContext.ReasonCodeUsages.AnyAsync(usage => usage.SourceType == DemoDataSet.ReasonEventSourceType, cancellationToken))
+        {
+            return;
+        }
+        await ReasonCodeSeeding.AddMissingDefaultsAsync(dbContext, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var catalog = await dbContext.ReasonCodes.ToListAsync(cancellationToken);
+        var codesById = catalog.ToDictionary(reasonCode => reasonCode.Id);
+        // Sample events: code, how many times, scrap quantity or minutes each time.
+        var sample = new (string Code, ReasonContext Context, int Times, decimal Quantity, decimal Minutes)[]
+        {
+            ("SCRAP-DIMENSION", ReasonContext.ScrapReport, 9, 6, 0),
+            ("SCRAP-SURFACE", ReasonContext.ScrapReport, 7, 3, 0),
+            ("SCRAP-SETUP", ReasonContext.ScrapReport, 4, 4, 0),
+            ("SCRAP-TOOL", ReasonContext.ScrapReport, 2, 8, 0),
+            ("REWORK-SURFACE", ReasonContext.ReworkReport, 3, 5, 0),
+            ("DT-BREAKDOWN", ReasonContext.MachineDowntime, 3, 0, 95),
+            ("DT-TOOLCHANGE", ReasonContext.MachineDowntime, 6, 0, 18),
+            ("DT-NO-MATERIAL", ReasonContext.MachineDowntime, 4, 0, 32),
+            ("HOLD-MATERIAL", ReasonContext.OrderHold, 2, 0, 0),
+            ("HOLD-QUALITY", ReasonContext.OrderHold, 1, 0, 0),
+            ("MAT-SUPPLIER-DEFECT", ReasonContext.LotStatusChange, 2, 0, 0),
+            ("MAINT-WAIT-PARTS", ReasonContext.MaintenanceHold, 2, 0, 0),
+        };
+        var now = DateTimeOffset.UtcNow;
+        var counter = 0;
+        foreach (var (code, context, times, quantity, minutes) in sample)
+        {
+            var reasonCode = catalog.FirstOrDefault(existing => existing.Code == code);
+            if (reasonCode is null)
+            {
+                continue;
+            }
+            var parentCode = reasonCode.ParentId is { } parentId && codesById.TryGetValue(parentId, out var parent) ? parent.Code : null;
+            for (var occurrence = 0; occurrence < times; occurrence++)
+            {
+                counter++;
+                var usage = new ReasonCodeUsage(reasonCode, context, now.AddHours(-(counter * 17 % 700) - 1), "demo");
+                usage.SetParentCode(parentCode);
+                usage.SetEventFacts(new ReasonEventFacts(
+                    Quantity: quantity > 0 ? quantity : null,
+                    Minutes: minutes > 0 ? minutes + occurrence * 4 : null,
+                    SourceType: DemoDataSet.ReasonEventSourceType));
+                dbContext.ReasonCodeUsages.Add(usage);
+            }
+        }
     }
 
     /// <summary>A generated pump (see <see cref="DemoModelFactory"/>) with four work instruction steps.</summary>

@@ -139,6 +139,15 @@
         </MudNavGroup>
     }
 
+    @if (Permissions.Has(MES.Shared.Security.Permissions.ReasonCodes.Read))
+    {
+        <MudNavGroup Title="Reason codes" Icon="@Icons.Material.Filled.Rule" Expanded="false">
+            <MudNavLink Href="/reason-codes" Match="NavLinkMatch.All">Reason catalog</MudNavLink>
+            <MudNavLink Href="/reason-codes/analysis">Pareto across modules</MudNavLink>
+            <MudNavLink Href="/reason-codes/downtime">Machine stops</MudNavLink>
+        </MudNavGroup>
+    }
+
     @if (Permissions.Has(MES.Shared.Security.Permissions.Models3D.Read))
     {
         <MudNavLink Href="/models-3d" Icon="@Icons.Material.Filled.ViewInAr">3D models</MudNavLink>

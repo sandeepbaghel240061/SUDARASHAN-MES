@@ -19,6 +19,7 @@ using MES.Domain.Organization;
 using MES.Domain.ProcessEngine;
 using MES.Domain.Production;
 using MES.Domain.Quality;
+using MES.Domain.ReasonCodes;
 using MES.Domain.Security;
 using Microsoft.EntityFrameworkCore;
 
@@ -103,6 +104,9 @@ public interface IApplicationDbContext
     DbSet<EmrSignatureDefinition> EmrSignatureDefinitions { get; }
     DbSet<EmrDefinition> EmrDefinitions { get; }
     DbSet<EmrHeader> EmrHeaders { get; }
+    DbSet<ReasonCode> ReasonCodes { get; }
+    DbSet<ReasonCodeTranslation> ReasonCodeTranslations { get; }
+    DbSet<ReasonCodeUsage> ReasonCodeUsages { get; }
     DbSet<Model3D> Models3D { get; }
     DbSet<Model3DContent> Model3DContents { get; }
     DbSet<Model3DLink> Model3DLinks { get; }

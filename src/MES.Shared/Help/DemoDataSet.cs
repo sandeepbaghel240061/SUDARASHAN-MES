@@ -32,6 +32,9 @@ public static class DemoDataSet
     public const string PumpModelCode = "DEMO-PUMP-3D";
     public const string PumpModelName = "Hydraulic pump assembly 3D (demo)";
 
+    /// <summary>Source type of the sample reason events; the demo reset removes the rows that carry it.</summary>
+    public const string ReasonEventSourceType = "DemoData";
+
     public const string FirstOperatorNumber = "DEMO-OP-01";
     public const string SecondOperatorNumber = "DEMO-OP-02";
 

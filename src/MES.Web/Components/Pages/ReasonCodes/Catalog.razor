@@ -1,0 +1,302 @@
+@page "/reason-codes"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Reason codes · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Reason codes" Subtitle="One catalog of reasons for every module: scrap, rework, holds, machine stops, rejected material, maintenance and nonconformances. Quality reads it to raise cases and to rank causes across the plant.">
+    <Actions>
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Outlined" OnClick="LoadDefaults">Load starter catalog</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="ImportScrap">Import old scrap reasons</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreate">New reason code</MudButton>
+        }
+        <MudButton Variant="Variant.Outlined" OnClick="@(() => Navigation.NavigateTo("/reason-codes/analysis"))">Pareto analysis</MudButton>
+    </Actions>
+</PageHeader>
+
+<div class="d-flex gap-3 flex-wrap mb-2">
+    <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" Label="Search code or name" Clearable="true" Style="max-width:280px" />
+    <MudSelect T="ReasonCategory?" Value="_categoryFilter" ValueChanged="CategoryFilterChanged" Label="Category" Clearable="true" Style="max-width:220px">
+        @foreach (var category in Enum.GetValues<ReasonCategory>())
+        {
+            <MudSelectItem T="ReasonCategory?" Value="category">@Formatting.Humanize(category)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSwitch T="bool" Value="_activeOnly" ValueChanged="ActiveOnlyChanged" Label="Active only" Color="Color.Primary" />
+</div>
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Code</th><th>Name</th><th>Category</th><th>Used in</th><th>Severity</th><th>Quality rule</th><th>Recorded</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var reasonCode in _codes.Items)
+        {
+            <tr>
+                <td>@(reasonCode.ParentCode is null ? "" : "↳ ")@reasonCode.Code</td>
+                <td>@reasonCode.Name@(reasonCode.RequiresComment ? " ✎" : "")</td>
+                <td>@Formatting.Humanize(reasonCode.Category)</td>
+                <td>@string.Join(", ", reasonCode.Contexts.Select(context => Formatting.Humanize(context)))</td>
+                <td>@reasonCode.Severity</td>
+                <td>@RuleText(reasonCode)</td>
+                <td>@reasonCode.UsageCount</td>
+                <td>@(reasonCode.IsActive ? "active" : "retired")</td>
+                <td>
+                    @if (CanManage)
+                    {
+                        <MudButton Size="Size.Small" OnClick="@(() => OpenEdit(reasonCode))">Edit</MudButton>
+                        <MudButton Size="Size.Small" OnClick="@(() => OpenTranslations(reasonCode))">Languages</MudButton>
+                        <MudButton Size="Size.Small" OnClick="@(() => ToggleActive(reasonCode))">@(reasonCode.IsActive ? "Retire" : "Reactivate")</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_codes.Items.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No reason codes yet. Press "Load starter catalog" to start with a ready list.</MudText>
+}
+<Pager Total="_codes.TotalCount" Page="_page" PageSize="50" PageChanged="PageChanged" />
+
+<FormDialog Visible="_editVisible" VisibleChanged="value => _editVisible = value" Title="@(_editing is null ? "New reason code" : $"Edit {_editing.Code}")" SaveText="Save" OnSave="Save">
+    <MudTextField @bind-Value="_code" Label="Code" Required="true" Disabled="@(_editing is not null)" HelperText="For example SCRAP-DIMENSION" />
+    <MudTextField @bind-Value="_name" Label="Name" Required="true" />
+    <MudTextField @bind-Value="_description" Label="Description" Lines="2" />
+    <div class="d-flex gap-3">
+        <MudSelect T="ReasonCategory" @bind-Value="_category" Label="Category">
+            @foreach (var category in Enum.GetValues<ReasonCategory>())
+            {
+                <MudSelectItem T="ReasonCategory" Value="category">@Formatting.Humanize(category)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="DefectSeverity" @bind-Value="_severity" Label="Severity">
+            @foreach (var severity in Enum.GetValues<DefectSeverity>())
+            {
+                <MudSelectItem T="DefectSeverity" Value="severity">@severity</MudSelectItem>
+            }
+        </MudSelect>
+    </div>
+    <MudSelect T="Guid?" @bind-Value="_parentId" Label="Group (parent code)" Clearable="true">
+        @foreach (var parent in _parentChoices.Where(choice => choice.Id != _editing?.Id))
+        {
+            <MudSelectItem T="Guid?" Value="parent.Id">@parent.Code · @parent.Name</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="ReasonContext" MultiSelection="true" SelectedValues="_contexts" SelectedValuesChanged="ContextsChanged" Label="May be chosen when" HelperText="Where in the application this code is offered">
+        @foreach (var context in Enum.GetValues<ReasonContext>())
+        {
+            <MudSelectItem T="ReasonContext" Value="context">@Formatting.Humanize(context)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudCheckBox T="bool" @bind-Value="_requiresComment" Label="The person must also type a comment" />
+    <MudText Typo="Typo.subtitle2" Class="mt-2">Quality rule</MudText>
+    <MudSelect T="ReasonQualityAction" @bind-Value="_qualityAction" Label="When this reason is recorded">
+        <MudSelectItem T="ReasonQualityAction" Value="ReasonQualityAction.None">Only count it</MudSelectItem>
+        <MudSelectItem T="ReasonQualityAction" Value="ReasonQualityAction.RaiseNonconformance">Raise a nonconformance</MudSelectItem>
+        <MudSelectItem T="ReasonQualityAction" Value="ReasonQualityAction.RaiseNonconformanceAndBlockLot">Raise a nonconformance and block the lot</MudSelectItem>
+    </MudSelect>
+    @if (_qualityAction != ReasonQualityAction.None)
+    {
+        <MudNumericField T="decimal" @bind-Value="_minimumQuantity" Label="Only from this quantity" Min="0" HelperText="0 = every time" />
+        <MudSelect T="Guid?" @bind-Value="_defectCodeId" Label="Defect code of the nonconformance" Clearable="true">
+            @foreach (var defectCode in _defectCodes)
+            {
+                <MudSelectItem T="Guid?" Value="defectCode.Id">@defectCode.Code · @defectCode.Name</MudSelectItem>
+            }
+        </MudSelect>
+    }
+</FormDialog>
+
+<FormDialog Visible="_translationVisible" VisibleChanged="value => _translationVisible = value" Title="@($"Languages of {_translating?.Code}")" SaveText="Save language" OnSave="SaveTranslation">
+    @if (_translating is not null && _translating.Translations.Count > 0)
+    {
+        <MudText Typo="Typo.caption">Existing: @string.Join(", ", _translating.Translations.Select(translation => $"{translation.Culture} = {translation.Name}"))</MudText>
+    }
+    <MudTextField @bind-Value="_culture" Label="Language" HelperText="For example de, hi or hi-IN" />
+    <MudTextField @bind-Value="_translatedName" Label="Name in this language" HelperText="Leave empty to remove the language" />
+    <MudTextField @bind-Value="_translatedDescription" Label="Description in this language" Lines="2" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private PagedResult<ReasonCodeDto> _codes = new([], 0, 1, 50);
+    private IReadOnlyList<ReasonCodeDto> _parentChoices = [];
+    private IReadOnlyList<DefectCodeDto> _defectCodes = [];
+    private string? _search;
+    private ReasonCategory? _categoryFilter;
+    private bool _activeOnly;
+    private int _page = 1;
+
+    private bool _editVisible;
+    private ReasonCodeDto? _editing;
+    private string _code = "", _name = "";
+    private string? _description;
+    private ReasonCategory _category = ReasonCategory.Scrap;
+    private DefectSeverity _severity = DefectSeverity.Major;
+    private Guid? _parentId, _defectCodeId;
+    private IReadOnlyCollection<ReasonContext> _contexts = [];
+    private bool _requiresComment;
+    private ReasonQualityAction _qualityAction;
+    private decimal _minimumQuantity;
+
+    private bool _translationVisible;
+    private ReasonCodeDto? _translating;
+    private string _culture = "", _translatedName = "";
+    private string? _translatedDescription;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.ReasonCodes.Manage);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var filter = new ReasonCodeFilter(_categoryFilter, null, _activeOnly, null);
+        var (_, codes) = await Backend.TryAsync<IReasonCodeCatalogService, PagedResult<ReasonCodeDto>>(
+            service => service.ListAsync(new PageRequest(_page, 50, _search), filter));
+        _codes = codes ?? new([], 0, 1, 50);
+    }
+
+    private async Task SearchChanged(string? search) { _search = search; _page = 1; await Load(); }
+    private async Task CategoryFilterChanged(ReasonCategory? category) { _categoryFilter = category; _page = 1; await Load(); }
+    private async Task ActiveOnlyChanged(bool activeOnly) { _activeOnly = activeOnly; _page = 1; await Load(); }
+    private async Task PageChanged(int page) { _page = page; await Load(); }
+
+    private static string RuleText(ReasonCodeDto reasonCode)
+    {
+        return reasonCode.QualityAction switch
+        {
+            ReasonQualityAction.RaiseNonconformance => reasonCode.QualityMinimumQuantity > 0 ? $"NCR from {reasonCode.QualityMinimumQuantity:0.##}" : "NCR",
+            ReasonQualityAction.RaiseNonconformanceAndBlockLot => "NCR + block lot",
+            _ => "",
+        };
+    }
+
+    private void ContextsChanged(IEnumerable<ReasonContext> contexts)
+    {
+        _contexts = contexts.ToList();
+    }
+
+    private async Task PrepareEditorAsync()
+    {
+        var (_, everything) = await Backend.TryAsync<IReasonCodeCatalogService, PagedResult<ReasonCodeDto>>(
+            service => service.ListAsync(new PageRequest(1, 500), new ReasonCodeFilter(null, null, false, null)));
+        _parentChoices = everything?.Items ?? [];
+        var (_, defectCodes) = await Backend.TryAsync<IQualitySetupService, IReadOnlyList<DefectCodeDto>>(
+            service => service.DefectCodesAsync(false));
+        _defectCodes = defectCodes ?? [];
+    }
+
+    private async Task OpenCreate()
+    {
+        await PrepareEditorAsync();
+        _editing = null;
+        _code = _name = "";
+        _description = null;
+        _category = ReasonCategory.Scrap;
+        _severity = DefectSeverity.Major;
+        _parentId = _defectCodeId = null;
+        _contexts = [ReasonContext.ScrapReport];
+        _requiresComment = false;
+        _qualityAction = ReasonQualityAction.None;
+        _minimumQuantity = 0;
+        _editVisible = true;
+    }
+
+    private async Task OpenEdit(ReasonCodeDto reasonCode)
+    {
+        await PrepareEditorAsync();
+        _editing = reasonCode;
+        _code = reasonCode.Code;
+        _name = reasonCode.Name;
+        _description = reasonCode.Description;
+        _category = reasonCode.Category;
+        _severity = reasonCode.Severity;
+        _parentId = reasonCode.ParentId;
+        _defectCodeId = reasonCode.QualityDefectCodeId;
+        _contexts = reasonCode.Contexts.ToList();
+        _requiresComment = reasonCode.RequiresComment;
+        _qualityAction = reasonCode.QualityAction;
+        _minimumQuantity = reasonCode.QualityMinimumQuantity;
+        _editVisible = true;
+    }
+
+    private async Task Save(FormDialogResult dialogResult)
+    {
+        var contexts = _contexts.ToList();
+        bool succeeded;
+        if (_editing is null)
+        {
+            var request = new CreateReasonCodeRequest(_code, _name, _description, _category, _parentId, contexts, _severity, _requiresComment, _qualityAction, _defectCodeId, _minimumQuantity);
+            (succeeded, _) = await Backend.TryAsync<IReasonCodeCatalogService, ReasonCodeDto>(service => service.CreateAsync(request), "Reason code created.");
+        }
+        else
+        {
+            var request = new UpdateReasonCodeRequest(_name, _description, _category, _parentId, contexts, _severity, _requiresComment, _qualityAction, _defectCodeId, _minimumQuantity, _editing.Version);
+            var editingId = _editing.Id;
+            (succeeded, _) = await Backend.TryAsync<IReasonCodeCatalogService, ReasonCodeDto>(service => service.UpdateAsync(editingId, request), "Reason code saved.");
+        }
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task ToggleActive(ReasonCodeDto reasonCode)
+    {
+        var makeActive = !reasonCode.IsActive;
+        var (succeeded, _) = await Backend.TryAsync<IReasonCodeCatalogService, ReasonCodeDto>(
+            service => service.SetActiveAsync(reasonCode.Id, makeActive),
+            makeActive ? "Reason code reactivated." : "Reason code retired.");
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    private void OpenTranslations(ReasonCodeDto reasonCode)
+    {
+        _translating = reasonCode;
+        _culture = "";
+        _translatedName = "";
+        _translatedDescription = null;
+        _translationVisible = true;
+    }
+
+    private async Task SaveTranslation(FormDialogResult dialogResult)
+    {
+        var translatingId = _translating!.Id;
+        var request = new ReasonCodeTranslationRequest(_culture, _translatedName, _translatedDescription);
+        var (succeeded, _) = await Backend.TryAsync<IReasonCodeCatalogService, ReasonCodeDto>(
+            service => service.SetTranslationAsync(translatingId, request), "Language saved.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task LoadDefaults()
+    {
+        var (succeeded, result) = await Backend.TryAsync<IReasonCodeCatalogService, SeedDefaultsResult>(service => service.SeedDefaultsAsync());
+        if (succeeded && result is not null)
+        {
+            Backend.Inform($"{result.Created} codes created, {result.AlreadyThere} were already there.");
+            await Load();
+        }
+    }
+
+    private async Task ImportScrap()
+    {
+        var (succeeded, result) = await Backend.TryAsync<ILegacyReasonImporter, LegacyImportResult>(importer => importer.ImportScrapHistoryAsync());
+        if (succeeded && result is not null)
+        {
+            Backend.Inform($"{result.CodesCreated} codes and {result.UsagesCreated} events imported; {result.AlreadyImported} were imported before. Imported codes are retired: review them here.");
+            await Load();
+        }
+    }
+}

@@ -7553,3 +7553,207 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'reasoncodes') THEN
+            CREATE SCHEMA reasoncodes;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    ALTER TABLE quality."Nonconformances" ADD "ReasonCodeId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    ALTER TABLE production."Confirmations" ADD "ReworkReasonCodeId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    ALTER TABLE production."Confirmations" ADD "ScrapReasonCodeId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    CREATE TABLE reasoncodes."ReasonCodes" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "Category" character varying(50) NOT NULL,
+        "ParentId" uuid,
+        "ContextList" character varying(400) NOT NULL,
+        "Severity" character varying(50) NOT NULL,
+        "RequiresComment" boolean NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "RetiredAtUtc" timestamp with time zone,
+        "QualityAction" character varying(50) NOT NULL,
+        "QualityDefectCodeId" uuid,
+        "QualityMinimumQuantity" numeric(18,4) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_ReasonCodes" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    CREATE TABLE reasoncodes."Usages" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "ReasonCodeId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Category" character varying(50) NOT NULL,
+        "ParentCode" character varying(50),
+        "Context" character varying(50) NOT NULL,
+        "OccurredAtUtc" timestamp with time zone NOT NULL,
+        "RecordedBy" character varying(256) NOT NULL,
+        "Comment" character varying(500),
+        "Quantity" numeric(18,4),
+        "Minutes" numeric(18,2),
+        "PlantId" uuid,
+        "MaterialId" uuid,
+        "MaterialLotId" uuid,
+        "ProductionOrderId" uuid,
+        "OrderOperationId" uuid,
+        "MachineId" uuid,
+        "MaintenanceWorkOrderId" uuid,
+        "NonconformanceId" uuid,
+        "SourceType" character varying(50),
+        "SourceId" uuid,
+        CONSTRAINT "PK_Usages" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    CREATE TABLE reasoncodes."Translations" (
+        "Id" uuid NOT NULL,
+        "ReasonCodeId" uuid NOT NULL,
+        "Culture" character varying(10) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        CONSTRAINT "PK_Translations" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Translations_ReasonCodes_ReasonCodeId" FOREIGN KEY ("ReasonCodeId") REFERENCES reasoncodes."ReasonCodes" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    CREATE INDEX "IX_Nonconformances_ReasonCodeId" ON quality."Nonconformances" ("ReasonCodeId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    CREATE INDEX "IX_Confirmations_ScrapReasonCodeId" ON production."Confirmations" ("ScrapReasonCodeId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    CREATE INDEX "IX_ReasonCodes_Category_IsActive" ON reasoncodes."ReasonCodes" ("Category", "IsActive");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    CREATE INDEX "IX_ReasonCodes_ParentId" ON reasoncodes."ReasonCodes" ("ParentId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    CREATE UNIQUE INDEX "IX_ReasonCodes_TenantId_Code" ON reasoncodes."ReasonCodes" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    CREATE UNIQUE INDEX "IX_Translations_ReasonCodeId_Culture" ON reasoncodes."Translations" ("ReasonCodeId", "Culture");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    CREATE INDEX "IX_Usages_Category_OccurredAtUtc" ON reasoncodes."Usages" ("Category", "OccurredAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    CREATE INDEX "IX_Usages_MachineId" ON reasoncodes."Usages" ("MachineId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    CREATE INDEX "IX_Usages_NonconformanceId" ON reasoncodes."Usages" ("NonconformanceId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    CREATE INDEX "IX_Usages_ReasonCodeId_OccurredAtUtc" ON reasoncodes."Usages" ("ReasonCodeId", "OccurredAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    CREATE INDEX "IX_Usages_SourceType_SourceId" ON reasoncodes."Usages" ("SourceType", "SourceId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    CREATE INDEX "IX_Usages_TenantId_OccurredAtUtc" ON reasoncodes."Usages" ("TenantId", "OccurredAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223073653_ReasonCodes') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261223073653_ReasonCodes', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

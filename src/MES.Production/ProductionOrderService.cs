@@ -4,6 +4,7 @@ using MES.Domain.Audit;
 using MES.Domain.Common;
 using MES.Domain.Engineering;
 using MES.Domain.Production;
+using MES.Domain.ReasonCodes;
 using MES.Shared.Paging;
 using MES.Shared.Security;
 using MES.Shared.Time;
@@ -32,12 +33,12 @@ public interface IProductionOrderService
     Task<OrderDto> CreateAsync(CreateOrderRequest request, CancellationToken cancellationToken = default);
     Task<OrderDto> UpdatePlanningAsync(Guid id, PlanningRequest request, CancellationToken cancellationToken = default);
     Task<OrderDto> ReleaseAsync(Guid id, CancellationToken cancellationToken = default);
-    Task<OrderDto> HoldAsync(Guid id, string? reason, CancellationToken cancellationToken = default);
+    Task<OrderDto> HoldAsync(Guid id, string? reason, CancellationToken cancellationToken = default, string? reasonCode = null);
     Task<OrderDto> ResumeAsync(Guid id, CancellationToken cancellationToken = default);
-    Task<OrderDto> CancelAsync(Guid id, string? reason, CancellationToken cancellationToken = default);
+    Task<OrderDto> CancelAsync(Guid id, string? reason, CancellationToken cancellationToken = default, string? reasonCode = null);
     Task<OrderDto> SplitAsync(Guid id, decimal quantity, CancellationToken cancellationToken = default);
     Task<OrderDto> MergeAsync(Guid targetId, MergeRequest request, CancellationToken cancellationToken = default);
-    Task<OrderDto> CompleteAsync(Guid id, string? shortCloseReason, CancellationToken cancellationToken = default);
+    Task<OrderDto> CompleteAsync(Guid id, string? shortCloseReason, CancellationToken cancellationToken = default, string? reasonCode = null);
     Task<OrderDto> CloseAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<OrderDto> CreateReworkOrderAsync(
@@ -57,7 +58,8 @@ internal sealed class ProductionOrderService(
     IAccessGuard guard,
     IAuditTrail audit,
     IClock clock,
-    IOutboundEventPublisher outboundEvents) : IProductionOrderService
+    IOutboundEventPublisher outboundEvents,
+    IReasonCodeRecorder reasonCodeRecorder) : IProductionOrderService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -453,13 +455,20 @@ internal sealed class ProductionOrderService(
             cancellationToken);
     }
 
-    public Task<OrderDto> HoldAsync(Guid id, string? reason, CancellationToken cancellationToken = default)
+    public Task<OrderDto> HoldAsync(
+        Guid id,
+        string? reason,
+        CancellationToken cancellationToken = default,
+        string? reasonCode = null)
     {
-        return ActAsync(
+        return ActWithReasonAsync(
             id,
             Permissions.Production.Supervise,
-            (productionOrder, now, actor) => productionOrder.Hold(reason ?? "", now, actor),
-            $"put on hold ({reason})",
+            ReasonContext.OrderHold,
+            reasonCode,
+            reason,
+            (productionOrder, now, actor, reasonText) => productionOrder.Hold(reasonText ?? "", now, actor),
+            reasonText => $"put on hold ({reasonText})",
             cancellationToken);
     }
 
@@ -473,30 +482,42 @@ internal sealed class ProductionOrderService(
             cancellationToken);
     }
 
-    public Task<OrderDto> CancelAsync(Guid id, string? reason, CancellationToken cancellationToken = default)
+    public Task<OrderDto> CancelAsync(
+        Guid id,
+        string? reason,
+        CancellationToken cancellationToken = default,
+        string? reasonCode = null)
     {
-        return ActAsync(
+        return ActWithReasonAsync(
             id,
             Permissions.Production.Plan,
-            (productionOrder, now, actor) => productionOrder.Cancel(reason ?? "", now, actor),
-            $"cancelled ({reason})",
+            ReasonContext.OrderCancel,
+            reasonCode,
+            reason,
+            (productionOrder, now, actor, reasonText) => productionOrder.Cancel(reasonText ?? "", now, actor),
+            reasonText => $"cancelled ({reasonText})",
             cancellationToken);
     }
 
     public async Task<OrderDto> CompleteAsync(
         Guid id,
         string? shortCloseReason,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? reasonCode = null)
     {
         // Completing short overrides the normal flow, so it needs supervisor rights; a normal completion only execution rights.
-        var permission = string.IsNullOrWhiteSpace(shortCloseReason)
-            ? Permissions.Production.Execute
-            : Permissions.Production.Supervise;
-        return await ActAsync(
+        var isShortClose = !string.IsNullOrWhiteSpace(shortCloseReason) || !string.IsNullOrWhiteSpace(reasonCode);
+        var permission = isShortClose
+            ? Permissions.Production.Supervise
+            : Permissions.Production.Execute;
+        return await ActWithReasonAsync(
             id,
             permission,
-            (productionOrder, now, actor) => productionOrder.Complete(now, actor, shortCloseReason),
-            string.IsNullOrWhiteSpace(shortCloseReason) ? "completed" : $"completed short ({shortCloseReason})",
+            ReasonContext.OrderShortClose,
+            reasonCode,
+            shortCloseReason,
+            (productionOrder, now, actor, reasonText) => productionOrder.Complete(now, actor, reasonText),
+            reasonText => string.IsNullOrWhiteSpace(reasonText) ? "completed" : $"completed short ({reasonText})",
             cancellationToken);
     }
 
@@ -624,6 +645,33 @@ internal sealed class ProductionOrderService(
         var order = await data.LoadAsync(id, cancellationToken);
         action(order, clock.UtcNow, guard.ActorName);
         return await SaveAsync(order, description, cancellationToken);
+    }
+
+    /// <summary>
+    /// Like <see cref="ActAsync"/>, for actions that give a reason: the reason code is checked and recorded in the
+    /// shared catalog, and the module's own reason text is the typed text or the name of the code.
+    /// </summary>
+    private async Task<OrderDto> ActWithReasonAsync(
+        Guid id,
+        string permission,
+        ReasonContext context,
+        string? reasonCode,
+        string? freeText,
+        Action<ProductionOrder, DateTimeOffset, string, string?> action,
+        Func<string?, string> describe,
+        CancellationToken cancellationToken)
+    {
+        await guard.DemandAsync(permission, cancellationToken);
+        var order = await data.LoadAsync(id, cancellationToken);
+        var resolution = await reasonCodeRecorder.RecordAsync(
+            new ReasonCapture(
+                context,
+                reasonCode,
+                freeText,
+                new ReasonEventFacts(PlantId: order.PlantId, ProductionOrderId: order.Id, SourceType: nameof(ProductionOrder), SourceId: order.Id)),
+            cancellationToken);
+        action(order, clock.UtcNow, guard.ActorName, resolution.Text);
+        return await SaveAsync(order, describe(resolution.Text), cancellationToken);
     }
 
     private async Task<OrderDto> SaveAsync(

@@ -1,0 +1,102 @@
+@page "/reason-codes/downtime"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Machine stops · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Machine stops" Subtitle="Give each stop of a machine its reason. The reason is counted next to scrap and holds in the Pareto analysis, and some reasons raise a quality case.">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" OnClick="@(() => Navigation.NavigateTo("/reason-codes/analysis"))">Pareto analysis</MudButton>
+    </Actions>
+</PageHeader>
+
+<div class="d-flex gap-3 flex-wrap mb-3 align-center">
+    <div style="min-width:260px"><OrgUnitPicker Scope="MES.Domain.Configuration.ConfigurationScope.Machine" Value="_machineId" ValueChanged="MachineChanged" /></div>
+    <MudSelect T="int" Value="_days" ValueChanged="DaysChanged" Label="Period" Style="max-width:200px">
+        <MudSelectItem T="int" Value="1">Last 24 hours</MudSelectItem>
+        <MudSelectItem T="int" Value="7">Last 7 days</MudSelectItem>
+        <MudSelectItem T="int" Value="30">Last 30 days</MudSelectItem>
+    </MudSelect>
+    <MudSwitch T="bool" Value="_onlyWithoutReason" ValueChanged="OnlyChanged" Label="Only stops without a reason" Color="Color.Primary" />
+</div>
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Machine</th><th>State</th><th>From</th><th>To</th><th>Minutes</th><th>Reason</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var period in _periods)
+        {
+            <tr>
+                <td>@period.MachineCode</td>
+                <td>@period.State</td>
+                <td>@Formatting.Local(period.StartUtc)</td>
+                <td>@(period.EndUtc is null ? "running" : Formatting.Local(period.EndUtc))</td>
+                <td>@period.Minutes.ToString("0.#")</td>
+                <td>@(period.ReasonCode is null ? "" : $"{period.ReasonCode} · {period.ReasonName}")</td>
+                <td>
+                    @if (CanRecord)
+                    {
+                        <MudButton Size="Size.Small" OnClick="@(() => OpenAssign(period))">@(period.ReasonCode is null ? "Give reason" : "Change")</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_periods.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No stops found.</MudText>
+}
+
+<FormDialog Visible="_assignVisible" VisibleChanged="value => _assignVisible = value" Title="@($"Reason for the stop of {_assigning?.MachineCode}")" SaveText="Save reason" OnSave="Assign">
+    <ReasonCodePicker Context="ReasonContext.MachineDowntime" @bind-Code="_reasonCode" @bind-Text="_comment" CodeLabel="Reason code" TextLabel="Comment" Required="true" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<DowntimePeriodDto> _periods = [];
+    private Guid? _machineId;
+    private int _days = 7;
+    private bool _onlyWithoutReason = true;
+    private bool _assignVisible;
+    private DowntimePeriodDto? _assigning;
+    private string? _reasonCode, _comment;
+
+    private bool CanRecord => Permissions.Has(MES.Shared.Security.Permissions.ReasonCodes.Record);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task MachineChanged(Guid? machineId) { _machineId = machineId; await Load(); }
+    private async Task DaysChanged(int days) { _days = days; await Load(); }
+    private async Task OnlyChanged(bool only) { _onlyWithoutReason = only; await Load(); }
+
+    private async Task Load()
+    {
+        var fromUtc = DateTimeOffset.UtcNow.AddDays(-_days);
+        var (_, periods) = await Backend.TryAsync<IDowntimeReasonService, IReadOnlyList<DowntimePeriodDto>>(
+            service => service.PeriodsAsync(_machineId, fromUtc, null, _onlyWithoutReason));
+        _periods = periods ?? [];
+    }
+
+    private void OpenAssign(DowntimePeriodDto period)
+    {
+        _assigning = period;
+        _reasonCode = null;
+        _comment = null;
+        _assignVisible = true;
+    }
+
+    private async Task Assign(FormDialogResult dialogResult)
+    {
+        var request = new AssignDowntimeReasonRequest(_assigning!.StateRecordId, _reasonCode ?? "", _comment);
+        var (succeeded, _) = await Backend.TryAsync<IDowntimeReasonService, DowntimePeriodDto>(
+            service => service.AssignAsync(request), "Reason saved.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+}
