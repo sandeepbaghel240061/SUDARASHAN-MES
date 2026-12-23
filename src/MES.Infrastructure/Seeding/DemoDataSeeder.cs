@@ -1,4 +1,5 @@
 using MES.Domain.MasterData;
+using MES.Domain.Models3D;
 using MES.Domain.Organization;
 using MES.Infrastructure.Persistence;
 using MES.Shared.Help;
@@ -111,6 +112,8 @@ public sealed class DemoDataSeeder(ILogger<DemoDataSeeder> logger)
         await AddOperatorIfMissingAsync(dbContext, DemoDataSet.FirstOperatorNumber, "Asha", "Patil", "DEMO-B01", cancellationToken);
         await AddOperatorIfMissingAsync(dbContext, DemoDataSet.SecondOperatorNumber, "Ravi", "Kulkarni", "DEMO-B02", cancellationToken);
 
+        await AddDemoModelIfMissingAsync(dbContext, cancellationToken);
+
         await dbContext.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Demo data is in place (records with codes starting {Prefix}).", DemoDataSet.CodePrefix);
     }
@@ -132,8 +135,51 @@ public sealed class DemoDataSeeder(ILogger<DemoDataSeeder> logger)
             .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
         await TryDeleteAsync("customers", () => dbContext.Customers
             .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
+        await TryDeleteAsync("3D models", () => dbContext.Models3D
+            .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
         await TryDeleteAsync("operators", () => dbContext.Operators
             .Where(record => record.EmployeeNumber.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
+    }
+
+    /// <summary>A generated pump (see <see cref="DemoModelFactory"/>) with four work instruction steps.</summary>
+    private static async Task AddDemoModelIfMissingAsync(MesDbContext dbContext, CancellationToken cancellationToken)
+    {
+        var modelExists = await dbContext.Models3D.AnyAsync(existing => existing.Code == DemoDataSet.PumpModelCode, cancellationToken);
+        if (modelExists)
+        {
+            return;
+        }
+
+        var fileBytes = DemoModelFactory.CreatePumpGlb();
+        var model = new Model3D(
+            DemoDataSet.PumpModelCode,
+            DemoDataSet.PumpModelName,
+            "Generated demonstration model: housing, cover, shaft, flange and four bolts.",
+            "A",
+            "demo-pump.glb",
+            fileBytes.LongLength,
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(fileBytes)).ToLowerInvariant(),
+            DemoModelFactory.PartNames);
+        dbContext.Models3D.Add(model);
+        dbContext.Model3DContents.Add(new Model3DContent(model.Id, fileBytes));
+        dbContext.Model3DLinks.Add(model.Link(Model3DTargetKind.Product, DemoDataSet.PumpProductCode));
+        dbContext.Model3DLinks.Add(model.Link(Model3DTargetKind.Machine, DemoDataSet.SampleMachineCode));
+
+        var steps = new[]
+        {
+            model.AddAnnotation(1, "Place the housing", "Put the housing on the fixture with the port facing you.",
+                "0,1,0", DemoModelFactory.HousingPartName, "3.5,2.8,3.5", "0,0.6,0"),
+            model.AddAnnotation(2, "Insert the shaft", "Push the shaft through the housing until it touches the stop.",
+                "0.4,0.5,0.7", DemoModelFactory.ShaftPartName, "2,1,3.8", "0.4,0.5,0"),
+            model.AddAnnotation(3, "Fit the flange", "Slide the flange over the shaft end and align the marks.",
+                "-1.06,0.5,0.5", DemoModelFactory.FlangePartName, "-4,1.5,2.5", "-1,0.5,0"),
+            model.AddAnnotation(4, "Fit the cover and tighten the bolts", "Fit the cover and tighten the four bolts to 25 Nm, crosswise.",
+                "-0.8,1.4,-0.45", DemoModelFactory.CoverPartName, "-1,3.4,2.2", "0,1,0"),
+        };
+        foreach (var step in steps)
+        {
+            dbContext.Model3DAnnotations.Add(step);
+        }
     }
 
     private async Task TryDeleteAsync(string kindOfRecord, Func<Task<int>> deleteAction)

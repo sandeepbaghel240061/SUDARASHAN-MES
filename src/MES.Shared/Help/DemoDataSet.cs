@@ -29,6 +29,9 @@ public static class DemoDataSet
     public const string PumpProductCode = "DEMO-PUMP-100";
     public const string PumpProductName = "Hydraulic pump 100 cc (demo)";
 
+    public const string PumpModelCode = "DEMO-PUMP-3D";
+    public const string PumpModelName = "Hydraulic pump assembly 3D (demo)";
+
     public const string FirstOperatorNumber = "DEMO-OP-01";
     public const string SecondOperatorNumber = "DEMO-OP-02";
 

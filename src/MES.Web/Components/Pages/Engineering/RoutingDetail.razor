@@ -14,6 +14,8 @@ else
                 Subtitle="@($"{_routing.Type} routing for {_routing.ProductCode} {_routing.ProductName} · alternative {_routing.Alternative}{LotText()}")">
         <Actions>
             <MudButton Variant="Variant.Text" Href="@($"/engineering/routings?productId={_routing.ProductId}")" StartIcon="@Icons.Material.Filled.ArrowBack">Routings of product</MudButton>
+            <Model3DButton TargetKind="MES.Domain.Models3D.Model3DTargetKind.Routing" TargetCode="@_routing.Code" />
+            <Model3DButton TargetKind="MES.Domain.Models3D.Model3DTargetKind.Product" TargetCode="@_routing.ProductCode" />
             @if (CanManage)
             {
                 <MudButton Variant="Variant.Outlined" OnClick="EditHeader">Edit</MudButton>
@@ -99,7 +101,7 @@ else
                         @foreach (var operation in _detail.Operations)
                         {
                             <tr style="cursor:pointer" @onclick="() => Toggle(operation.Id)">
-                                <td><b>@operation.OperationNumber</b></td>
+                                <td><b>@operation.OperationNumber</b> <Model3DButton TargetKind="MES.Domain.Models3D.Model3DTargetKind.Operation" TargetCode="@($"{_routing.Code}/{operation.OperationNumber}")" /></td>
                                 <td>@operation.Name
                                     @if (operation.OperationDefinitionCode is not null)
                                     {
