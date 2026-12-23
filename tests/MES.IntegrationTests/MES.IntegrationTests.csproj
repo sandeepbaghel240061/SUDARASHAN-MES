@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\MES.API\MES.API.csproj" />
+    <ProjectReference Include="..\..\src\MES.OpcSimulator\MES.OpcSimulator.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
