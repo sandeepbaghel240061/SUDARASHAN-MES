@@ -57,6 +57,7 @@ public static class DependencyInjection
             services.AddScoped<IToolUsageArchive, NoToolUsageArchive>();
             services.AddScoped<IProcessHistoryArchive, NoProcessHistoryArchive>();
             services.AddScoped<IIntegrationHistoryArchive, NoIntegrationHistoryArchive>();
+            services.AddScoped<IActionExecutionArchive, NoActionExecutionArchive>();
         }
         else
         {
@@ -70,6 +71,7 @@ public static class DependencyInjection
             services.AddScoped<IToolUsageArchive, ToolUsageArchive>();
             services.AddScoped<IProcessHistoryArchive, ProcessHistoryArchive>();
             services.AddScoped<IIntegrationHistoryArchive, IntegrationHistoryArchive>();
+            services.AddScoped<IActionExecutionArchive, ActionExecutionArchive>();
         }
 
         services.AddMemoryCache();

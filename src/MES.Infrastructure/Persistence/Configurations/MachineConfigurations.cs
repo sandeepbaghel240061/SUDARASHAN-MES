@@ -83,6 +83,7 @@ internal sealed class MachineTagConfiguration : IEntityTypeConfiguration<Machine
         builder.Property(machineTag => machineTag.Name).HasMaxLength(200).IsRequired();
         builder.Property(machineTag => machineTag.Address).HasMaxLength(300).IsRequired();
         builder.Property(machineTag => machineTag.EngineeringUnit).HasMaxLength(20);
+        builder.Property(machineTag => machineTag.PointGroup).HasMaxLength(50);
         builder.Property(machineTag => machineTag.ScaleFactor).HasPrecision(18, 6);
         builder.Property(machineTag => machineTag.Offset).HasPrecision(18, 6);
         builder.Property(machineTag => machineTag.Deadband).HasPrecision(18, 6);
@@ -378,5 +379,108 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<UserN
         builder.Ignore(notification => notification.IsWaitingForEmail);
         builder.HasIndex(notification => new { notification.EmailRequested, notification.EmailSentAtUtc });
         builder.HasIndex(notification => new { notification.UserId, notification.ReadAtUtc, notification.CreatedAtUtc });
+    }
+}
+
+// ---- machine schema: action groups (Machine Integrator) ----------------------------------------
+
+internal sealed class ActionGroupConfiguration : IEntityTypeConfiguration<ActionGroup>
+{
+    public void Configure(EntityTypeBuilder<ActionGroup> builder)
+    {
+        Cfg.Coded(builder, "ActionGroups", Schemas.Machine);
+        builder.Property(actionGroup => actionGroup.Name).HasMaxLength(200).IsRequired();
+        builder.Property(actionGroup => actionGroup.Comment).HasMaxLength(1000);
+        builder.Property(actionGroup => actionGroup.IntervalCondition).HasMaxLength(1000);
+        builder.Property(actionGroup => actionGroup.ChangeCondition).HasMaxLength(1000);
+        builder.Ignore(actionGroup => actionGroup.HasAnyTrigger);
+        builder
+            .HasOne<EdgeGateway>()
+            .WithMany()
+            .HasForeignKey(actionGroup => actionGroup.EdgeGatewayId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(actionGroup => actionGroup.EdgeGatewayId);
+        builder
+            .HasMany(actionGroup => actionGroup.Points)
+            .WithOne()
+            .HasForeignKey(actionGroupPoint => actionGroupPoint.ActionGroupId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasMany(actionGroup => actionGroup.Actions)
+            .WithOne()
+            .HasForeignKey(actionDefinition => actionDefinition.ActionGroupId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(actionGroup => actionGroup.Points).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Navigation(actionGroup => actionGroup.Actions).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class ActionGroupPointConfiguration : IEntityTypeConfiguration<ActionGroupPoint>
+{
+    public void Configure(EntityTypeBuilder<ActionGroupPoint> builder)
+    {
+        builder.ToTable("ActionGroupPoints", Schemas.Machine);
+        Cfg.Auditable(builder);
+        builder
+            .HasOne<MachineTag>()
+            .WithMany()
+            .HasForeignKey(actionGroupPoint => actionGroupPoint.TagId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(actionGroupPoint => new { actionGroupPoint.ActionGroupId, actionGroupPoint.TagId })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
+        builder.HasIndex(actionGroupPoint => actionGroupPoint.TagId);
+    }
+}
+
+internal sealed class ActionDefinitionConfiguration : IEntityTypeConfiguration<ActionDefinition>
+{
+    public void Configure(EntityTypeBuilder<ActionDefinition> builder)
+    {
+        builder.ToTable("Actions", Schemas.Machine);
+        Cfg.Auditable(builder);
+        builder.Property(actionDefinition => actionDefinition.Code).HasMaxLength(50).IsRequired();
+        builder.Property(actionDefinition => actionDefinition.Name).HasMaxLength(200).IsRequired();
+        builder.Property(actionDefinition => actionDefinition.Comment).HasMaxLength(1000);
+        builder.Property(actionDefinition => actionDefinition.SynchronizationQueue).HasMaxLength(50);
+        builder.Property(actionDefinition => actionDefinition.ParametersJson).HasMaxLength(4000).IsRequired();
+        builder
+            .HasIndex(actionDefinition => new { actionDefinition.ActionGroupId, actionDefinition.Code })
+            .IsUnique()
+            .HasFilter(Schemas.NotDeletedFilterToken);
+    }
+}
+
+internal sealed class ActionExecutionConfiguration : IEntityTypeConfiguration<ActionExecution>
+{
+    public void Configure(EntityTypeBuilder<ActionExecution> builder)
+    {
+        builder.ToTable("ActionExecutions", Schemas.Machine);
+        builder.Property(actionExecution => actionExecution.ActionCode).HasMaxLength(50).IsRequired();
+        builder.Property(actionExecution => actionExecution.GroupCode).HasMaxLength(50).IsRequired();
+        builder.Property(actionExecution => actionExecution.QueueName).HasMaxLength(50);
+        builder.Property(actionExecution => actionExecution.SnapshotJson).IsRequired();
+        builder.Property(actionExecution => actionExecution.Error).HasMaxLength(1000);
+        builder.Property(actionExecution => actionExecution.Result).HasMaxLength(500);
+        builder.Ignore(actionExecution => actionExecution.IsFinished);
+        // The processor looks for due work by status and time; the monitor lists by group and creation time.
+        builder.HasIndex(actionExecution => new { actionExecution.Status, actionExecution.NextAttemptAtUtc });
+        builder.HasIndex(actionExecution => new { actionExecution.ActionGroupId, actionExecution.CreatedAtUtc });
+        builder.HasIndex(actionExecution => new { actionExecution.TenantId, actionExecution.CreatedAtUtc });
+    }
+}
+
+internal sealed class ActionGroupStateConfiguration : IEntityTypeConfiguration<ActionGroupState>
+{
+    public void Configure(EntityTypeBuilder<ActionGroupState> builder)
+    {
+        builder.ToTable("ActionGroupState", Schemas.Machine);
+        builder.Property(actionGroupState => actionGroupState.LastConditionError).HasMaxLength(500);
+        builder
+            .HasOne<ActionGroup>()
+            .WithOne()
+            .HasForeignKey<ActionGroupState>(actionGroupState => actionGroupState.Id)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

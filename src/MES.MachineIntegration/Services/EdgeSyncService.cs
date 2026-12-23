@@ -2,6 +2,7 @@ using MES.Application.Abstractions;
 using MES.Application.Common;
 using MES.Domain.Machines;
 using MES.MachineIntegration.Edge;
+using MES.MachineIntegration.Integrator;
 using MES.Shared.Time;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -61,6 +62,7 @@ internal sealed class EdgeSyncService(
     MachineData data,
     MachineProductionReporter productionReporter,
     AndonEscalator andonEscalator,
+    ActionTriggerService actionTriggers,
     IClock clock,
     IOptions<MachineIntegrationOptions> options,
     ILiveUpdatePublisher liveUpdates,
@@ -320,6 +322,11 @@ internal sealed class EdgeSyncService(
         public Dictionary<Guid, MachinePlace> PlaceByMachine { get; set; } = [];
         public Dictionary<Guid, (decimal Good, decimal Scrap)> CountsByMachine { get; } = [];
         public List<AndonEscalationRule>? AndonRules { get; set; }
+
+        /// <summary>Action groups that run on point change, by the id of each of their trigger points.</summary>
+        public Dictionary<Guid, List<ActionGroup>> ActionGroupsByTriggerTag { get; } = [];
+        public Dictionary<Guid, ActionGroupState> ActionGroupStateById { get; } = [];
+        public PointIndex? PointIndex { get; set; }
     }
 
     private async Task LoadContextAsync(UploadContext batch, CancellationToken cancellationToken)
@@ -380,6 +387,96 @@ internal sealed class EdgeSyncService(
             batch.ActiveAlarmByRule[activeAlarm.AlarmRuleId] = activeAlarm;
         }
         batch.PlaceByMachine = await data.MachinePlacesAsync(machineIds, cancellationToken);
+        await LoadActionGroupsAsync(batch, connections, cancellationToken);
+    }
+
+    /// <summary>Loads the action groups of the gateway that react to a change of one of their points.</summary>
+    private async Task LoadActionGroupsAsync(
+        UploadContext batch,
+        IReadOnlyList<MachineConnection> connections,
+        CancellationToken cancellationToken)
+    {
+        var groups = await Db.ActionGroups
+            .AsNoTracking()
+            .Include(actionGroup => actionGroup.Points)
+            .Include(actionGroup => actionGroup.Actions)
+            .AsSplitQuery()
+            .Where(actionGroup => actionGroup.EdgeGatewayId == batch.GatewayId
+                && actionGroup.IsEnabled
+                && actionGroup.ExecuteOnPointChange)
+            .ToListAsync(cancellationToken);
+        if (groups.Count == 0)
+        {
+            return;
+        }
+        batch.PointIndex = new PointIndex(connections);
+        foreach (var group in groups)
+        {
+            foreach (var point in group.Points)
+            {
+                if (!point.IsTrigger)
+                {
+                    continue;
+                }
+                if (!batch.ActionGroupsByTriggerTag.TryGetValue(point.TagId, out var groupsOfTag))
+                {
+                    groupsOfTag = [];
+                    batch.ActionGroupsByTriggerTag[point.TagId] = groupsOfTag;
+                }
+                groupsOfTag.Add(group);
+            }
+        }
+        var groupIds = groups.Select(actionGroup => actionGroup.Id).ToList();
+        var states = await Db.ActionGroupStates
+            .Where(actionGroupState => groupIds.Contains(actionGroupState.Id))
+            .ToListAsync(cancellationToken);
+        foreach (var state in states)
+        {
+            batch.ActionGroupStateById[state.Id] = state;
+        }
+    }
+
+    /// <summary>Queues the actions of the groups that have this point as a trigger and whose condition holds.</summary>
+    private void TriggerActionGroups(
+        UploadContext batch,
+        MachineTag tag,
+        EdgeSample sample,
+        string? previousValue)
+    {
+        if (batch.PointIndex is null || !batch.ActionGroupsByTriggerTag.TryGetValue(tag.Id, out var groups))
+        {
+            return;
+        }
+        // Only a real change triggers, and not a value replayed from the gateway buffer after a long outage.
+        if (string.Equals(previousValue, sample.Value, StringComparison.Ordinal))
+        {
+            return;
+        }
+        var age = batch.Now - sample.TimestampUtc;
+        if (age > TimeSpan.FromSeconds(options.Value.Integrator.MaximumTriggerAgeSeconds))
+        {
+            return;
+        }
+        var previousValues = new Dictionary<Guid, string?> { [tag.Id] = previousValue };
+        foreach (var group in groups)
+        {
+            var state = batch.ActionGroupStateById.GetValueOrDefault(group.Id);
+            if (state is null)
+            {
+                state = new ActionGroupState(group.Id);
+                Db.ActionGroupStates.Add(state);
+                batch.ActionGroupStateById[group.Id] = state;
+            }
+            actionTriggers.Trigger(
+                group,
+                ActionTrigger.PointChange,
+                tag.Id,
+                batch.PointIndex,
+                batch.SnapshotById,
+                previousValues,
+                state,
+                batch.Now);
+        }
     }
 
     private async Task ApplyConnectionReportsAsync(
@@ -459,6 +556,7 @@ internal sealed class EdgeSyncService(
             ApplyRole(batch, tag, connection, sample, previousNumber, previousQuality);
             await ApplyAlarmRulesAsync(batch, tag, connection, sample, cancellationToken);
             await ApplyHandshakesAsync(batch, tag, connection, sample, previousValue, cancellationToken);
+            TriggerActionGroups(batch, tag, sample, previousValue);
         }
     }
 

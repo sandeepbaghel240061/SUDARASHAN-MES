@@ -79,6 +79,14 @@ and SMS, and OPC UA certificate management screens. The SQL Server migrations fo
 database) are generated and compile but have not been run against a SQL Server instance. To run machine integration,
 start the API (it receives the gateway uploads and runs the background housekeeping) and at least one edge gateway.
 
+## Machine Integrator (in development)
+
+On top of the Phase 5 machine integration, the Machine Integrator turns machine values and time into actions: **action
+groups** watch points and run **actions** (log to file, start a process, write points, raise Andon) at start-up,
+shut-down, after a refresh, on an interval, or when a point changes, each optionally filtered by a formula. Runs go
+through a queue with synchronization queues, retries and persistence; finished runs move to the historical database.
+Points can be grouped (`Connection\Group\Point`). See [Machine Integrator](documentation/MachineIntegrator/README.md).
+
 ## What Phase 6 adds (in development)
 
 | Area | Delivered |

@@ -75,7 +75,7 @@ else
                     @foreach (var tag in _connection.Tags)
                     {
                         <tr>
-                            <td>@tag.Code @(tag.IsEnabled ? "" : "(disabled)")</td>
+                            <td>@(string.IsNullOrEmpty(tag.PointGroup) ? "" : tag.PointGroup + "\\")@tag.Code @(tag.IsEnabled ? "" : "(disabled)")</td>
                             <td>@tag.Name</td>
                             <td><code>@tag.Address</code></td>
                             <td>@tag.DataType</td>
@@ -218,6 +218,7 @@ else
         <MudNumericField T="decimal" @bind-Value="_tagOffset" Label="Offset" />
         <MudNumericField T="decimal" @bind-Value="_tagDeadband" Label="Deadband" Min="0" />
         <MudTextField @bind-Value="_tagEngineeringUnit" Label="Unit" />
+        <MudTextField @bind-Value="_tagPointGroup" Label="Point group" HelperText="Optional folder; the alias becomes Connection\Group\Point" MaxLength="50" />
     </div>
     <MudCheckBox T="bool" @bind-Value="_tagIsHistorized" Label="Keep history (trend charts)" />
     <MudCheckBox T="bool" @bind-Value="_tagIsEnabled" Label="Enabled" />
@@ -317,6 +318,7 @@ else
     private decimal _tagOffset;
     private decimal _tagDeadband;
     private string? _tagEngineeringUnit;
+    private string? _tagPointGroup;
     private bool _tagIsHistorized;
     private bool _tagIsEnabled = true;
 
@@ -460,6 +462,7 @@ else
         _tagOffset = 0;
         _tagDeadband = 0;
         _tagEngineeringUnit = null;
+        _tagPointGroup = null;
         _tagIsHistorized = false;
         _tagIsEnabled = true;
         _tagDialogVisible = true;
@@ -478,6 +481,7 @@ else
         _tagOffset = tag.Offset;
         _tagDeadband = tag.Deadband;
         _tagEngineeringUnit = tag.EngineeringUnit;
+        _tagPointGroup = tag.PointGroup;
         _tagIsHistorized = tag.IsHistorized;
         _tagIsEnabled = tag.IsEnabled;
         _tagDialogVisible = true;
@@ -497,7 +501,8 @@ else
             _tagDeadband,
             _tagEngineeringUnit,
             _tagIsHistorized,
-            _tagIsEnabled);
+            _tagIsEnabled,
+            _tagPointGroup);
         if (_editingTagId is { } tagId)
         {
             await SaveAndReload(
