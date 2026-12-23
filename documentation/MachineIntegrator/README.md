@@ -99,3 +99,8 @@ copy, import and export, refresh runtime configuration). An action group page ed
   OPC browse/import of points, point test screen with value override on live machines (use the supervised write),
   per-point time/value deadband (the gateway deadband applies).
 * Not tested against SQL Server (migrations generated and compile) or on a real machine; no load test of the processor.
+
+## Simulation
+
+Try the whole Machine Integrator without a machine: a simulated OPC UA server, a ready-made configuration and a docker
+compose profile. See [OpcSimulation.md](OpcSimulation.md).
