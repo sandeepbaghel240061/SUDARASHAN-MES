@@ -619,6 +619,49 @@ internal sealed class MachineHistoryArchive(MesArchiveDbContext archiveDbContext
         }
         return samples;
     }
+
+    public async Task<IReadOnlyList<ArchivedMachineAlarm>> AlarmsAsync(
+        Guid tenantId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        int maximumRows,
+        CancellationToken cancellationToken = default)
+    {
+        var records = archiveDbContext.MachineAlarms
+            .AsNoTracking()
+            .Where(record => record.TenantId == tenantId);
+        if (fromUtc is { } fromValue)
+        {
+            records = records.Where(record => record.RaisedAtUtc >= fromValue);
+        }
+        if (toUtc is { } toValue)
+        {
+            records = records.Where(record => record.RaisedAtUtc <= toValue);
+        }
+        var archivedRecords = await records
+            .OrderByDescending(record => record.RaisedAtUtc)
+            .Take(Math.Max(1, maximumRows))
+            .ToListAsync(cancellationToken);
+        var alarms = new List<ArchivedMachineAlarm>();
+        foreach (var record in archivedRecords)
+        {
+            alarms.Add(new ArchivedMachineAlarm(
+                record.Id,
+                record.TenantId,
+                record.MachineId,
+                record.AlarmRuleId,
+                record.Code,
+                record.Message,
+                record.Severity,
+                record.TriggerValue,
+                record.RaisedAtUtc,
+                record.ClearedAtUtc,
+                record.AcknowledgedAtUtc,
+                record.AcknowledgedBy,
+                record.AndonCallId));
+        }
+        return alarms;
+    }
 }
 
 /// <summary>Stock movement archive over <see cref="MesArchiveDbContext"/> when the "MesArchive" connection string is set.</summary>
@@ -790,6 +833,16 @@ internal sealed class NoMachineHistoryArchive : IMachineHistoryArchive
         CancellationToken cancellationToken = default)
     {
         return Task.FromResult<IReadOnlyList<ArchivedStatePeriod>>([]);
+    }
+
+    public Task<IReadOnlyList<ArchivedMachineAlarm>> AlarmsAsync(
+        Guid tenantId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        int maximumRows,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<IReadOnlyList<ArchivedMachineAlarm>>([]);
     }
 }
 

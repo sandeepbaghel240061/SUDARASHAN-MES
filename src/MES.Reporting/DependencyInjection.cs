@@ -13,8 +13,11 @@ public static class DependencyInjection
         services.AddSingleton<IReportDataset, NonconformanceDataset>();
         services.AddSingleton<IReportDataset, MaintenanceWorkOrderDataset>();
         services.AddSingleton<IReportDataset, AndonCallDataset>();
-        services.AddSingleton<IReportDataset, ReasonEventDataset>();
+        services.AddScoped<IReportDataset, ReasonEventDataset>();
         services.AddScoped<IReportDataset, MachineStateDataset>();
+        services.AddScoped<IReportDataset, MachineAlarmDataset>();
+        services.AddScoped<IReportDataset, InventoryMovementDataset>();
+        services.AddScoped<IReportDataset, QualityMeasurementDataset>();
         services.AddScoped<IReportService, ReportService>();
         return services;
     }

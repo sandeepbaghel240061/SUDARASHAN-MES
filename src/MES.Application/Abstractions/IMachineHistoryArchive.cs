@@ -77,4 +77,15 @@ public interface IMachineHistoryArchive
         DateTimeOffset? toUtc,
         int maximumRows,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Machine alarms that were raised inside the time range, newest first (used by reports).
+    /// Returns at most <paramref name="maximumRows"/> alarms.
+    /// </summary>
+    Task<IReadOnlyList<ArchivedMachineAlarm>> AlarmsAsync(
+        Guid tenantId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        int maximumRows,
+        CancellationToken cancellationToken = default);
 }
