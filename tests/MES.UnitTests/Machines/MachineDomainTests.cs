@@ -78,6 +78,26 @@ public sealed class MachineDomainTests
     }
 
     [Fact]
+    public void Oee_from_ideal_minutes_sums_products_with_different_cycle_times()
+    {
+        // 480 observed minutes, 48 down. Ideal time 400 minutes in total over two products. 380 good + 20 scrap.
+        var result = OverallEquipmentEffectiveness.CalculateFromIdealMinutes(480, 48, 400, 380, 20);
+
+        result.Availability.ShouldBe(0.9, 0.0001);
+        result.Performance.ShouldBe(400.0 / 432.0, 0.0001);
+        result.Quality.ShouldBe(0.95, 0.0001);
+    }
+
+    [Fact]
+    public void Oee_from_ideal_minutes_without_output_has_full_quality_and_performance()
+    {
+        var result = OverallEquipmentEffectiveness.CalculateFromIdealMinutes(100, 10, 0, 0, 0);
+
+        result.Performance.ShouldBe(1.0);
+        result.Quality.ShouldBe(1.0);
+    }
+
+    [Fact]
     public void Andon_escalation_uses_plant_rules_over_general_rules_and_stops_when_acknowledged()
     {
         var plantId = Guid.NewGuid();

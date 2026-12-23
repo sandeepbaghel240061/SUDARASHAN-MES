@@ -359,6 +359,34 @@ internal sealed class MachineHistoryArchive(MesArchiveDbContext archiveDbContext
 {
     public bool IsConfigured => true;
 
+    public async Task<IReadOnlyList<ArchivedStatePeriod>> StatePeriodsAsync(
+        Guid tenantId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        int maximumRows,
+        CancellationToken cancellationToken = default)
+    {
+        var records = archiveDbContext.StateHistory
+            .AsNoTracking()
+            .Where(record => record.TenantId == tenantId);
+        if (fromUtc is { } fromValue)
+        {
+            records = records.Where(record => record.StartUtc >= fromValue);
+        }
+        if (toUtc is { } toValue)
+        {
+            records = records.Where(record => record.StartUtc <= toValue);
+        }
+        var archivedRecords = await records
+            .OrderByDescending(record => record.StartUtc)
+            .Take(Math.Max(1, maximumRows))
+            .ToListAsync(cancellationToken);
+        return archivedRecords
+            .Select(record => new ArchivedStatePeriod(
+                record.Id, record.TenantId, record.MachineId, record.State, record.StartUtc, record.EndUtc))
+            .ToList();
+    }
+
     public async Task ArchiveAsync(
         IReadOnlyList<ArchivedTagSample> tagSamples,
         IReadOnlyList<ArchivedStatePeriod> statePeriods,
@@ -668,6 +696,16 @@ internal sealed class NoMachineHistoryArchive : IMachineHistoryArchive
         CancellationToken cancellationToken = default)
     {
         return Task.FromResult<IReadOnlyList<ArchivedTagSample>>([]);
+    }
+
+    public Task<IReadOnlyList<ArchivedStatePeriod>> StatePeriodsAsync(
+        Guid tenantId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        int maximumRows,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<IReadOnlyList<ArchivedStatePeriod>>([]);
     }
 }
 

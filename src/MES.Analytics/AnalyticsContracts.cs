@@ -82,7 +82,10 @@ public sealed record MachineKpi(
     double RunningMinutes,
     double DownMinutes,
     double ObservedMinutes,
-    double? AvailabilityPercent);
+    double? AvailabilityPercent,
+    double? PerformancePercent = null,
+    double? QualityPercent = null,
+    double? OeePercent = null);
 
 public sealed record KpiDashboardDto(
     DateTimeOffset FromUtc,

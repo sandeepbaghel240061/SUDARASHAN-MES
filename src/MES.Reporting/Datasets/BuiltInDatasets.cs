@@ -416,12 +416,15 @@ internal sealed class AndonCallDataset : IReportDataset
     }
 }
 
-/// <summary>Machine state periods (running, idle, setup, down, offline) in the live database.</summary>
-internal sealed class MachineStateDataset : IReportDataset
+/// <summary>
+/// Machine state periods (running, idle, setup, down, offline). Recent periods come from the live database (PDS);
+/// older periods that were moved to the historical database (ODS) are added when it is configured.
+/// </summary>
+internal sealed class MachineStateDataset(IMachineHistoryArchive historyArchive, ICurrentUser currentUser) : IReportDataset
 {
     public string Key => "machine-states";
     public string Title => "Machine states";
-    public string Description => "Periods in which a machine was running, idle, in setup, down or offline. Only the live database; periods older than the archive limit are in the historical database.";
+    public string Description => "Periods in which a machine was running, idle, in setup, down or offline. Recent periods from the live database, older ones from the historical database when it is configured.";
     public string ReadPermission => Permissions.Machines.Read;
     public string DateFieldKey => "startedAt";
 
@@ -429,7 +432,7 @@ internal sealed class MachineStateDataset : IReportDataset
     [
         Text("machineCode", "Machine"), Text("machineName", "Machine name"), Text("state", "State"),
         Date("startedAt", "Started"), Date("endedAt", "Ended"), Number("durationMinutes", "Duration (minutes)"),
-        Flag("isOpen", "Still in this state"),
+        Flag("isOpen", "Still in this state"), Text("source", "Source (live or archive)"),
     ];
 
     public async Task<ReportDatasetRows> LoadAsync(
@@ -468,7 +471,46 @@ internal sealed class MachineStateDataset : IReportDataset
                 ["endedAt"] = record.EndUtc,
                 ["durationMinutes"] = Minutes(record.StartUtc, record.EndUtc ?? now),
                 ["isOpen"] = record.EndUtc is null,
+                ["source"] = "live",
             });
+        }
+
+        // Fill up with archived periods (older than anything the live database still holds).
+        if (historyArchive.IsConfigured && rows.Count <= rowLimit && currentUser.TenantId is { } tenantId)
+        {
+            var archivedPeriods = await historyArchive.StatePeriodsAsync(
+                tenantId, from, to, rowLimit + 1 - rows.Count, cancellationToken);
+            var archivedMachineIds = archivedPeriods
+                .Select(period => period.MachineId)
+                .Where(machineId => !machines.ContainsKey(machineId))
+                .Distinct()
+                .ToList();
+            if (archivedMachineIds.Count > 0)
+            {
+                var moreMachines = await db.Machines.AsNoTracking()
+                    .Where(machine => archivedMachineIds.Contains(machine.Id))
+                    .Select(machine => new { machine.Id, machine.Code, machine.Name })
+                    .ToListAsync(cancellationToken);
+                foreach (var machine in moreMachines)
+                {
+                    machines[machine.Id] = machine;
+                }
+            }
+            foreach (var period in archivedPeriods)
+            {
+                machines.TryGetValue(period.MachineId, out var machine);
+                rows.Add(new ReportRow
+                {
+                    ["machineCode"] = machine?.Code,
+                    ["machineName"] = machine?.Name,
+                    ["state"] = period.State,
+                    ["startedAt"] = period.StartUtc,
+                    ["endedAt"] = period.EndUtc,
+                    ["durationMinutes"] = Minutes(period.StartUtc, period.EndUtc),
+                    ["isOpen"] = false,
+                    ["source"] = "archive",
+                });
+            }
         }
         return Finish(rows, rowLimit);
     }

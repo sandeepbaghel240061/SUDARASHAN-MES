@@ -65,4 +65,34 @@ public static class OverallEquipmentEffectiveness
         var oee = availability * performance * quality;
         return new OeeResult(availability, performance, quality, oee, planned, downtime, runMinutes);
     }
+
+    /// <summary>
+    /// Calculates OEE when the ideal time is already known as a sum over several products (each with its own
+    /// cycle time). Ideal minutes = sum over confirmations of ideal cycle time × (good + scrap) ÷ 60.
+    /// Availability here is run time ÷ observed time, where run time = observed time − downtime.
+    /// </summary>
+    public static OeeResult CalculateFromIdealMinutes(
+        double observedMinutes,
+        double downtimeMinutes,
+        double idealMinutes,
+        decimal goodCount,
+        decimal scrapCount)
+    {
+        var observed = Math.Max(0, observedMinutes);
+        var downtime = Math.Clamp(downtimeMinutes, 0, observed);
+        var runMinutes = observed - downtime;
+
+        double availability = observed > 0 ? runMinutes / observed : 0;
+
+        double performance = 1.0;
+        if (idealMinutes > 0 && runMinutes > 0)
+        {
+            performance = Math.Min(1.0, idealMinutes / runMinutes);
+        }
+
+        var totalCount = (double)(goodCount + scrapCount);
+        double quality = totalCount > 0 ? (double)goodCount / totalCount : 1.0;
+
+        return new OeeResult(availability, performance, quality, availability * performance * quality, observed, downtime, runMinutes);
+    }
 }

@@ -207,6 +207,29 @@ internal sealed class AnalyticsService(
             .Select(machine => new { machine.Id, machine.Code, machine.Name })
             .ToDictionaryAsync(machine => machine.Id, cancellationToken);
 
+        // Confirmations booked on each machine in the period give good and scrap counts and the ideal time
+        // (standard cycle time of the operation × quantity), which are what performance and quality need.
+        var periodStart = from;
+        var confirmationRows = await (
+            from productionOrder in db.ProductionOrders.AsNoTracking()
+            from confirmation in productionOrder.Confirmations
+            from orderOperation in productionOrder.Operations
+            where orderOperation.Id == confirmation.OperationId
+                && confirmation.MachineId != null
+                && machineIds.Contains(confirmation.MachineId.Value)
+                && confirmation.ConfirmedAtUtc >= periodStart
+                && confirmation.ConfirmedAtUtc <= periodEnd
+            select new
+            {
+                MachineId = confirmation.MachineId!.Value,
+                confirmation.GoodQuantity,
+                confirmation.ScrapQuantity,
+                orderOperation.CycleTimeSeconds,
+                orderOperation.BaseQuantity
+            })
+            .ToListAsync(cancellationToken);
+        var confirmationsByMachine = confirmationRows.ToLookup(row => row.MachineId);
+
         var kpis = new List<MachineKpi>();
         foreach (var machineGroup in records.GroupBy(record => record.MachineId))
         {
@@ -227,6 +250,31 @@ internal sealed class AnalyticsService(
             double? availability = observedMinutes > 0
                 ? Math.Round(100.0 * (observedMinutes - downMinutes) / observedMinutes, 1)
                 : null;
+            double? performancePercent = null;
+            double? qualityPercent = null;
+            double? oeePercent = null;
+            var machineConfirmations = confirmationsByMachine[machine.Id].ToList();
+            if (observedMinutes > 0 && machineConfirmations.Count > 0)
+            {
+                double idealMinutes = 0;
+                decimal goodQuantity = 0;
+                decimal scrapQuantity = 0;
+                foreach (var row in machineConfirmations)
+                {
+                    goodQuantity += row.GoodQuantity;
+                    scrapQuantity += row.ScrapQuantity;
+                    if (row.BaseQuantity > 0 && row.CycleTimeSeconds > 0)
+                    {
+                        var idealSecondsPerPart = (double)(row.CycleTimeSeconds / row.BaseQuantity);
+                        idealMinutes += idealSecondsPerPart * (double)(row.GoodQuantity + row.ScrapQuantity) / 60.0;
+                    }
+                }
+                var oee = OverallEquipmentEffectiveness.CalculateFromIdealMinutes(
+                    observedMinutes, downMinutes, idealMinutes, goodQuantity, scrapQuantity);
+                performancePercent = Math.Round(100.0 * oee.Performance, 1);
+                qualityPercent = Math.Round(100.0 * oee.Quality, 1);
+                oeePercent = Math.Round(100.0 * oee.Oee, 1);
+            }
             kpis.Add(new MachineKpi(
                 machine.Id,
                 machine.Code,
@@ -234,7 +282,10 @@ internal sealed class AnalyticsService(
                 Math.Round(runningMinutes, 1),
                 Math.Round(downMinutes, 1),
                 Math.Round(observedMinutes, 1),
-                availability));
+                availability,
+                performancePercent,
+                qualityPercent,
+                oeePercent));
         }
         return kpis.OrderByDescending(kpi => kpi.DownMinutes).Take(10).ToList();
     }

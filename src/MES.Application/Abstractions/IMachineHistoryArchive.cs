@@ -66,4 +66,15 @@ public interface IMachineHistoryArchive
         DateTimeOffset toUtc,
         int maximumPoints,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Machine state periods that started inside the time range, newest first (used by reports).
+    /// Returns at most <paramref name="maximumRows"/> periods.
+    /// </summary>
+    Task<IReadOnlyList<ArchivedStatePeriod>> StatePeriodsAsync(
+        Guid tenantId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        int maximumRows,
+        CancellationToken cancellationToken = default);
 }

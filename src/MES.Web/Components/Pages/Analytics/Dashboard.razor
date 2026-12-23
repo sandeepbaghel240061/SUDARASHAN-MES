@@ -39,15 +39,15 @@
         <MudPaper Class="pa-3 mb-4">
             <MudText Typo="Typo.subtitle1" Class="mb-2">Machines with the most downtime</MudText>
             <MudSimpleTable Dense="true" Elevation="0">
-                <thead><tr><th>Machine</th><th>Running (min)</th><th>Down (min)</th><th>Observed (min)</th><th>Availability</th></tr></thead>
+                <thead><tr><th>Machine</th><th>Running (min)</th><th>Down (min)</th><th>Observed (min)</th><th>Availability</th><th>Performance</th><th>Quality</th><th>OEE</th></tr></thead>
                 <tbody>
                     @foreach (var machine in machines)
                     {
-                        <tr><td>@machine.Code @machine.Name</td><td>@machine.RunningMinutes.ToString("0.#")</td><td>@machine.DownMinutes.ToString("0.#")</td><td>@machine.ObservedMinutes.ToString("0.#")</td><td>@Percent(machine.AvailabilityPercent)</td></tr>
+                        <tr><td>@machine.Code @machine.Name</td><td>@machine.RunningMinutes.ToString("0.#")</td><td>@machine.DownMinutes.ToString("0.#")</td><td>@machine.ObservedMinutes.ToString("0.#")</td><td>@Percent(machine.AvailabilityPercent)</td><td>@Percent(machine.PerformancePercent)</td><td>@Percent(machine.QualityPercent)</td><td>@Percent(machine.OeePercent)</td></tr>
                     }
                 </tbody>
             </MudSimpleTable>
-            <MudText Typo="Typo.caption" Color="Color.Secondary">Availability = time not down ÷ time observed. Time offline is not counted. Live database only.</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">Availability = time not down ÷ time observed. Time offline is not counted. Performance = standard cycle time × parts confirmed on the machine ÷ running time (max 100 %); quality = good ÷ all parts; both are shown only when parts were confirmed on the machine. Live database only.</MudText>
         </MudPaper>
     }
 }
