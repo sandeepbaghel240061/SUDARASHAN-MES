@@ -41,10 +41,44 @@
             }
         </MudSelect>
         <MudCheckBox T="bool" Value="_openOnly" ValueChanged="OpenOnly" Label="Open orders only" />
+        <MudCheckBox T="bool" Value="_overdueOnly" ValueChanged="OverdueOnly" Label="Overdue only" />
+        <MudSelect T="int?" Value="_mostUrgentPriority" ValueChanged="FilterPriority" Label="Priority up to" Clearable="true" Style="max-width:150px">
+            @for (var priorityValue = 1; priorityValue <= 9; priorityValue++)
+            {
+                <MudSelectItem T="int?" Value="priorityValue">@priorityValue</MudSelectItem>
+            }
+        </MudSelect>
+        <MudButton Variant="Variant.Text" Href="/production/orders/archive" StartIcon="@Icons.Material.Filled.Inventory2">Archive</MudButton>
     </div>
+    @if (CanPlan && _selected.Count > 0)
+    {
+        <div class="d-flex gap-2 flex-wrap align-center mt-2 mb-2">
+            <MudText Typo="Typo.body2"><b>@_selected.Count</b> selected</MudText>
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => RunBulk(BulkOrderAction.Release)">Release</MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" OnClick="() => RunBulk(BulkOrderAction.Hold)">Hold</MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => RunBulk(BulkOrderAction.Resume)">Resume</MudButton>
+            <MudNumericField T="int" @bind-Value="_bulkPriority" Min="1" Max="9" Label="Priority" Style="max-width:90px" Margin="Margin.Dense" />
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => RunBulk(BulkOrderAction.SetPriority)">Set priority</MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => _selected.Clear()">Clear selection</MudButton>
+        </div>
+    }
+    @if (_bulkResult is { FailedCount: > 0 } bulkResult)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-2">
+            @bulkResult.SucceededCount done, @bulkResult.FailedCount failed:
+            @foreach (var failure in bulkResult.Results.Where(result => !result.Succeeded))
+            {
+                <div>@failure.OrderNumber: @failure.Message</div>
+            }
+        </MudAlert>
+    }
     <MudSimpleTable Dense="true" Hover="true" Elevation="0">
         <thead>
             <tr>
+                @if (CanPlan)
+                {
+                    <th></th>
+                }
                 <th>Order</th>
                 <th>Product</th>
                 <th>Status</th>
@@ -61,6 +95,12 @@
             @foreach (var orderSummary in _page?.Items ?? [])
             {
                 <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/production/orders/{orderSummary.Id}"))">
+                    @if (CanPlan)
+                    {
+                        <td @onclick:stopPropagation="true">
+                            <MudCheckBox T="bool" Value="_selected.Contains(orderSummary.Id)" ValueChanged="isChecked => ToggleSelected(orderSummary.Id, isChecked)" Dense="true" />
+                        </td>
+                    }
                     <td><b>@orderSummary.Number</b><br /><MudText Typo="Typo.caption">@orderSummary.Mode@(orderSummary.Type == OrderType.Rework ? " · rework" : "")@(orderSummary.BatchNumber is null ? "" : $" · batch {orderSummary.BatchNumber}")</MudText></td>
                     <td>@orderSummary.ProductCode<br /><MudText Typo="Typo.caption">@orderSummary.PlantCode@(orderSummary.LineCode is null ? "" : $" / {orderSummary.LineCode}")</MudText></td>
                     <td><OrderStatusChip Status="orderSummary.Status" /></td>
@@ -169,7 +209,11 @@
     private string? _search, _batch, _external, _notes;
     private int _pageNumber = 1, _priority = 5;
     private OrderStatus? _status;
-    private bool _openOnly = true, _dialog, _release;
+    private bool _openOnly = true, _dialog, _release, _overdueOnly;
+    private int? _mostUrgentPriority;
+    private int _bulkPriority = 5;
+    private readonly HashSet<Guid> _selected = [];
+    private BulkOrderResultDto? _bulkResult;
     private IReadOnlyList<LookupDto> _products = [], _plants = [], _lines = [], _variants = [];
     private Guid? _productId, _plantId;
     private Guid? _lineId, _variantId, _routingId, _bomId;
@@ -190,7 +234,13 @@
         (_, _page) = await Backend.TryAsync<IProductionOrderService, PagedResult<OrderSummaryDto>>(
             productionOrderService => productionOrderService.ListAsync(
                 new PageRequest(_pageNumber, 25, _search),
-                new OrderListFilter(_status, null, null, _openOnly && _status is null)));
+                new OrderListFilter(
+                    _status,
+                    null,
+                    null,
+                    _openOnly && _status is null,
+                    MostUrgentPriority: _mostUrgentPriority,
+                    OverdueOnly: _overdueOnly)));
     }
 
     private async Task Search(string? searchText)
@@ -212,6 +262,49 @@
         _openOnly = isChecked;
         _pageNumber = 1;
         await Load();
+    }
+
+    private async Task OverdueOnly(bool isChecked)
+    {
+        _overdueOnly = isChecked;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task FilterPriority(int? priority)
+    {
+        _mostUrgentPriority = priority;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private void ToggleSelected(Guid orderId, bool isChecked)
+    {
+        if (isChecked)
+        {
+            _selected.Add(orderId);
+        }
+        else
+        {
+            _selected.Remove(orderId);
+        }
+    }
+
+    private async Task RunBulk(BulkOrderAction action)
+    {
+        var request = new BulkOrderActionRequest(
+            _selected.ToList(),
+            action,
+            Reason: action == BulkOrderAction.Hold ? "Put on hold from the order list" : null,
+            Priority: action == BulkOrderAction.SetPriority ? _bulkPriority : null);
+        var (succeeded, bulkResult) = await Backend.TryAsync<IProductionOrderService, BulkOrderResultDto>(
+            productionOrderService => productionOrderService.BulkActionAsync(request));
+        if (succeeded)
+        {
+            _bulkResult = bulkResult;
+            _selected.Clear();
+            await Load();
+        }
     }
 
     private async Task GoTo(int pageNumber)

@@ -232,7 +232,8 @@ public class ProductionApiTests(MesApiFactory factory)
         string prefix,
         bool isLotControlled = false,
         bool withCheckpointOnFirstOperation = false,
-        string? skillCodeOnFirstOperation = null)
+        string? skillCodeOnFirstOperation = null,
+        Func<Guid, Task<Guid?>>? machineOnFirstOperation = null)
     {
         var eachUnitId = await Unit(admin, "EA");
         var finishedGood = await Material(admin, $"{prefix}-FG", "FinishedGood", eachUnitId, isLotControlled);
@@ -250,6 +251,7 @@ public class ProductionApiTests(MesApiFactory factory)
             .GetProperty("id").GetGuid();
         var plant = await Org.FindAsync(admin, "PUN1");
         var otherWorkCenterId = await Org.FindAsync(admin, "WC10");
+        var firstOperationMachineId = machineOnFirstOperation is null ? null : await machineOnFirstOperation(otherWorkCenterId);
 
         var bom = await Ok(admin.PostJsonAsync(
             $"{Eng}/boms",
@@ -300,7 +302,8 @@ public class ProductionApiTests(MesApiFactory factory)
                 workCenterId = otherWorkCenterId,
                 setupTimeSeconds = 600,
                 cycleTimeSeconds = 60,
-                skillCode = skillCodeOnFirstOperation
+                skillCode = skillCodeOnFirstOperation,
+                machineId = firstOperationMachineId
             }));
         if (withCheckpointOnFirstOperation)
         {

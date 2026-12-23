@@ -212,7 +212,13 @@ public sealed record OrderListFilter(
     OrderStatus? Status = null,
     Guid? PlantId = null,
     Guid? ProductId = null,
-    bool OpenOnly = false);
+    bool OpenOnly = false,
+    Guid? LineId = null,
+    int? MostUrgentPriority = null,
+    DateTimeOffset? DueFrom = null,
+    DateTimeOffset? DueTo = null,
+    bool OverdueOnly = false,
+    bool IncludeArchived = false);
 
 /// <summary>What would be used for a new order: routing and BOM revisions selected for the product, plant, variant, quantity and date.</summary>
 public sealed record OrderSourceDto(

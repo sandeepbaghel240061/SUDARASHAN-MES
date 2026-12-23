@@ -79,4 +79,9 @@ public enum OrderEventKind
     ConfirmationReversed = 18,
     MaterialConsumed = 19,
     ReworkOrdered = 20,
+    Reopened = 21,
+    Rescheduled = 22,
+    PriorityChanged = 23,
+    /// <summary>The order was copied to the historical database (ODS).</summary>
+    Archived = 24,
 }

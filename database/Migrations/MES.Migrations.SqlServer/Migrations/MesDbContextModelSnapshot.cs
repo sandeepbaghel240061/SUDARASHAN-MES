@@ -9934,6 +9934,9 @@ namespace MES.Migrations.SqlServer.Migrations
                     b.Property<DateTimeOffset?>("ActualStart")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("ArchivedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("BatchNumber")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");

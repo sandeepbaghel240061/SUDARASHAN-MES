@@ -9941,6 +9941,9 @@ namespace MES.Migrations.PostgreSql.Migrations
                     b.Property<DateTimeOffset?>("ActualStart")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("ArchivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("BatchNumber")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");

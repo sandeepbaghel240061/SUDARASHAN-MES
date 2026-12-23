@@ -194,9 +194,12 @@ internal sealed class MaterialInboundHandler(
 /// <summary>
 /// Production orders from the ERP. Fields: externalReference (the ERP order number, required), productCode,
 /// plantCode, quantity, uomCode (default: the base unit of the product), plannedStart, dueDate, priority (1-9),
-/// batchNumber, customerCode, mode (Discrete, Repetitive, Batch, Process, Hybrid), release (yes/no), notes.
+/// batchNumber, customerCode, mode (Discrete, Repetitive, Batch, Process, Hybrid), release (yes/no), notes,
+/// action (Release, Hold, Resume, Cancel; for an order that exists), reason (for Hold and Cancel).
 /// The ERP order number identifies the order: when an order with it exists, a changed priority, dates, batch and
-/// notes are applied while the order is still Created, and nothing is created twice.
+/// notes are applied while the order is not finished (Created, Released, On hold or In progress), the action is
+/// carried out with the rights of the sending account (Release and Cancel need the planning right, Hold and
+/// Resume the supervisor right), and nothing is created twice.
 /// </summary>
 internal sealed class ProductionOrderInboundHandler(
     IApplicationDbContext dbContext,
@@ -240,7 +243,20 @@ internal sealed class ProductionOrderInboundHandler(
 
         if (existingOrder is not null)
         {
-            return await UpdateExistingAsync(existingOrder, priority, plannedStart, dueDate, batchNumber, notes, cancellationToken);
+            var actionText = FieldMapper.FindText(document, "action");
+            var reasonText = FieldMapper.FindText(document, "reason");
+            var releaseExistingOrder = MaterialInboundHandler.ParseBoolean(document, "release", false);
+            return await UpdateExistingAsync(
+                existingOrder,
+                priority,
+                plannedStart,
+                dueDate,
+                batchNumber,
+                notes,
+                actionText,
+                reasonText,
+                releaseExistingOrder,
+                cancellationToken);
         }
 
         Guid? unitId = null;
@@ -292,14 +308,25 @@ internal sealed class ProductionOrderInboundHandler(
         DateTimeOffset? dueDate,
         string? batchNumber,
         string? notes,
+        string? actionText,
+        string? reasonText,
+        bool releaseExistingOrder,
         CancellationToken cancellationToken)
     {
-        if (existingOrder.Status != OrderStatus.Created)
+        var changeableStatuses = new[]
+        {
+            OrderStatus.Created,
+            OrderStatus.Released,
+            OrderStatus.OnHold,
+            OrderStatus.InProgress,
+        };
+        if (!changeableStatuses.Contains(existingOrder.Status))
         {
             return new InboundHandlerResult(
                 existingOrder.Number,
                 $"Production order {existingOrder.Number} is already {existingOrder.Status}; the change from the ERP was not applied.");
         }
+        var messages = new List<string>();
         var planning = new PlanningRequest(
             priority ?? existingOrder.Priority,
             plannedStart ?? existingOrder.PlannedStart,
@@ -310,8 +337,38 @@ internal sealed class ProductionOrderInboundHandler(
             notes ?? existingOrder.Notes,
             existingOrder.Version);
         await orderService.UpdatePlanningAsync(existingOrder.Id, planning, cancellationToken);
-        return new InboundHandlerResult(
-            existingOrder.Number,
-            $"Production order {existingOrder.Number} updated from ERP order {existingOrder.ExternalReference}.");
+        messages.Add($"Production order {existingOrder.Number} updated from ERP order {existingOrder.ExternalReference}.");
+
+        var action = actionText?.Trim().ToUpperInvariant();
+        if (action is null && releaseExistingOrder && existingOrder.Status == OrderStatus.Created)
+        {
+            action = "RELEASE";
+        }
+        switch (action)
+        {
+            case null or "":
+                break;
+            case "RELEASE":
+                await orderService.ReleaseAsync(existingOrder.Id, cancellationToken);
+                messages.Add("Released.");
+                break;
+            case "HOLD":
+                await orderService.HoldAsync(existingOrder.Id, reasonText ?? "Put on hold by the ERP", cancellationToken);
+                messages.Add("Put on hold.");
+                break;
+            case "RESUME":
+                await orderService.ResumeAsync(existingOrder.Id, cancellationToken);
+                messages.Add("Resumed.");
+                break;
+            case "CANCEL":
+                await orderService.CancelAsync(existingOrder.Id, reasonText ?? "Cancelled by the ERP", cancellationToken);
+                messages.Add("Cancelled.");
+                break;
+            default:
+                throw new ValidationFailedException(
+                    "action",
+                    $"Action '{actionText}' is not known. Use Release, Hold, Resume or Cancel.");
+        }
+        return new InboundHandlerResult(existingOrder.Number, string.Join(" ", messages));
     }
 }

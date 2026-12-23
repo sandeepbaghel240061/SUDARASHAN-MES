@@ -241,6 +241,31 @@ public class ActionExecutionHistoryRecord
     public DateTimeOffset ArchivedAtUtc { get; set; }
 }
 
+/// <summary>A finished production order with its full snapshot (historical database).</summary>
+public class ProductionOrderHistoryRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public string Number { get; set; } = "";
+    public string Type { get; set; } = "";
+    public string Status { get; set; } = "";
+    public string ProductCode { get; set; } = "";
+    public string ProductName { get; set; } = "";
+    public string PlantCode { get; set; } = "";
+    public decimal Quantity { get; set; }
+    public decimal GoodQuantity { get; set; }
+    public decimal ScrapQuantity { get; set; }
+    public string? ExternalReference { get; set; }
+    public string? BatchNumber { get; set; }
+    public int Priority { get; set; }
+    public DateTimeOffset? DueDate { get; set; }
+    public DateTimeOffset? ActualStart { get; set; }
+    public DateTimeOffset? ActualEnd { get; set; }
+    public DateTimeOffset FinishedAtUtc { get; set; }
+    public string SnapshotJson { get; set; } = "";
+    public DateTimeOffset ArchivedAtUtc { get; set; }
+}
+
 /// <summary>
 /// The historical database (ODS). It holds only archived history, written by the archiving job and read by history
 /// queries; it is never the system of record for live data. Rows keep the ids they had in the production database.
@@ -261,6 +286,7 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
     public DbSet<RuleEvaluationHistoryRecord> RuleEvaluations => Set<RuleEvaluationHistoryRecord>();
     public DbSet<IntegrationMessageHistoryRecord> IntegrationMessages => Set<IntegrationMessageHistoryRecord>();
     public DbSet<ActionExecutionHistoryRecord> ActionExecutions => Set<ActionExecutionHistoryRecord>();
+    public DbSet<ProductionOrderHistoryRecord> ProductionOrders => Set<ProductionOrderHistoryRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -417,6 +443,26 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
             entity.Property(record => record.Result).HasMaxLength(500);
             entity.HasIndex(record => new { record.TenantId, record.ActionGroupId, record.CreatedAtUtc });
             entity.HasIndex(record => new { record.TenantId, record.CreatedAtUtc });
+        });
+
+        modelBuilder.Entity<ProductionOrderHistoryRecord>(entity =>
+        {
+            entity.ToTable("ProductionOrders");
+            entity.Property(record => record.Id).ValueGeneratedNever();
+            entity.Property(record => record.Number).HasMaxLength(50).IsRequired();
+            entity.Property(record => record.Type).HasMaxLength(20).IsRequired();
+            entity.Property(record => record.Status).HasMaxLength(20).IsRequired();
+            entity.Property(record => record.ProductCode).HasMaxLength(50).IsRequired();
+            entity.Property(record => record.ProductName).HasMaxLength(200).IsRequired();
+            entity.Property(record => record.PlantCode).HasMaxLength(50).IsRequired();
+            entity.Property(record => record.Quantity).HasPrecision(18, 6);
+            entity.Property(record => record.GoodQuantity).HasPrecision(18, 6);
+            entity.Property(record => record.ScrapQuantity).HasPrecision(18, 6);
+            entity.Property(record => record.ExternalReference).HasMaxLength(100);
+            entity.Property(record => record.BatchNumber).HasMaxLength(50);
+            entity.HasIndex(record => new { record.TenantId, record.Number });
+            entity.HasIndex(record => new { record.TenantId, record.FinishedAtUtc });
+            entity.HasIndex(record => new { record.TenantId, record.ExternalReference });
         });
 
         modelBuilder.Entity<RuleEvaluationHistoryRecord>(entity =>
@@ -1590,5 +1636,139 @@ internal sealed class NoReasonCodeHistoryArchive : IReasonCodeHistoryArchive
         CancellationToken cancellationToken = default)
     {
         return Task.FromResult<IReadOnlyList<ArchivedReasonUsage>>([]);
+    }
+}
+
+/// <summary>Finished production orders in the historical database (ODS).</summary>
+internal sealed class ProductionOrderArchive(MesArchiveDbContext archiveDbContext) : IProductionOrderArchive
+{
+    public bool IsConfigured => true;
+
+    public async Task ArchiveAsync(ArchivedProductionOrder order, CancellationToken cancellationToken = default)
+    {
+        var record = await archiveDbContext.ProductionOrders
+            .FirstOrDefaultAsync(existingRecord => existingRecord.Id == order.Id, cancellationToken);
+        if (record is null)
+        {
+            record = new ProductionOrderHistoryRecord { Id = order.Id };
+            archiveDbContext.ProductionOrders.Add(record);
+        }
+        record.TenantId = order.TenantId;
+        record.Number = order.Number;
+        record.Type = order.Type;
+        record.Status = order.Status;
+        record.ProductCode = order.ProductCode;
+        record.ProductName = order.ProductName;
+        record.PlantCode = order.PlantCode;
+        record.Quantity = order.Quantity;
+        record.GoodQuantity = order.GoodQuantity;
+        record.ScrapQuantity = order.ScrapQuantity;
+        record.ExternalReference = order.ExternalReference;
+        record.BatchNumber = order.BatchNumber;
+        record.Priority = order.Priority;
+        record.DueDate = order.DueDate;
+        record.ActualStart = order.ActualStart;
+        record.ActualEnd = order.ActualEnd;
+        record.FinishedAtUtc = order.FinishedAtUtc;
+        record.SnapshotJson = order.SnapshotJson;
+        record.ArchivedAtUtc = DateTimeOffset.UtcNow;
+        await archiveDbContext.SaveChangesAsync(cancellationToken);
+        archiveDbContext.ChangeTracker.Clear();
+    }
+
+    public async Task<ArchivedProductionOrder?> GetAsync(
+        Guid tenantId,
+        Guid orderId,
+        CancellationToken cancellationToken = default)
+    {
+        var record = await archiveDbContext.ProductionOrders
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                existingRecord => existingRecord.TenantId == tenantId && existingRecord.Id == orderId,
+                cancellationToken);
+        return record is null ? null : ToArchivedOrder(record);
+    }
+
+    public async Task<ArchivedProductionOrderPage> ListAsync(
+        ArchivedProductionOrderQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var records = archiveDbContext.ProductionOrders
+            .AsNoTracking()
+            .Where(record => record.TenantId == query.TenantId);
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var searchText = query.Search.Trim().ToUpperInvariant();
+            records = records.Where(record => record.Number.ToUpper().Contains(searchText)
+                || record.ProductCode.ToUpper().Contains(searchText)
+                || (record.ExternalReference != null && record.ExternalReference.ToUpper().Contains(searchText))
+                || (record.BatchNumber != null && record.BatchNumber.ToUpper().Contains(searchText)));
+        }
+        if (query.FinishedFromUtc is { } finishedFrom)
+        {
+            records = records.Where(record => record.FinishedAtUtc >= finishedFrom);
+        }
+        if (query.FinishedToUtc is { } finishedTo)
+        {
+            records = records.Where(record => record.FinishedAtUtc <= finishedTo);
+        }
+        var total = await records.CountAsync(cancellationToken);
+        var pageRecords = await records
+            .OrderByDescending(record => record.FinishedAtUtc)
+            .ThenBy(record => record.Number)
+            .Skip(query.Skip)
+            .Take(query.Take)
+            .ToListAsync(cancellationToken);
+        return new ArchivedProductionOrderPage(pageRecords.Select(ToArchivedOrder).ToList(), total);
+    }
+
+    private static ArchivedProductionOrder ToArchivedOrder(ProductionOrderHistoryRecord record)
+    {
+        return new ArchivedProductionOrder(
+            record.Id,
+            record.TenantId,
+            record.Number,
+            record.Type,
+            record.Status,
+            record.ProductCode,
+            record.ProductName,
+            record.PlantCode,
+            record.Quantity,
+            record.GoodQuantity,
+            record.ScrapQuantity,
+            record.ExternalReference,
+            record.BatchNumber,
+            record.Priority,
+            record.DueDate,
+            record.ActualStart,
+            record.ActualEnd,
+            record.FinishedAtUtc,
+            record.SnapshotJson);
+    }
+}
+
+/// <summary>Used when no historical database is configured: finished orders are not archived.</summary>
+internal sealed class NoProductionOrderArchive : IProductionOrderArchive
+{
+    public bool IsConfigured => false;
+
+    public Task ArchiveAsync(ArchivedProductionOrder order, CancellationToken cancellationToken = default)
+    {
+        throw new InvalidOperationException("No historical database is configured (connection string MesArchive).");
+    }
+
+    public Task<ArchivedProductionOrder?> GetAsync(
+        Guid tenantId,
+        Guid orderId,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<ArchivedProductionOrder?>(null);
+    }
+
+    public Task<ArchivedProductionOrderPage> ListAsync(
+        ArchivedProductionOrderQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(new ArchivedProductionOrderPage([], 0));
     }
 }

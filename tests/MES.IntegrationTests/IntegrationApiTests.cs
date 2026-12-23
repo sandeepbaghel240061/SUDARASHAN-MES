@@ -234,6 +234,8 @@ public class IntegrationApiTests(MesApiFactory factory)
                     new { sourcePath = "werks", targetField = "plantCode", isRequired = true },
                     new { sourcePath = "gamng", targetField = "quantity", transform = "Number", isRequired = true },
                     new { sourcePath = "prio", targetField = "priority", transform = "Number" },
+                    new { sourcePath = "aktion", targetField = "action" },
+                    new { sourcePath = "grund", targetField = "reason" },
                 },
             }));
         var statusFlow = await Ok(engineer.PostJsonAsync(
@@ -345,6 +347,28 @@ public class IntegrationApiTests(MesApiFactory factory)
         await Ok(admin.PostJsonAsync($"/api/v1/production/orders/{orderId}/resume", new { }));
         (await Ok(engineer.GetAsync($"{Integration}/messages?businessKey={orderNumber}")))
             .GetProperty("totalCount").GetInt32().ShouldBe(before);
+
+        // The ERP service account may cancel an order (planning right) but not hold or resume it (supervisor right).
+        (await Post(
+            service,
+            "ERP-B",
+            "ProductionOrder",
+            orderDocument.Replace("\"prio\": 2", "\"prio\": 1, \"aktion\": \"Hold\", \"grund\": \"ERP credit block\""),
+            "order-3")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await Ok(admin.GetAsync($"/api/v1/production/orders/{orderId}"))).GetProperty("status").GetString().ShouldBe("Released");
+        (await Post(
+            service,
+            "ERP-B",
+            "ProductionOrder",
+            orderDocument.Replace("\"prio\": 2", "\"prio\": 1, \"aktion\": \"Explode\""),
+            "order-4")).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        await Ok(Post(
+            service,
+            "ERP-B",
+            "ProductionOrder",
+            orderDocument.Replace("\"prio\": 2", "\"prio\": 1, \"aktion\": \"Cancel\", \"grund\": \"ERP order deleted\""),
+            "order-5"));
+        (await Ok(admin.GetAsync($"/api/v1/production/orders/{orderId}"))).GetProperty("status").GetString().ShouldBe("Cancelled");
         _ = operatorClient;
     }
 

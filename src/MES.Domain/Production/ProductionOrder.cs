@@ -134,6 +134,8 @@ public class ProductionOrder : TenantEntity
     /// <summary>Rework quantity already placed on rework orders.</summary>
     public decimal ReworkOrderedQuantity { get; private set; }
     public string? StatusReason { get; private set; }
+    /// <summary>Set when a snapshot of the finished order was copied to the historical database (ODS).</summary>
+    public DateTimeOffset? ArchivedAtUtc { get; private set; }
 
     public IReadOnlyCollection<OrderOperation> Operations => _operations;
     public IReadOnlyCollection<OrderComponent> Components => _components;
@@ -371,7 +373,8 @@ public class ProductionOrder : TenantEntity
 
     // ---- lifecycle -------------------------------------------------------------------------------
 
-    public void Release(DateTimeOffset now, string actor)
+    /// <param name="overrideReason">Set when a supervisor released the order although the readiness check found blocking problems.</param>
+    public void Release(DateTimeOffset now, string actor, string? overrideReason = null)
     {
         if (Status != OrderStatus.Created)
         {
@@ -380,7 +383,10 @@ public class ProductionOrder : TenantEntity
         Status = OrderStatus.Released;
         StatusReason = null;
         RefreshOperationReadiness();
-        AddEvent(OrderEventKind.Released, now, actor, $"Order {Number} released to the shop floor");
+        var overrideNote = string.IsNullOrWhiteSpace(overrideReason)
+            ? ""
+            : $" (readiness problems overridden: {overrideReason.Trim()})";
+        AddEvent(OrderEventKind.Released, now, actor, $"Order {Number} released to the shop floor{overrideNote}");
     }
 
     public void Hold(string reason, DateTimeOffset now, string actor)
@@ -482,6 +488,97 @@ public class ProductionOrder : TenantEntity
         }
         Status = OrderStatus.Closed;
         AddEvent(OrderEventKind.Closed, now, actor, "Order closed");
+    }
+
+    /// <summary>
+    /// Takes a completed order back into production, for example when more quantity must be produced or a
+    /// completion was done too early. Operations that were skipped or finished by a short completion become
+    /// available again, and the final operations are reopened (paused) so production can be reported.
+    /// </summary>
+    public void Reopen(string reason, DateTimeOffset now, string actor)
+    {
+        if (Status != OrderStatus.Completed)
+        {
+            throw new DomainException(
+                $"Only completed orders can be reopened; order {Number} is {Status}. A closed order cannot be reopened.");
+        }
+        var reopenReason = Guard.Required(reason, "Reopen reason", 500);
+        var completedAt = ActualEnd;
+        foreach (var operation in _operations)
+        {
+            if (operation.Status == OperationStatus.Skipped)
+            {
+                operation.SetReady(false);
+                continue;
+            }
+            var isFinalOperation = _operations.All(
+                otherOperation => !otherOperation.Predecessors.Contains(operation.OperationNumber));
+            var finishedByShortCompletion = operation.ActualEnd is not null && operation.ActualEnd == completedAt;
+            if (operation.Status == OperationStatus.Completed && (isFinalOperation || finishedByShortCompletion))
+            {
+                operation.Reopen();
+            }
+        }
+        Status = _operations.Any(operation => operation.ActualStart is not null)
+            ? OrderStatus.InProgress
+            : OrderStatus.Released;
+        ActualEnd = null;
+        StatusReason = null;
+        RefreshOperationReadiness();
+        AddEvent(OrderEventKind.Reopened, now, actor, $"Reopened: {reopenReason}");
+    }
+
+    /// <summary>Changes only the priority (1 = most urgent, 9 = least urgent) of an order that is not finished.</summary>
+    public void ChangePriority(int priority, DateTimeOffset now, string actor)
+    {
+        if (Status is not (OrderStatus.Created or OrderStatus.Released or OrderStatus.OnHold or OrderStatus.InProgress))
+        {
+            throw new DomainException($"Order {Number} is {Status}; its priority can no longer be changed.");
+        }
+        if (priority is < 1 or > 9)
+        {
+            throw new DomainException("Priority must be between 1 (most urgent) and 9.");
+        }
+        var oldPriority = Priority;
+        Priority = priority;
+        AddEvent(OrderEventKind.PriorityChanged, now, actor, $"Priority changed from {oldPriority} to {priority}");
+    }
+
+    /// <summary>
+    /// Moves the planned start and the due date. The dates of the schedule that was calculated earlier no longer
+    /// match, so the order must be scheduled again.
+    /// </summary>
+    public void Reschedule(DateTimeOffset? plannedStart, DateTimeOffset? dueDate, string? reason, DateTimeOffset now, string actor)
+    {
+        if (Status is not (OrderStatus.Created or OrderStatus.Released or OrderStatus.OnHold or OrderStatus.InProgress))
+        {
+            throw new DomainException($"Order {Number} is {Status} and can no longer be rescheduled.");
+        }
+        if (plannedStart is { } start && dueDate is { } due && due < start)
+        {
+            throw new DomainException("The due date must not be before the planned start.");
+        }
+        PlannedStart = plannedStart;
+        DueDate = dueDate;
+        var hadSchedule = ScheduledStart is not null;
+        var reasonText = string.IsNullOrWhiteSpace(reason) ? "" : $" ({reason.Trim()})";
+        AddEvent(
+            OrderEventKind.Rescheduled,
+            now,
+            actor,
+            $"Rescheduled: planned start {plannedStart:yyyy-MM-dd HH:mm}, due {dueDate:yyyy-MM-dd HH:mm}{reasonText}"
+            + (hadSchedule ? ". Run scheduling again." : ""));
+    }
+
+    /// <summary>Records that a snapshot of this finished order is kept in the historical database.</summary>
+    public void MarkArchived(DateTimeOffset now, string actor)
+    {
+        if (Status is not (OrderStatus.Closed or OrderStatus.Cancelled))
+        {
+            throw new DomainException($"Only closed or cancelled orders can be archived; order {Number} is {Status}.");
+        }
+        ArchivedAtUtc = now;
+        AddEvent(OrderEventKind.Archived, now, actor, "Order archived to the historical database");
     }
 
     // ---- split and merge -------------------------------------------------------------------------

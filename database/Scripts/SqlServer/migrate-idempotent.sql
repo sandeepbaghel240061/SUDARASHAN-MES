@@ -8921,3 +8921,24 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223160154_OrderManagement'
+)
+BEGIN
+    ALTER TABLE [production].[ProductionOrders] ADD [ArchivedAtUtc] datetimeoffset NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223160154_OrderManagement'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261223160154_OrderManagement', N'10.0.16');
+END;
+
+COMMIT;
+GO
+
