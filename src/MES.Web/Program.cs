@@ -155,6 +155,7 @@ app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapAccountEndpoints();
+app.MapHelpPages(MES.Shared.Help.HelpApplication.Portal);
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 

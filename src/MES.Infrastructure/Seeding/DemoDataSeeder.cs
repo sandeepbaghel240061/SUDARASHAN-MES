@@ -1,0 +1,208 @@
+using MES.Domain.MasterData;
+using MES.Domain.Organization;
+using MES.Infrastructure.Persistence;
+using MES.Shared.Help;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace MES.Infrastructure.Seeding;
+
+/// <summary>
+/// Creates and removes the demo master data that the help examples use (see <see cref="DemoDataSet"/>). It only ever
+/// touches records whose code starts with <see cref="DemoDataSet.CodePrefix"/>, so real data is never changed.
+/// It is called by the database initializer only when demo data is switched on and the environment is not Production.
+/// </summary>
+public sealed class DemoDataSeeder(ILogger<DemoDataSeeder> logger)
+{
+    /// <summary>Adds each demo record that does not exist yet. Safe to run repeatedly.</summary>
+    public async Task SeedAsync(MesDbContext dbContext, CancellationToken cancellationToken)
+    {
+        var pieceUnit = await dbContext.UnitsOfMeasure.FirstOrDefaultAsync(unit => unit.Code == "PC", cancellationToken);
+        var kilogramUnit = await dbContext.UnitsOfMeasure.FirstOrDefaultAsync(unit => unit.Code == "KG", cancellationToken);
+        if (pieceUnit is null || kilogramUnit is null)
+        {
+            logger.LogWarning("Demo data skipped: units PC and KG are missing.");
+            return;
+        }
+
+        var family = await dbContext.ProductFamilies
+            .FirstOrDefaultAsync(existing => existing.Code == DemoDataSet.ProductFamilyCode, cancellationToken);
+        if (family is null)
+        {
+            family = new ProductFamily(
+                DemoDataSet.ProductFamilyCode,
+                DemoDataSet.ProductFamilyName,
+                "Demo family for the help examples",
+                IndustryType.Automotive);
+            dbContext.ProductFamilies.Add(family);
+        }
+
+        await AddMaterialIfMissingAsync(
+            dbContext,
+            DemoDataSet.SteelBarMaterialCode,
+            DemoDataSet.SteelBarMaterialName,
+            MaterialType.RawMaterial,
+            kilogramUnit.Id,
+            family.Id,
+            isLotControlled: true,
+            isSerialControlled: false,
+            cancellationToken);
+        await AddMaterialIfMissingAsync(
+            dbContext,
+            DemoDataSet.SealMaterialCode,
+            DemoDataSet.SealMaterialName,
+            MaterialType.Component,
+            pieceUnit.Id,
+            family.Id,
+            isLotControlled: true,
+            isSerialControlled: false,
+            cancellationToken);
+        var pumpMaterial = await AddMaterialIfMissingAsync(
+            dbContext,
+            DemoDataSet.PumpMaterialCode,
+            DemoDataSet.PumpMaterialName,
+            MaterialType.FinishedGood,
+            pieceUnit.Id,
+            family.Id,
+            isLotControlled: true,
+            isSerialControlled: true,
+            cancellationToken);
+
+        var pumpProductExists = await dbContext.Products
+            .AnyAsync(existing => existing.Code == DemoDataSet.PumpProductCode, cancellationToken);
+        if (!pumpProductExists)
+        {
+            dbContext.Products.Add(new Product(
+                DemoDataSet.PumpProductCode,
+                DemoDataSet.PumpProductName,
+                "Demo product for the help examples",
+                family.Id,
+                pieceUnit.Id,
+                pumpMaterial.Id,
+                IndustryType.Automotive));
+        }
+
+        if (!await dbContext.Suppliers.AnyAsync(existing => existing.Code == DemoDataSet.SupplierCode, cancellationToken))
+        {
+            var supplier = new Supplier(
+                DemoDataSet.SupplierCode,
+                DemoDataSet.SupplierName,
+                "Meera Shah",
+                "sales@precision-steels.example",
+                "+91 20 5550 0101",
+                "IN",
+                null);
+            supplier.SetApprovalStatus(SupplierApprovalStatus.Approved);
+            dbContext.Suppliers.Add(supplier);
+        }
+
+        if (!await dbContext.Customers.AnyAsync(existing => existing.Code == DemoDataSet.CustomerCode, cancellationToken))
+        {
+            dbContext.Customers.Add(new Customer(
+                DemoDataSet.CustomerCode,
+                DemoDataSet.CustomerName,
+                "Vikram Rao",
+                "purchasing@apex-motors.example",
+                "+91 22 5550 0202",
+                "IN",
+                null));
+        }
+
+        await AddOperatorIfMissingAsync(dbContext, DemoDataSet.FirstOperatorNumber, "Asha", "Patil", "DEMO-B01", cancellationToken);
+        await AddOperatorIfMissingAsync(dbContext, DemoDataSet.SecondOperatorNumber, "Ravi", "Kulkarni", "DEMO-B02", cancellationToken);
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Demo data is in place (records with codes starting {Prefix}).", DemoDataSet.CodePrefix);
+    }
+
+    /// <summary>
+    /// Removes the demo records. A record that real data already refers to is left in place and logged, so
+    /// resetting can never damage production data.
+    /// </summary>
+    public async Task ResetAsync(MesDbContext dbContext, CancellationToken cancellationToken)
+    {
+        var prefix = DemoDataSet.CodePrefix;
+        await TryDeleteAsync("products", () => dbContext.Products
+            .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
+        await TryDeleteAsync("materials", () => dbContext.Materials
+            .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
+        await TryDeleteAsync("product families", () => dbContext.ProductFamilies
+            .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
+        await TryDeleteAsync("suppliers", () => dbContext.Suppliers
+            .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
+        await TryDeleteAsync("customers", () => dbContext.Customers
+            .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
+        await TryDeleteAsync("operators", () => dbContext.Operators
+            .Where(record => record.EmployeeNumber.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
+    }
+
+    private async Task TryDeleteAsync(string kindOfRecord, Func<Task<int>> deleteAction)
+    {
+        try
+        {
+            var deletedCount = await deleteAction();
+            logger.LogInformation("Demo data reset: removed {Count} {Kind}.", deletedCount, kindOfRecord);
+        }
+        catch (DbUpdateException exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Demo data reset: some demo {Kind} are used by other records and were kept.",
+                kindOfRecord);
+        }
+    }
+
+    private static async Task<Material> AddMaterialIfMissingAsync(
+        MesDbContext dbContext,
+        string code,
+        string name,
+        MaterialType type,
+        Guid baseUnitId,
+        Guid productFamilyId,
+        bool isLotControlled,
+        bool isSerialControlled,
+        CancellationToken cancellationToken)
+    {
+        var existingMaterial = await dbContext.Materials
+            .FirstOrDefaultAsync(material => material.Code == code, cancellationToken);
+        if (existingMaterial is not null)
+        {
+            return existingMaterial;
+        }
+        var material = new Material(
+            code,
+            name,
+            "Demo material for the help examples",
+            type,
+            baseUnitId,
+            productFamilyId,
+            isLotControlled,
+            isSerialControlled,
+            null,
+            null);
+        material.ChangeStatus(MaterialStatus.Active);
+        dbContext.Materials.Add(material);
+        return material;
+    }
+
+    private static async Task AddOperatorIfMissingAsync(
+        MesDbContext dbContext,
+        string employeeNumber,
+        string firstName,
+        string lastName,
+        string badgeId,
+        CancellationToken cancellationToken)
+    {
+        var exists = await dbContext.Operators
+            .AnyAsync(existing => existing.EmployeeNumber == employeeNumber, cancellationToken);
+        if (exists)
+        {
+            return;
+        }
+        var plantId = await dbContext.Plants
+            .Where(plant => plant.Code == DemoDataSet.SamplePlantCode)
+            .Select(plant => (Guid?)plant.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        dbContext.Operators.Add(new Operator(employeeNumber, firstName, lastName, plantId, badgeId, null));
+    }
+}

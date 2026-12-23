@@ -48,3 +48,10 @@ html, body { font-family: 'Roboto', 'Segoe UI', sans-serif; }
 .mes-gantt { position: relative; height: 22px; background: #f2f4f8; border-radius: 3px; }
 .mes-gantt .bar { position: absolute; top: 3px; bottom: 3px; background: #1e5aa8; border-radius: 3px; }
 .mes-gantt .bar.critical { background: #c62828; }
+
+/* Help dialog content (HTML from the shared help catalog). */
+.mes-help h3 { border-bottom: 1px solid #d9e2ec; padding-bottom: 4px; margin-top: 20px; }
+.mes-help table.fields { border-collapse: collapse; width: 100%; }
+.mes-help table.fields td, .mes-help table.fields th { border: 1px solid #d9e2ec; padding: 6px 8px; text-align: left; vertical-align: top; }
+.mes-help .example { background: #eef6ff; border-left: 4px solid #1e5aa8; padding: 10px 12px; white-space: pre-line; }
+.mes-help .note { color: #7b8794; font-size: 0.9em; }

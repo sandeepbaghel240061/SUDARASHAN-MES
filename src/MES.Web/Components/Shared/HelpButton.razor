@@ -1,0 +1,54 @@
+@using MES.Shared.Help
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@* Help button for the top bar. Opens the help of the screen the user is on, written as HTML. *@
+
+<MudTooltip Text="Help for this screen">
+    <MudIconButton Icon="@Icons.Material.Filled.HelpOutline" Color="Color.Inherit" OnClick="OpenHelp" aria-label="Help" />
+</MudTooltip>
+
+<MudDialog @bind-Visible="_isOpen" Options="_dialogOptions">
+    <TitleContent><MudText Typo="Typo.h6">Help</MudText></TitleContent>
+    <DialogContent>
+        <div style="min-width: min(720px, 90vw); max-height: 70vh; overflow:auto">
+            @((MarkupString)_helpHtml)
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Href="@_pageUrl" Target="_blank">Open as page</MudButton>
+        <MudButton Href="/help" Target="_blank">All help topics</MudButton>
+        <MudButton Color="Color.Primary" OnClick="() => _isOpen = false">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Large, CloseOnEscapeKey = true };
+    private bool _isOpen;
+    private string _helpHtml = "";
+    private string _pageUrl = "/help";
+
+    private void OpenHelp()
+    {
+        var currentPath = new Uri(Navigation.Uri).AbsolutePath;
+        var topic = HelpCatalog.Find(currentPath, HelpApplication.Portal) ?? HelpCatalog.General;
+        _helpHtml = HelpHtmlRenderer.RenderFragment(topic);
+        _pageUrl = "/help/page?route=" + Uri.EscapeDataString(currentPath);
+        _isOpen = true;
+    }
+
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs eventArgs)
+    {
+        _isOpen = false;
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+}
