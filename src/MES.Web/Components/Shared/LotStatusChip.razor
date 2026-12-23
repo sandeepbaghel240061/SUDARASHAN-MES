@@ -1,0 +1,23 @@
+@using MES.Domain.Inventory
+<MudChip T="string" Size="Size.Small" Color="@ColorOf(Status)">@Status</MudChip>
+
+@code {
+    [Parameter] public LotStatus Status { get; set; }
+
+    private static Color ColorOf(LotStatus status)
+    {
+        switch (status)
+        {
+            case LotStatus.Released:
+                return Color.Success;
+            case LotStatus.Quarantine:
+                return Color.Warning;
+            case LotStatus.Blocked:
+            case LotStatus.Rejected:
+            case LotStatus.Expired:
+                return Color.Error;
+            default:
+                return Color.Default;
+        }
+    }
+}

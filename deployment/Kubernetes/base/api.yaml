@@ -1,0 +1,107 @@
+# The REST API: stateless, scaled out behind a service. Background housekeeping is switched off here and runs in
+# the single mes-worker instance instead, so that several replicas do not do the same work twice.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mes-api
+  labels:
+    app.kubernetes.io/name: mes-api
+    app.kubernetes.io/part-of: sudarashan-mes
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mes-api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mes-api
+        app.kubernetes.io/part-of: sudarashan-mes
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 30
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: mes-api
+      containers:
+        - name: api
+          image: sudarashan-mes/api:latest
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: mes-settings
+            - secretRef:
+                name: mes-secrets
+          env:
+            - name: Database__SkipInitialization
+              value: "true"
+            - name: Inventory__RunHousekeeping
+              value: "false"
+            - name: Quality__RunHousekeeping
+              value: "false"
+            - name: Maintenance__RunHousekeeping
+              value: "false"
+            - name: Integration__RunHousekeeping
+              value: "false"
+            - name: ProcessEngine__RunHousekeeping
+              value: "false"
+            - name: RuleEngine__RunHousekeeping
+              value: "false"
+            - name: MachineIntegration__RunHousekeeping
+              value: "false"
+          startupProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: temporary
+              mountPath: /tmp
+          resources:
+            requests: { cpu: 250m, memory: 384Mi }
+            limits: { memory: 1Gi }
+      volumes:
+        - name: temporary
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mes-api
+  labels:
+    app.kubernetes.io/name: mes-api
+    app.kubernetes.io/part-of: sudarashan-mes
+spec:
+  selector:
+    app.kubernetes.io/name: mes-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

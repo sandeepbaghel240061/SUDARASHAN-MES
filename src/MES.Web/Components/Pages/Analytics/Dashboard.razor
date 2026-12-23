@@ -1,0 +1,148 @@
+@page "/analytics"
+@using MES.Analytics
+@inject Backend Backend
+
+<PageTitle>Analytics · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Analytics" Subtitle="KPIs of the last 30 days, daily trends with a forecast, and days that stand out.">
+    <Actions>
+        <MudChip T="string" Size="Size.Small" Color="@(_status?.PythonReachable == true ? Color.Success : Color.Default)">
+            @StatusText
+        </MudChip>
+    </Actions>
+</PageHeader>
+
+@if (_kpis is not null)
+{
+    <MudGrid Class="mb-4">
+        @if (_kpis.Production is { } production)
+        {
+            <MudItem xs="12" sm="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Orders completed</MudText><MudText Typo="Typo.h5">@production.OrdersCompleted</MudText><MudText Typo="Typo.caption" Color="Color.Secondary">@production.OrdersInProgress in progress</MudText></MudPaper></MudItem>
+            <MudItem xs="12" sm="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">On-time delivery</MudText><MudText Typo="Typo.h5">@Percent(production.OnTimeDeliveryPercent)</MudText></MudPaper></MudItem>
+            <MudItem xs="12" sm="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">First pass yield</MudText><MudText Typo="Typo.h5">@Percent(production.FirstPassYieldPercent)</MudText><MudText Typo="Typo.caption" Color="Color.Secondary">@production.GoodQuantity.ToString("0.##") good, @production.ScrapQuantity.ToString("0.##") scrap</MudText></MudPaper></MudItem>
+        }
+        @if (_kpis.Quality is { } quality)
+        {
+            <MudItem xs="12" sm="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Open nonconformances</MudText><MudText Typo="Typo.h5">@quality.OpenNonconformances</MudText><MudText Typo="Typo.caption" Color="Color.Secondary">@quality.OpenCriticalNonconformances critical, @quality.NonconformancesReported reported in period</MudText></MudPaper></MudItem>
+        }
+        @if (_kpis.Maintenance is { } maintenance)
+        {
+            <MudItem xs="12" sm="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Breakdowns</MudText><MudText Typo="Typo.h5">@maintenance.Breakdowns</MudText><MudText Typo="Typo.caption" Color="Color.Secondary">Mean time to restore @(maintenance.MeanTimeToRestoreMinutes?.ToString("0.#") ?? "-") min, @maintenance.OpenWorkOrders open work orders</MudText></MudPaper></MudItem>
+        }
+        @if (_kpis.Andon is { } andon)
+        {
+            <MudItem xs="12" sm="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Andon calls</MudText><MudText Typo="Typo.h5">@andon.Calls</MudText><MudText Typo="Typo.caption" Color="Color.Secondary">@andon.OpenCalls open, answered after @(andon.AverageMinutesToAcknowledge?.ToString("0.#") ?? "-") min on average</MudText></MudPaper></MudItem>
+        }
+    </MudGrid>
+
+    @if (_kpis.MachinesByDowntime is { Count: > 0 } machines)
+    {
+        <MudPaper Class="pa-3 mb-4">
+            <MudText Typo="Typo.subtitle1" Class="mb-2">Machines with the most downtime</MudText>
+            <MudSimpleTable Dense="true" Elevation="0">
+                <thead><tr><th>Machine</th><th>Running (min)</th><th>Down (min)</th><th>Observed (min)</th><th>Availability</th><th>Performance</th><th>Quality</th><th>OEE</th></tr></thead>
+                <tbody>
+                    @foreach (var machine in machines)
+                    {
+                        <tr><td>@machine.Code @machine.Name</td><td>@machine.RunningMinutes.ToString("0.#")</td><td>@machine.DownMinutes.ToString("0.#")</td><td>@machine.ObservedMinutes.ToString("0.#")</td><td>@Percent(machine.AvailabilityPercent)</td><td>@Percent(machine.PerformancePercent)</td><td>@Percent(machine.QualityPercent)</td><td>@Percent(machine.OeePercent)</td></tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">Availability = time not down ÷ time observed. Time offline is not counted. Performance = standard cycle time × parts confirmed on the machine ÷ running time (max 100 %); quality = good ÷ all parts; both are shown only when parts were confirmed on the machine. Live database only.</MudText>
+        </MudPaper>
+    }
+}
+
+<MudPaper Class="pa-3">
+    <div class="d-flex flex-wrap align-center gap-3 mb-2">
+        <MudSelect T="string" @bind-Value="_metric" Label="Measure" Style="max-width:320px" Dense="true">
+            @foreach (var metric in _metrics)
+            {
+                <MudSelectItem T="string" Value="@metric.Key">@metric.Title</MudSelectItem>
+            }
+        </MudSelect>
+        <MudNumericField T="int" @bind-Value="_historyDays" Label="History (days)" Min="7" Max="365" Style="max-width:140px" Dense="true" />
+        <MudNumericField T="int" @bind-Value="_horizonDays" Label="Forecast (days)" Min="1" Max="60" Style="max-width:140px" Dense="true" />
+        <MudSelect T="AnalyticsEngine" @bind-Value="_engine" Label="Method" Style="max-width:200px" Dense="true">
+            <MudSelectItem T="AnalyticsEngine" Value="AnalyticsEngine.Auto">Automatic</MudSelectItem>
+            <MudSelectItem T="AnalyticsEngine" Value="AnalyticsEngine.BuiltIn">Built-in</MudSelectItem>
+            <MudSelectItem T="AnalyticsEngine" Value="AnalyticsEngine.Python">Python service</MudSelectItem>
+        </MudSelect>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Analyze" Disabled="_busy">Analyze</MudButton>
+    </div>
+
+    @if (_forecast is not null)
+    {
+        <SeriesChartView Title="@_forecast.Title" Unit="@_forecast.Unit" History="_forecast.History" Forecast="_forecast.Forecast" AnomalyDays="_anomalyDays" />
+        <MudText Typo="Typo.caption" Color="Color.Secondary">
+            Forecast: @_forecast.EngineUsed. The shaded range holds about 95 % of the cases. Red points are days that stand out@(_anomalies is null ? "" : $" (method: {_anomalies.EngineUsed}, threshold {_anomalies.Threshold:0.#})").
+        </MudText>
+        @if (_forecast.Note is not null)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">@_forecast.Note</MudAlert>
+        }
+        @if (_anomalies is { } anomalies && anomalies.Points.Any(point => point.IsAnomaly))
+        {
+            <MudSimpleTable Dense="true" Elevation="0" Class="mt-2">
+                <thead><tr><th>Day</th><th>Value</th><th>Score</th></tr></thead>
+                <tbody>
+                    @foreach (var point in anomalies.Points.Where(point => point.IsAnomaly))
+                    {
+                        <tr><td>@point.Day.ToString("yyyy-MM-dd")</td><td>@point.Value.ToString("0.##")</td><td>@point.Score.ToString("0.0")</td></tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+    }
+</MudPaper>
+
+@code {
+    private KpiDashboardDto? _kpis;
+    private AnalyticsStatusDto? _status;
+    private IReadOnlyList<MetricInfo> _metrics = [];
+    private string _metric = AnalyticsMetrics.OrdersCompleted;
+    private int _historyDays = 60;
+    private int _horizonDays = 7;
+    private AnalyticsEngine _engine = AnalyticsEngine.Auto;
+    private ForecastDto? _forecast;
+    private AnomalyDto? _anomalies;
+    private ISet<DateOnly>? _anomalyDays;
+    private bool _busy;
+
+    private string StatusText => _status is null
+        ? "Python service: unknown"
+        : !_status.PythonConfigured
+            ? "Python service: not configured (built-in methods)"
+            : _status.PythonReachable ? $"Python service {_status.PythonVersion}" : "Python service: not reachable";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (_, kpis) = await Backend.TryAsync<IAnalyticsService, KpiDashboardDto>(analyticsService => analyticsService.GetKpisAsync(null, null));
+        _kpis = kpis;
+        var (_, status) = await Backend.TryAsync<IAnalyticsService, AnalyticsStatusDto>(analyticsService => analyticsService.GetStatusAsync());
+        _status = status;
+        var (_, metrics) = await Backend.TryAsync<IAnalyticsService, IReadOnlyList<MetricInfo>>(
+            analyticsService => Task.FromResult(analyticsService.ListMetrics()));
+        _metrics = metrics ?? [];
+    }
+
+    private async Task Analyze()
+    {
+        _busy = true;
+        try
+        {
+            var (forecastOk, forecast) = await Backend.TryAsync<IAnalyticsService, ForecastDto>(
+                analyticsService => analyticsService.ForecastAsync(_metric, _historyDays, _horizonDays, _engine));
+            var (anomaliesOk, anomalies) = await Backend.TryAsync<IAnalyticsService, AnomalyDto>(
+                analyticsService => analyticsService.DetectAnomaliesAsync(_metric, _historyDays, 0, _engine));
+            _forecast = forecastOk ? forecast : null;
+            _anomalies = anomaliesOk ? anomalies : null;
+            _anomalyDays = _anomalies?.Points.Where(point => point.IsAnomaly).Select(point => point.Day).ToHashSet();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string Percent(double? value) => value is { } number ? $"{number:0.#} %" : "-";
+}

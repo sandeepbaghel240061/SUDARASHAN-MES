@@ -8,8 +8,19 @@
     <ProjectReference Include="..\..\src\MES.Infrastructure\MES.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\MES.Engineering\MES.Engineering.csproj" />
     <ProjectReference Include="..\..\src\MES.Production\MES.Production.csproj" />
+    <ProjectReference Include="..\..\src\MES.Warehouse\MES.Warehouse.csproj" />
+    <ProjectReference Include="..\..\src\MES.Traceability\MES.Traceability.csproj" />
+    <ProjectReference Include="..\..\src\MES.Quality\MES.Quality.csproj" />
+    <ProjectReference Include="..\..\src\MES.Integration\MES.Integration.csproj" />
+    <ProjectReference Include="..\..\src\MES.Reporting\MES.Reporting.csproj" />
+    <ProjectReference Include="..\..\src\MES.Analytics\MES.Analytics.csproj" />
+    <ProjectReference Include="..\..\src\MES.Maintenance\MES.Maintenance.csproj" />
+    <ProjectReference Include="..\..\src\MES.Workforce\MES.Workforce.csproj" />
+    <ProjectReference Include="..\..\src\MES.ProcessEngine\MES.ProcessEngine.csproj" />
+    <ProjectReference Include="..\..\src\MES.RuleEngine\MES.RuleEngine.csproj" />
     <ProjectReference Include="..\..\src\MES.MachineIntegration\MES.MachineIntegration.csproj" />
     <ProjectReference Include="..\..\src\MES.EdgeGateway\MES.EdgeGateway.csproj" />
+    <ProjectReference Include="..\MES.PerformanceTests\MES.PerformanceTests.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

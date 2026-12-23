@@ -1,0 +1,48 @@
+# Prepares the databases (migrations, seed data) once, before the API and the portal start.
+# Kubernetes keeps a finished job: delete it before the next upgrade (see ../README.md).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: mes-initialize
+  labels:
+    app.kubernetes.io/name: mes-initialize
+    app.kubernetes.io/part-of: sudarashan-mes
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mes-initialize
+        app.kubernetes.io/part-of: sudarashan-mes
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: initialize
+          image: sudarashan-mes/api:latest
+          envFrom:
+            - configMapRef:
+                name: mes-settings
+            - secretRef:
+                name: mes-secrets
+          env:
+            - name: Database__InitializeAndExit
+              value: "true"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: temporary
+              mountPath: /tmp
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: temporary
+          emptyDir: {}

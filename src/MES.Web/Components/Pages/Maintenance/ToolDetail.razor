@@ -1,0 +1,99 @@
+@page "/maintenance/tools/{ToolId:guid}"
+@inject Backend Backend
+
+<PageTitle>Tool · SUDARASHAN-MES</PageTitle>
+
+@if (_history is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    var tool = _history.Tool;
+    <PageHeader Title="@($"{tool.Code} · {tool.Name}")" Subtitle="@($"{tool.ToolType} {tool.SerialNumber}")">
+        <Actions>
+            <MudButton Variant="Variant.Text" Href="/maintenance/tools" StartIcon="@Icons.Material.Filled.ArrowBack">Tools</MudButton>
+            @if (CanCalibrate && tool.CalibrationIntervalDays is not null)
+            {
+                <MudButton Variant="Variant.Outlined" Href="@($"/maintenance/calibrations?toolId={tool.Id}")">Record calibration</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    @if (tool.UsageProblems.Count > 0)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-3">This tool cannot be used now: @string.Join("; ", tool.UsageProblems)</MudAlert>
+    }
+
+    <MudGrid>
+        <MudItem xs="12" md="4">
+            <MudPaper Class="pa-3">
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        <tr><td>Status</td><td><MaintenanceChip Value="tool.Status" /></td></tr>
+                        <tr><td>Life</td><td>@(tool.LifeLimit is { } lifeLimit ? $"{QualityLookups.Number(tool.UsageCount)} of {QualityLookups.Number(lifeLimit)} {tool.LifeUnit}" : "no limit")</td></tr>
+                        <tr><td>Life remaining</td><td>@(tool.LifeRemaining is { } lifeRemaining ? QualityLookups.Number(lifeRemaining) : "–")</td></tr>
+                        <tr><td>Total uses</td><td>@QualityLookups.Number(tool.TotalUsageCount)</td></tr>
+                        <tr><td>Regrinds</td><td>@tool.RegrindCount</td></tr>
+                        <tr><td>Last used</td><td>@Formatting.Local(tool.LastUsedAtUtc)</td></tr>
+                        <tr><td>Torque range</td><td>@(tool.IsTorqueTool ? $"{QualityLookups.Number(tool.TorqueMinimumNewtonMetres ?? 0)} – {QualityLookups.Number(tool.TorqueMaximumNewtonMetres ?? 0)} N·m" : "–")</td></tr>
+                        <tr><td>Calibration</td><td>@(tool.CalibrationIntervalDays is { } interval ? $"every {interval} days" : "not required")</td></tr>
+                        <tr><td>Last calibrated</td><td>@tool.LastCalibratedOn?.ToString("yyyy-MM-dd") @(tool.LastCalibrationFailed ? "(failed)" : "")</td></tr>
+                        <tr><td>Calibration due</td><td>@tool.CalibrationDueOn?.ToString("yyyy-MM-dd")</td></tr>
+                        <tr><td>Mounted on</td><td>@(tool.AssignedMachineCode ?? tool.AssignedWorkCenterCode ?? "crib")</td></tr>
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="8">
+            <MudTabs Elevation="1" Rounded="true" TabPanelsClass="pa-3">
+                <MudTabPanel Text="@($"Usage ({_history.Usage.Count})")">
+                    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                        <thead><tr><th>When</th><th>Order</th><th>Operation</th><th>Quantity</th><th>Counter after</th><th>By</th></tr></thead>
+                        <tbody>
+                            @foreach (var usage in _history.Usage)
+                            {
+                                <tr>
+                                    <td>@Formatting.Local(usage.RecordedAtUtc) @(usage.IsArchived ? "(archive)" : "")</td>
+                                    <td>
+                                        @if (usage.ProductionOrderId is { } orderId)
+                                        {
+                                            <MudLink Href="@($"/production/orders/{orderId}")">@usage.OrderNumber</MudLink>
+                                        }
+                                    </td>
+                                    <td>@usage.OperationNumber</td>
+                                    <td>@QualityLookups.Number(usage.Quantity)</td>
+                                    <td>@QualityLookups.Number(usage.UsageCountAfter)</td>
+                                    <td>@usage.RecordedBy</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                </MudTabPanel>
+                <MudTabPanel Text="@($"Calibrations ({_history.Calibrations.Count})")">
+                    <CalibrationList Rows="_history.Calibrations" />
+                </MudTabPanel>
+                <MudTabPanel Text="@($"Work orders ({_history.WorkOrders.Count})")">
+                    <WorkOrderList Rows="_history.WorkOrders" />
+                </MudTabPanel>
+            </MudTabs>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    [Parameter] public Guid ToolId { get; set; }
+
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanCalibrate => Permissions.Has(MES.Shared.Security.Permissions.Maintenance.Calibrate);
+
+    private ToolHistoryDto? _history;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var (_, history) = await Backend.TryAsync<IToolManagementService, ToolHistoryDto>(
+            toolService => toolService.HistoryAsync(ToolId));
+        _history = history;
+    }
+}

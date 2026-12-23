@@ -1,0 +1,296 @@
+@page "/maintenance/plans"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Maintenance plans · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Maintenance plans" Subtitle="Preventive, predictive, inspection and calibration plans by calendar interval, usage interval or both.">
+    <Actions>
+        @if (CanPlan)
+        {
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.PlaylistAdd" OnClick="GenerateDue">Create due work orders now</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreate">New plan</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <div class="d-flex flex-wrap gap-3 align-center mb-2">
+        <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" Label="Code or name" DebounceInterval="400" Style="max-width:240px" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+        <MudSelect T="MaintenanceType?" Value="_type" ValueChanged="TypeChanged" Label="Type" Clearable="true" Style="max-width:180px">
+            @foreach (var type in PlannedTypes)
+            {
+                <MudSelectItem T="MaintenanceType?" Value="type">@Formatting.Humanize(type)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudCheckBox T="bool" Value="_dueOnly" ValueChanged="DueOnlyChanged" Label="Due only" />
+        <MudCheckBox T="bool" Value="_includeInactive" ValueChanged="IncludeInactiveChanged" Label="Include inactive" />
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+    </div>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr><th>Code</th><th>Name</th><th>Asset</th><th>Type</th><th>Trigger</th><th>Last done</th><th>Next due</th><th>Usage left</th><th>Open work order</th><th>State</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var plan in _plans)
+            {
+                <tr>
+                    <td><MudLink Href="@($"/maintenance/plans/{plan.Id}")">@plan.Code</MudLink></td>
+                    <td>@plan.Name</td>
+                    <td>@plan.Target.Code <MudText Typo="Typo.caption" Color="Color.Secondary">@plan.Target.Kind</MudText></td>
+                    <td><MaintenanceChip Value="plan.Type" /></td>
+                    <td>@TriggerText(plan)</td>
+                    <td>@plan.LastPerformedOn?.ToString("yyyy-MM-dd")</td>
+                    <td>@plan.NextDueOn?.ToString("yyyy-MM-dd")</td>
+                    <td>@(plan.UsageRemaining is { } usageRemaining ? $"{QualityLookups.Number(usageRemaining)} {plan.UsageUnit}" : "")</td>
+                    <td>@plan.OpenWorkOrderNumber</td>
+                    <td>
+                        @if (!plan.IsActive)
+                        {
+                            <MudChip T="string" Size="Size.Small">Inactive</MudChip>
+                        }
+                        else if (plan.IsOverdue)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Error">Overdue</MudChip>
+                        }
+                        else if (plan.IsDue)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning">Due</MudChip>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_plans.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No maintenance plans.</MudText>
+    }
+    <Pager Total="_total" Page="_page" PageSize="PageSize" PageChanged="PageChanged" />
+</MudPaper>
+
+<FormDialog @bind-Visible="_createVisible" Title="New maintenance plan" SaveText="Create" OnSave="Create">
+    <MudTextField @bind-Value="_code" Label="Code" />
+    <MudTextField @bind-Value="_name" Label="Name" />
+    <MudRadioGroup T="string" @bind-Value="_targetKind">
+        <MudRadio T="string" Value="@("Equipment")">Equipment</MudRadio>
+        <MudRadio T="string" Value="@("Tool")">Tool</MudRadio>
+    </MudRadioGroup>
+    @if (_targetKind == "Equipment")
+    {
+        <MudSelect T="Guid?" @bind-Value="_equipmentId" Label="Equipment">
+            @foreach (var equipment in _equipment)
+            {
+                <MudSelectItem T="Guid?" Value="equipment.Id">@equipment.Code · @equipment.Name</MudSelectItem>
+            }
+        </MudSelect>
+    }
+    else
+    {
+        <MudSelect T="Guid?" @bind-Value="_toolId" Label="Tool">
+            @foreach (var tool in _tools)
+            {
+                <MudSelectItem T="Guid?" Value="tool.Id">@tool.Code · @tool.Name</MudSelectItem>
+            }
+        </MudSelect>
+    }
+    <MudSelect T="MaintenanceType" @bind-Value="_newType" Label="Type">
+        @foreach (var type in PlannedTypes)
+        {
+            <MudSelectItem T="MaintenanceType" Value="type">@Formatting.Humanize(type)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="MaintenanceTrigger" @bind-Value="_trigger" Label="Due by">
+        <MudSelectItem T="MaintenanceTrigger" Value="MaintenanceTrigger.Calendar">Calendar interval</MudSelectItem>
+        <MudSelectItem T="MaintenanceTrigger" Value="MaintenanceTrigger.Usage">Usage interval (meter)</MudSelectItem>
+        <MudSelectItem T="MaintenanceTrigger" Value="MaintenanceTrigger.CalendarOrUsage">Whichever comes first</MudSelectItem>
+    </MudSelect>
+    @if (_trigger != MaintenanceTrigger.Usage)
+    {
+        <MudNumericField T="int?" @bind-Value="_intervalDays" Label="Every (days)" Min="1" />
+        <MudDatePicker @bind-Date="_firstDueDate" Label="First due date (empty: one interval from today)" Clearable="true" />
+        <MudNumericField T="int" @bind-Value="_leadDays" Label="Create the work order this many days early" Min="0" />
+    }
+    @if (_trigger != MaintenanceTrigger.Calendar)
+    {
+        <MudNumericField T="decimal?" @bind-Value="_usageInterval" Label="Every (usage)" Min="0" />
+        <MudTextField @bind-Value="_usageUnit" Label="Usage unit (hours, strokes, uses)" />
+    }
+    <MudSelect T="MaintenancePriority" @bind-Value="_priority" Label="Priority">
+        @foreach (var priority in Enum.GetValues<MaintenancePriority>())
+        {
+            <MudSelectItem T="MaintenancePriority" Value="priority">@priority</MudSelectItem>
+        }
+    </MudSelect>
+    <MudNumericField T="int" @bind-Value="_estimatedMinutes" Label="Estimated minutes" Min="0" />
+    <MudText Typo="Typo.caption" Color="Color.Secondary">Add the checklist and spare parts on the plan page after creating it.</MudText>
+</FormDialog>
+
+@code {
+    private const int PageSize = 50;
+
+    private static readonly MaintenanceType[] PlannedTypes =
+    [
+        MaintenanceType.Preventive,
+        MaintenanceType.Predictive,
+        MaintenanceType.Inspection,
+        MaintenanceType.Calibration,
+    ];
+
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanPlan => Permissions.Has(MES.Shared.Security.Permissions.Maintenance.Plan);
+
+    private IReadOnlyList<MaintenancePlanSummaryDto> _plans = [];
+    private int _total;
+    private int _page = 1;
+    private string _search = "";
+    private MaintenanceType? _type;
+    private bool _dueOnly;
+    private bool _includeInactive;
+
+    private bool _createVisible;
+    private IReadOnlyList<EquipmentMaintenanceDto> _equipment = [];
+    private IReadOnlyList<ManagedToolDto> _tools = [];
+    private string _code = "";
+    private string _name = "";
+    private string _targetKind = "Equipment";
+    private Guid? _equipmentId;
+    private Guid? _toolId;
+    private MaintenanceType _newType = MaintenanceType.Preventive;
+    private MaintenanceTrigger _trigger = MaintenanceTrigger.Calendar;
+    private int? _intervalDays = 30;
+    private DateTime? _firstDueDate;
+    private int _leadDays = 3;
+    private decimal? _usageInterval;
+    private string? _usageUnit = "hours";
+    private MaintenancePriority _priority = MaintenancePriority.Normal;
+    private int _estimatedMinutes = 60;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private static string TriggerText(MaintenancePlanSummaryDto plan)
+    {
+        var parts = new List<string>();
+        if (plan.IntervalDays is { } intervalDays)
+        {
+            parts.Add($"every {intervalDays} d");
+        }
+        if (plan.UsageInterval is { } usageInterval)
+        {
+            parts.Add($"every {QualityLookups.Number(usageInterval)} {plan.UsageUnit}");
+        }
+        return string.Join(" or ", parts);
+    }
+
+    private async Task Load()
+    {
+        var pageRequest = new PageRequest(_page, PageSize, _search);
+        var filter = new MaintenancePlanFilter(null, null, _type, _dueOnly, _includeInactive);
+        var (_, result) = await Backend.TryAsync<IMaintenancePlanService, PagedResult<MaintenancePlanSummaryDto>>(
+            planService => planService.ListAsync(pageRequest, filter));
+        if (result is not null)
+        {
+            _plans = result.Items;
+            _total = result.TotalCount;
+        }
+    }
+
+    private async Task SearchChanged(string search)
+    {
+        _search = search;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task TypeChanged(MaintenanceType? type)
+    {
+        _type = type;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task DueOnlyChanged(bool dueOnly)
+    {
+        _dueOnly = dueOnly;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task IncludeInactiveChanged(bool includeInactive)
+    {
+        _includeInactive = includeInactive;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task PageChanged(int page)
+    {
+        _page = page;
+        await Load();
+    }
+
+    private async Task GenerateDue()
+    {
+        var (succeeded, result) = await Backend.TryAsync<IMaintenancePlanService, GenerationResultDto>(
+            planService => planService.GenerateDueWorkOrdersAsync());
+        if (succeeded && result is not null)
+        {
+            Backend.Inform(result.WorkOrdersCreated == 0
+                ? "No plan is due without an open work order."
+                : $"Created {result.WorkOrdersCreated} work order(s): {string.Join(", ", result.WorkOrderNumbers)}");
+            await Load();
+        }
+    }
+
+    private async Task OpenCreate()
+    {
+        if (_equipment.Count == 0)
+        {
+            _equipment = await Backend.EquipmentAsync();
+        }
+        if (_tools.Count == 0)
+        {
+            _tools = await Backend.ToolsAsync();
+        }
+        _code = "";
+        _name = "";
+        _equipmentId = null;
+        _toolId = null;
+        _firstDueDate = null;
+        _createVisible = true;
+    }
+
+    private async Task Create(FormDialogResult dialogResult)
+    {
+        var usesCalendar = _trigger != MaintenanceTrigger.Usage;
+        var usesUsage = _trigger != MaintenanceTrigger.Calendar;
+        var request = new MaintenancePlanRequest(
+            _code,
+            _targetKind == "Equipment" ? _equipmentId : null,
+            _targetKind == "Tool" ? _toolId : null,
+            _name,
+            null,
+            _newType,
+            _trigger,
+            usesCalendar ? _intervalDays : null,
+            usesUsage ? _usageInterval : null,
+            usesUsage ? _usageUnit : null,
+            usesCalendar ? _leadDays : 0,
+            _priority,
+            _estimatedMinutes,
+            usesCalendar ? MaintenanceLookups.ToDateOnly(_firstDueDate) : null,
+            null,
+            null);
+        var (succeeded, detail) = await Backend.TryAsync<IMaintenancePlanService, MaintenancePlanDetailDto>(
+            planService => planService.CreateAsync(request),
+            "Plan created.");
+        if (succeeded && detail is not null)
+        {
+            dialogResult.Saved = true;
+            Navigation.NavigateTo($"/maintenance/plans/{detail.Plan.Id}");
+        }
+    }
+}

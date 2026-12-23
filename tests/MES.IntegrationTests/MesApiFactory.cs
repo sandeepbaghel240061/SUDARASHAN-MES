@@ -55,6 +55,10 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
         builder.UseSetting("Security:Lockout:MaxFailedAttempts", "3");
         // Tests post gateway uploads themselves; the background housekeeping would race with the assertions.
         builder.UseSetting("MachineIntegration:RunHousekeeping", "false");
+        // Tests deliver outbound messages themselves, to a local receiver (plain http on the loopback address).
+        builder.UseSetting("Integration:RunHousekeeping", "false");
+        builder.UseSetting("Integration:AllowInsecureHttp", "true");
+        builder.UseSetting("Integration:Secrets:TEST_KEY", "integration-test-secret");
         builder.UseSetting("MachineIntegration:AllowSimulatedMachines", "true");
     }
 

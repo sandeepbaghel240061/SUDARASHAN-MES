@@ -1,0 +1,26 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: sudarashan-mes
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - initialize-job.yaml
+  - api.yaml
+  - worker.yaml
+  - web.yaml
+  - processbuilder.yaml
+  - ingress.yaml
+  - scaling-and-availability.yaml
+  - network-policy.yaml
+# Every object carries the part-of label, so that deploy.sh can apply the initialize job first and the rest after it.
+# secret.example.yaml is an example and never applied. analytics.yaml is optional.
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: sudarashan-mes
+images:
+  - name: sudarashan-mes/api
+    newTag: latest
+  - name: sudarashan-mes/web
+    newTag: latest
+  - name: sudarashan-mes/processbuilder
+    newTag: latest

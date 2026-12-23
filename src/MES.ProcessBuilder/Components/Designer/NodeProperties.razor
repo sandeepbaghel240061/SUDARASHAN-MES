@@ -1,0 +1,185 @@
+@inject MesApiClient Api
+
+@* Properties of the selected step: its name, retries and the settings of its activity. *@
+
+<div class="pb-section">
+    <h3>@(Descriptor?.DisplayName ?? Node.Type) · @Node.Id</h3>
+    @if (Descriptor is not null)
+    {
+        <div class="pb-muted" style="margin-bottom:8px">@Descriptor.Description</div>
+        @if (!Descriptor.IsExecutable)
+        {
+            <div class="pb-error">Not executable: @Descriptor.NotExecutableReason The process cannot be released while it has this step.</div>
+        }
+    }
+    <div class="pb-field">
+        <label>Name</label>
+        <input value="@Node.Name" disabled="@ReadOnly" @onchange="ChangeName" />
+    </div>
+    @if (Node.Type != ActivityTypes.Start && !ProcessGraph.IsTerminal(Node.Type) && Node.Type != ActivityTypes.GoBack)
+    {
+        <div class="pb-row">
+            <div class="pb-field">
+                <label>Retries on failure</label>
+                <input type="number" min="0" max="20" value="@Node.MaximumRetries" disabled="@ReadOnly" @onchange="ChangeRetries" />
+            </div>
+            <div class="pb-field">
+                <label>Seconds between</label>
+                <input type="number" min="0" max="86400" value="@Node.RetryDelaySeconds" disabled="@ReadOnly" @onchange="ChangeRetryDelay" />
+            </div>
+        </div>
+    }
+</div>
+
+@if (Descriptor is { Settings.Count: > 0 })
+{
+    <div class="pb-section">
+        <h3>Settings</h3>
+        @foreach (var setting in Descriptor.Settings)
+        {
+            var currentValue = Node.Settings.TryGetValue(setting.Name, out var stored) ? stored : string.Empty;
+            <div class="pb-field">
+                <label>@setting.Label@(setting.IsRequired ? " *" : "")</label>
+                @switch (setting.Kind)
+                {
+                    case "Boolean":
+                        <input type="checkbox" checked="@IsTrue(currentValue)" disabled="@ReadOnly"
+                               @onchange="changeEvent => ChangeSetting(setting.Name, (changeEvent.Value is true).ToString().ToLowerInvariant())" />
+                        break;
+                    case "Choice":
+                        <select value="@currentValue" disabled="@ReadOnly" @onchange="changeEvent => ChangeSetting(setting.Name, changeEvent.Value?.ToString() ?? string.Empty)">
+                            <option value=""></option>
+                            @foreach (var choice in setting.Choices ?? [])
+                            {
+                                <option value="@choice" selected="@(choice == currentValue)">@choice</option>
+                            }
+                        </select>
+                        break;
+                    case "Step":
+                        <select value="@currentValue" disabled="@ReadOnly" @onchange="changeEvent => ChangeSetting(setting.Name, changeEvent.Value?.ToString() ?? string.Empty)">
+                            <option value=""></option>
+                            @foreach (var otherNode in Editor.Graph.Nodes.Where(other => other.Id != Node.Id))
+                            {
+                                <option value="@otherNode.Id" selected="@(otherNode.Id == currentValue)">@otherNode.Name (@otherNode.Id)</option>
+                            }
+                        </select>
+                        break;
+                    case "Variable":
+                        <input list="pb-variable-names" value="@currentValue" disabled="@ReadOnly"
+                               @onchange="changeEvent => ChangeSetting(setting.Name, changeEvent.Value?.ToString() ?? string.Empty)" />
+                        break;
+                    case "MultilineText":
+                        <textarea rows="4" disabled="@ReadOnly" value="@currentValue"
+                                  @onchange="changeEvent => ChangeSetting(setting.Name, changeEvent.Value?.ToString() ?? string.Empty)"></textarea>
+                        break;
+                    case "Expression":
+                        <textarea rows="2" disabled="@ReadOnly" value="@currentValue"
+                                  @onchange="changeEvent => ChangeExpression(setting.Name, changeEvent.Value?.ToString() ?? string.Empty)"></textarea>
+                        @if (_expressionErrors.TryGetValue(setting.Name, out var expressionError))
+                        {
+                            <span class="pb-bad">@expressionError</span>
+                        }
+                        break;
+                    default:
+                        <input value="@currentValue" disabled="@ReadOnly"
+                               @onchange="changeEvent => ChangeSetting(setting.Name, changeEvent.Value?.ToString() ?? string.Empty)" />
+                        break;
+                }
+                @if (!string.IsNullOrWhiteSpace(setting.Help))
+                {
+                    <span class="pb-help">@setting.Help</span>
+                }
+            </div>
+        }
+    </div>
+}
+
+<datalist id="pb-variable-names">
+    @foreach (var variable in Editor.Graph.Variables)
+    {
+        <option value="@variable.Name"></option>
+    }
+</datalist>
+
+@code {
+    private readonly Dictionary<string, string> _expressionErrors = new(StringComparer.OrdinalIgnoreCase);
+
+    [Parameter, EditorRequired] public GraphEditor Editor { get; set; } = default!;
+    [Parameter, EditorRequired] public ProcessNode Node { get; set; } = default!;
+    [Parameter] public ActivityDescriptorDto? Descriptor { get; set; }
+    [Parameter] public bool ReadOnly { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (_lastNodeId != Node.Id)
+        {
+            _lastNodeId = Node.Id;
+            _expressionErrors.Clear();
+        }
+    }
+
+    private string? _lastNodeId;
+
+    private static bool IsTrue(string value)
+    {
+        return value.Equals("true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task ChangeName(ChangeEventArgs changeEvent)
+    {
+        Editor.BeginChange();
+        Node.Name = changeEvent.Value?.ToString() ?? string.Empty;
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task ChangeRetries(ChangeEventArgs changeEvent)
+    {
+        Editor.BeginChange();
+        Node.MaximumRetries = int.TryParse(changeEvent.Value?.ToString(), out var retries) ? Math.Clamp(retries, 0, 20) : 0;
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task ChangeRetryDelay(ChangeEventArgs changeEvent)
+    {
+        Editor.BeginChange();
+        Node.RetryDelaySeconds = int.TryParse(changeEvent.Value?.ToString(), out var seconds) ? Math.Clamp(seconds, 0, 86400) : 30;
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task ChangeSetting(string settingName, string value)
+    {
+        Editor.BeginChange();
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            Node.Settings.Remove(settingName);
+        }
+        else
+        {
+            Node.Settings[settingName] = value;
+        }
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task ChangeExpression(string settingName, string expression)
+    {
+        await ChangeSetting(settingName, expression);
+        _expressionErrors.Remove(settingName);
+        if (string.IsNullOrWhiteSpace(expression))
+        {
+            return;
+        }
+        try
+        {
+            var check = await Api.CheckExpressionAsync(expression);
+            if (!check.IsValid)
+            {
+                _expressionErrors[settingName] = check.Error ?? "The expression is not valid.";
+            }
+        }
+        catch (MesApiException exception)
+        {
+            _expressionErrors[settingName] = exception.Message;
+        }
+    }
+}

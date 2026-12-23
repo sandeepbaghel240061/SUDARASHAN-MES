@@ -1,10 +1,15 @@
-# MES.Pharmaceutical: Pharmaceutical industry package
+# MES.Pharmaceutical: Pharmaceutical industry package (Phase 8)
 
-**Status: PLANNED (roadmap Phase 8). Not implemented. Do not use in production.**
+**Status: PARTIAL (in development).**
 
-This project is a placeholder created in Phase 1 so the solution matches the structure in the
-master specification (section 31). It contains no business logic yet.
+* **Batch record review** (`BatchRecordReview`): opened for a completed order. Checklist plus exceptions found by the
+  system (open nonconformances, inspection lots without usage decision). Release or rejection needs a person who took
+  no part in the review and the permission `pharma.release`.
+* **Electronic signatures** (`ElectronicSignature`): created only after the user's password is checked again
+  (`IPasswordVerifier`). Each carries meaning, signer, time, a digest of the signed content and the previous
+  signature's hash, so changes are detected (`GET .../signatures`).
 
-Placeholder project.
+Permissions: `pharma.read`, `pharma.review`, `pharma.release`. API: `/api/v1/pharmaceutical/batch-reviews`.
 
-See `documentation/Architecture/README.md` for the roadmap and the order in which modules will be built.
+This is a building block for a validated system, not a validation: a regulated site still needs its own validation
+(21 CFR Part 11, EU Annex 11). Not yet: batch record execution, master batch records, deviations, serialization.

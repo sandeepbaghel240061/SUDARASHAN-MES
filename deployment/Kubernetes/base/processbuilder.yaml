@@ -1,0 +1,70 @@
+# The Process Builder: a separate Blazor Server application with no database. It signs in to the API.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mes-processbuilder
+  labels:
+    app.kubernetes.io/name: mes-processbuilder
+    app.kubernetes.io/part-of: sudarashan-mes
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mes-processbuilder
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mes-processbuilder
+        app.kubernetes.io/part-of: sudarashan-mes
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: processbuilder
+          image: sudarashan-mes/processbuilder:latest
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: MesApi__BaseUrl
+              valueFrom:
+                configMapKeyRef:
+                  name: mes-settings
+                  key: MesApi__BaseUrl
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: temporary
+              mountPath: /tmp
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: temporary
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mes-processbuilder
+  labels:
+    app.kubernetes.io/name: mes-processbuilder
+    app.kubernetes.io/part-of: sudarashan-mes
+spec:
+  selector:
+    app.kubernetes.io/name: mes-processbuilder
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

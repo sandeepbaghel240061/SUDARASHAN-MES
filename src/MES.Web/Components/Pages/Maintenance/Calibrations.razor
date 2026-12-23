@@ -1,0 +1,282 @@
+@page "/maintenance/calibrations"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Calibration · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Calibration" Subtitle="Measuring equipment and torque tools: due list, calibration records with as-found and as-left values.">
+    <Actions>
+        @if (CanCalibrate)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => OpenRecord(null, null))">Record calibration</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudTabs Elevation="1" Rounded="true" TabPanelsClass="pa-3">
+    <MudTabPanel Text="Due">
+        <div class="d-flex gap-3 align-center mb-2">
+            <MudNumericField T="int" Value="_horizonDays" ValueChanged="HorizonChanged" Label="Due within (days)" Min="0" Style="max-width:160px" />
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadDue" />
+        </div>
+        <CalibrationDueTable Rows="_due" />
+    </MudTabPanel>
+    <MudTabPanel Text="Records">
+        <div class="d-flex flex-wrap gap-3 align-center mb-2">
+            <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" Label="Number, certificate or device" DebounceInterval="400" Style="max-width:260px" />
+            <MudSelect T="CalibrationResult?" Value="_result" ValueChanged="ResultChanged" Label="Result" Clearable="true" Style="max-width:200px">
+                @foreach (var result in Enum.GetValues<CalibrationResult>())
+                {
+                    <MudSelectItem T="CalibrationResult?" Value="result">@Formatting.Humanize(result)</MudSelectItem>
+                }
+            </MudSelect>
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadRecords" />
+        </div>
+        <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+            <thead><tr><th>Number</th><th>Device</th><th>Calibrated</th><th>By</th><th>Certificate</th><th>Result</th><th>As found</th><th>Next due</th></tr></thead>
+            <tbody>
+                @foreach (var calibration in _records)
+                {
+                    <tr>
+                        <td><MudLink Href="@($"/maintenance/calibrations/{calibration.Id}")">@calibration.Number</MudLink></td>
+                        <td>@calibration.Target.Code <MudText Typo="Typo.caption" Color="Color.Secondary">@calibration.Target.Kind</MudText></td>
+                        <td>@calibration.CalibratedOn.ToString("yyyy-MM-dd")</td>
+                        <td>@calibration.PerformedBy @calibration.ExternalLaboratory</td>
+                        <td>@calibration.CertificateNumber</td>
+                        <td><MaintenanceChip Value="calibration.Result" /></td>
+                        <td>
+                            @if (calibration.WasFoundOutOfTolerance)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Error">Out of tolerance</MudChip>
+                            }
+                        </td>
+                        <td>@calibration.NextDueOn?.ToString("yyyy-MM-dd")</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        @if (_records.Count == 0)
+        {
+            <MudText Color="Color.Secondary" Class="pa-2">No calibration records.</MudText>
+        }
+        <Pager Total="_total" Page="_page" PageSize="PageSize" PageChanged="PageChanged" />
+    </MudTabPanel>
+</MudTabs>
+
+<FormDialog @bind-Visible="_recordVisible" Title="Record calibration" SaveText="Record" OnSave="Record">
+    <MudRadioGroup T="string" @bind-Value="_targetKind">
+        <MudRadio T="string" Value="@("Equipment")">Equipment</MudRadio>
+        <MudRadio T="string" Value="@("Tool")">Tool</MudRadio>
+    </MudRadioGroup>
+    @if (_targetKind == "Equipment")
+    {
+        <MudSelect T="Guid?" @bind-Value="_equipmentId" Label="Equipment">
+            @foreach (var equipment in _equipment)
+            {
+                <MudSelectItem T="Guid?" Value="equipment.Id">@equipment.Code · @equipment.Name</MudSelectItem>
+            }
+        </MudSelect>
+    }
+    else
+    {
+        <MudSelect T="Guid?" @bind-Value="_toolId" Label="Tool">
+            @foreach (var tool in _tools)
+            {
+                <MudSelectItem T="Guid?" Value="tool.Id">@tool.Code · @tool.Name</MudSelectItem>
+            }
+        </MudSelect>
+    }
+    <MudDatePicker @bind-Date="_calibratedDate" Label="Calibrated on" />
+    <MudTextField @bind-Value="_performedBy" Label="Performed by (empty: you)" />
+    <MudTextField @bind-Value="_externalLaboratory" Label="External laboratory" />
+    <MudTextField @bind-Value="_certificateNumber" Label="Certificate number" />
+    <MudTextField @bind-Value="_referenceStandard" Label="Reference standard used" />
+    <MudTextField @bind-Value="_notes" Label="Notes" Lines="2" />
+    @if (_workOrderId is not null)
+    {
+        <MudText Typo="Typo.caption" Color="Color.Secondary">Linked to the maintenance work order you came from.</MudText>
+    }
+
+    <MudText Typo="Typo.subtitle2" Class="mt-3">Calibration points</MudText>
+    @foreach (var point in _points)
+    {
+        <div class="d-flex flex-wrap gap-2 align-center">
+            <MudTextField @bind-Value="point.Description" Label="Point" Style="min-width:160px" />
+            <MudNumericField T="decimal" @bind-Value="point.NominalValue" Label="Nominal" Style="max-width:100px" />
+            <MudNumericField T="decimal" @bind-Value="point.Tolerance" Label="± Tolerance" Style="max-width:100px" Min="0" />
+            <MudTextField @bind-Value="point.Unit" Label="Unit" Style="max-width:70px" />
+            <MudNumericField T="decimal" @bind-Value="point.AsFoundValue" Label="As found" Style="max-width:100px" />
+            <MudNumericField T="decimal?" @bind-Value="point.AsLeftValue" Label="As left" Style="max-width:100px" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => _points.Remove(point))" />
+        </div>
+    }
+    <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => _points.Add(new EditablePoint()))">Add point</MudButton>
+    <MudText Typo="Typo.caption" Color="Color.Secondary">
+        All points in tolerance as found: Pass. Out as found but in tolerance as left: Pass after adjustment. Otherwise: Fail (the device is blocked).
+    </MudText>
+</FormDialog>
+
+@code {
+    private const int PageSize = 50;
+
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    [SupplyParameterFromQuery(Name = "toolId")] public Guid? QueryToolId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "equipmentId")] public Guid? QueryEquipmentId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "workOrderId")] public Guid? QueryWorkOrderId { get; set; }
+
+    private bool CanCalibrate => Permissions.Has(MES.Shared.Security.Permissions.Maintenance.Calibrate);
+
+    private IReadOnlyList<CalibrationDueDto> _due = [];
+    private int _horizonDays = 30;
+
+    private IReadOnlyList<CalibrationSummaryDto> _records = [];
+    private int _total;
+    private int _page = 1;
+    private string _search = "";
+    private CalibrationResult? _result;
+
+    private bool _recordVisible;
+    private IReadOnlyList<EquipmentMaintenanceDto> _equipment = [];
+    private IReadOnlyList<ManagedToolDto> _tools = [];
+    private string _targetKind = "Equipment";
+    private Guid? _equipmentId;
+    private Guid? _toolId;
+    private Guid? _workOrderId;
+    private DateTime? _calibratedDate = DateTime.Today;
+    private string? _performedBy;
+    private string? _externalLaboratory;
+    private string? _certificateNumber;
+    private string? _referenceStandard;
+    private string? _notes;
+    private List<EditablePoint> _points = [];
+
+    private sealed class EditablePoint
+    {
+        public string Description { get; set; } = "";
+        public decimal NominalValue { get; set; }
+        public decimal Tolerance { get; set; }
+        public string? Unit { get; set; }
+        public decimal AsFoundValue { get; set; }
+        public decimal? AsLeftValue { get; set; }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDue();
+        await LoadRecords();
+        if (QueryToolId is not null || QueryEquipmentId is not null)
+        {
+            await OpenRecord(QueryEquipmentId, QueryToolId);
+            _workOrderId = QueryWorkOrderId;
+        }
+    }
+
+    private async Task LoadDue()
+    {
+        var (_, due) = await Backend.TryAsync<ICalibrationService, IReadOnlyList<CalibrationDueDto>>(
+            calibrationService => calibrationService.DueAsync(_horizonDays));
+        _due = due ?? [];
+    }
+
+    private async Task LoadRecords()
+    {
+        var pageRequest = new PageRequest(_page, PageSize, _search);
+        var filter = new CalibrationFilter(null, null, _result);
+        var (_, result) = await Backend.TryAsync<ICalibrationService, PagedResult<CalibrationSummaryDto>>(
+            calibrationService => calibrationService.ListAsync(pageRequest, filter));
+        if (result is not null)
+        {
+            _records = result.Items;
+            _total = result.TotalCount;
+        }
+    }
+
+    private async Task HorizonChanged(int horizonDays)
+    {
+        _horizonDays = horizonDays;
+        await LoadDue();
+    }
+
+    private async Task SearchChanged(string search)
+    {
+        _search = search;
+        _page = 1;
+        await LoadRecords();
+    }
+
+    private async Task ResultChanged(CalibrationResult? result)
+    {
+        _result = result;
+        _page = 1;
+        await LoadRecords();
+    }
+
+    private async Task PageChanged(int page)
+    {
+        _page = page;
+        await LoadRecords();
+    }
+
+    private async Task OpenRecord(Guid? equipmentId, Guid? toolId)
+    {
+        if (_equipment.Count == 0)
+        {
+            _equipment = await Backend.EquipmentAsync();
+        }
+        if (_tools.Count == 0)
+        {
+            _tools = await Backend.ToolsAsync();
+        }
+        _targetKind = toolId is not null ? "Tool" : "Equipment";
+        _equipmentId = equipmentId;
+        _toolId = toolId;
+        _workOrderId = null;
+        _calibratedDate = DateTime.Today;
+        _performedBy = null;
+        _externalLaboratory = null;
+        _certificateNumber = null;
+        _referenceStandard = null;
+        _notes = null;
+        _points = [new EditablePoint()];
+        _recordVisible = true;
+    }
+
+    private async Task Record(FormDialogResult dialogResult)
+    {
+        if (MaintenanceLookups.ToDateOnly(_calibratedDate) is not { } calibratedOn)
+        {
+            Backend.Warn("Choose the calibration date.");
+            return;
+        }
+        var points = _points
+            .Select(point => new CalibrationPointRequest(
+                point.Description,
+                point.NominalValue,
+                point.Tolerance,
+                point.Unit,
+                point.AsFoundValue,
+                point.AsLeftValue))
+            .ToList();
+        var request = new RecordCalibrationRequest(
+            _targetKind == "Equipment" ? _equipmentId : null,
+            _targetKind == "Tool" ? _toolId : null,
+            calibratedOn,
+            _performedBy,
+            _externalLaboratory,
+            _certificateNumber,
+            _referenceStandard,
+            _notes,
+            _workOrderId,
+            points);
+        var (succeeded, detail) = await Backend.TryAsync<ICalibrationService, CalibrationDetailDto>(
+            calibrationService => calibrationService.RecordAsync(request),
+            "Calibration recorded.");
+        if (succeeded && detail is not null)
+        {
+            dialogResult.Saved = true;
+            Navigation.NavigateTo($"/maintenance/calibrations/{detail.Calibration.Id}");
+        }
+    }
+}

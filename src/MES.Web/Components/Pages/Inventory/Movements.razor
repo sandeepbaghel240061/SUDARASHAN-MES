@@ -1,0 +1,62 @@
+@page "/inventory/movements"
+@inject Backend Backend
+
+<PageTitle>Stock movements · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Stock movements" Subtitle="The inventory ledger, newest first. Movements older than the live period are read from the historical database (marked ODS)." />
+
+<MudPaper Class="pa-3">
+    <div class="d-flex flex-wrap gap-3 align-center mb-2">
+        <MudAutocomplete T="MaterialOptionDto" Value="_material" ValueChanged="MaterialChanged" SearchFunc="SearchMaterials" ToStringFunc="@(material => material is null ? "" : $"{material.Code} · {material.Name}")" Label="Material" Clearable="true" ResetValueOnEmptyText="true" Style="max-width:320px" />
+        <MudDatePicker Date="_from" DateChanged="FromChanged" Label="From" Clearable="true" Style="max-width:170px" />
+        <MudDatePicker Date="_to" DateChanged="ToChanged" Label="To" Clearable="true" Style="max-width:170px" />
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+    </div>
+    <MovementTable Movements="_movements" />
+</MudPaper>
+
+@code {
+    private IReadOnlyList<MovementDto> _movements = [];
+    private MaterialOptionDto? _material;
+    private DateTime? _from;
+    private DateTime? _to;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        DateTimeOffset? fromUtc = _from is { } fromDate ? new DateTimeOffset(fromDate.Date, TimeSpan.Zero) : null;
+        DateTimeOffset? toUtc = _to is { } toDate ? new DateTimeOffset(toDate.Date.AddDays(1), TimeSpan.Zero) : null;
+        var filter = new MovementFilter(MaterialId: _material?.Id, FromUtc: fromUtc, ToUtc: toUtc, MaximumRows: 500);
+        var (_, movements) = await Backend.TryAsync<IInventoryService, IReadOnlyList<MovementDto>>(
+            inventoryService => inventoryService.MovementsAsync(filter));
+        _movements = movements ?? [];
+    }
+
+    private async Task<IEnumerable<MaterialOptionDto>> SearchMaterials(string text, CancellationToken cancellationToken)
+    {
+        var (_, materials) = await Backend.TryAsync<IInventoryService, IReadOnlyList<MaterialOptionDto>>(
+            inventoryService => inventoryService.MaterialOptionsAsync(text, cancellationToken));
+        return materials ?? [];
+    }
+
+    private async Task MaterialChanged(MaterialOptionDto? material)
+    {
+        _material = material;
+        await Load();
+    }
+
+    private async Task FromChanged(DateTime? from)
+    {
+        _from = from;
+        await Load();
+    }
+
+    private async Task ToChanged(DateTime? to)
+    {
+        _to = to;
+        await Load();
+    }
+}

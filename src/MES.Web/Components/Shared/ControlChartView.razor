@@ -1,0 +1,151 @@
+@* SVG control chart: center line, control limits, optional specification limits, points with run-rule signals in red. *@
+@using MES.Domain.Quality
+
+@if (Chart is not null && Chart.Points.Count > 0)
+{
+    var chart = Chart;
+    var violatedIndexes = chart.Violations.Select(violation => violation.PointIndex).ToHashSet();
+    var (minimumY, maximumY) = YRange(chart);
+    <svg viewBox="0 0 @N(Width) @N(Height)" style="width:100%;height:auto;font-family:inherit" role="img" aria-label="@chart.Title">
+        <text x="@N(LeftMargin)" y="14" font-size="13" font-weight="500" fill="currentColor">@chart.Title</text>
+
+        @* plot frame *@
+        <rect x="@N(LeftMargin)" y="@N(TopMargin)" width="@N(PlotWidth)" height="@N(PlotHeight)" fill="none" stroke="var(--mud-palette-lines-default)" />
+
+        @* specification limits *@
+        @if (LowerSpecification is { } lowerSpecification)
+        {
+            <g>
+                <line x1="@N(LeftMargin)" x2="@N(LeftMargin + PlotWidth)" y1="@N(Y(lowerSpecification, minimumY, maximumY))" y2="@N(Y(lowerSpecification, minimumY, maximumY))" stroke="var(--mud-palette-warning)" stroke-dasharray="2 3" />
+                <text x="@N(LeftMargin + PlotWidth + 4)" y="@N(Y(lowerSpecification, minimumY, maximumY) + 4)" font-size="10" fill="var(--mud-palette-warning)">LSL @Format(lowerSpecification)</text>
+            </g>
+        }
+        @if (UpperSpecification is { } upperSpecification)
+        {
+            <g>
+                <line x1="@N(LeftMargin)" x2="@N(LeftMargin + PlotWidth)" y1="@N(Y(upperSpecification, minimumY, maximumY))" y2="@N(Y(upperSpecification, minimumY, maximumY))" stroke="var(--mud-palette-warning)" stroke-dasharray="2 3" />
+                <text x="@N(LeftMargin + PlotWidth + 4)" y="@N(Y(upperSpecification, minimumY, maximumY) + 4)" font-size="10" fill="var(--mud-palette-warning)">USL @Format(upperSpecification)</text>
+            </g>
+        }
+
+        @* center line and control limits (a p-chart has limits per point, drawn as steps) *@
+        <line x1="@N(LeftMargin)" x2="@N(LeftMargin + PlotWidth)" y1="@N(Y(chart.CenterLine, minimumY, maximumY))" y2="@N(Y(chart.CenterLine, minimumY, maximumY))" stroke="var(--mud-palette-success)" />
+        <text x="@N(LeftMargin + PlotWidth + 4)" y="@N(Y(chart.CenterLine, minimumY, maximumY) + 4)" font-size="10" fill="var(--mud-palette-success)">CL @Format(chart.CenterLine)</text>
+        <polyline points="@LimitPath(chart, point => point.UpperControlLimit, minimumY, maximumY)" fill="none" stroke="var(--mud-palette-error)" stroke-dasharray="6 4" />
+        <polyline points="@LimitPath(chart, point => point.LowerControlLimit, minimumY, maximumY)" fill="none" stroke="var(--mud-palette-error)" stroke-dasharray="6 4" />
+        <text x="@N(LeftMargin + PlotWidth + 4)" y="@N(Y(chart.UpperControlLimit, minimumY, maximumY) + 4)" font-size="10" fill="var(--mud-palette-error)">UCL @Format(chart.UpperControlLimit)</text>
+        <text x="@N(LeftMargin + PlotWidth + 4)" y="@N(Y(chart.LowerControlLimit, minimumY, maximumY) + 4)" font-size="10" fill="var(--mud-palette-error)">LCL @Format(chart.LowerControlLimit)</text>
+
+        @* y axis labels *@
+        <text x="@N(LeftMargin - 4)" y="@N(TopMargin + 4)" font-size="10" text-anchor="end" fill="currentColor">@Format(maximumY)</text>
+        <text x="@N(LeftMargin - 4)" y="@N(TopMargin + PlotHeight)" font-size="10" text-anchor="end" fill="currentColor">@Format(minimumY)</text>
+
+        @* data *@
+        <polyline points="@ValuePath(chart, minimumY, maximumY)" fill="none" stroke="var(--mud-palette-primary)" stroke-width="1.5" />
+        @foreach (var point in chart.Points)
+        {
+            var isViolation = violatedIndexes.Contains(point.Index);
+            <circle cx="@N(X(point.Index, chart.Points.Count))" cy="@N(Y(point.Value, minimumY, maximumY))" r="@N(isViolation ? 4.5 : 3)" fill="@(isViolation ? "var(--mud-palette-error)" : "var(--mud-palette-primary)")">
+                <title>#@point.Index: @Format(point.Value) (n=@point.Size) @point.Label @Formatting.Local(point.TimestampUtc)</title>
+            </circle>
+        }
+        <text x="@N(LeftMargin)" y="@N(Height - 4)" font-size="10" fill="currentColor">1</text>
+        <text x="@N(LeftMargin + PlotWidth)" y="@N(Height - 4)" font-size="10" text-anchor="end" fill="currentColor">@chart.Points.Count</text>
+    </svg>
+}
+
+@code {
+    private const double Width = 900;
+    private const double Height = 280;
+    private const double LeftMargin = 56;
+    private const double RightMargin = 90;
+    private const double TopMargin = 24;
+    private const double BottomMargin = 22;
+    private const double PlotWidth = Width - LeftMargin - RightMargin;
+    private const double PlotHeight = Height - TopMargin - BottomMargin;
+
+    [Parameter] public ControlChart? Chart { get; set; }
+    [Parameter] public double? LowerSpecification { get; set; }
+    [Parameter] public double? UpperSpecification { get; set; }
+
+    private (double Minimum, double Maximum) YRange(ControlChart chart)
+    {
+        var values = new List<double> { chart.CenterLine, chart.UpperControlLimit, chart.LowerControlLimit };
+        foreach (var point in chart.Points)
+        {
+            values.Add(point.Value);
+            values.Add(point.UpperControlLimit);
+            values.Add(point.LowerControlLimit);
+        }
+        if (LowerSpecification is { } lowerSpecification)
+        {
+            values.Add(lowerSpecification);
+        }
+        if (UpperSpecification is { } upperSpecification)
+        {
+            values.Add(upperSpecification);
+        }
+        var minimum = values.Min();
+        var maximum = values.Max();
+        var padding = (maximum - minimum) * 0.08;
+        if (padding <= 0)
+        {
+            padding = Math.Abs(maximum) * 0.05 + 1;
+        }
+        return (minimum - padding, maximum + padding);
+    }
+
+    private static double X(int index, int pointCount)
+    {
+        if (pointCount <= 1)
+        {
+            return LeftMargin + PlotWidth / 2;
+        }
+        return LeftMargin + (index - 1) * PlotWidth / (pointCount - 1);
+    }
+
+    private static double Y(double value, double minimum, double maximum)
+    {
+        return TopMargin + (maximum - value) / (maximum - minimum) * PlotHeight;
+    }
+
+    private static string Coordinate(double x, double y)
+    {
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        return x.ToString("0.##", culture) + "," + y.ToString("0.##", culture);
+    }
+
+    private static string ValuePath(ControlChart chart, double minimum, double maximum)
+    {
+        var coordinates = chart.Points.Select(point => Coordinate(X(point.Index, chart.Points.Count), Y(point.Value, minimum, maximum)));
+        return string.Join(' ', coordinates);
+    }
+
+    private static string LimitPath(ControlChart chart, Func<ChartPoint, double> limitOf, double minimum, double maximum)
+    {
+        var count = chart.Points.Count;
+        var halfStep = count <= 1 ? PlotWidth / 2 : PlotWidth / (count - 1) / 2;
+        var coordinates = new List<string>();
+        foreach (var point in chart.Points)
+        {
+            var centerX = X(point.Index, count);
+            var limitY = Y(limitOf(point), minimum, maximum);
+            var startX = Math.Max(LeftMargin, centerX - halfStep);
+            var endX = Math.Min(LeftMargin + PlotWidth, centerX + halfStep);
+            coordinates.Add(Coordinate(startX, limitY));
+            coordinates.Add(Coordinate(endX, limitY));
+        }
+        return string.Join(' ', coordinates);
+    }
+
+    /// <summary>SVG numbers always use a dot, whatever the user's culture.</summary>
+    private static string N(double value)
+    {
+        return value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static string Format(double value)
+    {
+        return value.ToString("0.####");
+    }
+}

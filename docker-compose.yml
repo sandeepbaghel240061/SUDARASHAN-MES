@@ -41,6 +41,15 @@ services:
       - "8081:8080"
     restart: on-failure
 
+  # Optional: forecasting and anomaly detection in Python. Start with "docker compose --profile analytics up".
+  analytics:
+    profiles: ["analytics"]
+    build:
+      context: services/python-analytics
+    environment:
+      ANALYTICS_API_KEY: ${ANALYTICS_API_KEY:?set ANALYTICS_API_KEY to use the analytics service}
+    restart: on-failure
+
   web:
     build:
       context: .
