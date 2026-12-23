@@ -1,0 +1,140 @@
+@page "/maintenance/calibrations/{CalibrationId:guid}"
+@inject Backend Backend
+
+<PageTitle>Calibration record · SUDARASHAN-MES</PageTitle>
+
+@if (_detail is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    var calibration = _detail.Calibration;
+    <PageHeader Title="@calibration.Number" Subtitle="@($"{calibration.Target.Kind} {calibration.Target.Code} {calibration.Target.Name}")">
+        <Actions>
+            <MudButton Variant="Variant.Text" Href="/maintenance/calibrations" StartIcon="@Icons.Material.Filled.ArrowBack">Calibration</MudButton>
+        </Actions>
+    </PageHeader>
+
+    <MudGrid>
+        <MudItem xs="12" md="5">
+            <MudPaper Class="pa-3">
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        <tr><td>Result</td><td><MaintenanceChip Value="calibration.Result" /></td></tr>
+                        <tr><td>Calibrated on</td><td>@calibration.CalibratedOn.ToString("yyyy-MM-dd")</td></tr>
+                        <tr><td>Performed by</td><td>@calibration.PerformedBy</td></tr>
+                        <tr><td>External laboratory</td><td>@calibration.ExternalLaboratory</td></tr>
+                        <tr><td>Certificate</td><td>@calibration.CertificateNumber</td></tr>
+                        <tr><td>Reference standard</td><td>@_detail.ReferenceStandard</td></tr>
+                        <tr><td>Next due</td><td>@(calibration.NextDueOn?.ToString("yyyy-MM-dd") ?? "blocked until a calibration passes")</td></tr>
+                        <tr>
+                            <td>Work order</td>
+                            <td>
+                                @if (_detail.MaintenanceWorkOrderId is { } workOrderId)
+                                {
+                                    <MudLink Href="@($"/maintenance/work-orders/{workOrderId}")">@_detail.MaintenanceWorkOrderNumber</MudLink>
+                                }
+                            </td>
+                        </tr>
+                        <tr><td>Recorded</td><td>@Formatting.Local(_detail.RecordedAtUtc) by @_detail.RecordedBy</td></tr>
+                    </tbody>
+                </MudSimpleTable>
+                @if (!string.IsNullOrWhiteSpace(_detail.Notes))
+                {
+                    <MudText Class="mt-2">@_detail.Notes</MudText>
+                }
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="7">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.h6">Points</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>#</th><th>Point</th><th>Nominal</th><th>Tolerance</th><th>As found</th><th>As left</th></tr></thead>
+                    <tbody>
+                        @foreach (var point in _detail.Points)
+                        {
+                            <tr>
+                                <td>@point.Sequence</td>
+                                <td>@point.Description</td>
+                                <td>@QualityLookups.Number(point.NominalValue) @point.Unit</td>
+                                <td>± @QualityLookups.Number(point.Tolerance)</td>
+                                <td>
+                                    <MudText Color="@(point.IsAsFoundInTolerance ? Color.Default : Color.Error)">@QualityLookups.Number(point.AsFoundValue)</MudText>
+                                </td>
+                                <td>
+                                    @if (point.AsLeftValue is { } asLeftValue)
+                                    {
+                                        <MudText Color="@(point.IsAsLeftInTolerance ? Color.Default : Color.Error)">@QualityLookups.Number(asLeftValue)</MudText>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+
+            @if (calibration.WasFoundOutOfTolerance)
+            {
+                <MudPaper Class="pa-3 mt-3">
+                    <MudText Typo="Typo.h6">Impact of the out-of-tolerance finding</MudText>
+                    @if (_impact is null)
+                    {
+                        <MudButton Variant="Variant.Outlined" OnClick="LoadImpact">Find affected production</MudButton>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Class="mb-2">
+                            Production since @(_impact.LastGoodCalibrationOn?.ToString("yyyy-MM-dd") ?? "the first recorded use")
+                            up to @_impact.CalibratedOn.ToString("yyyy-MM-dd"). Basis: @_impact.Basis.
+                        </MudText>
+                        <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                            <thead><tr><th>Order</th><th>Operations</th><th>Quantity</th><th>First use</th><th>Last use</th></tr></thead>
+                            <tbody>
+                                @foreach (var order in _impact.AffectedOrders)
+                                {
+                                    <tr>
+                                        <td><MudLink Href="@($"/production/orders/{order.ProductionOrderId}")">@order.OrderNumber</MudLink></td>
+                                        <td>@order.Operations</td>
+                                        <td>@QualityLookups.Number(order.Quantity)</td>
+                                        <td>@Formatting.Local(order.FirstUseAtUtc)</td>
+                                        <td>@Formatting.Local(order.LastUseAtUtc)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                        @if (_impact.AffectedOrders.Count == 0)
+                        {
+                            <MudText Color="Color.Secondary" Class="pa-2">No production found for the period.</MudText>
+                        }
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            Raise a nonconformance in Quality for orders whose product may be affected.
+                        </MudText>
+                    }
+                </MudPaper>
+            }
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    [Parameter] public Guid CalibrationId { get; set; }
+
+    private CalibrationDetailDto? _detail;
+    private CalibrationImpactDto? _impact;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _impact = null;
+        var (_, detail) = await Backend.TryAsync<ICalibrationService, CalibrationDetailDto>(
+            calibrationService => calibrationService.GetAsync(CalibrationId));
+        _detail = detail;
+    }
+
+    private async Task LoadImpact()
+    {
+        var (_, impact) = await Backend.TryAsync<ICalibrationService, CalibrationImpactDto>(
+            calibrationService => calibrationService.ImpactAsync(CalibrationId));
+        _impact = impact;
+    }
+}

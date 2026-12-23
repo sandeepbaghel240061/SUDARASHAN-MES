@@ -1,0 +1,134 @@
+@page "/maintenance/equipment/{EquipmentId:guid}"
+@inject Backend Backend
+
+<PageTitle>Asset history · SUDARASHAN-MES</PageTitle>
+
+@if (_history is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    var equipment = _history.Equipment;
+    var reliability = _history.Reliability;
+    <PageHeader Title="@($"{equipment.Code} · {equipment.Name}")" Subtitle="@Formatting.Humanize(equipment.Class)">
+        <Actions>
+            <MudButton Variant="Variant.Text" Href="/maintenance/equipment" StartIcon="@Icons.Material.Filled.ArrowBack">Assets</MudButton>
+            @if (CanCalibrate && equipment.CalibrationIntervalDays is not null && equipment.DecommissionedOn is null)
+            {
+                <MudButton Variant="Variant.Outlined" Href="@($"/maintenance/calibrations?equipmentId={equipment.Id}")">Record calibration</MudButton>
+            }
+            @if (CanPlan && equipment.DecommissionedOn is null)
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => _retireVisible = true)">Retire</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    <MudGrid>
+        <MudItem xs="12" md="4">
+            <MudPaper Class="pa-3">
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        <tr><td>Status</td><td><MaintenanceChip Value="equipment.Status" /></td></tr>
+                        <tr><td>Commissioned</td><td>@equipment.CommissionedOn?.ToString("yyyy-MM-dd")</td></tr>
+                        <tr><td>Decommissioned</td><td>@equipment.DecommissionedOn?.ToString("yyyy-MM-dd")</td></tr>
+                        <tr><td>Calibration</td><td>@(equipment.CalibrationIntervalDays is { } interval ? $"every {interval} days" : "not required")</td></tr>
+                        <tr><td>Last calibrated</td><td>@equipment.LastCalibratedOn?.ToString("yyyy-MM-dd") @(equipment.LastCalibrationResult is { } result ? Formatting.Humanize(result) : "")</td></tr>
+                        <tr><td>Calibration due</td><td>@equipment.CalibrationDueOn?.ToString("yyyy-MM-dd")</td></tr>
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+            <MudPaper Class="pa-3 mt-3">
+                <MudText Typo="Typo.h6">Reliability</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Last @HistoryDays days</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        <tr><td>Failures</td><td>@reliability.FailureCount</td></tr>
+                        <tr><td>Downtime</td><td>@MaintenanceLookups.Hours(reliability.DowntimeHours)</td></tr>
+                        <tr><td>MTBF</td><td>@MaintenanceLookups.Hours(reliability.MeanTimeBetweenFailuresHours)</td></tr>
+                        <tr><td>MTTR</td><td>@MaintenanceLookups.Hours(reliability.MeanTimeToRepairHours)</td></tr>
+                        <tr><td>Availability</td><td>@reliability.AvailabilityPercent.ToString("0.0") %</td></tr>
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="8">
+            <MudTabs Elevation="1" Rounded="true" TabPanelsClass="pa-3">
+                <MudTabPanel Text="@($"Work orders ({_history.WorkOrders.Count})")">
+                    <WorkOrderList Rows="_history.WorkOrders" />
+                </MudTabPanel>
+                <MudTabPanel Text="@($"Plans ({_history.Plans.Count})")">
+                    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                        <thead><tr><th>Code</th><th>Name</th><th>Type</th><th>Next due</th><th>State</th></tr></thead>
+                        <tbody>
+                            @foreach (var plan in _history.Plans)
+                            {
+                                <tr>
+                                    <td><MudLink Href="@($"/maintenance/plans/{plan.Id}")">@plan.Code</MudLink></td>
+                                    <td>@plan.Name</td>
+                                    <td><MaintenanceChip Value="plan.Type" /></td>
+                                    <td>@plan.NextDueOn?.ToString("yyyy-MM-dd")</td>
+                                    <td>@(plan.IsActive ? "Active" : "Inactive")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                </MudTabPanel>
+                <MudTabPanel Text="@($"Calibrations ({_history.Calibrations.Count})")">
+                    <CalibrationList Rows="_history.Calibrations" />
+                </MudTabPanel>
+            </MudTabs>
+        </MudItem>
+    </MudGrid>
+}
+
+<FormDialog @bind-Visible="_retireVisible" Title="Retire asset" SaveText="Retire" OnSave="Retire">
+    <MudText Class="mb-2">The asset leaves service. Its active maintenance plans are deactivated. Open work orders must be finished or cancelled first.</MudText>
+    <MudDatePicker @bind-Date="_retireDate" Label="Decommissioned on" />
+</FormDialog>
+
+@code {
+    [Parameter] public Guid EquipmentId { get; set; }
+
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanPlan => Permissions.Has(MES.Shared.Security.Permissions.Maintenance.Plan);
+
+    private bool CanCalibrate => Permissions.Has(MES.Shared.Security.Permissions.Maintenance.Calibrate);
+
+    private const int HistoryDays = 365;
+
+    private EquipmentHistoryDto? _history;
+    private DateTimeOffset _fromUtc;
+
+    private bool _retireVisible;
+    private DateTime? _retireDate = DateTime.Today;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        _fromUtc = DateTimeOffset.UtcNow.AddDays(-HistoryDays);
+        var fromUtc = _fromUtc;
+        var (_, history) = await Backend.TryAsync<IEquipmentMaintenanceService, EquipmentHistoryDto>(
+            equipmentService => equipmentService.HistoryAsync(EquipmentId, fromUtc, null));
+        _history = history;
+    }
+
+    private async Task Retire(FormDialogResult dialogResult)
+    {
+        var decommissionedOn = MaintenanceLookups.ToDateOnly(_retireDate);
+        var (succeeded, _) = await Backend.TryAsync<IEquipmentMaintenanceService, EquipmentMaintenanceDto>(
+            equipmentService => equipmentService.RetireAsync(EquipmentId, decommissionedOn),
+            "Asset retired.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+}

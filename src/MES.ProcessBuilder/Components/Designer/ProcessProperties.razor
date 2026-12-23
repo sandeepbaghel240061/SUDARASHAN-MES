@@ -1,0 +1,64 @@
+@* The process as a whole: its variables (inputs, outputs and local values). *@
+
+<div class="pb-section">
+    <h3>Process variables</h3>
+    <div class="pb-muted" style="margin-bottom:6px">Use them in conditions and settings by name, for example: quantity &gt; 100</div>
+    @foreach (var variable in Editor.Graph.Variables.ToList())
+    {
+        <div class="pb-section" style="padding:6px 0">
+            <div class="pb-row">
+                <input value="@variable.Name" disabled="@ReadOnly" placeholder="name"
+                       @onchange="changeEvent => Change(() => variable.Name = changeEvent.Value?.ToString()?.Trim() ?? string.Empty)" />
+                <button class="pb-button pb-auto" disabled="@ReadOnly" title="Remove" @onclick="() => Remove(variable)">✕</button>
+            </div>
+            <div class="pb-row" style="margin-top:4px">
+                <select value="@variable.Type" disabled="@ReadOnly"
+                        @onchange="changeEvent => Change(() => variable.Type = Enum.Parse<ProcessVariableType>(changeEvent.Value!.ToString()!))">
+                    @foreach (var type in Enum.GetValues<ProcessVariableType>())
+                    {
+                        <option value="@type" selected="@(type == variable.Type)">@type</option>
+                    }
+                </select>
+                <select value="@variable.Direction" disabled="@ReadOnly"
+                        @onchange="changeEvent => Change(() => variable.Direction = Enum.Parse<ProcessVariableDirection>(changeEvent.Value!.ToString()!))">
+                    @foreach (var direction in Enum.GetValues<ProcessVariableDirection>())
+                    {
+                        <option value="@direction" selected="@(direction == variable.Direction)">@direction</option>
+                    }
+                </select>
+            </div>
+            <div class="pb-row" style="margin-top:4px">
+                <input value="@variable.DefaultValue" disabled="@ReadOnly" placeholder="starting value"
+                       @onchange="changeEvent => Change(() => variable.DefaultValue = changeEvent.Value?.ToString())" />
+                <label class="pb-auto"><input type="checkbox" checked="@variable.IsRequired" disabled="@ReadOnly"
+                                              @onchange="changeEvent => Change(() => variable.IsRequired = changeEvent.Value is true)" /> required</label>
+            </div>
+        </div>
+    }
+    <button class="pb-button" disabled="@ReadOnly" @onclick="Add">+ Add variable</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public GraphEditor Editor { get; set; } = default!;
+    [Parameter] public bool ReadOnly { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private async Task Change(Action change)
+    {
+        Editor.BeginChange();
+        change();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task Add()
+    {
+        Editor.AddVariable();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task Remove(ProcessVariableDefinition variable)
+    {
+        Editor.RemoveVariable(variable);
+        await OnChanged.InvokeAsync();
+    }
+}

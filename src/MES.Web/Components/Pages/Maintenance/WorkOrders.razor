@@ -1,0 +1,272 @@
+@page "/maintenance/work-orders"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Maintenance work orders · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Maintenance work orders" Subtitle="Breakdowns, corrective repairs and planned preventive, predictive, inspection and calibration work.">
+    <Actions>
+        @if (Permissions.Has(MES.Shared.Security.Permissions.Maintenance.Request))
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.ReportProblem" OnClick="@(() => OpenCreate(MaintenanceType.Breakdown))">Report breakdown</MudButton>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => OpenCreate(MaintenanceType.Corrective))">New work order</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <div class="d-flex flex-wrap gap-3 align-center mb-2">
+        <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" Label="Number or title" DebounceInterval="400" Style="max-width:240px" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+        <MudSelect T="MaintenanceType?" Value="_type" ValueChanged="TypeChanged" Label="Type" Clearable="true" Style="max-width:180px">
+            @foreach (var type in Enum.GetValues<MaintenanceType>())
+            {
+                <MudSelectItem T="MaintenanceType?" Value="type">@Formatting.Humanize(type)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="MaintenanceWorkOrderStatus?" Value="_status" ValueChanged="StatusChanged" Label="Status" Clearable="true" Style="max-width:180px">
+            @foreach (var status in Enum.GetValues<MaintenanceWorkOrderStatus>())
+            {
+                <MudSelectItem T="MaintenanceWorkOrderStatus?" Value="status">@Formatting.Humanize(status)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudCheckBox T="bool" Value="_openOnly" ValueChanged="OpenOnlyChanged" Label="Open only" />
+        <MudCheckBox T="bool" Value="_overdueOnly" ValueChanged="OverdueOnlyChanged" Label="Overdue only" />
+        <MudCheckBox T="bool" Value="_mineOnly" ValueChanged="MineOnlyChanged" Label="Assigned to me" />
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+    </div>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr>
+                <th>Number</th>
+                <th>Type</th>
+                <th>Priority</th>
+                <th>Asset</th>
+                <th>Title</th>
+                <th>Technician</th>
+                <th>Due</th>
+                <th>Status</th>
+                <th>Downtime</th>
+                <th>Reported</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var workOrder in _workOrders)
+            {
+                <tr>
+                    <td><MudLink Href="@($"/maintenance/work-orders/{workOrder.Id}")">@workOrder.Number</MudLink></td>
+                    <td><MaintenanceChip Value="workOrder.Type" /></td>
+                    <td><MaintenanceChip Value="workOrder.Priority" /></td>
+                    <td>@workOrder.Target.Code <MudText Typo="Typo.caption" Color="Color.Secondary">@workOrder.Target.Kind</MudText></td>
+                    <td>@workOrder.Title</td>
+                    <td>@workOrder.AssignedTechnician</td>
+                    <td>
+                        @workOrder.DueOn?.ToString("yyyy-MM-dd")
+                        @if (workOrder.IsOverdue)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Error">Overdue</MudChip>
+                        }
+                    </td>
+                    <td><MaintenanceChip Value="workOrder.Status" /></td>
+                    <td>@MaintenanceLookups.Minutes(workOrder.DowntimeMinutes)</td>
+                    <td>@Formatting.Local(workOrder.ReportedAtUtc)</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_workOrders.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No work orders.</MudText>
+    }
+    <Pager Total="_total" Page="_page" PageSize="PageSize" PageChanged="PageChanged" />
+</MudPaper>
+
+<FormDialog @bind-Visible="_createVisible" Title="@(_newType == MaintenanceType.Breakdown ? "Report breakdown" : "New maintenance work order")" SaveText="Open" OnSave="Create">
+    <MudSelect T="MaintenanceType" @bind-Value="_newType" Label="Type">
+        @foreach (var type in Enum.GetValues<MaintenanceType>())
+        {
+            <MudSelectItem T="MaintenanceType" Value="type">@Formatting.Humanize(type)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudRadioGroup T="string" @bind-Value="_targetKind">
+        <MudRadio T="string" Value="@("Equipment")">Equipment</MudRadio>
+        <MudRadio T="string" Value="@("Tool")">Tool</MudRadio>
+    </MudRadioGroup>
+    @if (_targetKind == "Equipment")
+    {
+        <MudSelect T="Guid?" @bind-Value="_newEquipmentId" Label="Equipment" Clearable="true">
+            @foreach (var equipment in _equipment)
+            {
+                <MudSelectItem T="Guid?" Value="equipment.Id">@equipment.Code · @equipment.Name</MudSelectItem>
+            }
+        </MudSelect>
+    }
+    else
+    {
+        <MudSelect T="Guid?" @bind-Value="_newToolId" Label="Tool" Clearable="true">
+            @foreach (var tool in _tools)
+            {
+                <MudSelectItem T="Guid?" Value="tool.Id">@tool.Code · @tool.Name</MudSelectItem>
+            }
+        </MudSelect>
+    }
+    <MudSelect T="MaintenancePriority" @bind-Value="_newPriority" Label="Priority">
+        @foreach (var priority in Enum.GetValues<MaintenancePriority>())
+        {
+            <MudSelectItem T="MaintenancePriority" Value="priority">@priority</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_newTitle" Label="What is wrong / what is to be done" />
+    <MudTextField @bind-Value="_newDescription" Label="Description" Lines="3" />
+    <MudDatePicker @bind-Date="_newDueDate" Label="Due date" Clearable="true" />
+    @if (_newType == MaintenanceType.Breakdown)
+    {
+        <MudText Typo="Typo.caption" Color="Color.Warning">The equipment is set to Down at once: production cannot start operations on it until the work order is completed.</MudText>
+    }
+</FormDialog>
+
+@code {
+    private const int PageSize = 50;
+
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+    private IReadOnlyList<WorkOrderSummaryDto> _workOrders = [];
+    private int _total;
+    private int _page = 1;
+    private string _search = "";
+    private MaintenanceType? _type;
+    private MaintenanceWorkOrderStatus? _status;
+    private bool _openOnly = true;
+    private bool _overdueOnly;
+    private bool _mineOnly;
+    private string? _userName;
+
+    private bool _createVisible;
+    private IReadOnlyList<EquipmentMaintenanceDto> _equipment = [];
+    private IReadOnlyList<ManagedToolDto> _tools = [];
+    private MaintenanceType _newType = MaintenanceType.Breakdown;
+    private string _targetKind = "Equipment";
+    private Guid? _newEquipmentId;
+    private Guid? _newToolId;
+    private MaintenancePriority _newPriority = MaintenancePriority.High;
+    private string _newTitle = "";
+    private string? _newDescription;
+    private DateTime? _newDueDate;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthenticationStateTask is not null)
+        {
+            var authenticationState = await AuthenticationStateTask;
+            _userName = authenticationState.User.Identity?.Name;
+        }
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var pageRequest = new PageRequest(_page, PageSize, _search);
+        var technician = _mineOnly ? _userName : null;
+        var filter = new WorkOrderFilter(_status, _type, null, null, technician, _openOnly, _overdueOnly);
+        var (_, result) = await Backend.TryAsync<IMaintenanceWorkOrderService, PagedResult<WorkOrderSummaryDto>>(
+            workOrderService => workOrderService.ListAsync(pageRequest, filter));
+        if (result is not null)
+        {
+            _workOrders = result.Items;
+            _total = result.TotalCount;
+        }
+    }
+
+    private async Task SearchChanged(string search)
+    {
+        _search = search;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task TypeChanged(MaintenanceType? type)
+    {
+        _type = type;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task StatusChanged(MaintenanceWorkOrderStatus? status)
+    {
+        _status = status;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task OpenOnlyChanged(bool openOnly)
+    {
+        _openOnly = openOnly;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task OverdueOnlyChanged(bool overdueOnly)
+    {
+        _overdueOnly = overdueOnly;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task MineOnlyChanged(bool mineOnly)
+    {
+        _mineOnly = mineOnly;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task PageChanged(int page)
+    {
+        _page = page;
+        await Load();
+    }
+
+    private async Task OpenCreate(MaintenanceType type)
+    {
+        if (_equipment.Count == 0)
+        {
+            _equipment = await Backend.EquipmentAsync();
+        }
+        if (_tools.Count == 0)
+        {
+            _tools = await Backend.ToolsAsync();
+        }
+        _newType = type;
+        _targetKind = "Equipment";
+        _newEquipmentId = null;
+        _newToolId = null;
+        _newPriority = type == MaintenanceType.Breakdown ? MaintenancePriority.High : MaintenancePriority.Normal;
+        _newTitle = "";
+        _newDescription = null;
+        _newDueDate = type == MaintenanceType.Breakdown ? DateTime.Today : DateTime.Today.AddDays(7);
+        _createVisible = true;
+    }
+
+    private async Task Create(FormDialogResult dialogResult)
+    {
+        var equipmentId = _targetKind == "Equipment" ? _newEquipmentId : null;
+        var toolId = _targetKind == "Tool" ? _newToolId : null;
+        var request = new CreateWorkOrderRequest(
+            _newType,
+            _newPriority,
+            _newTitle,
+            _newDescription,
+            equipmentId,
+            toolId,
+            MaintenanceLookups.ToDateOnly(_newDueDate),
+            null,
+            null,
+            null);
+        var (succeeded, detail) = await Backend.TryAsync<IMaintenanceWorkOrderService, WorkOrderDetailDto>(
+            workOrderService => workOrderService.CreateAsync(request),
+            "Work order opened.");
+        if (succeeded && detail is not null)
+        {
+            dialogResult.Saved = true;
+            Navigation.NavigateTo($"/maintenance/work-orders/{detail.WorkOrder.Id}");
+        }
+    }
+}

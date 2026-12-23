@@ -1,0 +1,93 @@
+@* SVG line chart of a daily series: history, optional forecast with its range, and unusual days marked in red. *@
+@using MES.Analytics
+
+@if (History.Count > 0)
+{
+    var allValues = History.Select(point => point.Value)
+        .Concat(Forecast?.SelectMany(point => new[] { point.Value, point.Lower, point.Upper }) ?? [])
+        .ToList();
+    var minimumY = Math.Min(0, allValues.Min());
+    var maximumY = allValues.Max();
+    if (maximumY <= minimumY)
+    {
+        maximumY = minimumY + 1;
+    }
+    var totalPoints = History.Count + (Forecast?.Count ?? 0);
+    <svg viewBox="0 0 @N(Width) @N(Height)" style="width:100%;height:auto;font-family:inherit" role="img" aria-label="@Title">
+        <text x="@N(LeftMargin)" y="14" font-size="13" font-weight="500" fill="currentColor">@Title @(string.IsNullOrEmpty(Unit) ? "" : $"({Unit})")</text>
+        <rect x="@N(LeftMargin)" y="@N(TopMargin)" width="@N(PlotWidth)" height="@N(PlotHeight)" fill="none" stroke="var(--mud-palette-lines-default)" />
+
+        @if (Forecast is { Count: > 0 })
+        {
+            var rangePath = RangePath(Forecast, History.Count, totalPoints, minimumY, maximumY);
+            <polygon points="@rangePath" fill="var(--mud-palette-info)" fill-opacity="0.18" />
+            <polyline points="@ForecastPath(Forecast, History.Count, totalPoints, minimumY, maximumY)" fill="none" stroke="var(--mud-palette-info)" stroke-width="1.5" stroke-dasharray="5 3" />
+        }
+
+        <polyline points="@HistoryPath(History, totalPoints, minimumY, maximumY)" fill="none" stroke="var(--mud-palette-primary)" stroke-width="1.5" />
+        @for (var index = 0; index < History.Count; index++)
+        {
+            var point = History[index];
+            var isAnomaly = AnomalyDays?.Contains(point.Day) == true;
+            <circle cx="@N(X(index, totalPoints))" cy="@N(Y(point.Value, minimumY, maximumY))" r="@N(isAnomaly ? 5 : 2)" fill="@(isAnomaly ? "var(--mud-palette-error)" : "var(--mud-palette-primary)")">
+                <title>@point.Day.ToString("yyyy-MM-dd"): @Format(point.Value)@(isAnomaly ? " (unusual)" : "")</title>
+            </circle>
+        }
+
+        <text x="@N(LeftMargin - 4)" y="@N(TopMargin + 4)" font-size="10" text-anchor="end" fill="currentColor">@Format(maximumY)</text>
+        <text x="@N(LeftMargin - 4)" y="@N(TopMargin + PlotHeight)" font-size="10" text-anchor="end" fill="currentColor">@Format(minimumY)</text>
+        <text x="@N(LeftMargin)" y="@N(Height - 4)" font-size="10" fill="currentColor">@History[0].Day.ToString("yyyy-MM-dd")</text>
+        <text x="@N(LeftMargin + PlotWidth)" y="@N(Height - 4)" font-size="10" text-anchor="end" fill="currentColor">@(Forecast is { Count: > 0 } ? Forecast[^1].Day.ToString("yyyy-MM-dd") : History[^1].Day.ToString("yyyy-MM-dd"))</text>
+    </svg>
+}
+
+@code {
+    private const double Width = 900;
+    private const double Height = 260;
+    private const double LeftMargin = 56;
+    private const double RightMargin = 16;
+    private const double TopMargin = 24;
+    private const double BottomMargin = 22;
+    private static double PlotWidth => Width - LeftMargin - RightMargin;
+    private static double PlotHeight => Height - TopMargin - BottomMargin;
+
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Unit { get; set; }
+    [Parameter] public IReadOnlyList<SeriesPoint> History { get; set; } = [];
+    [Parameter] public IReadOnlyList<ForecastPoint>? Forecast { get; set; }
+    [Parameter] public ISet<DateOnly>? AnomalyDays { get; set; }
+
+    private static string N(double number) => number.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string Format(double number) => number.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
+
+    private static double X(int index, int totalPoints)
+    {
+        return totalPoints <= 1 ? LeftMargin : LeftMargin + PlotWidth * index / (totalPoints - 1);
+    }
+
+    private static double Y(double value, double minimumY, double maximumY)
+    {
+        return TopMargin + PlotHeight * (1 - (value - minimumY) / (maximumY - minimumY));
+    }
+
+    private static string HistoryPath(IReadOnlyList<SeriesPoint> history, int totalPoints, double minimumY, double maximumY)
+    {
+        return string.Join(' ', history.Select((point, index) => $"{N(X(index, totalPoints))},{N(Y(point.Value, minimumY, maximumY))}"));
+    }
+
+    private string ForecastPath(IReadOnlyList<ForecastPoint> forecast, int historyCount, int totalPoints, double minimumY, double maximumY)
+    {
+        // The dashed line starts at the last real value so that history and forecast are joined.
+        var points = new List<string> { $"{N(X(historyCount - 1, totalPoints))},{N(Y(History[^1].Value, minimumY, maximumY))}" };
+        points.AddRange(forecast.Select((point, index) => $"{N(X(historyCount + index, totalPoints))},{N(Y(point.Value, minimumY, maximumY))}"));
+        return string.Join(' ', points);
+    }
+
+    private static string RangePath(IReadOnlyList<ForecastPoint> forecast, int historyCount, int totalPoints, double minimumY, double maximumY)
+    {
+        var upper = forecast.Select((point, index) => $"{N(X(historyCount + index, totalPoints))},{N(Y(point.Upper, minimumY, maximumY))}");
+        var lower = forecast.Select((point, index) => $"{N(X(historyCount + index, totalPoints))},{N(Y(point.Lower, minimumY, maximumY))}").Reverse();
+        return string.Join(' ', upper.Concat(lower));
+    }
+}

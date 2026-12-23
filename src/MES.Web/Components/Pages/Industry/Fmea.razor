@@ -1,0 +1,383 @@
+@page "/automotive/fmea"
+@inject Backend Backend
+
+<PageTitle>FMEA · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="FMEA" Subtitle="Design and process failure mode and effects analysis. Rate severity, occurrence and detection from 1 to 10; high-priority risks need an action before the study can be released.">
+    <Actions>
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenNew">New FMEA</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3 mb-3">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Number</th><th>Name</th><th>Type</th><th>Product</th><th>Status</th><th>Lines</th><th>High priority</th><th>Highest RPN</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var study in _page.Items)
+            {
+                <tr>
+                    <td>@study.Code</td>
+                    <td>@study.Name</td>
+                    <td>@study.Type</td>
+                    <td>@study.ProductCode</td>
+                    <td>@study.Status</td>
+                    <td>@study.LineCount</td>
+                    <td>@study.HighPriorityLineCount</td>
+                    <td>@study.HighestRpn</td>
+                    <td><MudButton Size="Size.Small" OnClick="@(() => Open(study.Id))">Open</MudButton></td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_page.Items.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No FMEA studies.</MudText>
+    }
+</MudPaper>
+
+@if (_study is not null)
+{
+    <MudPaper Class="pa-3">
+        <div class="d-flex align-center gap-2 mb-2">
+            <MudText Typo="Typo.h6">@_study.Study.Code · @_study.Study.Name (@_study.Study.Status)</MudText>
+            <MudSpacer />
+            @if (CanManage && _study.Study.Status == FmeaStatus.Draft)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="OpenNewLine">Add line</MudButton>
+            }
+            @if (CanApprove && _study.Study.Status == FmeaStatus.Draft)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Release">Release</MudButton>
+            }
+            @if (CanApprove && _study.Study.Status == FmeaStatus.Released)
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Warning" OnClick="MakeObsolete">Make obsolete</MudButton>
+            }
+        </div>
+        <MudSimpleTable Dense="true" Elevation="0">
+            <thead>
+                <tr><th>#</th><th>Item or step</th><th>Failure mode</th><th>Effect</th><th>Cause</th><th>S</th><th>O</th><th>D</th><th>RPN</th><th>Priority</th><th>Action</th><th>After</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var line in _study.Lines)
+                {
+                    <tr>
+                        <td>@line.LineNumber</td>
+                        <td>@line.ItemOrStep</td>
+                        <td>@line.FailureMode</td>
+                        <td>@line.Effect</td>
+                        <td>@line.Cause</td>
+                        <td>@line.Severity</td>
+                        <td>@line.Occurrence</td>
+                        <td>@line.Detection</td>
+                        <td>@line.Rpn</td>
+                        <td><MudChip T="string" Size="Size.Small" Color="@ColorOf(line.Priority)">@line.Priority</MudChip></td>
+                        <td>@(line.ActionTaken ?? line.RecommendedAction)</td>
+                        <td>@(line.ActionCompletedOn is null ? "" : $"{line.RemainingRpn} ({line.RemainingPriority})")</td>
+                        <td style="white-space:nowrap">
+                            @if (CanManage)
+                            {
+                                <MudButton Size="Size.Small" OnClick="@(() => OpenPlan(line))">Plan action</MudButton>
+                                @if (!string.IsNullOrWhiteSpace(line.RecommendedAction) && !line.ActionCompletedOn.HasValue)
+                                {
+                                    <MudButton Size="Size.Small" OnClick="@(() => OpenComplete(line))">Complete</MudButton>
+                                }
+                                @if (_study.Study.Status == FmeaStatus.Draft)
+                                {
+                                    <MudButton Size="Size.Small" Color="Color.Warning" OnClick="@(() => RemoveLine(line))">Remove</MudButton>
+                                }
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </MudPaper>
+}
+
+<FormDialog @bind-Visible="_newVisible" Title="New FMEA" SaveText="Create" OnSave="SaveNew">
+    <MudTextField @bind-Value="_code" Label="FMEA number" Required="true" />
+    <MudTextField @bind-Value="_name" Label="Name" Required="true" />
+    <MudSelect T="FmeaType" @bind-Value="_type" Label="Type">
+        <MudSelectItem T="FmeaType" Value="FmeaType.Design">Design FMEA</MudSelectItem>
+        <MudSelectItem T="FmeaType" Value="FmeaType.Process">Process FMEA</MudSelectItem>
+    </MudSelect>
+    <MudSelect T="Guid?" @bind-Value="_productId" Label="Product" Clearable="true">
+        @foreach (var product in _products)
+        {
+            <MudSelectItem T="Guid?" Value="product.Id">@product.Code · @product.Name</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_team" Label="Team" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_lineVisible" Title="FMEA line" OnSave="SaveLine">
+    <MudTextField @bind-Value="_itemOrStep" Label="Item or process step" Required="true" />
+    <MudTextField @bind-Value="_failureMode" Label="Failure mode" Required="true" />
+    <MudTextField @bind-Value="_effect" Label="Effect" />
+    <MudTextField @bind-Value="_cause" Label="Cause" />
+    <div class="d-flex gap-2">
+        <MudNumericField T="int" @bind-Value="_severity" Label="Severity" Min="1" Max="10" />
+        <MudNumericField T="int" @bind-Value="_occurrence" Label="Occurrence" Min="1" Max="10" />
+        <MudNumericField T="int" @bind-Value="_detection" Label="Detection" Min="1" Max="10" />
+    </div>
+    <MudTextField @bind-Value="_preventionControl" Label="Prevention control" />
+    <MudTextField @bind-Value="_detectionControl" Label="Detection control" />
+    <MudTextField @bind-Value="_specialCharacteristic" Label="Special characteristic (CC, SC)" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_planVisible" Title="Plan action" OnSave="SavePlan">
+    <MudTextField @bind-Value="_recommendedAction" Label="Recommended action" Lines="2" />
+    <MudTextField @bind-Value="_responsible" Label="Responsible" />
+    <MudDatePicker T="DateTime?" @bind-Date="_targetDate" Label="Target date" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_completeVisible" Title="Complete action" OnSave="SaveComplete">
+    <MudTextField @bind-Value="_actionTaken" Label="Action taken" Lines="2" />
+    <div class="d-flex gap-2">
+        <MudNumericField T="int" @bind-Value="_newSeverity" Label="New severity" Min="1" Max="10" />
+        <MudNumericField T="int" @bind-Value="_newOccurrence" Label="New occurrence" Min="1" Max="10" />
+        <MudNumericField T="int" @bind-Value="_newDetection" Label="New detection" Min="1" Max="10" />
+    </div>
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Automotive.Manage);
+    private bool CanApprove => Permissions.Has(MES.Shared.Security.Permissions.Automotive.Approve);
+
+    private PagedResult<FmeaStudySummaryDto> _page = new([], 0, 1, 50);
+    private FmeaStudyDto? _study;
+    private IReadOnlyList<ProductSummaryDto> _products = [];
+
+    private bool _newVisible;
+    private string _code = "";
+    private string _name = "";
+    private FmeaType _type = FmeaType.Process;
+    private Guid? _productId;
+    private string? _team;
+
+    private bool _lineVisible;
+    private string _itemOrStep = "";
+    private string _failureMode = "";
+    private string? _effect;
+    private string? _cause;
+    private int _severity = 5;
+    private int _occurrence = 5;
+    private int _detection = 5;
+    private string? _preventionControl;
+    private string? _detectionControl;
+    private string? _specialCharacteristic;
+
+    private bool _planVisible;
+    private bool _completeVisible;
+    private FmeaLineDto? _actionLine;
+    private string? _recommendedAction;
+    private string? _responsible;
+    private DateTime? _targetDate;
+    private string _actionTaken = "";
+    private int _newSeverity = 5;
+    private int _newOccurrence = 5;
+    private int _newDetection = 5;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, page) = await Backend.TryAsync<IFmeaService, PagedResult<FmeaStudySummaryDto>>(
+            fmeaService => fmeaService.ListAsync(new PageRequest(1, 50), null, null));
+        _page = page ?? new([], 0, 1, 50);
+    }
+
+    private static Color ColorOf(ActionPriority priority) => priority switch
+    {
+        ActionPriority.High => Color.Error,
+        ActionPriority.Medium => Color.Warning,
+        _ => Color.Success,
+    };
+
+    private async Task Open(Guid studyId)
+    {
+        var (_, study) = await Backend.TryAsync<IFmeaService, FmeaStudyDto>(fmeaService => fmeaService.GetAsync(studyId));
+        _study = study;
+    }
+
+    private async Task OpenNew()
+    {
+        var (_, products) = await Backend.TryAsync<IProductService, PagedResult<ProductSummaryDto>>(
+            productService => productService.ListAsync(new PageRequest(1, 200)));
+        _products = products?.Items ?? [];
+        _code = "";
+        _name = "";
+        _productId = null;
+        _team = null;
+        _newVisible = true;
+    }
+
+    private async Task SaveNew(FormDialogResult dialogResult)
+    {
+        var request = new FmeaStudyRequest(_code, _name, _type, _productId, _team, null);
+        var (succeeded, study) = await Backend.TryAsync<IFmeaService, FmeaStudyDto>(
+            fmeaService => fmeaService.CreateAsync(request),
+            "FMEA created.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            _study = study;
+            await Load();
+        }
+    }
+
+    private void OpenNewLine()
+    {
+        _itemOrStep = "";
+        _failureMode = "";
+        _effect = null;
+        _cause = null;
+        _severity = 5;
+        _occurrence = 5;
+        _detection = 5;
+        _preventionControl = null;
+        _detectionControl = null;
+        _specialCharacteristic = null;
+        _lineVisible = true;
+    }
+
+    private async Task SaveLine(FormDialogResult dialogResult)
+    {
+        if (_study is null)
+        {
+            return;
+        }
+        var studyId = _study.Study.Id;
+        var request = new FmeaLineRequest(
+            _itemOrStep, null, _failureMode, _effect, _cause, _severity, _occurrence, _detection,
+            _preventionControl, _detectionControl, _specialCharacteristic);
+        var (succeeded, study) = await Backend.TryAsync<IFmeaService, FmeaStudyDto>(
+            fmeaService => fmeaService.AddLineAsync(studyId, request),
+            "Line added.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            _study = study;
+            await Load();
+        }
+    }
+
+    private async Task RemoveLine(FmeaLineDto line)
+    {
+        if (_study is null)
+        {
+            return;
+        }
+        var studyId = _study.Study.Id;
+        var (succeeded, study) = await Backend.TryAsync<IFmeaService, FmeaStudyDto>(
+            fmeaService => fmeaService.RemoveLineAsync(studyId, line.Id),
+            "Line removed.");
+        if (succeeded)
+        {
+            _study = study;
+            await Load();
+        }
+    }
+
+    private void OpenPlan(FmeaLineDto line)
+    {
+        _actionLine = line;
+        _recommendedAction = line.RecommendedAction;
+        _responsible = line.Responsible;
+        _targetDate = line.TargetDate?.ToDateTime(TimeOnly.MinValue);
+        _planVisible = true;
+    }
+
+    private async Task SavePlan(FormDialogResult dialogResult)
+    {
+        if (_study is null || _actionLine is null)
+        {
+            return;
+        }
+        var studyId = _study.Study.Id;
+        var lineId = _actionLine.Id;
+        DateOnly? targetDate = _targetDate is { } date ? DateOnly.FromDateTime(date) : null;
+        var request = new FmeaPlanActionRequest(_recommendedAction, _responsible, targetDate);
+        var (succeeded, study) = await Backend.TryAsync<IFmeaService, FmeaStudyDto>(
+            fmeaService => fmeaService.PlanActionAsync(studyId, lineId, request),
+            "Action planned.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            _study = study;
+            await Load();
+        }
+    }
+
+    private void OpenComplete(FmeaLineDto line)
+    {
+        _actionLine = line;
+        _actionTaken = "";
+        _newSeverity = line.Severity;
+        _newOccurrence = line.Occurrence;
+        _newDetection = line.Detection;
+        _completeVisible = true;
+    }
+
+    private async Task SaveComplete(FormDialogResult dialogResult)
+    {
+        if (_study is null || _actionLine is null)
+        {
+            return;
+        }
+        var studyId = _study.Study.Id;
+        var lineId = _actionLine.Id;
+        var request = new FmeaCompleteActionRequest(_actionTaken, null, _newSeverity, _newOccurrence, _newDetection);
+        var (succeeded, study) = await Backend.TryAsync<IFmeaService, FmeaStudyDto>(
+            fmeaService => fmeaService.CompleteActionAsync(studyId, lineId, request),
+            "Action completed.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            _study = study;
+            await Load();
+        }
+    }
+
+    private async Task Release()
+    {
+        if (_study is null)
+        {
+            return;
+        }
+        var studyId = _study.Study.Id;
+        var (succeeded, study) = await Backend.TryAsync<IFmeaService, FmeaStudyDto>(
+            fmeaService => fmeaService.ReleaseAsync(studyId),
+            "FMEA released.");
+        if (succeeded)
+        {
+            _study = study;
+            await Load();
+        }
+    }
+
+    private async Task MakeObsolete()
+    {
+        if (_study is null)
+        {
+            return;
+        }
+        var studyId = _study.Study.Id;
+        var (succeeded, study) = await Backend.TryAsync<IFmeaService, FmeaStudyDto>(
+            fmeaService => fmeaService.MakeObsoleteAsync(studyId),
+            "FMEA made obsolete.");
+        if (succeeded)
+        {
+            _study = study;
+            await Load();
+        }
+    }
+}

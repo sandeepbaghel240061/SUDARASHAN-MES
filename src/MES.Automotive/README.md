@@ -1,10 +1,13 @@
-# MES.Automotive: Automotive industry package
+# MES.Automotive: Automotive industry package (Phase 8)
 
-**Status: PLANNED (roadmap Phase 8). Not implemented. Do not use in production.**
+**Status: PARTIAL (in development).**
 
-This project is a placeholder created in Phase 1 so the solution matches the structure in the
-master specification (section 31). It contains no business logic yet.
+* **FMEA** (`FmeaStudy`, `FmeaLine`): design and process FMEA. RPN and an action priority per line (`FmeaRisk`: a plant
+  rule, not the AIAG-VDA table; replace `FmeaRisk.PriorityOf` if the customer requires that table). Actions are planned
+  and completed with new ratings; a study is released (`automotive.approve`) only when every high-priority line has an action.
+* **PPAP** (`PpapSubmission`, `PpapElement`): the 18 elements, required ones by submission level (`PpapRequirements`),
+  FMEA elements linked to released studies, submission, and the customer decision by a different person.
 
-Placeholder project.
+Permissions: `automotive.read`, `automotive.manage`, `automotive.approve`. API: `/api/v1/automotive/fmea` and `/ppap`.
 
-See `documentation/Architecture/README.md` for the roadmap and the order in which modules will be built.
+Not yet: APQP, control plans, MSA, customer-specific requirements, IMDS, SPC link.

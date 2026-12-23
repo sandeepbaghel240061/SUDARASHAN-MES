@@ -1,0 +1,234 @@
+@page "/integration/messages"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Integration messages · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Integration messages" Subtitle="Everything sent to or received from external systems. Outbound messages are retried automatically; failed incoming documents wait here until the cause is fixed and a person retries them.">
+    <Actions>
+        @if (CanOperate)
+        {
+            <MudButton Variant="Variant.Outlined" OnClick="DeliverNow">Send due messages now</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3 mb-3">
+    <div class="d-flex gap-3 align-center flex-wrap">
+        <MudSelect T="Guid?" Value="_connectionId" ValueChanged="ConnectionChanged" Label="Connection" Clearable="true" Style="max-width:240px">
+            @foreach (var connection in _connections)
+            {
+                <MudSelectItem T="Guid?" Value="connection.Id">@connection.Code</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="IntegrationDirection?" Value="_direction" ValueChanged="DirectionChanged" Label="Direction" Clearable="true" Style="max-width:200px">
+            <MudSelectItem T="IntegrationDirection?" Value="IntegrationDirection.Inbound">Inbound</MudSelectItem>
+            <MudSelectItem T="IntegrationDirection?" Value="IntegrationDirection.Outbound">Outbound</MudSelectItem>
+        </MudSelect>
+        <MudSelect T="IntegrationMessageStatus?" Value="_status" ValueChanged="StatusChanged" Label="Status" Clearable="true" Style="max-width:200px">
+            @foreach (var status in Enum.GetValues<IntegrationMessageStatus>())
+            {
+                <MudSelectItem T="IntegrationMessageStatus?" Value="status">@status</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField T="string" Value="_businessKey" ValueChanged="BusinessKeyChanged" Label="Order or material number" Clearable="true" Style="max-width:240px" DebounceInterval="400" />
+    </div>
+</MudPaper>
+
+<MudPaper Class="pa-3">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Received</th><th>Connection</th><th>Direction</th><th>Event</th><th>Object</th><th>Status</th><th>Attempts</th><th>Next attempt</th><th>Result or error</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var message in _page.Items)
+            {
+                <tr>
+                    <td>@message.ReceivedAtUtc.ToLocalTime().ToString("g")</td>
+                    <td>@message.ConnectionCode</td>
+                    <td>@message.Direction</td>
+                    <td>@message.EventType</td>
+                    <td>@message.BusinessKey</td>
+                    <td><MudChip T="string" Size="Size.Small" Color="@ColorOf(message.Status)">@message.Status</MudChip></td>
+                    <td>@message.AttemptCount@(message.ResponseStatusCode is { } code ? $" (HTTP {code})" : "")</td>
+                    <td>@(message.NextAttemptAtUtc?.ToLocalTime().ToString("g"))</td>
+                    <td style="max-width:320px">@(message.ErrorMessage ?? message.ResultReference)</td>
+                    <td style="white-space:nowrap">
+                        <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" OnClick="@(() => Show(message))" />
+                        @if (CanOperate && message.Status is IntegrationMessageStatus.Failed or IntegrationMessageStatus.DeadLetter)
+                        {
+                            <MudButton Size="Size.Small" OnClick="@(() => Retry(message))">Retry</MudButton>
+                        }
+                        @if (CanOperate && message.Status is IntegrationMessageStatus.Pending or IntegrationMessageStatus.Failed or IntegrationMessageStatus.DeadLetter)
+                        {
+                            <MudButton Size="Size.Small" Color="Color.Warning" OnClick="@(() => OpenDiscard(message))">Discard</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_page.Items.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No messages.</MudText>
+    }
+    <MudPagination Count="@Math.Max(1, _page.TotalPages)" Selected="_pageNumber" SelectedChanged="PageChanged" Class="mt-2" />
+</MudPaper>
+
+<FormDialog @bind-Visible="_detailVisible" Title="Message" SaveText="">
+    @if (_detail is not null)
+    {
+        <MudText Typo="Typo.caption">Idempotency key: @_detail.IdempotencyKey</MudText>
+        <MudText Typo="Typo.subtitle2" Class="mt-2">Document</MudText>
+        <pre style="white-space:pre-wrap;max-height:320px;overflow:auto">@_detail.Payload</pre>
+        @if (_detail.Summary.ErrorMessage is { } error)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true">@error</MudAlert>
+        }
+    }
+</FormDialog>
+
+<FormDialog @bind-Visible="_discardVisible" Title="Discard message" SaveText="Discard" OnSave="Discard">
+    <MudTextField @bind-Value="_discardReason" Label="Why is this message not needed?" Lines="2" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanOperate => Permissions.Has(MES.Shared.Security.Permissions.Integration.Operate);
+
+    private IReadOnlyList<ConnectionDto> _connections = [];
+    private PagedResult<MessageSummaryDto> _page = new([], 0, 1, 25);
+    private Guid? _connectionId;
+    private IntegrationDirection? _direction;
+    private IntegrationMessageStatus? _status;
+    private string? _businessKey;
+    private int _pageNumber = 1;
+
+    private bool _detailVisible;
+    private MessageDto? _detail;
+    private bool _discardVisible;
+    private MessageSummaryDto? _discarding;
+    private string _discardReason = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var query = new Uri(Navigation.Uri).Query;
+        var connectionText = System.Web.HttpUtility.ParseQueryString(query)["connectionId"];
+        if (Guid.TryParse(connectionText, out var connectionId))
+        {
+            _connectionId = connectionId;
+        }
+        var (_, connections) = await Backend.TryAsync<IConnectionService, IReadOnlyList<ConnectionDto>>(
+            connectionService => connectionService.ListAsync());
+        _connections = connections ?? [];
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var filter = new MessageFilter(_connectionId, _direction, _status, null, _businessKey);
+        var pageRequest = new PageRequest(_pageNumber, 25);
+        var (_, page) = await Backend.TryAsync<IMessageService, PagedResult<MessageSummaryDto>>(
+            messageService => messageService.ListAsync(pageRequest, filter));
+        _page = page ?? new PagedResult<MessageSummaryDto>([], 0, 1, 25);
+    }
+
+    private async Task ConnectionChanged(Guid? connectionId)
+    {
+        _connectionId = connectionId;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task DirectionChanged(IntegrationDirection? direction)
+    {
+        _direction = direction;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task StatusChanged(IntegrationMessageStatus? status)
+    {
+        _status = status;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task BusinessKeyChanged(string? businessKey)
+    {
+        _businessKey = businessKey;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task PageChanged(int pageNumber)
+    {
+        _pageNumber = pageNumber;
+        await Load();
+    }
+
+    private static Color ColorOf(IntegrationMessageStatus status) => status switch
+    {
+        IntegrationMessageStatus.Succeeded => Color.Success,
+        IntegrationMessageStatus.Failed => Color.Warning,
+        IntegrationMessageStatus.DeadLetter => Color.Error,
+        IntegrationMessageStatus.Discarded => Color.Default,
+        _ => Color.Info,
+    };
+
+    private async Task Show(MessageSummaryDto message)
+    {
+        var (succeeded, detail) = await Backend.TryAsync<IMessageService, MessageDto>(
+            messageService => messageService.GetAsync(message.Id));
+        if (succeeded)
+        {
+            _detail = detail;
+            _detailVisible = true;
+        }
+    }
+
+    private async Task Retry(MessageSummaryDto message)
+    {
+        var (succeeded, _) = await Backend.TryAsync<IMessageService, MessageDto>(
+            messageService => messageService.RetryAsync(message.Id),
+            "Message queued again.");
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    private void OpenDiscard(MessageSummaryDto message)
+    {
+        _discarding = message;
+        _discardReason = "";
+        _discardVisible = true;
+    }
+
+    private async Task Discard(FormDialogResult dialogResult)
+    {
+        var message = _discarding;
+        var reason = _discardReason;
+        if (message is null)
+        {
+            return;
+        }
+        var (succeeded, _) = await Backend.TryAsync<IMessageService, MessageDto>(
+            messageService => messageService.DiscardAsync(message.Id, new DiscardMessageRequest(reason)),
+            "Message discarded.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task DeliverNow()
+    {
+        var (succeeded, result) = await Backend.TryAsync<IMessageService, DeliveryRoundResult>(
+            messageService => messageService.DeliverNowAsync());
+        if (succeeded && result is not null)
+        {
+            Backend.Inform($"{result.Delivered} sent, {result.Failed} failed (will retry), {result.DeadLettered} given up.");
+            await Load();
+        }
+    }
+}

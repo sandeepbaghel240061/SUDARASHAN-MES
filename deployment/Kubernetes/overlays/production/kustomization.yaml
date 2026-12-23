@@ -1,0 +1,19 @@
+# Production: scaled out, TLS, autoscaling, network policies, an external database (not part of this overlay).
+# Before applying: set the image registry and tag, the host names in ingress-hosts.yaml, create the secrets
+# (see ../../base/secret.example.yaml), and run the initialize job.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  - name: sudarashan-mes/api
+    newName: registry.example.com/sudarashan-mes/api
+    newTag: "1.0.0"
+  - name: sudarashan-mes/web
+    newName: registry.example.com/sudarashan-mes/web
+    newTag: "1.0.0"
+  - name: sudarashan-mes/processbuilder
+    newName: registry.example.com/sudarashan-mes/processbuilder
+    newTag: "1.0.0"
+patches:
+  - path: ingress-hosts.yaml

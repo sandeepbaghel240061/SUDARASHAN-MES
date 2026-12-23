@@ -94,9 +94,19 @@ internal sealed class AuthenticationService(
             }
         }
 
-        await users.ResetAccessFailedCountAsync(user);
-        user.LastLoginAtUtc = now;
-        await users.UpdateAsync(user);
+        if (user.AccessFailedCount > 0)
+        {
+            await users.ResetAccessFailedCountAsync(user);
+        }
+
+        // A direct update, not UserManager.UpdateAsync: the same account may sign in several times at once (a shared
+        // terminal account, a client that retries), and updating the whole user row would make those requests fail
+        // with a concurrency conflict. Found by the performance tests.
+        await dbContext.Set<MesUser>()
+            .Where(signedInUser => signedInUser.Id == user.Id)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(signedInUser => signedInUser.LastLoginAtUtc, now),
+                cancellationToken);
 
         var session = new UserSession(
             user.TenantId,

@@ -9,6 +9,19 @@ using MES.MachineIntegration;
 using MES.MachineIntegration.Services;
 using MES.Notification;
 using MES.Production;
+using MES.Automotive;
+using MES.Analytics;
+using MES.Electronics;
+using MES.Integration;
+using MES.Pharmaceutical;
+using MES.Reporting;
+using MES.Maintenance;
+using MES.ProcessEngine;
+using MES.RuleEngine;
+using MES.Quality;
+using MES.Workforce;
+using MES.Traceability;
+using MES.Warehouse;
 using MES.Infrastructure;
 using MES.Infrastructure.Persistence;
 using MES.Infrastructure.Security;
@@ -22,11 +35,47 @@ using OpenTelemetry.Trace;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Run as a Windows service or a systemd unit when started by one (both calls do nothing otherwise).
+builder.Host.UseWindowsService();
+builder.Host.UseSystemd();
+
 // ---- services ---------------------------------------------------------------------------------
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMesInfrastructure(builder.Configuration);
 builder.Services.AddMesEngineering();
 builder.Services.AddMesProduction();
+builder.Services.Configure<InventoryOptions>(builder.Configuration.GetSection(InventoryOptions.Section));
+builder.Services.AddMesWarehouse();
+builder.Services.AddMesWarehouseHousekeeping(
+    builder.Configuration.GetValue($"{InventoryOptions.Section}:RunHousekeeping", true));
+builder.Services.AddMesTraceability();
+builder.Services.Configure<QualityOptions>(builder.Configuration.GetSection(QualityOptions.Section));
+builder.Services.AddMesQuality();
+builder.Services.AddMesQualityHousekeeping(
+    builder.Configuration.GetValue($"{QualityOptions.Section}:RunHousekeeping", true));
+builder.Services.Configure<MaintenanceOptions>(builder.Configuration.GetSection(MaintenanceOptions.Section));
+builder.Services.AddMesMaintenance();
+builder.Services.AddMesMaintenanceHousekeeping(
+    builder.Configuration.GetValue($"{MaintenanceOptions.Section}:RunHousekeeping", true));
+builder.Services.AddMesWorkforce();
+builder.Services.Configure<IntegrationOptions>(builder.Configuration.GetSection(IntegrationOptions.Section));
+builder.Services.AddMesIntegration();
+builder.Services.AddMesAutomotive();
+builder.Services.AddMesPharmaceutical();
+builder.Services.AddMesElectronics();
+builder.Services.AddMesReporting();
+builder.Services.Configure<AnalyticsOptions>(builder.Configuration.GetSection(AnalyticsOptions.Section));
+builder.Services.AddMesAnalytics();
+builder.Services.AddMesIntegrationHousekeeping(
+    builder.Configuration.GetValue($"{IntegrationOptions.Section}:RunHousekeeping", true));
+builder.Services.Configure<ProcessEngineOptions>(builder.Configuration.GetSection(ProcessEngineOptions.Section));
+builder.Services.AddMesProcessEngine();
+builder.Services.AddMesProcessEngineHousekeeping(
+    builder.Configuration.GetValue($"{ProcessEngineOptions.Section}:RunHousekeeping", true));
+builder.Services.Configure<RuleEngineOptions>(builder.Configuration.GetSection(RuleEngineOptions.Section));
+builder.Services.AddMesRuleEngine();
+builder.Services.AddMesRuleEngineHousekeeping(
+    builder.Configuration.GetValue($"{RuleEngineOptions.Section}:RunHousekeeping", true));
 builder.Services.AddSignalR();
 builder.Services.AddScoped<ILiveUpdatePublisher, SignalRLiveUpdates>();
 builder.Services.Configure<MachineIntegrationOptions>(builder.Configuration.GetSection(MachineIntegrationOptions.Section));
@@ -180,12 +229,29 @@ api.MapSecurityEndpoints();
 api.MapEngineeringEndpoints();
 api.MapProductionEndpoints();
 api.MapMachineEndpoints();
+api.MapInventoryEndpoints();
+api.MapQualityEndpoints();
+api.MapMaintenanceEndpoints();
+api.MapWorkforceEndpoints();
+api.MapProcessEndpoints();
+api.MapIntegrationEndpoints();
+api.MapIndustryEndpoints();
+api.MapReportingEndpoints();
+api.MapAnalyticsEndpoints();
 app.MapEdgeEndpoints();
 app.MapHub<ShopFloorHub>("/hubs/shopfloor");
 
 if (!app.Configuration.GetValue("Database:SkipInitialization", false))
 {
     await app.Services.GetRequiredService<DatabaseInitializer>().InitializeAsync();
+}
+
+// "Initialize and exit" is for deployments with several instances (Kubernetes): one job prepares the databases,
+// then the instances start with Database:SkipInitialization=true.
+if (app.Configuration.GetValue("Database:InitializeAndExit", false))
+{
+    app.Logger.LogInformation("The databases are initialized. Exiting because Database:InitializeAndExit is set.");
+    return;
 }
 
 app.Run();

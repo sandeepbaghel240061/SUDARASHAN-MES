@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using System.Threading.RateLimiting;
 using MES.Application.Security;
 using MES.Engineering;
@@ -5,6 +6,19 @@ using MES.MachineIntegration;
 using MES.MachineIntegration.Services;
 using MES.Notification;
 using MES.Production;
+using MES.Automotive;
+using MES.Analytics;
+using MES.Electronics;
+using MES.Integration;
+using MES.Pharmaceutical;
+using MES.Reporting;
+using MES.Maintenance;
+using MES.ProcessEngine;
+using MES.RuleEngine;
+using MES.Quality;
+using MES.Workforce;
+using MES.Traceability;
+using MES.Warehouse;
 using MES.Infrastructure;
 using MES.Infrastructure.Security;
 using MES.Infrastructure.Seeding;
@@ -19,6 +33,20 @@ using MudBlazor.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Run as a Windows service or a systemd unit when started by one (both calls do nothing otherwise).
+builder.Host.UseWindowsService();
+builder.Host.UseSystemd();
+
+// Keep the cookie and anti-forgery keys on disk so that restarts and several instances share them.
+var dataProtectionKeysDirectory = builder.Configuration["DataProtection:KeysDirectory"];
+if (!string.IsNullOrWhiteSpace(dataProtectionKeysDirectory))
+{
+    builder.Services
+        .AddDataProtection()
+        .SetApplicationName("sudarashan-mes-web")
+        .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysDirectory));
+}
+
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddMudServices();
 builder.Services.AddHttpContextAccessor();
@@ -26,6 +54,38 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddMesInfrastructure(builder.Configuration);
 builder.Services.AddMesEngineering();
 builder.Services.AddMesProduction();
+builder.Services.Configure<InventoryOptions>(builder.Configuration.GetSection(InventoryOptions.Section));
+builder.Services.AddMesWarehouse();
+builder.Services.AddMesWarehouseHousekeeping(
+    builder.Configuration.GetValue($"{InventoryOptions.Section}:RunHousekeeping", false));
+builder.Services.AddMesTraceability();
+builder.Services.Configure<QualityOptions>(builder.Configuration.GetSection(QualityOptions.Section));
+builder.Services.AddMesQuality();
+builder.Services.AddMesQualityHousekeeping(
+    builder.Configuration.GetValue($"{QualityOptions.Section}:RunHousekeeping", false));
+builder.Services.Configure<MaintenanceOptions>(builder.Configuration.GetSection(MaintenanceOptions.Section));
+builder.Services.AddMesMaintenance();
+builder.Services.AddMesMaintenanceHousekeeping(
+    builder.Configuration.GetValue($"{MaintenanceOptions.Section}:RunHousekeeping", false));
+builder.Services.AddMesWorkforce();
+builder.Services.Configure<IntegrationOptions>(builder.Configuration.GetSection(IntegrationOptions.Section));
+builder.Services.AddMesIntegration();
+builder.Services.AddMesAutomotive();
+builder.Services.AddMesPharmaceutical();
+builder.Services.AddMesElectronics();
+builder.Services.AddMesReporting();
+builder.Services.Configure<AnalyticsOptions>(builder.Configuration.GetSection(AnalyticsOptions.Section));
+builder.Services.AddMesAnalytics();
+builder.Services.AddMesIntegrationHousekeeping(
+    builder.Configuration.GetValue($"{IntegrationOptions.Section}:RunHousekeeping", false));
+builder.Services.Configure<ProcessEngineOptions>(builder.Configuration.GetSection(ProcessEngineOptions.Section));
+builder.Services.AddMesProcessEngine();
+builder.Services.AddMesProcessEngineHousekeeping(
+    builder.Configuration.GetValue($"{ProcessEngineOptions.Section}:RunHousekeeping", false));
+builder.Services.Configure<RuleEngineOptions>(builder.Configuration.GetSection(RuleEngineOptions.Section));
+builder.Services.AddMesRuleEngine();
+builder.Services.AddMesRuleEngineHousekeeping(
+    builder.Configuration.GetValue($"{RuleEngineOptions.Section}:RunHousekeeping", false));
 builder.Services.Configure<MachineIntegrationOptions>(builder.Configuration.GetSection(MachineIntegrationOptions.Section));
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.Section));
 builder.Services.AddMesNotification();

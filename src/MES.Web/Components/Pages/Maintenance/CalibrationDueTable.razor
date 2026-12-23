@@ -1,0 +1,48 @@
+@* Equipment and tools whose calibration is due, overdue or failed. *@
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Device</th><th>Kind</th><th>Interval</th><th>Last calibrated</th><th>Due</th><th>State</th></tr></thead>
+    <tbody>
+        @foreach (var row in Rows)
+        {
+            <tr>
+                <td>
+                    @if (row.Target.ToolId is { } toolId)
+                    {
+                        <MudLink Href="@($"/maintenance/tools/{toolId}")">@row.Target.Code</MudLink>
+                    }
+                    else if (row.Target.EquipmentId is { } equipmentId)
+                    {
+                        <MudLink Href="@($"/maintenance/equipment/{equipmentId}")">@row.Target.Code</MudLink>
+                    }
+                    @row.Target.Name
+                </td>
+                <td>@row.Target.Kind</td>
+                <td>@(row.IntervalDays is { } days ? $"{days} d" : "–")</td>
+                <td>@row.LastCalibratedOn?.ToString("yyyy-MM-dd")</td>
+                <td>@(row.DueOn?.ToString("yyyy-MM-dd") ?? "never calibrated")</td>
+                <td>
+                    @if (row.LastCalibrationFailed)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Error">Failed</MudChip>
+                    }
+                    else if (row.IsOverdue)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Error">Overdue</MudChip>
+                    }
+                    else
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Warning">@row.DaysLeft days left</MudChip>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (Rows.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">Nothing due.</MudText>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<CalibrationDueDto> Rows { get; set; } = [];
+}

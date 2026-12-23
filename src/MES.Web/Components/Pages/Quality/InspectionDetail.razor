@@ -1,0 +1,380 @@
+@page "/quality/inspections/{InspectionLotId:guid}"
+@inject Backend Backend
+
+<PageTitle>Inspection @_inspection?.Lot.Number · SUDARASHAN-MES</PageTitle>
+@if (_inspection is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    var inspection = _inspection.Lot;
+    var isOpen = inspection.Status is InspectionLotStatus.Open or InspectionLotStatus.InProgress or InspectionLotStatus.ResultsRecorded;
+    <PageHeader Title="@($"Inspection lot {inspection.Number}")" Subtitle="@($"{Formatting.Humanize(inspection.InspectionType)} inspection · {inspection.MaterialCode} · {inspection.MaterialName}")">
+        <Actions>
+            <MudButton Variant="Variant.Text" Href="/quality/inspections" StartIcon="@Icons.Material.Filled.ArrowBack">Inspections</MudButton>
+            @if (isOpen && CanDecide)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Gavel" OnClick="OpenDecision">Usage decision</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="OpenCancel">Cancel lot</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    <MudGrid>
+        <MudItem xs="12" md="4">
+            <MudPaper Class="pa-3">
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        <tr><td>Status</td><td><QualityChip Value="inspection.Status" /></td></tr>
+                        <tr><td>Verdict</td><td><QualityChip Value="inspection.Verdict" /></td></tr>
+                        <tr><td>Decision</td><td><QualityChip Value="inspection.Decision" /> @_inspection.DecisionReason</td></tr>
+                        @if (inspection.DecidedBy is not null)
+                        {
+                            <tr><td>Decided</td><td>@inspection.DecidedBy, @Formatting.Local(inspection.DecidedAtUtc)</td></tr>
+                        }
+                        @if (_inspection.CancelReason is not null)
+                        {
+                            <tr><td>Cancelled</td><td>@_inspection.CancelReason</td></tr>
+                        }
+                        <tr><td>Quantity</td><td>@inspection.LotQuantity.ToString("0.######") @inspection.UomCode</td></tr>
+                        @if (inspection.MaterialLotId is { } materialLotId)
+                        {
+                            <tr><td>Lot</td><td><MudLink Href="@($"/inventory/lots/{materialLotId}")">@inspection.LotNumber</MudLink> <LotStatusChip Status="inspection.LotStatus ?? LotStatus.Quarantine" /></td></tr>
+                        }
+                        @if (inspection.ProductionOrderId is { } orderId)
+                        {
+                            <tr><td>Order</td><td><MudLink Href="@($"/production/orders/{orderId}")">@inspection.OrderNumber</MudLink></td></tr>
+                        }
+                        <tr><td>Supplier</td><td>@inspection.SupplierName</td></tr>
+                        <tr><td>Plan</td><td>@inspection.PlanCode @(inspection.PlanVersion is null ? "" : $"v{inspection.PlanVersion}")</td></tr>
+                        <tr><td>Reference</td><td>@inspection.Reference</td></tr>
+                        <tr><td>Created</td><td>@inspection.CreatedByName, @Formatting.Local(inspection.CreatedOnUtc)</td></tr>
+                        @if (_inspection.NonconformanceId is { } nonconformanceId)
+                        {
+                            <tr><td>Nonconformance</td><td><MudLink Href="@($"/quality/nonconformances/{nonconformanceId}")">@_inspection.NonconformanceNumber</MudLink></td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="8">
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.h6" Class="mb-2">Characteristics</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Characteristic</th>
+                            <th>Specification</th>
+                            <th>Sample</th>
+                            <th>Result</th>
+                            <th>Verdict</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var result in _inspection.Results)
+                        {
+                            <tr>
+                                <td>@result.Sequence</td>
+                                <td>
+                                    @result.Name
+                                    <QualityChip Value="result.Severity" />
+                                    @if (!result.IsMandatory)
+                                    {
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">optional</MudText>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(result.InspectionMethod) || !string.IsNullOrWhiteSpace(result.Instructions))
+                                    {
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary" Style="display:block">@result.InspectionMethod @result.Instructions</MudText>
+                                    }
+                                </td>
+                                <td>@QualityLookups.Specification(result.NominalValue, result.LowerLimit, result.UpperLimit, result.UomCode)</td>
+                                <td>n = @result.SampleSize, Ac = @result.AcceptanceNumber</td>
+                                <td>
+                                    @if (result.InspectedCount > 0)
+                                    {
+                                        <span>@result.InspectedCount inspected, @result.DefectiveCount defective</span>
+                                        @if (result.MeanValue is not null)
+                                        {
+                                            <MudText Typo="Typo.caption" Style="display:block">mean @QualityLookups.Number(result.MeanValue), min @QualityLookups.Number(result.MinimumValue), max @QualityLookups.Number(result.MaximumValue)</MudText>
+                                        }
+                                        @if (result.DefectCode is not null || result.Comment is not null)
+                                        {
+                                            <MudText Typo="Typo.caption" Style="display:block">@result.DefectCode @result.Comment</MudText>
+                                        }
+                                        @if (result.ResetCount > 0)
+                                        {
+                                            <MudText Typo="Typo.caption" Color="Color.Warning" Style="display:block">reset @result.ResetCount×: @result.LastResetReason</MudText>
+                                        }
+                                    }
+                                </td>
+                                <td><QualityChip Value="result.Verdict" /></td>
+                                <td class="text-right" style="white-space:nowrap">
+                                    @if (isOpen && CanInspect)
+                                    {
+                                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" title="Record results" OnClick="() => OpenRecord(result)" />
+                                        @if (result.InspectedCount > 0)
+                                        {
+                                            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Undo" title="Reset results" OnClick="() => OpenReset(result)" />
+                                        }
+                                    }
+                                    @if (result.Measurements.Count > 0)
+                                    {
+                                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.List" title="Show measurements" OnClick="() => ToggleMeasurements(result.Id)" />
+                                    }
+                                </td>
+                            </tr>
+                            @if (_expandedResultIds.Contains(result.Id))
+                            {
+                                <tr>
+                                    <td></td>
+                                    <td colspan="6">
+                                        <MudSimpleTable Dense="true" Elevation="0">
+                                            <thead><tr><th>Sample</th><th>Value</th><th>Conforming</th><th>Serial</th><th>Comment</th><th>Recorded</th></tr></thead>
+                                            <tbody>
+                                                @foreach (var measurement in result.Measurements)
+                                                {
+                                                    <tr style="@(measurement.IsValid ? "" : "text-decoration:line-through;opacity:.6")">
+                                                        <td>@measurement.SampleNumber</td>
+                                                        <td>@QualityLookups.Number(measurement.Value)</td>
+                                                        <td>@(measurement.IsConforming ? "Yes" : "No")</td>
+                                                        <td>@measurement.SerialNumber</td>
+                                                        <td>@measurement.Comment</td>
+                                                        <td>@measurement.RecordedBy, @Formatting.Local(measurement.RecordedAtUtc) @(measurement.IsArchived ? "(ODS)" : "")</td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </MudSimpleTable>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+<FormDialog @bind-Visible="_recordVisible" Title="@($"Record {_recordResult?.Name}")" SaveText="Record" OnSave="Record">
+    @if (_recordResult is not null)
+    {
+        <MudText Typo="Typo.body2" Class="mb-2">
+            Specification: @QualityLookups.Specification(_recordResult.NominalValue, _recordResult.LowerLimit, _recordResult.UpperLimit, _recordResult.UomCode)
+            · sample size @_recordResult.SampleSize, accept with up to @_recordResult.AcceptanceNumber defective
+        </MudText>
+        @if (_recordResult.Type == CharacteristicType.Variable)
+        {
+            <MudTextField @bind-Value="_measuredValues" Label="Measured values" Lines="6" HelperText="One value per line. Add a serial number after a semicolon, for example 10.02;SN-0001." />
+        }
+        else
+        {
+            <MudNumericField T="int" @bind-Value="_inspectedCount" Label="Inspected units" Min="0" />
+            <MudNumericField T="int" @bind-Value="_defectiveCount" Label="Defective units" Min="0" />
+        }
+        <MudSelect T="Guid?" @bind-Value="_defectCodeId" Label="Defect code (when defects were found)" Clearable="true">
+            @foreach (var defectCode in _defectCodes)
+            {
+                <MudSelectItem T="Guid?" Value="defectCode.Id">@defectCode.Code · @defectCode.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_comment" Label="Comment" />
+    }
+</FormDialog>
+
+<FormDialog @bind-Visible="_resetVisible" Title="@($"Reset results of {_recordResult?.Name}")" SaveText="Reset" OnSave="Reset">
+    <MudText Typo="Typo.body2" Class="mb-2">The recorded values stay in the history but are marked invalid.</MudText>
+    <MudTextField @bind-Value="_reason" Label="Reason (for example wrong gauge, typing error)" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_decisionVisible" Title="Usage decision" SaveText="Decide" OnSave="Decide">
+    <MudText Typo="Typo.body2" Class="mb-2">
+        Accept releases a quarantined lot. Reject rejects the lot and opens a nonconformance. Accept with deviation releases the lot and records a nonconformance with disposition use as is.
+    </MudText>
+    <MudRadioGroup T="UsageDecision" @bind-Value="_decision">
+        @foreach (var decision in Enum.GetValues<UsageDecision>())
+        {
+            <MudRadio T="UsageDecision" Value="decision">@Formatting.Humanize(decision)</MudRadio>
+        }
+    </MudRadioGroup>
+    <MudTextField @bind-Value="_reason" Label="Reason (required for reject and deviation)" Lines="2" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_cancelVisible" Title="Cancel inspection lot" SaveText="Cancel lot" OnSave="Cancel">
+    <MudTextField @bind-Value="_reason" Label="Reason" />
+</FormDialog>
+
+@code {
+    [Parameter] public Guid InspectionLotId { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanInspect => Permissions.Has(MES.Shared.Security.Permissions.Quality.Inspect);
+    private bool CanDecide => Permissions.Has(MES.Shared.Security.Permissions.Quality.Decide);
+
+    private InspectionLotDetailDto? _inspection;
+    private IReadOnlyList<DefectCodeDto> _defectCodes = [];
+    private readonly HashSet<Guid> _expandedResultIds = [];
+
+    private InspectionResultDto? _recordResult;
+    private bool _recordVisible;
+    private bool _resetVisible;
+    private bool _decisionVisible;
+    private bool _cancelVisible;
+    private string? _measuredValues;
+    private int _inspectedCount;
+    private int _defectiveCount;
+    private Guid? _defectCodeId;
+    private string? _comment;
+    private string? _reason;
+    private UsageDecision _decision = UsageDecision.Accept;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var (_, inspection) = await Backend.TryAsync<IInspectionService, InspectionLotDetailDto>(
+            inspectionService => inspectionService.GetAsync(InspectionLotId));
+        _inspection = inspection;
+    }
+
+    private void ToggleMeasurements(Guid resultId)
+    {
+        if (!_expandedResultIds.Remove(resultId))
+        {
+            _expandedResultIds.Add(resultId);
+        }
+    }
+
+    private async Task OpenRecord(InspectionResultDto result)
+    {
+        if (_defectCodes.Count == 0)
+        {
+            _defectCodes = await Backend.ActiveDefectCodesAsync();
+        }
+        _recordResult = result;
+        _measuredValues = null;
+        _inspectedCount = result.SampleSize;
+        _defectiveCount = 0;
+        _defectCodeId = null;
+        _comment = null;
+        _recordVisible = true;
+    }
+
+    private void OpenReset(InspectionResultDto result)
+    {
+        _recordResult = result;
+        _reason = null;
+        _resetVisible = true;
+    }
+
+    private void OpenDecision()
+    {
+        _decision = _inspection?.Lot.Verdict == InspectionVerdict.Fail ? UsageDecision.Reject : UsageDecision.Accept;
+        _reason = null;
+        _decisionVisible = true;
+    }
+
+    private void OpenCancel()
+    {
+        _reason = null;
+        _cancelVisible = true;
+    }
+
+    private async Task Record(FormDialogResult dialogResult)
+    {
+        if (_recordResult is null)
+        {
+            return;
+        }
+        var resultId = _recordResult.Id;
+        bool succeeded;
+        InspectionLotDetailDto? inspection;
+        if (_recordResult.Type == CharacteristicType.Variable)
+        {
+            var values = new List<decimal>();
+            var serialNumbers = new List<string?>();
+            var lines = (_measuredValues ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            foreach (var line in lines)
+            {
+                var parts = line.Split(';', StringSplitOptions.TrimEntries);
+                if (!decimal.TryParse(parts[0], System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var value))
+                {
+                    Backend.Warn($"'{parts[0]}' is not a number. Use a dot as decimal separator.");
+                    return;
+                }
+                values.Add(value);
+                serialNumbers.Add(parts.Length > 1 && parts[1].Length > 0 ? parts[1] : null);
+            }
+            if (values.Count == 0)
+            {
+                Backend.Warn("Enter at least one measured value.");
+                return;
+            }
+            var request = new RecordMeasurementsRequest(values, serialNumbers, _defectCodeId, _comment);
+            (succeeded, inspection) = await Backend.TryAsync<IInspectionService, InspectionLotDetailDto>(
+                inspectionService => inspectionService.RecordMeasurementsAsync(InspectionLotId, resultId, request),
+                "Measurements recorded.");
+        }
+        else
+        {
+            var request = new RecordAttributeRequest(_inspectedCount, _defectiveCount, _defectCodeId, _comment);
+            (succeeded, inspection) = await Backend.TryAsync<IInspectionService, InspectionLotDetailDto>(
+                inspectionService => inspectionService.RecordAttributeAsync(InspectionLotId, resultId, request),
+                "Result recorded.");
+        }
+        if (succeeded && inspection is not null)
+        {
+            _inspection = inspection;
+            dialogResult.Saved = true;
+        }
+    }
+
+    private async Task Reset(FormDialogResult dialogResult)
+    {
+        if (_recordResult is null)
+        {
+            return;
+        }
+        var resultId = _recordResult.Id;
+        var reason = _reason;
+        var (succeeded, inspection) = await Backend.TryAsync<IInspectionService, InspectionLotDetailDto>(
+            inspectionService => inspectionService.ResetResultAsync(InspectionLotId, resultId, reason),
+            "Result reset.");
+        if (succeeded && inspection is not null)
+        {
+            _inspection = inspection;
+            dialogResult.Saved = true;
+        }
+    }
+
+    private async Task Decide(FormDialogResult dialogResult)
+    {
+        var request = new UsageDecisionRequest(_decision, _reason, _inspection!.Lot.Version);
+        var (succeeded, inspection) = await Backend.TryAsync<IInspectionService, InspectionLotDetailDto>(
+            inspectionService => inspectionService.DecideAsync(InspectionLotId, request),
+            "Usage decision recorded.");
+        if (succeeded && inspection is not null)
+        {
+            _inspection = inspection;
+            dialogResult.Saved = true;
+        }
+    }
+
+    private async Task Cancel(FormDialogResult dialogResult)
+    {
+        var reason = _reason;
+        var (succeeded, inspection) = await Backend.TryAsync<IInspectionService, InspectionLotDetailDto>(
+            inspectionService => inspectionService.CancelAsync(InspectionLotId, reason),
+            "Inspection lot cancelled.");
+        if (succeeded && inspection is not null)
+        {
+            _inspection = inspection;
+            dialogResult.Saved = true;
+        }
+    }
+}

@@ -1,0 +1,48 @@
+@* Stock movements as a table (used by the movement history and the lot detail). *@
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead>
+        <tr>
+            <th>When</th>
+            <th>Type</th>
+            <th>Material</th>
+            <th>Lot / serial</th>
+            <th>From</th>
+            <th>To</th>
+            <th class="text-right">Quantity</th>
+            <th>Order</th>
+            <th>Reason / reference</th>
+            <th>By</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var movement in Movements)
+        {
+            <tr>
+                <td><MudText Typo="Typo.caption">@Formatting.Local(movement.PostedAtUtc) @(movement.IsArchived ? "(ODS)" : "")</MudText></td>
+                <td>@Formatting.Humanize(movement.Type)</td>
+                <td>@movement.MaterialCode</td>
+                <td>@movement.LotNumber @movement.SerialNumber</td>
+                <td>@movement.FromLocationCode</td>
+                <td>@movement.ToLocationCode</td>
+                <td class="text-right">@movement.Quantity.ToString("0.######") @movement.UomCode</td>
+                <td>
+                    @if (movement.ProductionOrderId is { } orderId)
+                    {
+                        <MudLink Href="@($"/production/orders/{orderId}")">@movement.OrderNumber</MudLink>
+                        @(movement.OperationNumber is null ? "" : $" op {movement.OperationNumber}")
+                    }
+                </td>
+                <td>@movement.Reason @movement.Reference</td>
+                <td><MudText Typo="Typo.caption">@movement.PostedBy</MudText></td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (Movements.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No movements.</MudText>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<MovementDto> Movements { get; set; } = [];
+}

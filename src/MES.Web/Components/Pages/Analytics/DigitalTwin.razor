@@ -1,0 +1,58 @@
+@page "/analytics/digital-twin"
+@using MES.Analytics
+@implements IDisposable
+@inject Backend Backend
+
+<PageTitle>Digital twin · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Digital twin" Subtitle="The plant as it is now: machine states, open Andon calls and orders in progress. Refreshes every 10 seconds.">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="Load">Refresh</MudButton>
+    </Actions>
+</PageHeader>
+
+@if (_twin is not null)
+{
+    <MudGrid Class="mb-3">
+        <MudItem xs="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Machines</MudText><MudText Typo="Typo.h5">@_twin.MachineCount</MudText></MudPaper></MudItem>
+        <MudItem xs="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Running</MudText><MudText Typo="Typo.h5">@_twin.MachinesRunning</MudText></MudPaper></MudItem>
+        <MudItem xs="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Down</MudText><MudText Typo="Typo.h5">@_twin.MachinesDown</MudText></MudPaper></MudItem>
+        <MudItem xs="6" md="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Open Andon calls</MudText><MudText Typo="Typo.h5">@_twin.OpenAndonCalls</MudText></MudPaper></MudItem>
+    </MudGrid>
+    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-2">As of @Formatting.Local(_twin.GeneratedAtUtc)</MudText>
+    @if (_twin.Plants.Count == 0)
+    {
+        <MudText Color="Color.Secondary">No plants are set up yet.</MudText>
+    }
+    <MudPaper Class="pa-3">
+        @foreach (var plant in _twin.Plants)
+        {
+            <TwinNodeView Node="plant" Level="0" />
+        }
+    </MudPaper>
+}
+
+@code {
+    private DigitalTwinDto? _twin;
+    private Timer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        _timer = new Timer(async _ => await InvokeAsync(Load), null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
+    }
+
+    private async Task Load()
+    {
+        var (succeeded, twin) = await Backend.TryAsync<IDigitalTwinService, DigitalTwinDto>(twinService => twinService.GetSnapshotAsync(null));
+        if (succeeded)
+        {
+            _twin = twin;
+            StateHasChanged();
+        }
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+    }
+}

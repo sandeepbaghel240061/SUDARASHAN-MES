@@ -1,3 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><IsPackable>false</IsPackable></PropertyGroup>
+  <!--
+    Load and soak test runner. It talks to a running MES API over HTTP, so it can test a laptop, a server or a
+    Kubernetes cluster alike. It has no reference to the application code on purpose.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>MES.PerformanceTests</RootNamespace>
+  </PropertyGroup>
 </Project>

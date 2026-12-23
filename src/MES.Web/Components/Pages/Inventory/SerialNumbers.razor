@@ -1,0 +1,148 @@
+@page "/inventory/serial-numbers"
+@inject Backend Backend
+
+<PageTitle>Serial numbers · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Serial numbers" Subtitle="Individually tracked units: where they are, which lot they belong to and which order made or used them." />
+
+<MudPaper Class="pa-3">
+    <div class="d-flex flex-wrap gap-3 align-center mb-2">
+        <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" Label="Serial number" DebounceInterval="400" Style="max-width:260px" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+        <MudSelect T="SerialStatus?" Value="_status" ValueChanged="StatusChanged" Label="Status" Clearable="true" Style="max-width:180px">
+            @foreach (var status in Enum.GetValues<SerialStatus>())
+            {
+                <MudSelectItem T="SerialStatus?" Value="status">@status</MudSelectItem>
+            }
+        </MudSelect>
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+    </div>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr>
+                <th>Serial number</th>
+                <th>Material</th>
+                <th>Lot</th>
+                <th>Status</th>
+                <th>Location</th>
+                <th>Made by</th>
+                <th>Used in</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var serialNumber in _serialNumbers)
+            {
+                <tr>
+                    <td>@serialNumber.SerialNumber</td>
+                    <td>@serialNumber.MaterialCode · @serialNumber.MaterialName</td>
+                    <td>
+                        @if (serialNumber.LotId is { } lotId)
+                        {
+                            <MudLink Href="@($"/inventory/lots/{lotId}")">@serialNumber.LotNumber</MudLink>
+                        }
+                    </td>
+                    <td>@serialNumber.Status @serialNumber.StatusReason</td>
+                    <td>@serialNumber.LocationCode</td>
+                    <td>@serialNumber.ProducedByOrderNumber</td>
+                    <td>@serialNumber.ConsumedByOrderNumber</td>
+                    <td style="white-space:nowrap">
+                        <MudButton Size="Size.Small" Href="@($"/traceability?kind=Serial&id={serialNumber.Id}")">Trace</MudButton>
+                        @if (CanRelease && serialNumber.Status == SerialStatus.InStock)
+                        {
+                            <MudButton Size="Size.Small" Color="Color.Warning" OnClick="() => OpenBlock(serialNumber, true)">Block</MudButton>
+                        }
+                        @if (CanRelease && serialNumber.Status == SerialStatus.Blocked)
+                        {
+                            <MudButton Size="Size.Small" Color="Color.Success" OnClick="() => OpenBlock(serialNumber, false)">Unblock</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_serialNumbers.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No serial numbers.</MudText>
+    }
+    <Pager Total="_total" Page="_page" PageSize="PageSize" PageChanged="PageChanged" />
+</MudPaper>
+
+<FormDialog @bind-Visible="_blockVisible" Title="@($"{(_blocking ? "Block" : "Unblock")} {_selected?.SerialNumber}")" SaveText="@(_blocking ? "Block" : "Unblock")" OnSave="ChangeStatus">
+    <MudTextField @bind-Value="_reason" Label="Reason" />
+</FormDialog>
+
+@code {
+    private const int PageSize = 50;
+
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanRelease => Permissions.Has(MES.Shared.Security.Permissions.Inventory.Release);
+
+    private IReadOnlyList<SerialDto> _serialNumbers = [];
+    private int _total;
+    private int _page = 1;
+    private string _search = "";
+    private SerialStatus? _status;
+    private bool _blockVisible;
+    private bool _blocking;
+    private SerialDto? _selected;
+    private string? _reason;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var pageRequest = new PageRequest(_page, PageSize, _search);
+        var filter = new SerialFilter(null, null, _status);
+        var (_, result) = await Backend.TryAsync<ILotService, PagedResult<SerialDto>>(
+            lotService => lotService.ListSerialNumbersAsync(pageRequest, filter));
+        if (result is not null)
+        {
+            _serialNumbers = result.Items;
+            _total = result.TotalCount;
+        }
+    }
+
+    private async Task SearchChanged(string search)
+    {
+        _search = search;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task StatusChanged(SerialStatus? status)
+    {
+        _status = status;
+        _page = 1;
+        await Load();
+    }
+
+    private async Task PageChanged(int page)
+    {
+        _page = page;
+        await Load();
+    }
+
+    private void OpenBlock(SerialDto serialNumber, bool blocking)
+    {
+        _selected = serialNumber;
+        _blocking = blocking;
+        _reason = null;
+        _blockVisible = true;
+    }
+
+    private async Task ChangeStatus(FormDialogResult dialogResult)
+    {
+        var serialUnitId = _selected!.Id;
+        var request = new SerialStatusRequest(_blocking, _reason);
+        var succeeded = await Backend.TryAsync<ILotService>(
+            lotService => lotService.ChangeSerialStatusAsync(serialUnitId, request),
+            _blocking ? "Serial number blocked." : "Serial number unblocked.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+}

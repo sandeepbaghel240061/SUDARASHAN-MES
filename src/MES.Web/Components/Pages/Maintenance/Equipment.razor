@@ -1,0 +1,138 @@
+@page "/maintenance/equipment"
+@inject Backend Backend
+
+<PageTitle>Assets · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Assets and reliability" Subtitle="Equipment maintenance state, calibration intervals, life cycle, and MTBF / MTTR / availability from breakdowns.">
+</PageHeader>
+
+<MudTabs Elevation="1" Rounded="true" TabPanelsClass="pa-3">
+    <MudTabPanel Text="Equipment">
+        <div class="d-flex gap-3 align-center mb-2">
+            <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" Label="Code or name" DebounceInterval="400" Style="max-width:240px" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadEquipment" />
+        </div>
+        <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+            <thead><tr><th>Code</th><th>Name</th><th>Class</th><th>Status</th><th>Open work orders</th><th>Active plans</th><th>Calibration</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var equipment in _equipment)
+                {
+                    <tr>
+                        <td><MudLink Href="@($"/maintenance/equipment/{equipment.Id}")">@equipment.Code</MudLink></td>
+                        <td>@equipment.Name</td>
+                        <td>@Formatting.Humanize(equipment.Class)</td>
+                        <td><MaintenanceChip Value="equipment.Status" /></td>
+                        <td>@equipment.OpenWorkOrderCount</td>
+                        <td>@equipment.ActivePlanCount</td>
+                        <td>
+                            @if (equipment.CalibrationIntervalDays is { } interval)
+                            {
+                                <span>every @interval d, due @(equipment.CalibrationDueOn?.ToString("yyyy-MM-dd") ?? "now")</span>
+                                @if (equipment.LastCalibrationResult == CalibrationResult.Fail)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Error">Failed</MudChip>
+                                }
+                            }
+                        </td>
+                        <td>
+                            @if (CanPlan && equipment.DecommissionedOn is null)
+                            {
+                                <MudTooltip Text="Calibration interval">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Straighten" Size="Size.Small" OnClick="@(() => OpenInterval(equipment))" />
+                                </MudTooltip>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        @if (_equipment.Count == 0)
+        {
+            <MudText Color="Color.Secondary" Class="pa-2">No equipment. Equipment is created in Engineering.</MudText>
+        }
+    </MudTabPanel>
+    <MudTabPanel Text="Reliability">
+        <div class="d-flex flex-wrap gap-3 align-center mb-2">
+            <MudDatePicker @bind-Date="_fromDate" Label="From" Style="max-width:170px" />
+            <MudDatePicker @bind-Date="_toDate" Label="To" Style="max-width:170px" />
+            <MudButton Variant="Variant.Outlined" OnClick="LoadReliability">Calculate</MudButton>
+        </div>
+        <ReliabilityTable Rows="@(_reliability?.Rows ?? [])" />
+        <MudText Typo="Typo.caption" Color="Color.Secondary">
+            From breakdown work orders: MTBF = operating time ÷ failures, MTTR = average time from failure to restored, availability = uptime ÷ period.
+        </MudText>
+    </MudTabPanel>
+</MudTabs>
+
+<FormDialog @bind-Visible="_intervalVisible" Title="@($"Calibration interval · {_selected?.Code}")" SaveText="Save" OnSave="SaveInterval">
+    <MudNumericField T="int?" @bind-Value="_intervalDays" Label="Calibrate every (days, empty: not required)" Min="1" />
+    <MudDatePicker @bind-Date="_firstDueDate" Label="First due date (empty: now if never calibrated)" Clearable="true" />
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanPlan => Permissions.Has(MES.Shared.Security.Permissions.Maintenance.Plan);
+
+    private IReadOnlyList<EquipmentMaintenanceDto> _equipment = [];
+    private string _search = "";
+
+    private DateTime? _fromDate = DateTime.Today.AddDays(-90);
+    private DateTime? _toDate = DateTime.Today;
+    private ReliabilityReportDto? _reliability;
+
+    private bool _intervalVisible;
+    private EquipmentMaintenanceDto? _selected;
+    private int? _intervalDays;
+    private DateTime? _firstDueDate;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEquipment();
+        await LoadReliability();
+    }
+
+    private async Task LoadEquipment()
+    {
+        var search = _search;
+        var (_, equipment) = await Backend.TryAsync<IEquipmentMaintenanceService, IReadOnlyList<EquipmentMaintenanceDto>>(
+            equipmentService => equipmentService.EquipmentAsync(null, search));
+        _equipment = equipment ?? [];
+    }
+
+    private async Task SearchChanged(string search)
+    {
+        _search = search;
+        await LoadEquipment();
+    }
+
+    private async Task LoadReliability()
+    {
+        DateTimeOffset? fromUtc = _fromDate is { } fromDate ? new DateTimeOffset(fromDate.Date, TimeSpan.Zero) : null;
+        DateTimeOffset? toUtc = _toDate is { } toDate ? new DateTimeOffset(toDate.Date.AddDays(1), TimeSpan.Zero) : null;
+        var (_, report) = await Backend.TryAsync<IEquipmentMaintenanceService, ReliabilityReportDto>(
+            equipmentService => equipmentService.ReliabilityAsync(fromUtc, toUtc, null));
+        _reliability = report;
+    }
+
+    private void OpenInterval(EquipmentMaintenanceDto equipment)
+    {
+        _selected = equipment;
+        _intervalDays = equipment.CalibrationIntervalDays;
+        _firstDueDate = MaintenanceLookups.ToDateTime(equipment.CalibrationDueOn);
+        _intervalVisible = true;
+    }
+
+    private async Task SaveInterval(FormDialogResult dialogResult)
+    {
+        var equipment = _selected!;
+        var request = new CalibrationIntervalRequest(_intervalDays, MaintenanceLookups.ToDateOnly(_firstDueDate));
+        var (succeeded, updated) = await Backend.TryAsync<ICalibrationService, EquipmentMaintenanceDto>(
+            calibrationService => calibrationService.SetEquipmentIntervalAsync(equipment.Id, request),
+            "Calibration interval saved.");
+        if (succeeded && updated is not null)
+        {
+            _equipment = _equipment.Select(row => row.Id == updated.Id ? updated : row).ToList();
+            dialogResult.Saved = true;
+        }
+    }
+}
