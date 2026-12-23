@@ -3,6 +3,7 @@ using MES.Application.Common;
 using MES.Domain.Audit;
 using MES.Domain.Inventory;
 using MES.Domain.Quality;
+using MES.Domain.ReasonCodes;
 using MES.Shared.Paging;
 using MES.Shared.Security;
 using Microsoft.EntityFrameworkCore;
@@ -59,7 +60,8 @@ internal sealed class InspectionService(
     InspectionLotFactory factory,
     MeasurementReader measurementReader,
     IAccessGuard guard,
-    IAuditTrail audit) : IInspectionService
+    IAuditTrail audit,
+    IReasonCodeRecorder reasonCodeRecorder) : IInspectionService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -329,6 +331,19 @@ internal sealed class InspectionService(
             var nonconformance = await OpenNonconformanceAsync(inspectionLot, materialLot, now, actor, cancellationToken);
             inspectionLot.LinkNonconformance(nonconformance.Id);
             lotEffect = lotEffect + $"; nonconformance {nonconformance.Number} opened";
+            var reasonResolution = await reasonCodeRecorder.RecordAsync(
+                new ReasonCapture(
+                    ReasonContext.InspectionDecision,
+                    request.ReasonCode,
+                    request.Reason,
+                    new ReasonEventFacts(
+                        MaterialId: inspectionLot.MaterialId,
+                        MaterialLotId: inspectionLot.MaterialLotId,
+                        NonconformanceId: nonconformance.Id,
+                        SourceType: nameof(InspectionLot),
+                        SourceId: inspectionLot.Id)),
+                cancellationToken);
+            nonconformance.LinkReasonCode(reasonResolution.ReasonCodeId);
         }
         audit.Record(
             AuditAction.BusinessEvent,

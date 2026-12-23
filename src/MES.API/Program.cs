@@ -22,6 +22,7 @@ using MES.Maintenance;
 using MES.ProcessEngine;
 using MES.RuleEngine;
 using MES.Quality;
+using MES.ReasonCodes;
 using MES.Workforce;
 using MES.Traceability;
 using MES.Warehouse;
@@ -54,6 +55,10 @@ builder.Services.AddMesWarehouseHousekeeping(
 builder.Services.AddMesTraceability();
 builder.Services.Configure<QualityOptions>(builder.Configuration.GetSection(QualityOptions.Section));
 builder.Services.AddMesQuality();
+builder.Services.Configure<ReasonCodeOptions>(builder.Configuration.GetSection(ReasonCodeOptions.Section));
+builder.Services.AddMesReasonCodes();
+builder.Services.AddMesReasonCodeHousekeeping(
+    builder.Configuration.GetValue($"{ReasonCodeOptions.Section}:RunHousekeeping", true));
 builder.Services.AddMesQualityHousekeeping(
     builder.Configuration.GetValue($"{QualityOptions.Section}:RunHousekeeping", true));
 builder.Services.Configure<MaintenanceOptions>(builder.Configuration.GetSection(MaintenanceOptions.Section));
@@ -242,6 +247,7 @@ api.MapMachineEndpoints();
 api.MapIntegratorEndpoints();
 api.MapInventoryEndpoints();
 api.MapQualityEndpoints();
+api.MapReasonCodeEndpoints();
 api.MapMaintenanceEndpoints();
 api.MapWorkforceEndpoints();
 api.MapProcessEndpoints();

@@ -204,8 +204,8 @@ public sealed record PlanningRequest(
 
 public sealed record QuantityRequest(decimal Quantity);
 public sealed record MergeRequest(IReadOnlyList<Guid> SourceOrderIds);
-public sealed record CompleteOrderRequest(string? ShortCloseReason);
-public sealed record ReasonBody(string? Reason);
+public sealed record CompleteOrderRequest(string? ShortCloseReason, string? ReasonCode = null);
+public sealed record ReasonBody(string? Reason, string? ReasonCode = null);
 public sealed record ReworkOrderRequest(decimal Quantity, Guid? RoutingId = null, int? Priority = null);
 
 public sealed record OrderListFilter(
@@ -270,7 +270,7 @@ public sealed record DispatchItemDto(
 public sealed record DispatchRequest(Guid? MachineId, Guid? OperatorId, int? Sequence);
 public sealed record ResequenceRequest(IReadOnlyList<Guid> OperationIds);
 public sealed record StartRequest(Guid? MachineId = null, Guid? OperatorId = null);
-public sealed record PauseRequest(string? Reason);
+public sealed record PauseRequest(string? Reason, string? ReasonCode = null);
 public sealed record ConfirmRequest(
     decimal GoodQuantity,
     decimal ScrapQuantity = 0,
@@ -280,7 +280,9 @@ public sealed record ConfirmRequest(
     Guid? MachineId = null,
     decimal? LaborMinutes = null,
     bool IsFinal = false,
-    string? Comment = null);
+    string? Comment = null,
+    string? ScrapReasonCode = null,
+    string? ReworkReasonCode = null);
 public sealed record ConsumptionRequest(decimal Quantity);
 
 public sealed record WorkCenterOptionDto(

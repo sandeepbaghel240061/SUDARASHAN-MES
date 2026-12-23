@@ -213,7 +213,7 @@ public sealed record UpdateWorkOrderRequest(
 
 public sealed record AssignWorkOrderRequest(string Technician);
 
-public sealed record WorkOrderReasonRequest(string? Reason);
+public sealed record WorkOrderReasonRequest(string? Reason, string? ReasonCode = null);
 
 public sealed record RecordTaskRequest(decimal? MeasuredValue, string? Remark);
 

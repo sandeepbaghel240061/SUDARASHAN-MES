@@ -35,6 +35,9 @@ public static class DependencyInjection
         services.TryAddScoped<IProcessLauncher, NoProcessLauncher>();
         services.TryAddScoped<IDeviationReporter, NoDeviationReporter>();
         services.TryAddScoped<IOutboundEventPublisher, NoOutboundEventPublisher>();
+        // Replaced by the reason code module (MES.ReasonCodes) and the quality module (MES.Quality) when registered.
+        services.TryAddScoped<IReasonCodeRecorder, NoReasonCodeRecorder>();
+        services.TryAddScoped<IReasonQualityActions, NoReasonQualityActions>();
         return services;
     }
 }

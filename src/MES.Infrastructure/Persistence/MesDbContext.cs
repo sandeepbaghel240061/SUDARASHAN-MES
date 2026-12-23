@@ -24,6 +24,7 @@ using MES.Domain.Models3D;
 using MES.Domain.Pharmaceutical;
 using MES.Domain.Maintenance;
 using MES.Domain.Quality;
+using MES.Domain.ReasonCodes;
 using MES.Domain.Workforce;
 using MES.Domain.Security;
 using MES.Infrastructure.Identity;
@@ -132,6 +133,9 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<EmrSignatureDefinition> EmrSignatureDefinitions => Set<EmrSignatureDefinition>();
     public DbSet<EmrDefinition> EmrDefinitions => Set<EmrDefinition>();
     public DbSet<EmrHeader> EmrHeaders => Set<EmrHeader>();
+    public DbSet<ReasonCode> ReasonCodes => Set<ReasonCode>();
+    public DbSet<ReasonCodeTranslation> ReasonCodeTranslations => Set<ReasonCodeTranslation>();
+    public DbSet<ReasonCodeUsage> ReasonCodeUsages => Set<ReasonCodeUsage>();
     public DbSet<Model3D> Models3D => Set<Model3D>();
     public DbSet<Model3DContent> Model3DContents => Set<Model3DContent>();
     public DbSet<Model3DLink> Model3DLinks => Set<Model3DLink>();

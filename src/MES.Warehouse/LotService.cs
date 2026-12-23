@@ -3,6 +3,7 @@ using MES.Application.Common;
 using MES.Domain.Audit;
 using MES.Domain.Common;
 using MES.Domain.Inventory;
+using MES.Domain.ReasonCodes;
 using MES.Shared.Paging;
 using MES.Shared.Security;
 using MES.Shared.Time;
@@ -49,7 +50,8 @@ internal sealed class LotService(
     MovementReader movementReader,
     IAccessGuard guard,
     IAuditTrail audit,
-    IClock clock) : ILotService
+    IClock clock,
+    IReasonCodeRecorder reasonCodeRecorder) : ILotService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -136,7 +138,25 @@ internal sealed class LotService(
             }
         }
         var previousStatus = lot.Status;
-        lot.ChangeStatus(request.Status, request.Reason, clock.UtcNow, guard.ActorName);
+        // Blocking, rejecting or putting a lot back to quarantine is a reason event of the shared catalog.
+        var isNegativeChange = request.Status is LotStatus.Blocked or LotStatus.Rejected or LotStatus.Quarantine;
+        var reasonText = request.Reason;
+        if (isNegativeChange || !string.IsNullOrWhiteSpace(request.ReasonCode))
+        {
+            var resolution = await reasonCodeRecorder.RecordAsync(
+                new ReasonCapture(
+                    ReasonContext.LotStatusChange,
+                    request.ReasonCode,
+                    request.Reason,
+                    new ReasonEventFacts(
+                        MaterialId: lot.MaterialId,
+                        MaterialLotId: lot.Id,
+                        SourceType: nameof(MaterialLot),
+                        SourceId: lot.Id)),
+                cancellationToken);
+            reasonText = resolution.Text;
+        }
+        lot.ChangeStatus(request.Status, reasonText, clock.UtcNow, guard.ActorName);
         audit.Record(
             AuditAction.BusinessEvent,
             nameof(MaterialLot),

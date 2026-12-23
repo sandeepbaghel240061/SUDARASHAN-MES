@@ -515,3 +515,93 @@ internal sealed class MachineStateDataset(IMachineHistoryArchive historyArchive,
         return Finish(rows, rowLimit);
     }
 }
+
+/// <summary>Recorded reasons of every module: scrap, rework, holds, machine stops, rejected material, maintenance and quality.</summary>
+internal sealed class ReasonEventDataset : IReportDataset
+{
+    public string Key => "reason-events";
+    public string Title => "Reasons (all modules)";
+    public string Description => "Every reason recorded with the shared reason catalog: module, category, code, quantity, minutes, order and the nonconformance it raised.";
+    public string ReadPermission => Permissions.ReasonCodes.Read;
+    public string DateFieldKey => "occurredAt";
+
+    public IReadOnlyList<ReportFieldInfo> Fields { get; } =
+    [
+        Text("module", "Module"), Text("context", "Asked when"), Text("category", "Category"), Text("code", "Reason code"),
+        Text("name", "Reason"), Text("parentCode", "Group"), Number("quantity", "Quantity"), Number("minutes", "Minutes"),
+        Text("orderNumber", "Order"), Text("machineCode", "Machine"), Text("nonconformance", "Nonconformance"),
+        Text("recordedBy", "Recorded by"), Text("comment", "Comment"), Date("occurredAt", "Occurred"),
+    ];
+
+    public async Task<ReportDatasetRows> LoadAsync(
+        IApplicationDbContext db, DateTimeOffset now, DateTimeOffset? from, DateTimeOffset? to, int rowLimit, CancellationToken cancellationToken)
+    {
+        var usages = db.ReasonCodeUsages.AsNoTracking().AsQueryable();
+        if (from is { } fromValue)
+        {
+            usages = usages.Where(usage => usage.OccurredAtUtc >= fromValue);
+        }
+        if (to is { } toValue)
+        {
+            usages = usages.Where(usage => usage.OccurredAtUtc <= toValue);
+        }
+        var loadedUsages = await usages
+            .OrderByDescending(usage => usage.OccurredAtUtc)
+            .Take(rowLimit + 1)
+            .ToListAsync(cancellationToken);
+
+        var orderIds = loadedUsages.Where(usage => usage.ProductionOrderId != null).Select(usage => usage.ProductionOrderId!.Value).Distinct().ToList();
+        var orders = await db.ProductionOrders.AsNoTracking()
+            .Where(order => orderIds.Contains(order.Id))
+            .Select(order => new { order.Id, order.Number })
+            .ToDictionaryAsync(order => order.Id, order => order.Number, cancellationToken);
+        var machineIds = loadedUsages.Where(usage => usage.MachineId != null).Select(usage => usage.MachineId!.Value).Distinct().ToList();
+        var machines = await db.Machines.AsNoTracking()
+            .Where(machine => machineIds.Contains(machine.Id))
+            .Select(machine => new { machine.Id, machine.Code })
+            .ToDictionaryAsync(machine => machine.Id, machine => machine.Code, cancellationToken);
+        var nonconformanceIds = loadedUsages.Where(usage => usage.NonconformanceId != null).Select(usage => usage.NonconformanceId!.Value).Distinct().ToList();
+        var nonconformances = await db.Nonconformances.AsNoTracking()
+            .Where(nonconformance => nonconformanceIds.Contains(nonconformance.Id))
+            .Select(nonconformance => new { nonconformance.Id, nonconformance.Number })
+            .ToDictionaryAsync(nonconformance => nonconformance.Id, nonconformance => nonconformance.Number, cancellationToken);
+
+        var rows = new List<ReportRow>();
+        foreach (var usage in loadedUsages)
+        {
+            string? orderNumber = null;
+            if (usage.ProductionOrderId is { } orderId)
+            {
+                orders.TryGetValue(orderId, out orderNumber);
+            }
+            string? machineCode = null;
+            if (usage.MachineId is { } machineId)
+            {
+                machines.TryGetValue(machineId, out machineCode);
+            }
+            string? nonconformanceNumber = null;
+            if (usage.NonconformanceId is { } nonconformanceId)
+            {
+                nonconformances.TryGetValue(nonconformanceId, out nonconformanceNumber);
+            }
+            rows.Add(new ReportRow
+            {
+                ["module"] = MES.Domain.ReasonCodes.ReasonContextModules.ModuleOf(usage.Context),
+                ["context"] = usage.Context.ToString(),
+                ["category"] = usage.Category.ToString(),
+                ["code"] = usage.Code,
+                ["name"] = usage.Name,
+                ["parentCode"] = usage.ParentCode,
+                ["quantity"] = usage.Quantity,
+                ["minutes"] = usage.Minutes,
+                ["orderNumber"] = orderNumber,
+                ["machineCode"] = machineCode,
+                ["nonconformance"] = nonconformanceNumber,
+                ["recordedBy"] = usage.RecordedBy,
+                ["comment"] = usage.Comment,
+                ["occurredAt"] = usage.OccurredAtUtc,
+            });
+        }
+        return Finish(rows, rowLimit);
+    }
+}

@@ -265,6 +265,7 @@ internal sealed class NonconformanceConfiguration : IEntityTypeConfiguration<Non
             .HasFilter(Schemas.NotDeletedFilterToken);
         builder.HasIndex(nonconformance => new { nonconformance.TenantId, nonconformance.Status, nonconformance.Severity });
         builder.HasIndex(nonconformance => nonconformance.MaterialLotId);
+        builder.HasIndex(nonconformance => nonconformance.ReasonCodeId);
         builder.HasIndex(nonconformance => nonconformance.ProductionOrderId);
         builder.HasIndex(nonconformance => nonconformance.InspectionLotId);
         builder.HasIndex(nonconformance => nonconformance.CorrectiveActionId);

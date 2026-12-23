@@ -223,6 +223,14 @@ public static class Permissions
         public const string Resolve = "modeldefects.resolve";
         /// <summary>Map model parts to BOM components, operations, machine parts and tools.</summary>
         public const string Map = "modeldefects.map";
+    public static class ReasonCodes
+    {
+        /// <summary>View the reason catalog and the Pareto analysis of reasons across modules.</summary>
+        public const string Read = "reasoncodes.read";
+        /// <summary>Assign reasons to machine stops and import reasons from old free text.</summary>
+        public const string Record = "reasoncodes.record";
+        /// <summary>Create, change, retire and translate reason codes and set their quality rules.</summary>
+        public const string Manage = "reasoncodes.manage";
     }
 
     public static class Electronics
@@ -378,6 +386,9 @@ public static class Permissions
         new(ModelDefects.Record, "3D defects", "Record defects on 3D model parts, add photos, raise nonconformances"),
         new(ModelDefects.Resolve, "3D defects", "Resolve or cancel defects recorded on 3D models"),
         new(ModelDefects.Map, "3D defects", "Map 3D model parts to BOM components, operations, machine parts and tools"),
+        new(ReasonCodes.Read, "Reason codes", "View the reason catalog and the Pareto analysis of reasons"),
+        new(ReasonCodes.Record, "Reason codes", "Assign reasons to machine stops and import old free-text reasons"),
+        new(ReasonCodes.Manage, "Reason codes", "Maintain reason codes, translations and quality rules"),
         new(Electronics.Read, "Electronics", "View moisture sensitive packages and solder paste"),
         new(Electronics.Operate, "Electronics", "Open, bake, store and use packages and solder paste"),
         new(Electronics.Manage, "Electronics", "Register packages and solder paste jars"),

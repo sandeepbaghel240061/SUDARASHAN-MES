@@ -160,6 +160,12 @@ public static class ModuleCatalog
             ModuleStatus.Partial,
             "In development, not production-ready: record definitions (key, records in a breakdown structure, typed fields with null and edit rules, retention), signature definitions (role, class, sequence, inline or delayed, blocking), reports per key with records saved from the shop floor or by API (records kept only for exceptions are skipped otherwise), signatures with password re-entry, role check, enforced sequence, record digest and tamper-evident chain, value corrections with reason that ask for signatures again, annotations, cancel and reactivate, additional signature requests, report status with automatic blocking while inline signatures are open, sign-off and exception work lists, HTML preview and integrity check. Not yet: attachments, PDF report, archiving closed reports to the historical database (ODS), calling the records from the process builder, production order gate for inline signatures."),
         new(
+            "MES.ReasonCodes",
+            "Reason codes (shared catalog)",
+            7,
+            ModuleStatus.Partial,
+            "In development, not production-ready: one reason catalog for all modules (categories, hierarchy, allowed contexts, severity, comment required, retire and reactivate, translations); a recorder that production reports (scrap, rework), order hold, cancel and short close, operation pause, material lot status changes, maintenance hold and cancel, nonconformances and machine stops call to check the code and store each event; quality rules per code that raise a nonconformance (and block the lot) from any module; machine stops get their reason from a work list; Pareto across modules by occurrences, quantity or minutes; recorded reasons older than a year move to the historical database (ODS); import of old free-text scrap reasons. Not yet: reasons in engineering changes, deviations, EMR and the industry packages, reasons in the process builder, per-plant catalogs, automatic downtime reasons from machine signals."),
+        new(
             "MES.Models3D",
             "3D models and 3D work instructions",
             10,
@@ -188,7 +194,7 @@ public static class ModuleCatalog
             "Reporting engine",
             10,
             ModuleStatus.Partial,
-            "In development, not production-ready: six built-in datasets (production orders, material lots, nonconformances, maintenance work orders, Andon calls, machine states); reports choose columns, filters, grouping, aggregates, sorting and a period and never contain SQL; each dataset needs the read permission of its subject; CSV export; saved, shared or private report definitions. Not yet: archived history from the ODS, scheduling and e-mail, PDF / Excel, charts in reports, joins across datasets, user-defined datasets."),
+            "In development, not production-ready: seven built-in datasets (production orders, material lots, nonconformances, maintenance work orders, Andon calls, machine states, reasons of all modules); reports choose columns, filters, grouping, aggregates, sorting and a period and never contain SQL; each dataset needs the read permission of its subject; CSV export; saved, shared or private report definitions. Not yet: archived history from the ODS, scheduling and e-mail, PDF / Excel, charts in reports, joins across datasets, user-defined datasets."),
         new(
             "MES.Analytics",
             "Analytics, AI and digital twin",

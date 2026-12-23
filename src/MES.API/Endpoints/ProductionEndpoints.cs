@@ -96,7 +96,8 @@ internal static class ProductionEndpoints
                 CancellationToken cancellationToken) => productionOrderService.HoldAsync(
                     id,
                     reasonBody.Reason,
-                    cancellationToken));
+                    cancellationToken,
+                    reasonBody.ReasonCode));
         group.MapPost(
             "/{id:guid}/resume",
             (
@@ -113,7 +114,8 @@ internal static class ProductionEndpoints
                     CancellationToken cancellationToken) => productionOrderService.CancelAsync(
                         id,
                         reasonBody.Reason,
-                        cancellationToken))
+                        cancellationToken,
+                        reasonBody.ReasonCode))
             .WithSummary("Cancel an order on which no production has been reported.");
         group
             .MapPost(
@@ -150,7 +152,8 @@ internal static class ProductionEndpoints
                     CancellationToken cancellationToken) => productionOrderService.CompleteAsync(
                         id,
                         completeOrderRequest.ShortCloseReason,
-                        cancellationToken))
+                        cancellationToken,
+                        completeOrderRequest.ReasonCode))
             .WithSummary(
                 "Complete the order. With shortCloseReason (production.supervise) open operations are closed or skipped.");
         group.MapPost(
@@ -276,7 +279,8 @@ internal static class ProductionEndpoints
                 CancellationToken cancellationToken) => shopFloorService.PauseAsync(
                     operationId,
                     pauseRequest.Reason,
-                    cancellationToken));
+                    cancellationToken,
+                    pauseRequest.ReasonCode));
         operation.MapPost(
             "/resume",
             (

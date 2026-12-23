@@ -3,6 +3,7 @@ using MES.Application.Common;
 using MES.Domain.Audit;
 using MES.Domain.Inventory;
 using MES.Domain.Quality;
+using MES.Domain.ReasonCodes;
 using MES.Shared.Paging;
 using MES.Shared.Security;
 using Microsoft.EntityFrameworkCore;
@@ -49,7 +50,8 @@ public interface INonconformanceService
 internal sealed class NonconformanceService(
     QualityData data,
     IAccessGuard guard,
-    IAuditTrail audit) : INonconformanceService
+    IAuditTrail audit,
+    IReasonCodeRecorder reasonCodeRecorder) : INonconformanceService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -220,6 +222,23 @@ internal sealed class NonconformanceService(
         var now = data.Now;
         var nonconformance = new Nonconformance(number, nonconformanceData, now, guard.ActorName);
         Db.Nonconformances.Add(nonconformance);
+        var reasonResolution = await reasonCodeRecorder.RecordAsync(
+            new ReasonCapture(
+                ReasonContext.NonconformanceReport,
+                request.ReasonCode,
+                request.Description,
+                new ReasonEventFacts(
+                    Quantity: request.AffectedQuantity,
+                    PlantId: plantId,
+                    MaterialId: materialId,
+                    MaterialLotId: request.MaterialLotId,
+                    ProductionOrderId: request.ProductionOrderId,
+                    OrderOperationId: request.OrderOperationId,
+                    NonconformanceId: nonconformance.Id,
+                    SourceType: nameof(Nonconformance),
+                    SourceId: nonconformance.Id)),
+            cancellationToken);
+        nonconformance.LinkReasonCode(reasonResolution.ReasonCodeId);
         var containment = "";
         if (request.BlockLot)
         {

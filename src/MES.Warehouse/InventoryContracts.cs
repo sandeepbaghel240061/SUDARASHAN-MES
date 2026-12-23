@@ -181,7 +181,7 @@ public sealed record LotDetailDto(
     IReadOnlyList<SerialDto> SerialNumbers,
     IReadOnlyList<MovementDto> RecentMovements);
 
-public sealed record LotStatusRequest(LotStatus Status, string? Reason, Guid? Version = null);
+public sealed record LotStatusRequest(LotStatus Status, string? Reason, Guid? Version = null, string? ReasonCode = null);
 
 public sealed record LotExpiryRequest(DateOnly? ExpiresOn, string? Reason, Guid? Version = null);
 

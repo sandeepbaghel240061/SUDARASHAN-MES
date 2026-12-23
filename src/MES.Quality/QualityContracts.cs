@@ -240,7 +240,7 @@ public sealed record RecordMeasurementsRequest(
 
 public sealed record RecordAttributeRequest(int InspectedCount, int DefectiveCount, Guid? DefectCodeId, string? Comment);
 
-public sealed record UsageDecisionRequest(UsageDecision Decision, string? Reason, Guid? Version = null);
+public sealed record UsageDecisionRequest(UsageDecision Decision, string? Reason, Guid? Version = null, string? ReasonCode = null);
 
 // ---- operation checkpoints ----------------------------------------------------------------------
 
@@ -358,7 +358,8 @@ public sealed record RaiseNonconformanceRequest(
     Guid? CustomerId,
     decimal? AffectedQuantity,
     string? ContainmentAction,
-    bool BlockLot = false);
+    bool BlockLot = false,
+    string? ReasonCode = null);
 
 public sealed record UpdateNonconformanceRequest(
     string Title,
