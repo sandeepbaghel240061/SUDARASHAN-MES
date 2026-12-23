@@ -7970,3 +7970,363 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    ALTER TABLE machine."Actions" DROP CONSTRAINT "PK_Actions";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'gpm') THEN
+            CREATE SCHEMA gpm;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    ALTER TABLE machine."Actions" ADD CONSTRAINT "PK_Actions1" PRIMARY KEY ("Id");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE TABLE gpm."Actions" (
+        "Id" uuid NOT NULL,
+        "DeploymentPackageId" uuid NOT NULL,
+        "ProjectCode" character varying(50) NOT NULL,
+        "BuildNumber" integer NOT NULL,
+        "EnvironmentId" uuid NOT NULL,
+        "EnvironmentCode" character varying(50) NOT NULL,
+        "Type" character varying(50) NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "OptionsJson" text NOT NULL,
+        "RequestedBy" character varying(200) NOT NULL,
+        "RequestedAtUtc" timestamp with time zone NOT NULL,
+        "ScheduledForUtc" timestamp with time zone,
+        "DecidedBy" character varying(200),
+        "DecidedAtUtc" timestamp with time zone,
+        "DecisionComment" character varying(1000),
+        "ProcessedAtUtc" timestamp with time zone,
+        "ErrorDescription" character varying(1000),
+        "RelatedActionId" uuid,
+        "PrimaryNotifiedAtUtc" timestamp with time zone,
+        "PrimaryNotificationNeeded" boolean NOT NULL,
+        "RemoteReference" character varying(200),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Actions" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE TABLE gpm."DeployedItems" (
+        "Id" uuid NOT NULL,
+        "Kind" character varying(50) NOT NULL,
+        "ItemCode" character varying(50) NOT NULL,
+        "ContentHash" character varying(100) NOT NULL,
+        "ProjectCode" character varying(50) NOT NULL,
+        "BuildNumber" integer NOT NULL,
+        "SourceSite" character varying(50) NOT NULL,
+        "DeployedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_DeployedItems" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE TABLE gpm."EnvironmentBuilds" (
+        "Id" uuid NOT NULL,
+        "EnvironmentId" uuid NOT NULL,
+        "ProjectCode" character varying(50) NOT NULL,
+        "BuildNumber" integer NOT NULL,
+        "DeployedAtUtc" timestamp with time zone NOT NULL,
+        "DeployedBy" character varying(200) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_EnvironmentBuilds" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE TABLE gpm."Environments" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Kind" character varying(50) NOT NULL,
+        "SiteName" character varying(100),
+        "Region" character varying(100),
+        "Address" character varying(500),
+        "SecretName" character varying(100),
+        "IsLocal" boolean NOT NULL,
+        "IsPrimary" boolean NOT NULL,
+        "RequiresApproval" boolean NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "LastNotificationAtUtc" timestamp with time zone,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Environments" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE TABLE gpm."Packages" (
+        "Id" uuid NOT NULL,
+        "ProjectCode" character varying(50) NOT NULL,
+        "ProjectName" character varying(200) NOT NULL,
+        "BuildNumber" integer NOT NULL,
+        "Method" character varying(50) NOT NULL,
+        "Origin" character varying(50) NOT NULL,
+        "SourceSite" character varying(50) NOT NULL,
+        "ContentJson" text NOT NULL,
+        "Checksum" character varying(100) NOT NULL,
+        "SizeBytes" integer NOT NULL,
+        "ItemCount" integer NOT NULL,
+        "CaseReference" character varying(100),
+        "Note" character varying(1000),
+        "PackageCreatedBy" character varying(200) NOT NULL,
+        "PackageCreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Packages" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE TABLE gpm."Projects" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "FolderPath" character varying(300),
+        "OwnerSiteCode" character varying(50) NOT NULL,
+        "IsImported" boolean NOT NULL,
+        "LastBuildNumber" integer NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Projects" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE TABLE gpm."ItemResults" (
+        "Id" uuid NOT NULL,
+        "DeploymentActionId" uuid NOT NULL,
+        "Kind" character varying(50) NOT NULL,
+        "ItemCode" character varying(50) NOT NULL,
+        "Outcome" character varying(50) NOT NULL,
+        "Message" character varying(500) NOT NULL,
+        "PreviousStateJson" text,
+        CONSTRAINT "PK_ItemResults" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ItemResults_Actions_DeploymentActionId" FOREIGN KEY ("DeploymentActionId") REFERENCES gpm."Actions" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE TABLE gpm."PackageDependencies" (
+        "Id" uuid NOT NULL,
+        "DeploymentPackageId" uuid NOT NULL,
+        "RequiredProjectCode" character varying(50) NOT NULL,
+        "RequiredBuildNumber" integer NOT NULL,
+        CONSTRAINT "PK_PackageDependencies" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_PackageDependencies_Packages_DeploymentPackageId" FOREIGN KEY ("DeploymentPackageId") REFERENCES gpm."Packages" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE TABLE gpm."ProjectItems" (
+        "Id" uuid NOT NULL,
+        "DeploymentProjectId" uuid NOT NULL,
+        "Kind" character varying(50) NOT NULL,
+        "ItemCode" character varying(50) NOT NULL,
+        "ItemName" character varying(200) NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "IsAutomaticDependency" boolean NOT NULL,
+        "LastPackagedHash" character varying(100),
+        "LastPackagedBuild" integer,
+        CONSTRAINT "PK_ProjectItems" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ProjectItems_Projects_DeploymentProjectId" FOREIGN KEY ("DeploymentProjectId") REFERENCES gpm."Projects" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE TABLE gpm."ProjectRequirements" (
+        "Id" uuid NOT NULL,
+        "DeploymentProjectId" uuid NOT NULL,
+        "RequiredProjectCode" character varying(50) NOT NULL,
+        CONSTRAINT "PK_ProjectRequirements" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ProjectRequirements_Projects_DeploymentProjectId" FOREIGN KEY ("DeploymentProjectId") REFERENCES gpm."Projects" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE INDEX "IX_Actions_DeploymentPackageId" ON gpm."Actions" ("DeploymentPackageId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE INDEX "IX_Actions_TenantId_EnvironmentId_ProjectCode_RequestedAtUtc" ON gpm."Actions" ("TenantId", "EnvironmentId", "ProjectCode", "RequestedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE INDEX "IX_Actions_TenantId_Status_ScheduledForUtc" ON gpm."Actions" ("TenantId", "Status", "ScheduledForUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE UNIQUE INDEX "IX_DeployedItems_TenantId_Kind_ItemCode" ON gpm."DeployedItems" ("TenantId", "Kind", "ItemCode") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE UNIQUE INDEX "IX_EnvironmentBuilds_TenantId_EnvironmentId_ProjectCode" ON gpm."EnvironmentBuilds" ("TenantId", "EnvironmentId", "ProjectCode") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE UNIQUE INDEX "IX_Environments_TenantId_Code" ON gpm."Environments" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE INDEX "IX_ItemResults_DeploymentActionId" ON gpm."ItemResults" ("DeploymentActionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE UNIQUE INDEX "IX_PackageDependencies_DeploymentPackageId_RequiredProjectCode~" ON gpm."PackageDependencies" ("DeploymentPackageId", "RequiredProjectCode", "RequiredBuildNumber");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE UNIQUE INDEX "IX_Packages_TenantId_ProjectCode_BuildNumber_SourceSite" ON gpm."Packages" ("TenantId", "ProjectCode", "BuildNumber", "SourceSite") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE UNIQUE INDEX "IX_ProjectItems_DeploymentProjectId_Kind_ItemCode" ON gpm."ProjectItems" ("DeploymentProjectId", "Kind", "ItemCode");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE UNIQUE INDEX "IX_ProjectRequirements_DeploymentProjectId_RequiredProjectCode" ON gpm."ProjectRequirements" ("DeploymentProjectId", "RequiredProjectCode");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    CREATE UNIQUE INDEX "IX_Projects_TenantId_Code" ON gpm."Projects" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223080501_GlobalProcessManager') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261223080501_GlobalProcessManager', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

@@ -166,6 +166,12 @@ public static class ModuleCatalog
             ModuleStatus.Partial,
             "In development, not production-ready: one reason catalog for all modules (categories, hierarchy, allowed contexts, severity, comment required, retire and reactivate, translations); a recorder that production reports (scrap, rework), order hold, cancel and short close, operation pause, material lot status changes, maintenance hold and cancel, nonconformances and machine stops call to check the code and store each event; quality rules per code that raise a nonconformance (and block the lot) from any module; machine stops get their reason from a work list; Pareto across modules by occurrences, quantity or minutes; recorded reasons older than a year move to the historical database (ODS); import of old free-text scrap reasons. Not yet: reasons in engineering changes, deviations, EMR and the industry packages, reasons in the process builder, per-plant catalogs, automatic downtime reasons from machine signals."),
         new(
+            "MES.Deployment",
+            "Global Process Manager (deployment across sites)",
+            3,
+            ModuleStatus.Partial,
+            "In development, not production-ready: deployment projects with folders, items (processes, business rules) and automatic dependencies, required projects, change detection, packages (everything, latest changes, all changes, selection) with checksum and package dependencies, package files and sending to other installations over the API, deployment on this system with local-override protection, older-over-newer check, optional approval by a second person with password, scheduled deployment, redeploy of failed items, mark as deployed, rollback, environment registry, global deployment view with reports from monitored sites. Not yet: other kinds of items (screens, reports, master data), source repository versioning, per-module partial deploy, archiving old packages to the historical database (ODS), command line tool, 21 CFR Part 11 signature meaning and reason codes on deployment, tested against a real second installation."),
+        new(
             "MES.Models3D",
             "3D models and 3D work instructions",
             10,

@@ -205,6 +205,22 @@ public static class Permissions
         public const string Manage = "emr.manage";
     }
 
+    public static class Deployment
+    {
+        /// <summary>View deployment projects, packages, environments and the global deployment view.</summary>
+        public const string Read = "gpm.read";
+        /// <summary>Make and change deployment projects and environments' project lists.</summary>
+        public const string Design = "gpm.design";
+        /// <summary>Generate packages from projects, load package files and download them.</summary>
+        public const string Generate = "gpm.generate";
+        /// <summary>Deploy, redeploy, send, mark as deployed and roll back packages.</summary>
+        public const string Deploy = "gpm.deploy";
+        /// <summary>Approve or reject deployments on environments that need a second person.</summary>
+        public const string Approve = "gpm.approve";
+        /// <summary>Register environments and receive packages from other sites.</summary>
+        public const string Manage = "gpm.manage";
+    }
+
     public static class Models3D
     {
         /// <summary>Open 3D models, annotations and step-by-step 3D work instructions.</summary>
@@ -382,6 +398,12 @@ public static class Permissions
         new(ElectronicRecords.Record, "Electronic records", "Open reports, save records, annotate and request signatures"),
         new(ElectronicRecords.Sign, "Electronic records", "Sign records with the roles the user holds"),
         new(ElectronicRecords.Manage, "Electronic records", "Correct values, cancel records and signatures, change report status"),
+        new(Deployment.Read, "Global Process Manager", "View deployment projects, packages, environments and the global deployment view"),
+        new(Deployment.Design, "Global Process Manager", "Make and change deployment projects"),
+        new(Deployment.Generate, "Global Process Manager", "Generate, load and download packages"),
+        new(Deployment.Deploy, "Global Process Manager", "Deploy, redeploy, send, mark as deployed and roll back packages"),
+        new(Deployment.Approve, "Global Process Manager", "Approve or reject deployments that need a second person"),
+        new(Deployment.Manage, "Global Process Manager", "Register environments and receive packages from other sites"),
         new(Models3D.Read, "3D models", "Open 3D models, annotations and 3D work instructions"),
         new(Models3D.Manage, "3D models", "Upload, replace, link and annotate 3D models"),
         new(ModelDefects.Read, "3D defects", "See defects on 3D models, heat-map, Pareto chart and part mappings"),

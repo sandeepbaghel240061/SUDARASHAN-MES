@@ -2,6 +2,7 @@ using MES.Domain.Automotive;
 using MES.Domain.Electronics;
 using MES.Domain.Integration;
 using MES.Domain.Reporting;
+using MES.Domain.Deployment;
 using MES.Domain.ElectronicRecords;
 using MES.Domain.ModelDefects;
 using MES.Domain.Models3D;
@@ -108,6 +109,12 @@ public interface IApplicationDbContext
     DbSet<ReasonCode> ReasonCodes { get; }
     DbSet<ReasonCodeTranslation> ReasonCodeTranslations { get; }
     DbSet<ReasonCodeUsage> ReasonCodeUsages { get; }
+    DbSet<DeploymentEnvironment> DeploymentEnvironments { get; }
+    DbSet<EnvironmentBuild> EnvironmentBuilds { get; }
+    DbSet<DeployedItem> DeployedItems { get; }
+    DbSet<DeploymentProject> DeploymentProjects { get; }
+    DbSet<DeploymentPackage> DeploymentPackages { get; }
+    DbSet<DeploymentAction> DeploymentActions { get; }
     DbSet<Model3D> Models3D { get; }
     DbSet<Model3DContent> Model3DContents { get; }
     DbSet<Model3DLink> Model3DLinks { get; }

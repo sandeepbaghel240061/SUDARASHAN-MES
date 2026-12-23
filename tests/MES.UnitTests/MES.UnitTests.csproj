@@ -13,6 +13,7 @@
     <ProjectReference Include="..\..\src\MES.Quality\MES.Quality.csproj" />
     <ProjectReference Include="..\..\src\MES.ReasonCodes\MES.ReasonCodes.csproj" />
     <ProjectReference Include="..\..\src\MES.ElectronicRecords\MES.ElectronicRecords.csproj" />
+    <ProjectReference Include="..\..\src\MES.Deployment\MES.Deployment.csproj" />
     <ProjectReference Include="..\..\src\MES.Models3D\MES.Models3D.csproj" />
     <ProjectReference Include="..\..\src\MES.Integration\MES.Integration.csproj" />
     <ProjectReference Include="..\..\src\MES.Reporting\MES.Reporting.csproj" />
