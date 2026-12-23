@@ -17,6 +17,7 @@ internal sealed class ProductionOrderConfiguration : IEntityTypeConfiguration<Pr
         Cfg.Auditable(builder);
         builder.Property(productionOrder => productionOrder.Number).HasMaxLength(50).IsRequired();
         builder.Property(productionOrder => productionOrder.BatchNumber).HasMaxLength(50);
+        builder.Property(productionOrder => productionOrder.Source).HasMaxLength(10).HasDefaultValue(OrderSource.Mes);
         builder.Property(productionOrder => productionOrder.ExternalReference).HasMaxLength(100);
         builder.Property(productionOrder => productionOrder.Notes).HasMaxLength(2000);
         builder.Property(productionOrder => productionOrder.StatusReason).HasMaxLength(500);

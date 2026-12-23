@@ -21,7 +21,8 @@ public sealed record ProductionOrderHeader(
     Guid? CustomerId = null,
     string? ExternalReference = null,
     decimal OverDeliveryTolerancePercent = 0,
-    string? Notes = null);
+    string? Notes = null,
+    OrderSource Source = OrderSource.Mes);
 
 /// <summary>Changeable planning values of an order that is not yet in production.</summary>
 public sealed record ProductionOrderPlanning(
@@ -74,6 +75,7 @@ public class ProductionOrder : TenantEntity
     {
         Number = Guard.Code(number, "Order number");
         Type = productionOrderHeader.Type;
+        Source = productionOrderHeader.Source;
         Mode = productionOrderHeader.Mode;
         ProductId = productionOrderHeader.ProductId;
         ProductVariantId = productionOrderHeader.ProductVariantId;
@@ -95,6 +97,8 @@ public class ProductionOrder : TenantEntity
 
     public string Number { get; private set; } = default!;
     public OrderType Type { get; private set; }
+    /// <summary>Where the order comes from (MES or ERP).</summary>
+    public OrderSource Source { get; private set; }
     public ManufacturingMode Mode { get; private set; }
     public OrderStatus Status { get; private set; }
     public Guid ProductId { get; private set; }
@@ -306,11 +310,18 @@ public class ProductionOrder : TenantEntity
 
     // ---- planning ---------------------------------------------------------------------------------
 
-    public void UpdatePlanning(ProductionOrderPlanning planning, DateTimeOffset now, string actor)
+    /// <param name="changedByErp">True when the ERP itself sends the change; only then may the ERP-owned dates of an ERP order change.</param>
+    public void UpdatePlanning(ProductionOrderPlanning planning, DateTimeOffset now, string actor, bool changedByErp = false)
     {
         if (Status is not (OrderStatus.Created or OrderStatus.Released or OrderStatus.OnHold or OrderStatus.InProgress))
         {
             throw new DomainException($"Order {Number} is {Status} and can no longer be changed.");
+        }
+        if (Source == OrderSource.Erp && !changedByErp
+            && (planning.PlannedStart != PlannedStart || planning.DueDate != DueDate))
+        {
+            throw new DomainException(
+                $"Order {Number} comes from the ERP; its planned start and due date are changed in the ERP.");
         }
         if (Status != OrderStatus.Created && planning.ProductionLineId != ProductionLineId)
         {
@@ -548,8 +559,19 @@ public class ProductionOrder : TenantEntity
     /// Moves the planned start and the due date. The dates of the schedule that was calculated earlier no longer
     /// match, so the order must be scheduled again.
     /// </summary>
-    public void Reschedule(DateTimeOffset? plannedStart, DateTimeOffset? dueDate, string? reason, DateTimeOffset now, string actor)
+    public void Reschedule(
+        DateTimeOffset? plannedStart,
+        DateTimeOffset? dueDate,
+        string? reason,
+        DateTimeOffset now,
+        string actor,
+        bool changedByErp = false)
     {
+        if (Source == OrderSource.Erp && !changedByErp)
+        {
+            throw new DomainException(
+                $"Order {Number} comes from the ERP; its planned start and due date are changed in the ERP.");
+        }
         if (Status is not (OrderStatus.Created or OrderStatus.Released or OrderStatus.OnHold or OrderStatus.InProgress))
         {
             throw new DomainException($"Order {Number} is {Status} and can no longer be rescheduled.");
@@ -592,6 +614,10 @@ public class ProductionOrder : TenantEntity
         if (Status is not (OrderStatus.Created or OrderStatus.Released or OrderStatus.InProgress or OrderStatus.OnHold))
         {
             throw new DomainException($"Order {Number} is {Status} and cannot be split.");
+        }
+        if (Source == OrderSource.Erp)
+        {
+            throw new DomainException($"Order {Number} comes from the ERP; its quantity is changed in the ERP.");
         }
         CheckQuantity(quantity, "Split quantity");
         var remaining = Quantity - quantity;
@@ -661,6 +687,11 @@ public class ProductionOrder : TenantEntity
     /// <summary>Takes over the quantity of <paramref name="source"/>, which is cancelled. Neither order may have production reported.</summary>
     public void Merge(ProductionOrder source, DateTimeOffset now, string actor)
     {
+        if (Source == OrderSource.Erp || source.Source == OrderSource.Erp)
+        {
+            throw new DomainException(
+                $"Orders from the ERP cannot be merged in the MES ({(Source == OrderSource.Erp ? Number : source.Number)}); their quantity is changed in the ERP.");
+        }
         if (source.Id == Id)
         {
             throw new DomainException("An order cannot be merged into itself.");

@@ -41,6 +41,10 @@
             }
         </MudSelect>
         <MudCheckBox T="bool" Value="_openOnly" ValueChanged="OpenOnly" Label="Open orders only" />
+        <MudSelect T="OrderSource?" Value="_orderSourceFilter" ValueChanged="FilterSource" Label="Source" Clearable="true" Style="max-width:150px">
+            <MudSelectItem T="OrderSource?" Value="OrderSource.Mes">Created in MES</MudSelectItem>
+            <MudSelectItem T="OrderSource?" Value="OrderSource.Erp">From ERP</MudSelectItem>
+        </MudSelect>
         <MudCheckBox T="bool" Value="_overdueOnly" ValueChanged="OverdueOnly" Label="Overdue only" />
         <MudSelect T="int?" Value="_mostUrgentPriority" ValueChanged="FilterPriority" Label="Priority up to" Clearable="true" Style="max-width:150px">
             @for (var priorityValue = 1; priorityValue <= 9; priorityValue++)
@@ -101,7 +105,7 @@
                             <MudCheckBox T="bool" Value="_selected.Contains(orderSummary.Id)" ValueChanged="isChecked => ToggleSelected(orderSummary.Id, isChecked)" Dense="true" />
                         </td>
                     }
-                    <td><b>@orderSummary.Number</b><br /><MudText Typo="Typo.caption">@orderSummary.Mode@(orderSummary.Type == OrderType.Rework ? " · rework" : "")@(orderSummary.BatchNumber is null ? "" : $" · batch {orderSummary.BatchNumber}")</MudText></td>
+                    <td><b>@orderSummary.Number</b><br /><MudText Typo="Typo.caption">@(orderSummary.Source == OrderSource.Erp ? "ERP · " : "")@orderSummary.Mode@(orderSummary.Type == OrderType.Rework ? " · rework" : "")@(orderSummary.BatchNumber is null ? "" : $" · batch {orderSummary.BatchNumber}")</MudText></td>
                     <td>@orderSummary.ProductCode<br /><MudText Typo="Typo.caption">@orderSummary.PlantCode@(orderSummary.LineCode is null ? "" : $" / {orderSummary.LineCode}")</MudText></td>
                     <td><OrderStatusChip Status="orderSummary.Status" /></td>
                     <td>@orderSummary.Priority</td>
@@ -211,6 +215,7 @@
     private OrderStatus? _status;
     private bool _openOnly = true, _dialog, _release, _overdueOnly;
     private int? _mostUrgentPriority;
+    private OrderSource? _orderSourceFilter;
     private int _bulkPriority = 5;
     private readonly HashSet<Guid> _selected = [];
     private BulkOrderResultDto? _bulkResult;
@@ -240,7 +245,8 @@
                     null,
                     _openOnly && _status is null,
                     MostUrgentPriority: _mostUrgentPriority,
-                    OverdueOnly: _overdueOnly)));
+                    OverdueOnly: _overdueOnly,
+                    Source: _orderSourceFilter)));
     }
 
     private async Task Search(string? searchText)
@@ -267,6 +273,13 @@
     private async Task OverdueOnly(bool isChecked)
     {
         _overdueOnly = isChecked;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task FilterSource(OrderSource? source)
+    {
+        _orderSourceFilter = source;
         _pageNumber = 1;
         await Load();
     }

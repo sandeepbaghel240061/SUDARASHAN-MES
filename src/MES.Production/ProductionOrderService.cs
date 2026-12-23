@@ -65,7 +65,8 @@ internal sealed class ProductionOrderService(
     IClock clock,
     IOutboundEventPublisher outboundEvents,
     IReasonCodeRecorder reasonCodeRecorder,
-    IOrderReadinessService readinessService) : IProductionOrderService
+    IOrderReadinessService readinessService,
+    ErpChangeContext erpChange) : IProductionOrderService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -90,6 +91,10 @@ internal sealed class ProductionOrderService(
         if (!filter.IncludeArchived)
         {
             productionOrderQuery = productionOrderQuery.Where(productionOrder => productionOrder.ArchivedAtUtc == null);
+        }
+        if (filter.Source is { } orderSource)
+        {
+            productionOrderQuery = productionOrderQuery.Where(productionOrder => productionOrder.Source == orderSource);
         }
         if (filter.LineId is { } lineId)
         {
@@ -216,7 +221,8 @@ internal sealed class ProductionOrderService(
                             && scheduledEnd > dueDateValue)),
                 currentOperation is null
                     ? null
-                    : $"{currentOperation.OperationNumber} {currentOperation.Name} ({currentOperation.Status})");
+                    : $"{currentOperation.OperationNumber} {currentOperation.Name} ({currentOperation.Status})",
+                productionOrder.Source);
         }).ToList(), total, page.SafePage, page.SafePageSize);
     }
 
@@ -310,6 +316,15 @@ internal sealed class ProductionOrderService(
     public async Task<OrderDto> CreateAsync(CreateOrderRequest request, CancellationToken cancellationToken = default)
     {
         await guard.DemandAsync(Permissions.Production.Plan, cancellationToken);
+        if (request.Source == OrderSource.Erp)
+        {
+            if (!erpChange.IsActive)
+            {
+                throw new ValidationFailedException(
+                    nameof(request.Source),
+                    "Only the inbound ERP flow can create an order as an ERP order. Orders created here are MES orders.");
+            }
+        }
         var product = await Db.Products
             .AsNoTracking()
             .FirstOrDefaultAsync(existingProduct => existingProduct.Id == request.ProductId, cancellationToken)
@@ -421,7 +436,8 @@ internal sealed class ProductionOrderService(
             request.CustomerId,
             request.ExternalReference,
             request.OverDeliveryTolerancePercent,
-            request.Notes);
+            request.Notes,
+            request.Source);
         var order = ProductionOrder.Create(
             number,
             header,
@@ -476,7 +492,8 @@ internal sealed class ProductionOrderService(
                 request.OverDeliveryTolerancePercent,
                 request.Notes),
             clock.UtcNow,
-            guard.ActorName);
+            guard.ActorName,
+            await IsChangeFromErpAsync(order, cancellationToken));
         return await SaveAsync(order, null, cancellationToken);
     }
 
@@ -536,19 +553,27 @@ internal sealed class ProductionOrderService(
             cancellationToken);
     }
 
-    public Task<OrderDto> RescheduleAsync(Guid id, RescheduleOrderRequest request, CancellationToken cancellationToken = default)
+    public async Task<OrderDto> RescheduleAsync(Guid id, RescheduleOrderRequest request, CancellationToken cancellationToken = default)
     {
-        return ActAsync(
-            id,
-            Permissions.Production.Plan,
-            (productionOrder, now, actor) => productionOrder.Reschedule(
-                request.PlannedStart,
-                request.DueDate,
-                request.Reason,
-                now,
-                actor),
-            "rescheduled",
-            cancellationToken);
+        await guard.DemandAsync(Permissions.Production.Plan, cancellationToken);
+        var order = await data.LoadAsync(id, cancellationToken);
+        order.Reschedule(
+            request.PlannedStart,
+            request.DueDate,
+            request.Reason,
+            clock.UtcNow,
+            guard.ActorName,
+            await IsChangeFromErpAsync(order, cancellationToken));
+        return await SaveAsync(order, "rescheduled", cancellationToken);
+    }
+
+    /// <summary>
+    /// The dates and the quantity of an ERP order belong to the ERP. A change counts as coming from the ERP only
+    /// while the inbound ERP flow is running (see <see cref="ErpChangeContext"/>).
+    /// </summary>
+    private Task<bool> IsChangeFromErpAsync(ProductionOrder order, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(order.Source == OrderSource.Erp && erpChange.IsActive);
     }
 
     /// <summary>

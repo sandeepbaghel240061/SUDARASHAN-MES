@@ -29,9 +29,12 @@ else
             @if (CanPlan && _order.Status is OrderStatus.Created or OrderStatus.Released or OrderStatus.InProgress or OrderStatus.OnHold)
             {
                 <MudButton Variant="Variant.Outlined" OnClick="EditPlanning">Planning</MudButton>
-                <MudButton Variant="Variant.Outlined" OnClick="() => Ask(AskKind.Split)">Split</MudButton>
+                @if (_order.Source == OrderSource.Mes)
+                {
+                    <MudButton Variant="Variant.Outlined" OnClick="() => Ask(AskKind.Split)">Split</MudButton>
+                }
             }
-            @if (CanPlan && _order.Status is OrderStatus.Created or OrderStatus.Released)
+            @if (CanPlan && _order.Source == OrderSource.Mes && _order.Status is OrderStatus.Created or OrderStatus.Released)
             {
                 <MudButton Variant="Variant.Outlined" OnClick="() => Ask(AskKind.Merge)">Merge</MudButton>
             }
@@ -67,6 +70,7 @@ else
             <MudPaper Class="pa-3" Style="height:100%">
                 <div class="d-flex align-center gap-3 flex-wrap">
                     <OrderStatusChip Status="_order.Status" />
+                    <MudChip T="string" Size="Size.Small" Color="@(_order.Source == OrderSource.Erp ? Color.Info : Color.Default)">@(_order.Source == OrderSource.Erp ? "From ERP" : "Created in MES")</MudChip>
                     @if (_order.StatusReason is not null)
                     {
                         <MudText Typo="Typo.body2" Color="Color.Warning">@_order.StatusReason</MudText>
@@ -346,8 +350,8 @@ else
     <MudGrid Spacing="2">
         <MudItem xs="6"><MudNumericField T="int" @bind-Value="_planningPriority" Label="Priority (1 = urgent)" Min="1" Max="9" /></MudItem>
         <MudItem xs="6"><MudNumericField T="decimal" @bind-Value="_overDeliveryTolerancePercent" Label="Over-delivery %" Min="0" Max="100" /></MudItem>
-        <MudItem xs="6"><MudDatePicker @bind-Date="_planningStart" Label="Planned start" DateFormat="yyyy-MM-dd" Clearable="true" /></MudItem>
-        <MudItem xs="6"><MudDatePicker @bind-Date="_planningDue" Label="Due date" DateFormat="yyyy-MM-dd" Clearable="true" /></MudItem>
+        <MudItem xs="6"><MudDatePicker @bind-Date="_planningStart" Label="Planned start" DateFormat="yyyy-MM-dd" Clearable="true" ReadOnly="@(_order?.Source == OrderSource.Erp)" HelperText="@(_order?.Source == OrderSource.Erp ? "Owned by the ERP" : null)" /></MudItem>
+        <MudItem xs="6"><MudDatePicker @bind-Date="_planningDue" Label="Due date" DateFormat="yyyy-MM-dd" Clearable="true" ReadOnly="@(_order?.Source == OrderSource.Erp)" HelperText="@(_order?.Source == OrderSource.Erp ? "Owned by the ERP" : null)" /></MudItem>
         <MudItem xs="6"><MudTextField @bind-Value="_planningBatchNumber" Label="Batch number" /></MudItem>
         <MudItem xs="12"><MudTextField @bind-Value="_planningNotes" Label="Notes" Lines="2" /></MudItem>
     </MudGrid>

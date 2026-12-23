@@ -10065,6 +10065,13 @@ namespace MES.Migrations.PostgreSql.Migrations
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("Mes");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(50)

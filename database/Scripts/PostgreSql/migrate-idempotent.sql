@@ -8348,3 +8348,21 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223163049_OrderSource') THEN
+    ALTER TABLE production."ProductionOrders" ADD "Source" character varying(50) NOT NULL DEFAULT 'Mes';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223163049_OrderSource') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261223163049_OrderSource', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

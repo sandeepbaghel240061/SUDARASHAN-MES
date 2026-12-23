@@ -31,6 +31,7 @@ internal static class ProductionEndpoints
                 DateTimeOffset? dueTo,
                 bool? overdueOnly,
                 bool? includeArchived,
+                OrderSource? source,
                 IProductionOrderService productionOrderService,
                 CancellationToken cancellationToken)
             => productionOrderService.ListAsync(
@@ -45,7 +46,8 @@ internal static class ProductionEndpoints
                     dueFrom,
                     dueTo,
                     overdueOnly ?? false,
-                    includeArchived ?? false),
+                    includeArchived ?? false,
+                    source),
                 cancellationToken));
         group
             .MapGet(

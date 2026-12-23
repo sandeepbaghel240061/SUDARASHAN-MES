@@ -18,6 +18,18 @@ Every change is written to the order history (status history) with who, when and
 Each order keeps its own copy (snapshot) of the released routing revision (operations) and BOM revision
 (components), so engineering changes do not alter an order that exists.
 
+## Order sources: ERP and MES
+
+Both ways are supported and share the same lists, filters (`source=Mes|Erp`), readiness check, bulk actions and archive.
+
+* **Created in the MES** (`source` Mes): planners create the order; everything is editable, and it can be split and merged.
+  Numbers come from the MES sequence (PO-yyyy-nnnn, BO-... for batch, RW-... for rework).
+* **From the ERP** (`source` Erp): created only by the inbound ERP flow. The ERP order number is the `externalReference`,
+  and the order also gets an MES number from the same sequence, so numbers never clash. Quantity and the dates
+  (planned start, due date) belong to the ERP: they change only through the inbound flow, and split, merge and
+  reschedule are refused in the MES. The shop floor still sets priority, line, batch, notes, tolerance, and releases,
+  holds, cancels and executes the order. An ERP document whose reference matches an order created in the MES is not applied.
+
 ## Readiness check before release
 
 `GET .../{id}/readiness` (screen: **Readiness check**) looks at:

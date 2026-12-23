@@ -100,4 +100,26 @@ public class OrderManagementTests
         order.ArchivedAtUtc.ShouldBe(Now.AddDays(100));
         order.Events.Last().Kind.ShouldBe(OrderEventKind.Archived);
     }
+
+    [Fact]
+    public void Erp_orders_keep_dates_and_quantity_for_the_erp_while_mes_orders_stay_editable()
+    {
+        var mesOrder = ProductionFixtures.Order();
+        mesOrder.Source.ShouldBe(OrderSource.Mes);
+        mesOrder.Reschedule(Now.AddDays(1), Now.AddDays(2), null, Now, "planner");
+
+        var erpOrder = ProductionFixtures.ErpOrder();
+        erpOrder.Source.ShouldBe(OrderSource.Erp);
+        Should.Throw<DomainException>(() => erpOrder.Reschedule(Now.AddDays(1), Now.AddDays(2), null, Now, "planner"))
+            .Message.ShouldContain("ERP");
+        Should.Throw<DomainException>(() => erpOrder.Split("PO-2", 2, Now, "planner")).Message.ShouldContain("ERP");
+        Should.Throw<DomainException>(() => mesOrder.Merge(erpOrder, Now, "planner")).Message.ShouldContain("ERP");
+        var planningWithNewDue = new ProductionOrderPlanning(5, erpOrder.PlannedStart, Now.AddDays(9), null, null, 0, null);
+        Should.Throw<DomainException>(() => erpOrder.UpdatePlanning(planningWithNewDue, Now, "planner"));
+
+        // The priority is the shop floor's; the ERP flow itself may change the dates.
+        erpOrder.ChangePriority(2, Now, "planner");
+        erpOrder.UpdatePlanning(planningWithNewDue, Now, "erp.service", changedByErp: true);
+        erpOrder.DueDate.ShouldBe(Now.AddDays(9));
+    }
 }

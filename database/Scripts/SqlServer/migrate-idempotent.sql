@@ -8942,3 +8942,24 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223163117_OrderSource'
+)
+BEGIN
+    ALTER TABLE [production].[ProductionOrders] ADD [Source] nvarchar(50) NOT NULL DEFAULT N'Mes';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223163117_OrderSource'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261223163117_OrderSource', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

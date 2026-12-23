@@ -55,6 +55,13 @@ public class OrderManagementApiTests(MesApiFactory factory)
         released.GetProperty("status").GetString().ShouldBe("Released");
         HistoryMessages(released).ShouldContain(message => message.Contains("Steel arrives tonight"));
 
+        // An order created in the MES is an MES order and its dates stay editable; the list can filter by source.
+        released.GetProperty("source").GetString().ShouldBe("Mes");
+        (await Ok(planner.GetAsync($"{Prod}/orders?source=Mes&search={released.GetProperty("number").GetString()}")))
+            .GetProperty("totalCount").GetInt32().ShouldBe(1);
+        (await Ok(planner.GetAsync($"{Prod}/orders?source=Erp&search={released.GetProperty("number").GetString()}")))
+            .GetProperty("totalCount").GetInt32().ShouldBe(0);
+
         // Priority and dates.
         var reprioritised = await Ok(planner.PostJsonAsync($"{Prod}/orders/{orderId}/priority", new { priority = 2 }));
         reprioritised.GetProperty("priority").GetInt32().ShouldBe(2);

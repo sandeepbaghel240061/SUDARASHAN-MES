@@ -10058,6 +10058,13 @@ namespace MES.Migrations.SqlServer.Migrations
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasDefaultValue("Mes");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(50)

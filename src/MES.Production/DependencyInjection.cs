@@ -10,6 +10,7 @@ public static class DependencyInjection
     {
         services.AddScoped<ProductionData>();
         services.AddScoped<ProductionMapper>();
+        services.AddScoped<ErpChangeContext>();
         services.AddScoped<IOrderReadinessService, OrderReadinessService>();
         services.AddScoped<IProductionOrderService, ProductionOrderService>();
         services.AddScoped<OrderArchiveService>();

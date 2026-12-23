@@ -348,6 +348,24 @@ public class IntegrationApiTests(MesApiFactory factory)
         (await Ok(engineer.GetAsync($"{Integration}/messages?businessKey={orderNumber}")))
             .GetProperty("totalCount").GetInt32().ShouldBe(before);
 
+        // The order came from the ERP: its dates and quantity are the ERP's, the shop floor can still set the priority.
+        var erpOrder = await Ok(planner.GetAsync($"/api/v1/production/orders/{orderId}"));
+        erpOrder.GetProperty("source").GetString().ShouldBe("Erp");
+        (await planner.PostJsonAsync(
+            $"/api/v1/production/orders/{orderId}/reschedule",
+            new { plannedStart = DateTimeOffset.UtcNow.AddDays(1), dueDate = DateTimeOffset.UtcNow.AddDays(3) }))
+            .StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await planner.PostJsonAsync($"/api/v1/production/orders/{orderId}/split", new { quantity = 5 }))
+            .StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await planner.PostJsonAsync($"/api/v1/production/orders/{orderId}/priority", new { priority = 3 }))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await planner.PostJsonAsync(
+            "/api/v1/production/orders",
+            new { productId = erpOrder.GetProperty("productId").GetGuid(), plantId = erpOrder.GetProperty("plantId").GetGuid(), quantity = 1, source = "Erp" }))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await Ok(planner.GetAsync("/api/v1/production/orders?source=Erp&search=4711"))).GetProperty("totalCount").GetInt32().ShouldBe(1);
+        (await Ok(planner.GetAsync("/api/v1/production/orders?source=Mes&search=4711"))).GetProperty("totalCount").GetInt32().ShouldBe(0);
+
         // The ERP service account may cancel an order (planning right) but not hold or resume it (supervisor right).
         (await Post(
             service,

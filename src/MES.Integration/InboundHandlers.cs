@@ -203,7 +203,8 @@ internal sealed class MaterialInboundHandler(
 /// </summary>
 internal sealed class ProductionOrderInboundHandler(
     IApplicationDbContext dbContext,
-    IProductionOrderService orderService) : IInboundHandler
+    IProductionOrderService orderService,
+    ErpChangeContext erpChange) : IInboundHandler
 {
     public IntegrationEntityType EntityType => IntegrationEntityType.ProductionOrder;
 
@@ -214,6 +215,8 @@ internal sealed class ProductionOrderInboundHandler(
 
     public async Task<InboundHandlerResult> HandleAsync(JsonObject document, CancellationToken cancellationToken = default)
     {
+        // From here on the orders that are created or changed are ERP orders, and the ERP-owned fields may change.
+        erpChange.IsActive = true;
         var externalReference = MaterialInboundHandler.Required(document, "externalReference");
         var productCode = MaterialInboundHandler.Required(document, "productCode").ToUpperInvariant();
         var plantCode = MaterialInboundHandler.Required(document, "plantCode").ToUpperInvariant();
@@ -294,7 +297,8 @@ internal sealed class ProductionOrderInboundHandler(
             CustomerId: customerId,
             ExternalReference: externalReference,
             Notes: notes,
-            Release: MaterialInboundHandler.ParseBoolean(document, "release", false));
+            Release: MaterialInboundHandler.ParseBoolean(document, "release", false),
+            Source: OrderSource.Erp);
         var createdOrder = await orderService.CreateAsync(request, cancellationToken);
         return new InboundHandlerResult(
             createdOrder.Number,
@@ -313,6 +317,12 @@ internal sealed class ProductionOrderInboundHandler(
         bool releaseExistingOrder,
         CancellationToken cancellationToken)
     {
+        if (existingOrder.Source != OrderSource.Erp)
+        {
+            return new InboundHandlerResult(
+                existingOrder.Number,
+                $"Production order {existingOrder.Number} was created in the MES with the same reference; the change from the ERP was not applied.");
+        }
         var changeableStatuses = new[]
         {
             OrderStatus.Created,
