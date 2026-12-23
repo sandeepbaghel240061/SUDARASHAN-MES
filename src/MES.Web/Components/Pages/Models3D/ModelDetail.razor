@@ -19,6 +19,10 @@ else
     <PageHeader Title="@($"{_model.Code} · {_model.Name}")" Subtitle="@($"Revision {_model.Revision} · {_model.FileName} · {_model.SizeBytes / 1024} KB{(_model.IsActive ? "" : " · retired")}")">
         <Actions>
             <MudButton Variant="Variant.Text" Href="/models-3d" StartIcon="@Icons.Material.Filled.ArrowBack">All 3D models</MudButton>
+            @if (Permissions.Has(MES.Shared.Security.Permissions.ModelDefects.Read))
+            {
+                <MudButton Variant="Variant.Outlined" Href="@($"/model-defects/{_model.Id}")" StartIcon="@Icons.Material.Filled.BugReport">Defects</MudButton>
+            }
             @if (CanManage)
             {
                 <MudButton Variant="Variant.Outlined" OnClick="OpenEdit">Edit</MudButton>

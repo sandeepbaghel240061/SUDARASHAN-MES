@@ -3,6 +3,7 @@ using MES.Domain.Electronics;
 using MES.Domain.Integration;
 using MES.Domain.Reporting;
 using MES.Domain.ElectronicRecords;
+using MES.Domain.ModelDefects;
 using MES.Domain.Models3D;
 using MES.Domain.Pharmaceutical;
 using MES.Domain.Maintenance;
@@ -107,6 +108,9 @@ public interface IApplicationDbContext
     DbSet<Model3DContent> Model3DContents { get; }
     DbSet<Model3DLink> Model3DLinks { get; }
     DbSet<Model3DAnnotation> Model3DAnnotations { get; }
+    DbSet<ModelComponentMapping> ModelComponentMappings { get; }
+    DbSet<ModelDefect> ModelDefects { get; }
+    DbSet<ModelDefectPhoto> ModelDefectPhotos { get; }
     DbSet<BatchRecordReview> BatchRecordReviews { get; }
     DbSet<MoistureSensitiveItem> MoistureSensitiveItems { get; }
     DbSet<SolderPasteJar> SolderPasteJars { get; }

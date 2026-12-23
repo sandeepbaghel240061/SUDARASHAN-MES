@@ -32,6 +32,16 @@ public static class DemoDataSet
     public const string PumpModelCode = "DEMO-PUMP-3D";
     public const string PumpModelName = "Hydraulic pump assembly 3D (demo)";
 
+    public const string SamplePumpModelCode = "DEMO-SAMPLE-PUMP";
+    public const string SampleGearboxModelCode = "DEMO-SAMPLE-GEARBOX";
+    public const string SampleFixtureModelCode = "DEMO-SAMPLE-FIXTURE";
+
+    public const string DefectScratchCode = "DEMO-SCRATCH";
+    public const string DefectDentCode = "DEMO-DENT";
+    public const string DefectCrackCode = "DEMO-CRACK";
+    public const string DefectLeakCode = "DEMO-LEAK";
+    public const string DefectDimensionCode = "DEMO-DIM";
+
     public const string FirstOperatorNumber = "DEMO-OP-01";
     public const string SecondOperatorNumber = "DEMO-OP-02";
 

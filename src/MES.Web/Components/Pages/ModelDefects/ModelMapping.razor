@@ -1,0 +1,217 @@
+@page "/model-defects/{ModelId:guid}/mapping"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Component mapping · SUDARASHAN-MES</PageTitle>
+
+@if (_overview is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <PageHeader Title="@($"Component mapping · {_overview.ModelCode}")" Subtitle="Say which MES item each part of the 3D model is: a BOM component, an operation, a machine part, a tool or the product. Defects recorded on a part are then counted per item.">
+        <Actions>
+            <MudButton Variant="Variant.Text" Href="@($"/model-defects/{ModelId}")" StartIcon="@Icons.Material.Filled.ArrowBack">Back to the model</MudButton>
+            @if (CanMap)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="SuggestAsync">Suggest from names</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    <MudText Typo="Typo.body2" Class="mb-2">@(_overview.PartNames.Count - _overview.UnmappedParts.Count) of @_overview.PartNames.Count parts are mapped.</MudText>
+
+    @if (_suggestions.Count > 0)
+    {
+        <MudPaper Outlined="true" Class="pa-2 mb-3">
+            <MudText Typo="Typo.subtitle1">Suggestions</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">Found by comparing part names with names and codes of materials, tools and machines. Tick the ones that are right and press Accept; nothing is saved before that.</MudText>
+            <MudSimpleTable Dense="true" Elevation="0">
+                <thead><tr><th></th><th>Part</th><th>Kind</th><th>Item</th><th>Match</th></tr></thead>
+                <tbody>
+                    @foreach (var suggestion in _suggestions)
+                    {
+                        var capturedSuggestion = suggestion;
+                        <tr>
+                            <td><MudCheckBox T="bool" Value="_accepted.Contains(capturedSuggestion)" ValueChanged="@(isTicked => ToggleSuggestion(capturedSuggestion, isTicked))" Dense="true" /></td>
+                            <td>@suggestion.PartName</td>
+                            <td>@suggestion.TargetKind</td>
+                            <td>@suggestion.TargetCode · @suggestion.TargetName</td>
+                            <td>@($"{suggestion.Score:P0}")</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+            <MudButton Class="mt-2" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_accepted.Count == 0)" OnClick="AcceptAsync">Accept @_accepted.Count</MudButton>
+        </MudPaper>
+    }
+    else if (_suggestionsAsked)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-3">No part name looks like a material, tool or machine. Map the parts by hand below.</MudAlert>
+    }
+
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Part</th><th>Kind</th><th>Code</th><th>Name</th><th>How</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var mapping in _overview.Mappings)
+            {
+                var capturedMapping = mapping;
+                <tr>
+                    <td>@mapping.PartName</td>
+                    <td>@mapping.TargetKind</td>
+                    <td>@mapping.TargetCode</td>
+                    <td>@mapping.TargetName</td>
+                    <td>@(mapping.Source == ComponentMappingSource.Manual ? "by hand" : "suggested")</td>
+                    <td>
+                        @if (CanMap)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => RemoveAsync(capturedMapping))" />
+                        }
+                    </td>
+                </tr>
+            }
+            @foreach (var unmappedPart in _overview.UnmappedParts)
+            {
+                <tr style="color:var(--mud-palette-text-secondary)">
+                    <td>@unmappedPart</td>
+                    <td colspan="5">not mapped</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+
+    @if (CanMap)
+    {
+        <MudDivider Class="my-3" />
+        <MudText Typo="Typo.h6">Map a part by hand</MudText>
+        <div class="d-flex flex-wrap align-center gap-2">
+            <MudSelect T="string" @bind-Value="_newPartName" Label="Part" Dense="true" Style="min-width:220px">
+                @foreach (var partName in _overview.PartNames)
+                {
+                    <MudSelectItem T="string" Value="partName">@partName</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="ComponentTargetKind" @bind-Value="_newKind" Label="Kind" Dense="true" Style="min-width:170px">
+                @foreach (var kind in Enum.GetValues<ComponentTargetKind>())
+                {
+                    <MudSelectItem T="ComponentTargetKind" Value="kind">@kind</MudSelectItem>
+                }
+            </MudSelect>
+            <MudTextField @bind-Value="_newCode" Label="Code" Dense="true" HelperText="@KindHelp" Style="min-width:200px" />
+            <MudTextField @bind-Value="_newNotes" Label="Notes" Dense="true" Style="min-width:200px" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AddAsync">Add</MudButton>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public Guid ModelId { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private ComponentMappingOverviewDto? _overview;
+    private List<ComponentSuggestionDto> _suggestions = [];
+    private readonly HashSet<ComponentSuggestionDto> _accepted = [];
+    private bool _suggestionsAsked;
+    private string? _newPartName;
+    private ComponentTargetKind _newKind = ComponentTargetKind.BomComponent;
+    private string _newCode = "";
+    private string? _newNotes;
+
+    private bool CanMap => Permissions.Has(MES.Shared.Security.Permissions.ModelDefects.Map);
+
+    private string KindHelp => _newKind switch
+    {
+        ComponentTargetKind.Operation => "Routing code, slash, operation number: RT-1/10",
+        ComponentTargetKind.BomComponent => "Material code",
+        ComponentTargetKind.MachinePart => "Machine code",
+        ComponentTargetKind.Tool => "Tool code",
+        _ => "Product code",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var (succeeded, overview) = await Backend.TryAsync<IModelComponentMappingService, ComponentMappingOverviewDto>(
+            service => service.GetOverviewAsync(ModelId));
+        if (succeeded)
+        {
+            _overview = overview;
+        }
+    }
+
+    private async Task SuggestAsync()
+    {
+        var (succeeded, suggestions) = await Backend.TryAsync<IModelComponentMappingService, IReadOnlyList<ComponentSuggestionDto>>(
+            service => service.SuggestAsync(ModelId, null));
+        _suggestionsAsked = true;
+        _suggestions = succeeded && suggestions is not null ? suggestions.ToList() : [];
+        _accepted.Clear();
+        // The best proposal of each part is ticked to begin with.
+        foreach (var bestOfPart in _suggestions.GroupBy(suggestion => suggestion.PartName).Select(group => group.First()))
+        {
+            _accepted.Add(bestOfPart);
+        }
+    }
+
+    private void ToggleSuggestion(ComponentSuggestionDto suggestion, bool isTicked)
+    {
+        if (isTicked)
+        {
+            _accepted.Add(suggestion);
+        }
+        else
+        {
+            _accepted.Remove(suggestion);
+        }
+    }
+
+    private async Task AcceptAsync()
+    {
+        var requests = _accepted
+            .Select(suggestion => new ComponentMappingRequest(suggestion.PartName, suggestion.TargetKind, suggestion.TargetCode, null))
+            .ToList();
+        var succeeded = await Backend.TryAsync<IModelComponentMappingService, IReadOnlyList<ComponentMappingDto>>(
+            service => service.AcceptSuggestionsAsync(ModelId, new AcceptSuggestionsRequest(requests)),
+            "Mappings saved.");
+        if (succeeded.Ok)
+        {
+            _suggestions = [];
+            _accepted.Clear();
+            _suggestionsAsked = false;
+            await LoadAsync();
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        if (_newPartName is null)
+        {
+            Backend.Report(new MES.Domain.Common.DomainException("Choose the part first."));
+            return;
+        }
+        var request = new ComponentMappingRequest(_newPartName, _newKind, _newCode, _newNotes);
+        var succeeded = await Backend.TryAsync<IModelComponentMappingService, ComponentMappingDto>(
+            service => service.AddAsync(ModelId, request), "Mapping saved.");
+        if (succeeded.Ok)
+        {
+            _newCode = "";
+            _newNotes = null;
+            await LoadAsync();
+        }
+    }
+
+    private async Task RemoveAsync(ComponentMappingDto mapping)
+    {
+        var succeeded = await Backend.TryAsync<IModelComponentMappingService>(
+            service => service.RemoveAsync(ModelId, mapping.Id), "Mapping removed.");
+        if (succeeded)
+        {
+            await LoadAsync();
+        }
+    }
+}

@@ -77,3 +77,12 @@ html, body { font-family: 'Roboto', 'Segoe UI', sans-serif; }
     box-shadow: 0 1px 4px rgba(0, 0, 0, .4);
 }
 .model-viewer-marker:hover { background: #a8360a; }
+
+/* Quality defects on the 3D model (pages under /model-defects) */
+.model-viewer-marker--pick { background: #1971c2; width: 22px; height: 22px; }
+.model-viewer-marker--defect-critical { background: #c92a2a; }
+.model-viewer-marker--defect-major { background: #e8590c; }
+.model-viewer-marker--defect-minor { background: #f08c00; }
+.model-viewer-marker--defect-resolved { background: #868e96; }
+.defect-pareto-bar { height: 14px; background: #c92a2a; border-radius: 2px; }
+.defect-heat-legend { height: 12px; width: 160px; border-radius: 3px; background: linear-gradient(90deg, #b8c4d0, #ffe066, #c81e1e); }

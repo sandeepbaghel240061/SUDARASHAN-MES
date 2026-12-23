@@ -144,6 +144,11 @@
         <MudNavLink Href="/models-3d" Icon="@Icons.Material.Filled.ViewInAr">3D models</MudNavLink>
     }
 
+    @if (Permissions.Has(MES.Shared.Security.Permissions.ModelDefects.Read))
+    {
+        <MudNavLink Href="/model-defects" Icon="@Icons.Material.Filled.BugReport">3D defects</MudNavLink>
+    }
+
     @if (Permissions.Has(MES.Shared.Security.Permissions.Pharmaceutical.Read))
     {
         <MudNavGroup Title="Pharmaceutical" Icon="@Icons.Material.Filled.Medication" Expanded="false">

@@ -13,6 +13,8 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="..\..\database\SeedData\*.json" LogicalName="SeedData.%(Filename)%(Extension)" />
+    <!-- The three sample assemblies (pump, gearbox, fixture) are used by the demo data; the files live in tools/sample-models. -->
+    <EmbeddedResource Include="..\..\tools\sample-models\models\*.glb" LogicalName="SampleModels.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup><InternalsVisibleTo Include="MES.UnitTests" /><InternalsVisibleTo Include="MES.IntegrationTests" /></ItemGroup>
 </Project>

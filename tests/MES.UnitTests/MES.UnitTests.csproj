@@ -24,6 +24,7 @@
     <ProjectReference Include="..\..\src\MES.EdgeGateway\MES.EdgeGateway.csproj" />
     <ProjectReference Include="..\..\src\MES.OpcSimulator\MES.OpcSimulator.csproj" />
     <ProjectReference Include="..\MES.PerformanceTests\MES.PerformanceTests.csproj" />
+    <ProjectReference Include="..\..\src\MES.ModelDefects\MES.ModelDefects.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
