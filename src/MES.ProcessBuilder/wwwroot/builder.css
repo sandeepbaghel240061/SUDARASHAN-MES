@@ -181,3 +181,13 @@ pre.pb-code { background: #1b1b1b; padding: 8px; margin: 0; overflow: auto; font
 .pb-steprow.pb-selected { background: #094771; color: #fff; }
 .pb-presence { display: flex; align-items: center; gap: 6px; padding: 0 12px; color: #ccc; }
 .pb-presence-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+/* Help dialog: the content is HTML from the shared help catalog. */
+.pb-help-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 2000; display: flex; align-items: center; justify-content: center; }
+.pb-help-dialog { background: #252526; color: #ddd; width: min(820px, 92vw); max-height: 85vh; overflow: auto; border-radius: 6px; padding: 12px 20px 20px; }
+.pb-help-actions { display: flex; gap: 16px; justify-content: flex-end; }
+.pb-help-content .mes-help .purpose { color: #bbb; }
+.pb-help-content .mes-help h3 { border-bottom: 1px solid #444; }
+.pb-help-content .mes-help table.fields td, .pb-help-content .mes-help table.fields th { border: 1px solid #444; padding: 4px 8px; text-align: left; vertical-align: top; }
+.pb-help-content .mes-help .example { background: #1e3a5f; border-left: 4px solid #4f9cf5; padding: 8px 12px; white-space: pre-line; }
+.pb-help-content .mes-help .note { color: #999; font-size: 0.9em; }

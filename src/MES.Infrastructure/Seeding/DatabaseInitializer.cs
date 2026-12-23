@@ -27,6 +27,10 @@ public sealed class SeedOptions
     public string? AdminPassword { get; set; }
     /// <summary>Creates a sample company/plant/line hierarchy. Development and test environments only.</summary>
     public bool DemoData { get; set; }
+    /// <summary>
+    /// With DemoData on: removes the demo records (codes starting DEMO-) before they are created again. Never touches other data.
+    /// </summary>
+    public bool ResetDemoData { get; set; }
 }
 
 public sealed class DatabaseOptions
@@ -88,7 +92,21 @@ public sealed class DatabaseInitializer(IServiceProvider services, ILogger<Datab
         await SeedAndonEscalationRulesAsync(dbContext, cancellationToken);
         if (seed.DemoData)
         {
-            await SeedDemoAsync(dbContext, cancellationToken);
+            var hostEnvironment = serviceProvider.GetService<Microsoft.Extensions.Hosting.IHostEnvironment>();
+            if (hostEnvironment is not null && string.Equals(hostEnvironment.EnvironmentName, "Production", StringComparison.OrdinalIgnoreCase))
+            {
+                logger.LogWarning("Seed:DemoData is on but the environment is Production; demo data is not created.");
+            }
+            else
+            {
+                await SeedDemoAsync(dbContext, cancellationToken);
+                var demoDataSeeder = serviceProvider.GetRequiredService<DemoDataSeeder>();
+                if (seed.ResetDemoData)
+                {
+                    await demoDataSeeder.ResetAsync(dbContext, cancellationToken);
+                }
+                await demoDataSeeder.SeedAsync(dbContext, cancellationToken);
+            }
         }
     }
 

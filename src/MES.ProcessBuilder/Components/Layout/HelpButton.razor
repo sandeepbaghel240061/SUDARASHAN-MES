@@ -1,0 +1,52 @@
+@using MES.Shared.Help
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@* Help button for the title bar. Shows the help of the current screen, written as HTML. *@
+
+<button class="pb-link" title="Help for this screen" @onclick="OpenHelp">? Help</button>
+
+@if (_isOpen)
+{
+    <div class="pb-help-backdrop" @onclick="() => _isOpen = false">
+        <div class="pb-help-dialog" @onclick:stopPropagation="true">
+            <div class="pb-help-actions">
+                <a class="pb-link" href="@_pageUrl" target="_blank">Open as page</a>
+                <a class="pb-link" href="/help" target="_blank">All help topics</a>
+                <button class="pb-link" @onclick="() => _isOpen = false">Close</button>
+            </div>
+            <div class="pb-help-content">@((MarkupString)_helpHtml)</div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _isOpen;
+    private string _helpHtml = "";
+    private string _pageUrl = "/help";
+
+    private void OpenHelp()
+    {
+        var currentPath = new Uri(Navigation.Uri).AbsolutePath;
+        var topic = HelpCatalog.Find(currentPath, HelpApplication.ProcessBuilder) ?? HelpCatalog.General;
+        _helpHtml = HelpHtmlRenderer.RenderFragment(topic);
+        _pageUrl = "/help/page?route=" + Uri.EscapeDataString(currentPath);
+        _isOpen = true;
+    }
+
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs eventArgs)
+    {
+        _isOpen = false;
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+}

@@ -90,6 +90,7 @@ public static class DependencyInjection
             serviceProvider => serviceProvider.GetRequiredService<UserDirectory>());
         services.AddScoped<IPasswordVerifier, MES.Infrastructure.Security.PasswordVerifier>();
         services.AddSingleton<DatabaseInitializer>();
+        services.AddScoped<DemoDataSeeder>();
 
         var password = configuration.GetSection("Security:Password");
         services
