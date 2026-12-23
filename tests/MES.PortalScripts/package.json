@@ -1,0 +1,6 @@
+{
+  "name": "mes-portal-scripts-tests",
+  "private": true,
+  "description": "Unit tests for the browser helpers in src/MES.Web/wwwroot/js. Run with: npm test (Node 20 or newer).",
+  "scripts": { "test": "node --test" }
+}

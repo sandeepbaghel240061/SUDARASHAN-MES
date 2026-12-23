@@ -14,17 +14,31 @@
     <HeadOutlet @rendermode="PageRenderMode" />
 </head>
 
-<body>
+<body data-mes-idle-minutes="@IdleTimeoutMinutes" data-mes-kiosk="@KioskAttributeValue">
     <Routes @rendermode="PageRenderMode" />
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
     <script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
     <script src="@Assets["app.js"]"></script>
+    <script src="@Assets["js/mes-scan-input.js"]"></script>
+    <script src="@Assets["js/mes-keyboard-guard.js"]"></script>
+    <script src="@Assets["js/mes-numeric-input.js"]"></script>
+    <script src="@Assets["js/mes-resizable-table.js"]"></script>
+    <script src="@Assets["js/mes-idle-warning.js"]"></script>
+    <script src="@Assets["js/mes-table-export.js"]"></script>
+    <script src="@Assets["js/mes-keypad.js"]"></script>
+    <script src="@Assets["js/mes-portal.js"]"></script>
 </body>
 
 </html>
 
 @code {
+    [Inject] private IConfiguration Configuration { get; set; } = default!;
+
+    // Portal:IdleTimeoutMinutes (0 = off) signs out idle users; Portal:KioskMode blocks accidental browser navigation.
+    private int IdleTimeoutMinutes => Configuration.GetValue("Portal:IdleTimeoutMinutes", 0);
+    private string? KioskAttributeValue => Configuration.GetValue("Portal:KioskMode", false) ? "" : null;
+
     [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
 
     // Account pages (sign-in) render statically so they can set cookies; everything else is interactive.
