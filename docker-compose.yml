@@ -67,5 +67,68 @@ services:
       - "8080:8080"
     restart: on-failure
 
+  # ---- Machine Integrator simulation (OFF by default) -------------------------------------------------------
+  # A simulated OPC UA machine, an edge gateway next to it, and a one-shot setup that creates the demo configuration
+  # (machine SIM-PRESS-1, connection OPC-SIM, point groups, action groups) in the MES. Never use in production.
+  #
+  #   docker compose --profile simulation up --build
+  #
+  # OPC UA endpoint for your own client (for example UaExpert): opc.tcp://localhost:4840/SudarashanSimulator
+  opc-simulator:
+    profiles: ["simulation"]
+    build:
+      context: .
+      dockerfile: deployment/Docker/opcsimulator.Dockerfile
+    ports:
+      - "4840:4840"
+    restart: on-failure
+
+  simulation-setup:
+    profiles: ["simulation"]
+    build:
+      context: .
+      dockerfile: deployment/Docker/opcsimulator.Dockerfile
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      MES_ADMIN_PASSWORD: ${MES_ADMIN_PASSWORD}
+    volumes:
+      - simulation-keys:/keys
+    # The API needs a moment for its migrations; the setup retries until it succeeds, then stops.
+    entrypoint: ["dotnet", "MES.OpcSimulator.dll"]
+    command:
+      - provision
+      - --confirm-simulation
+      - --api
+      - http://api:8080
+      - --opc-endpoint
+      - opc.tcp://opc-simulator:4840/SudarashanSimulator
+      - --auto-release
+      - --issue-key
+      - --key-file
+      - /keys/gateway.key
+    restart: on-failure
+
+  edge-gateway-simulation:
+    profiles: ["simulation"]
+    build:
+      context: .
+      dockerfile: deployment/Docker/edgegateway.Dockerfile
+    depends_on:
+      opc-simulator:
+        condition: service_started
+      simulation-setup:
+        condition: service_completed_successfully
+    environment:
+      EdgeGateway__ServerUrl: http://api:8080/
+    volumes:
+      - simulation-keys:/keys:ro
+      - simulation-gateway-data:/data
+    entrypoint: ["sh", "-c", "EdgeGateway__GatewayKey=$$(cat /keys/gateway.key) exec dotnet MES.EdgeGateway.dll"]
+    restart: on-failure
+
 volumes:
   mes-pgdata:
+  simulation-keys:
+  simulation-gateway-data:
