@@ -110,6 +110,7 @@ public sealed class DatabaseInitializer(IServiceProvider services, ILogger<Datab
         "analytics.",
         "automotive.",
         "pharma.",
+        "emr.",
         "electronics.",
     ];
 

@@ -19,6 +19,7 @@ public static class Schemas
     public const string Automation = "automation";
     public const string Automotive = "automotive";
     public const string Pharmaceutical = "pharmaceutical";
+    public const string ElectronicRecords = "emr";
     public const string Electronics = "electronics";
     public const string Quality = "quality";
     public const string Maintenance = "maintenance";
@@ -35,7 +36,7 @@ public static class Schemas
     public static readonly string[] All =
     [
         Security, Organization, MasterData, Engineering, Bom, Routing, ProcessEngine, Production, Machine, Automation,
-        Automotive, Pharmaceutical, Electronics, Quality, Maintenance, Warehouse, Material, Workforce, Traceability,
+        Automotive, Pharmaceutical, ElectronicRecords, Electronics, Quality, Maintenance, Warehouse, Material, Workforce, Traceability,
         Integration, Reporting, Audit, Configuration, Notification,
     ];
 
