@@ -206,6 +206,9 @@
 </FormDialog>
 
 @code {
+    [SupplyParameterFromQuery(Name = "status")] public string? StatusQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "source")] public string? SourceQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "overdue")] public bool? OverdueQuery { get; set; }
     [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
     private bool CanPlan => Permissions.Has(MES.Shared.Security.Permissions.Production.Plan);
     private PagedResult<OrderSummaryDto>? _page;
@@ -227,9 +230,19 @@
     private DateTime? _start, _due;
     private OrderSourceDto? _source;
 
+    /// <summary>Menu links open the list already filtered (status, source, overdue).</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        _status = Enum.TryParse<OrderStatus>(StatusQuery, true, out var statusFromLink) ? statusFromLink : null;
+        _orderSourceFilter = Enum.TryParse<OrderSource>(SourceQuery, true, out var sourceFromLink) ? sourceFromLink : null;
+        _overdueOnly = OverdueQuery ?? false;
+        _openOnly = _status is null && !_overdueOnly && _orderSourceFilter is null;
+        _pageNumber = 1;
+        await Load();
+    }
+
     protected override async Task OnInitializedAsync()
     {
-        await Load();
         (_, _overview) = await Backend.TryAsync<IProductionMonitoringService, ProductionOverviewDto>(
             productionMonitoringService => productionMonitoringService.OverviewAsync(null));
     }
