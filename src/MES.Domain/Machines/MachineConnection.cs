@@ -28,7 +28,8 @@ public sealed record TagSettings(
     decimal Deadband,
     string? EngineeringUnit,
     bool IsHistorized,
-    bool IsEnabled);
+    bool IsEnabled,
+    string? PointGroup = null);
 
 /// <summary>Values of an alarm rule.</summary>
 public sealed record AlarmRuleSettings(
@@ -317,7 +318,23 @@ public class MachineConnection : TenantEntity
             Guard.NonNegative(settings.Deadband, "Deadband"),
             Guard.Optional(settings.EngineeringUnit, "Engineering unit", 20),
             settings.IsHistorized,
-            settings.IsEnabled);
+            settings.IsEnabled,
+            ValidatePointGroup(settings.PointGroup));
+    }
+
+    /// <summary>A point group is a folder name inside the connection; it becomes part of the point alias.</summary>
+    private static string? ValidatePointGroup(string? pointGroup)
+    {
+        var name = Guard.Optional(pointGroup, "Point group", 50);
+        if (name is null)
+        {
+            return null;
+        }
+        if (name.IndexOfAny(['\\', '{', '}']) >= 0)
+        {
+            throw new DomainException("A point group name cannot contain \\, { or }.");
+        }
+        return name;
     }
 
     private static void ValidateRoleDataType(SignalRole role, TagDataType dataType)
@@ -477,6 +494,8 @@ public class MachineTag : AuditableEntity
     /// <summary>Keep every received value in the history table (otherwise only the latest value is kept).</summary>
     public bool IsHistorized { get; private set; }
     public bool IsEnabled { get; private set; } = true;
+    /// <summary>Optional folder of the point inside the connection. The point alias is Connection\Group\Point.</summary>
+    public string? PointGroup { get; private set; }
 
     internal void Apply(
         string code,
@@ -490,7 +509,8 @@ public class MachineTag : AuditableEntity
         decimal deadband,
         string? engineeringUnit,
         bool isHistorized,
-        bool isEnabled)
+        bool isEnabled,
+        string? pointGroup)
     {
         Code = code;
         Name = name;
@@ -504,6 +524,7 @@ public class MachineTag : AuditableEntity
         EngineeringUnit = engineeringUnit;
         IsHistorized = isHistorized;
         IsEnabled = isEnabled;
+        PointGroup = pointGroup;
     }
 
     public bool IsReadable => Access is TagAccess.Read or TagAccess.ReadWrite;

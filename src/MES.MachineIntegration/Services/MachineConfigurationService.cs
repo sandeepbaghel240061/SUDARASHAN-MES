@@ -309,6 +309,10 @@ internal sealed class MachineConfigurationService(
     {
         await guard.DemandAsync(Permissions.Machines.Configure, cancellationToken);
         var connection = await LoadConnectionAsync(connectionId, tracking: true, cancellationToken);
+        foreach (var tag in connection.Tags)
+        {
+            await EnsureTagNotInActionGroupAsync(tag.Id, cancellationToken);
+        }
         connection.Disable();
         Db.MachineConnections.Remove(connection);
         await MarkGatewayChangedAsync(connection.EdgeGatewayId, cancellationToken);
@@ -337,9 +341,24 @@ internal sealed class MachineConfigurationService(
             cancellationToken);
     }
 
-    public Task<ConnectionDto> RemoveTagAsync(Guid connectionId, Guid tagId, CancellationToken cancellationToken = default)
+    public async Task<ConnectionDto> RemoveTagAsync(Guid connectionId, Guid tagId, CancellationToken cancellationToken = default)
     {
-        return ChangeConnectionAsync(connectionId, connection => connection.RemoveTag(tagId), cancellationToken);
+        await EnsureTagNotInActionGroupAsync(tagId, cancellationToken);
+        return await ChangeConnectionAsync(connectionId, connection => connection.RemoveTag(tagId), cancellationToken);
+    }
+
+    /// <summary>A point that belongs to an action group cannot be removed; the group would lose its data.</summary>
+    private async Task EnsureTagNotInActionGroupAsync(Guid tagId, CancellationToken cancellationToken)
+    {
+        var groupCode = await Db.ActionGroups
+            .Where(actionGroup => actionGroup.Points.Any(point => point.TagId == tagId))
+            .Select(actionGroup => actionGroup.Code)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (groupCode is not null)
+        {
+            throw new DomainException(
+                $"The point is used by action group {groupCode}. Remove it from the group first.");
+        }
     }
 
     public Task<ConnectionDto> AddAlarmRuleAsync(
@@ -584,7 +603,8 @@ internal sealed class MachineConfigurationService(
                 tag.IsEnabled,
                 snapshot?.Value,
                 snapshot?.Quality,
-                snapshot?.SourceTimestampUtc));
+                snapshot?.SourceTimestampUtc,
+                tag.PointGroup));
         }
 
         var alarmRules = new List<AlarmRuleDto>();
@@ -663,7 +683,8 @@ internal sealed class MachineConfigurationService(
             request.Deadband,
             request.EngineeringUnit,
             request.IsHistorized,
-            request.IsEnabled);
+            request.IsEnabled,
+            request.PointGroup);
     }
 
     private static AlarmRuleSettings ToAlarmSettings(AlarmRuleRequest request)

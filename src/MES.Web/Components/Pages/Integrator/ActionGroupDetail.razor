@@ -1,0 +1,457 @@
+@page "/integrator/action-groups/{Id:guid}"
+@using System.Text.Json
+@inject Backend Backend
+
+<PageTitle>Action group · SUDARASHAN-MES</PageTitle>
+@if (_group is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else
+{
+    <PageHeader Title="@($"{_group.Summary.Code} · {_group.Summary.Name}")" Subtitle="@($"Gateway {_group.Summary.GatewayCode}. Runs on: {_group.Summary.Triggers}")">
+        <Actions>
+            <MudButton Href="/integrator/action-groups">All groups</MudButton>
+            @if (CanOperate)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="RunNow">Run now</MudButton>
+            }
+            @if (CanConfigure)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="NewAction">New action</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    @if (!_group.Summary.IsEnabled)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-3">This group is switched off. Nothing runs until it is switched on in the group list.</MudAlert>
+    }
+    @if (_group.LastConditionError is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-3">The last condition could not be calculated: @_group.LastConditionError</MudAlert>
+    }
+
+    <MudGrid>
+        <MudItem xs="12" md="8">
+            <MudPaper Class="pa-3 mb-3">
+                <MudText Typo="Typo.h6" Class="mb-2">Actions (run in this order)</MudText>
+                <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                    <thead>
+                        <tr><th>Seq</th><th>Code</th><th>Type</th><th>Queue</th><th>Persistent</th><th class="text-right">Attempts</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var action in _group.Actions)
+                        {
+                            <tr>
+                                <td>@action.Sequence</td>
+                                <td>@action.Code @(action.IsEnabled ? "" : "(off)")<br /><MudText Typo="Typo.caption" Color="Color.Secondary">@action.Name</MudText></td>
+                                <td>@Formatting.Humanize(action.Type)</td>
+                                <td>@action.SynchronizationQueue</td>
+                                <td>@(action.IsPersistent ? "yes" : "no")</td>
+                                <td class="text-right">@action.MaximumAttempts</td>
+                                <td style="white-space:nowrap">
+                                    @if (CanConfigure)
+                                    {
+                                        <MudButton Size="Size.Small" OnClick="() => EditAction(action)">Edit</MudButton>
+                                        <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => RemoveAction(action)">Remove</MudButton>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @if (_group.Actions.Count == 0)
+                {
+                    <MudText Color="Color.Secondary" Class="pa-2">No actions yet.</MudText>
+                }
+            </MudPaper>
+
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.h6" Class="mb-2">Recent runs</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <thead><tr><th>Created</th><th>Action</th><th>Trigger</th><th>Status</th><th class="text-right">Attempts</th><th>Result / error</th></tr></thead>
+                    <tbody>
+                        @foreach (var run in _runs)
+                        {
+                            <tr>
+                                <td>@Formatting.Local(run.CreatedAtUtc)</td>
+                                <td>@run.ActionCode</td>
+                                <td>@run.Trigger</td>
+                                <td><MudChip T="string" Size="Size.Small" Color="StatusColor(run.Status)">@run.Status</MudChip></td>
+                                <td class="text-right">@run.Attempts / @run.MaximumAttempts</td>
+                                <td>@(run.Error ?? run.Result)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="4">
+            <MudPaper Class="pa-3 mb-3">
+                <MudText Typo="Typo.h6" Class="mb-2">Points</MudText>
+                @foreach (var point in _group.Points)
+                {
+                    <div>
+                        <MudText Typo="Typo.body2">@point.Alias @(point.IsTrigger ? "(trigger)" : "")</MudText>
+                    </div>
+                }
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">
+                    Refer to a point as {Alias}. Properties: .Value (default), .Number, .Quality, .Previous, .TimeStamp, .IsGood.
+                </MudText>
+            </MudPaper>
+
+            <MudPaper Class="pa-3">
+                <MudText Typo="Typo.h6" Class="mb-2">Formula test</MudText>
+                <MudTextField @bind-Value="_testFormula" Label="Formula" Lines="3" Variant="Variant.Outlined" Immediate="true" />
+                <MudButton Class="mt-2" Variant="Variant.Outlined" OnClick="TestFormula">Calculate with current values</MudButton>
+                @if (_testResult is not null)
+                {
+                    @if (_testResult.Error is not null)
+                    {
+                        <MudAlert Severity="Severity.Error" Class="mt-2">@_testResult.Error</MudAlert>
+                    }
+                    else
+                    {
+                        <MudAlert Severity="Severity.Success" Class="mt-2">Result: @_testResult.Result (@_testResult.ResultType)</MudAlert>
+                    }
+                    @foreach (var testedPoint in _testResult.Points)
+                    {
+                        <MudText Typo="Typo.caption">@testedPoint.Alias = @(testedPoint.Found ? testedPoint.Value ?? "no value" : "not found")</MudText>
+                    }
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+<FormDialog @bind-Visible="_actionDialogVisible" Title="@(_editingAction is null ? "New action" : $"Edit {_editingAction.Code}")" OnSave="SaveAction">
+    <div class="d-flex gap-3">
+        <MudTextField @bind-Value="_actionCode" Label="Code" Disabled="_editingAction is not null" />
+        <MudTextField @bind-Value="_actionName" Label="Name" />
+    </div>
+    <div class="d-flex gap-3">
+        <MudSelect T="ActionType" @bind-Value="_actionType" Label="Type">
+            @foreach (var type in Enum.GetValues<ActionType>())
+            {
+                <MudSelectItem T="ActionType" Value="type">@Formatting.Humanize(type)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudNumericField T="int" @bind-Value="_sequence" Label="Sequence" />
+    </div>
+    <div class="d-flex gap-3">
+        <MudTextField @bind-Value="_queue" Label="Synchronization queue" HelperText="Actions with the same queue run one at a time" />
+        <MudNumericField T="int" @bind-Value="_maximumAttempts" Label="Attempts" Min="1" Max="20" />
+        <MudNumericField T="int" @bind-Value="_retryDelaySeconds" Label="Retry delay (s)" Min="0" />
+    </div>
+    <div class="d-flex gap-4">
+        <MudCheckBox T="bool" @bind-Value="_isPersistent" Label="Persistent (wait in the queue however long it takes)" />
+        <MudCheckBox T="bool" @bind-Value="_actionEnabled" Label="Enabled" />
+    </div>
+    <MudTextField @bind-Value="_comment" Label="Comment" />
+
+    @switch (_actionType)
+    {
+        case ActionType.LogToFile:
+            <MudTextField @bind-Value="_fileName" Label="File name" HelperText="A plain file name; the folder is set by the server" />
+            <MudTextField @bind-Value="_logFormat" Label="Line format" Lines="3" HelperText="Text with point macros, for example {PLC1\Counters\GOOD} at {PLC1\Counters\GOOD.TimeStamp}" />
+            break;
+        case ActionType.InvokeProcess:
+            <MudTextField @bind-Value="_processCode" Label="Process code" />
+            <MudTextField @bind-Value="_businessKey" Label="Business key (text with macros)" />
+            <MudTextField @bind-Value="_processInputs" Label="Process inputs" Lines="4" HelperText="One per line: variable = text with macros" />
+            break;
+        case ActionType.WriteTags:
+            <MudTextField @bind-Value="_assignments" Label="Values to write" Lines="4" HelperText="One per line: point alias = formula, for example PLC1\SETPOINT = {PLC1\TEMP} + 5" />
+            <MudTextField @bind-Value="_writeReason" Label="Reason (recorded with each write)" />
+            break;
+        case ActionType.RaiseAndon:
+            <MudSelect T="Guid" @bind-Value="_andonMachineId" Label="Machine">
+                @foreach (var machine in _machines)
+                {
+                    <MudSelectItem T="Guid" Value="machine.Id">@machine.Code · @machine.Name</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="AndonCategory" @bind-Value="_andonCategory" Label="Category">
+                @foreach (var category in Enum.GetValues<AndonCategory>())
+                {
+                    <MudSelectItem T="AndonCategory" Value="category">@category</MudSelectItem>
+                }
+            </MudSelect>
+            <MudTextField @bind-Value="_andonMessage" Label="Message (text with macros)" Lines="2" />
+            break;
+    }
+</FormDialog>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanConfigure => Permissions.Has(MES.Shared.Security.Permissions.Machines.Configure);
+    private bool CanOperate => Permissions.Has(MES.Shared.Security.Permissions.Machines.Operate);
+
+    private ActionGroupDto? _group;
+    private IReadOnlyList<ActionExecutionDto> _runs = [];
+    private IReadOnlyList<MachineOptionDto> _machines = [];
+
+    private string _testFormula = "";
+    private TestFormulaResult? _testResult;
+
+    private bool _actionDialogVisible;
+    private ActionDto? _editingAction;
+    private string _actionCode = "";
+    private string _actionName = "";
+    private string? _comment;
+    private ActionType _actionType = ActionType.LogToFile;
+    private int _sequence = 10;
+    private string? _queue;
+    private bool _isPersistent;
+    private int _maximumAttempts = 3;
+    private int _retryDelaySeconds = 5;
+    private bool _actionEnabled = true;
+    private string _fileName = "";
+    private string _logFormat = "";
+    private string _processCode = "";
+    private string? _businessKey;
+    private string _processInputs = "";
+    private string _assignments = "";
+    private string? _writeReason;
+    private Guid _andonMachineId;
+    private AndonCategory _andonCategory = AndonCategory.Maintenance;
+    private string _andonMessage = "";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+        var (_, machines) = await Backend.TryAsync<IMachineConfigurationService, IReadOnlyList<MachineOptionDto>>(
+            configurationService => configurationService.MachinesAsync(null));
+        _machines = machines ?? [];
+    }
+
+    private async Task Load()
+    {
+        var (succeeded, group) = await Backend.TryAsync<IIntegratorConfigurationService, ActionGroupDto>(
+            integratorService => integratorService.GetActionGroupAsync(Id));
+        if (!succeeded)
+        {
+            return;
+        }
+        _group = group;
+        var (_, runs) = await Backend.TryAsync<IIntegratorMonitoringService, IReadOnlyList<ActionExecutionDto>>(
+            monitoringService => monitoringService.ExecutionsAsync(new ActionExecutionFilter(ActionGroupId: Id, Take: 30)));
+        _runs = runs ?? [];
+    }
+
+    private static Color StatusColor(ActionExecutionStatus status)
+    {
+        return status switch
+        {
+            ActionExecutionStatus.Succeeded => Color.Success,
+            ActionExecutionStatus.Failed => Color.Error,
+            ActionExecutionStatus.Running => Color.Info,
+            ActionExecutionStatus.Abandoned => Color.Default,
+            _ => Color.Warning,
+        };
+    }
+
+    private async Task RunNow()
+    {
+        await Backend.TryAsync<IIntegratorConfigurationService>(
+            integratorService => integratorService.RunActionGroupAsync(Id),
+            "Queued. The actions run within a few seconds.");
+        await Load();
+    }
+
+    private async Task TestFormula()
+    {
+        if (_group is null || string.IsNullOrWhiteSpace(_testFormula))
+        {
+            return;
+        }
+        var request = new TestFormulaRequest(_group.Summary.EdgeGatewayId, _testFormula);
+        var (_, result) = await Backend.TryAsync<IIntegratorConfigurationService, TestFormulaResult>(
+            integratorService => integratorService.TestFormulaAsync(request));
+        _testResult = result;
+    }
+
+    // ---- actions --------------------------------------------------------------------------------
+
+    private void NewAction()
+    {
+        _editingAction = null;
+        _actionCode = "";
+        _actionName = "";
+        _comment = null;
+        _actionType = ActionType.LogToFile;
+        _sequence = (_group?.Actions.Count ?? 0) * 10 + 10;
+        _queue = null;
+        _isPersistent = false;
+        _maximumAttempts = 3;
+        _retryDelaySeconds = 5;
+        _actionEnabled = true;
+        _fileName = "";
+        _logFormat = "";
+        _processCode = "";
+        _businessKey = null;
+        _processInputs = "";
+        _assignments = "";
+        _writeReason = null;
+        _andonMachineId = _machines.FirstOrDefault()?.Id ?? Guid.Empty;
+        _andonCategory = AndonCategory.Maintenance;
+        _andonMessage = "";
+        _actionDialogVisible = true;
+    }
+
+    private void EditAction(ActionDto action)
+    {
+        NewAction();
+        _editingAction = action;
+        _actionCode = action.Code;
+        _actionName = action.Name;
+        _comment = action.Comment;
+        _actionType = action.Type;
+        _sequence = action.Sequence;
+        _queue = action.SynchronizationQueue;
+        _isPersistent = action.IsPersistent;
+        _maximumAttempts = action.MaximumAttempts;
+        _retryDelaySeconds = action.RetryDelaySeconds;
+        _actionEnabled = action.IsEnabled;
+        try
+        {
+            FillParameters(action);
+        }
+        catch (Exception exception)
+        {
+            Backend.Report(exception);
+        }
+    }
+
+    private void FillParameters(ActionDto action)
+    {
+        switch (action.Type)
+        {
+            case ActionType.LogToFile:
+                var logParameters = ActionParameters.Read<LogToFileParameters>(action.ParametersJson);
+                _fileName = logParameters.FileName;
+                _logFormat = logParameters.Format;
+                break;
+            case ActionType.InvokeProcess:
+                var processParameters = ActionParameters.Read<InvokeProcessParameters>(action.ParametersJson);
+                _processCode = processParameters.ProcessCode;
+                _businessKey = processParameters.BusinessKeyTemplate;
+                _processInputs = string.Join(
+                    Environment.NewLine,
+                    (processParameters.Inputs ?? []).Select(pair => $"{pair.Key} = {pair.Value}"));
+                break;
+            case ActionType.WriteTags:
+                var writeParameters = ActionParameters.Read<WriteTagsParameters>(action.ParametersJson);
+                _assignments = string.Join(
+                    Environment.NewLine,
+                    writeParameters.Assignments.Select(assignment => $"{assignment.PointAlias} = {assignment.ValueFormula}"));
+                _writeReason = writeParameters.Reason;
+                break;
+            case ActionType.RaiseAndon:
+                var andonParameters = ActionParameters.Read<RaiseAndonParameters>(action.ParametersJson);
+                _andonMachineId = andonParameters.MachineId;
+                _andonCategory = andonParameters.Category;
+                _andonMessage = andonParameters.MessageTemplate;
+                break;
+        }
+    }
+
+    private string BuildParametersJson()
+    {
+        switch (_actionType)
+        {
+            case ActionType.LogToFile:
+                return ActionParameters.Serialize(new LogToFileParameters(_fileName, _logFormat));
+            case ActionType.InvokeProcess:
+                var inputs = new Dictionary<string, string>();
+                foreach (var (name, value) in SplitAssignments(_processInputs))
+                {
+                    inputs[name] = value;
+                }
+                var businessKey = string.IsNullOrWhiteSpace(_businessKey) ? null : _businessKey.Trim();
+                return ActionParameters.Serialize(new InvokeProcessParameters(_processCode, businessKey, inputs));
+            case ActionType.WriteTags:
+                var assignments = SplitAssignments(_assignments)
+                    .Select(pair => new WriteAssignment(pair.Name, pair.Value))
+                    .ToList();
+                return ActionParameters.Serialize(new WriteTagsParameters(assignments, _writeReason));
+            default:
+                return ActionParameters.Serialize(new RaiseAndonParameters(_andonMachineId, _andonCategory, _andonMessage));
+        }
+    }
+
+    /// <summary>Lines of "name = value"; the name ends at the first '='.</summary>
+    private static List<(string Name, string Value)> SplitAssignments(string text)
+    {
+        var assignments = new List<(string Name, string Value)>();
+        foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var separator = line.IndexOf('=');
+            if (separator <= 0)
+            {
+                throw new MES.Domain.Common.DomainException($"'{line}' must be written as name = value.");
+            }
+            assignments.Add((line[..separator].Trim(), line[(separator + 1)..].Trim()));
+        }
+        return assignments;
+    }
+
+    private async Task SaveAction(FormDialogResult dialogResult)
+    {
+        ActionRequest request;
+        try
+        {
+            request = new ActionRequest(
+                _actionCode,
+                _actionName,
+                _comment,
+                _sequence,
+                _actionType,
+                string.IsNullOrWhiteSpace(_queue) ? null : _queue,
+                _isPersistent,
+                _maximumAttempts,
+                _retryDelaySeconds,
+                _actionEnabled,
+                BuildParametersJson());
+        }
+        catch (MES.Domain.Common.DomainException exception)
+        {
+            Backend.Report(exception);
+            return;
+        }
+        bool succeeded;
+        if (_editingAction is null)
+        {
+            succeeded = await Backend.TryAsync<IIntegratorConfigurationService>(
+                integratorService => integratorService.AddActionAsync(Id, request),
+                "Action added.");
+        }
+        else
+        {
+            var actionId = _editingAction.Id;
+            succeeded = await Backend.TryAsync<IIntegratorConfigurationService>(
+                integratorService => integratorService.UpdateActionAsync(Id, actionId, request),
+                "Action saved.");
+        }
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task RemoveAction(ActionDto action)
+    {
+        var succeeded = await Backend.TryAsync<IIntegratorConfigurationService>(
+            integratorService => integratorService.RemoveActionAsync(Id, action.Id),
+            $"Action {action.Code} removed.");
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+}

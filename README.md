@@ -79,6 +79,14 @@ and SMS, and OPC UA certificate management screens. The SQL Server migrations fo
 database) are generated and compile but have not been run against a SQL Server instance. To run machine integration,
 start the API (it receives the gateway uploads and runs the background housekeeping) and at least one edge gateway.
 
+## Machine Integrator (in development)
+
+On top of the Phase 5 machine integration, the Machine Integrator turns machine values and time into actions: **action
+groups** watch points and run **actions** (log to file, start a process, write points, raise Andon) at start-up,
+shut-down, after a refresh, on an interval, or when a point changes, each optionally filtered by a formula. Runs go
+through a queue with synchronization queues, retries and persistence; finished runs move to the historical database.
+Points can be grouped (`Connection\Group\Point`). See [Machine Integrator](documentation/MachineIntegrator/README.md).
+
 ## What Phase 6 adds (in development)
 
 | Area | Delivered |
@@ -174,10 +182,11 @@ roles under **Security → Roles**.
 | Automotive: PPAP | Submissions per product and customer with the 18 PPAP elements; the submission level decides which are required. Elements record where the evidence is kept; the FMEA elements link a released FMEA of the right type and product. Submission needs every required element; the customer decision (approved, interim approved with expiry, rejected with reason) is recorded by a person other than the submitter. `GET /automotive/ppap/may-ship/{productId}` says whether an approved or unexpired interim PPAP exists. |
 | Pharmaceutical: batch review | Review of a completed production order: fixed checklist plus every open nonconformance and inspection lot without usage decision as an exception. Problems are resolved with an explanation; a problem reported later reopens the review and blocks release. |
 | Pharmaceutical: electronic signatures | Release or rejection of a batch is signed: the user types the password again (a wrong password counts toward lockout and signs nothing), the signature records the meaning, signer, time, a SHA-256 digest of the reviewed content and the hash of the previous signature. Signatures cannot be changed; `GET /pharmaceutical/batch-reviews/{id}/signatures` shows whether the chain is intact and the record is unchanged since signing. A person who took part in the review cannot release or reject. |
+| Electronic manufacturing records | Definitions (key, records in a breakdown structure, typed fields), signature definitions (role, kind, sequence, inline or delayed, blocking), reports per key with records saved from the shop floor or by API, signing with password and role check, correction with reason that asks for signatures again, annotations, status with automatic blocking, sign-off and exception lists, HTML preview, integrity check. See `src/MES.ElectronicRecords/README.md`. |
 | Electronics: moisture sensitive parts | Reels and trays with MSL 1 to 6 and the floor life of each level (the label time can shorten it, and is required for level 6). The clock runs while the package is out of its bag; dry storage pauses it; a bake of at least 8 hours resets it. Opened packages whose time is used up cannot be used; `GET /electronics/moisture-items/check/{code}` is the check a line station calls. List of packages running out within N hours. |
 | Electronics: solder paste | Jars from refrigerator to printer: minimum warm-up before opening, maximum time out of the refrigerator, maximum time in use (limits are per jar, with defaults of 4, 72 and 24 hours) and expiry date. Paste taken out is never put back; `GET /electronics/solder-paste/check/{code}` is the check for the printer. |
 | Live and historical database | These records are low volume and stay in sudarashanPDS. Nothing is moved to SudarshanODS in this phase. Changes are audited. |
-| Portal | Automotive > FMEA, PPAP; Pharmaceutical > Batch review; Electronics > Moisture sensitive parts, Solder paste. |
+| Portal | Automotive > FMEA, PPAP; Pharmaceutical > Batch review; Electronic records > Reports and sign-off, Definitions; Electronics > Moisture sensitive parts, Solder paste. |
 | Security | New permissions `automotive.read / manage / approve`, `pharma.read / review / release`, `electronics.read / operate / manage`; new role *QualifiedPerson* (releases batches). *QualityManager*, *ManufacturingEngineer* and *Operator* receive the matching permissions on a new database; roles created earlier get each new group once at start-up. |
 | Tests | 43 new unit tests and 3 end-to-end API tests against PostgreSQL (FMEA release and PPAP approval, batch review with signature and tamper check, floor life and paste rules). |
 

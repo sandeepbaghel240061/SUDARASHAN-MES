@@ -51,4 +51,7 @@ public interface IUserDirectory
     Task<IReadOnlyList<DirectoryUser>> ActiveUsersInRoleAsync(string roleName, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<string>> RoleNamesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The names of the roles a user holds.</summary>
+    Task<IReadOnlyList<string>> RoleNamesOfUserAsync(Guid userId, CancellationToken cancellationToken = default);
 }

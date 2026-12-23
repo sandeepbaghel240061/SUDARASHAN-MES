@@ -6821,3 +6821,380 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'emr') THEN
+            CREATE SCHEMA emr;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE TABLE emr."Definitions" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(1000),
+        "KeyNames" character varying(500) NOT NULL,
+        "Reference" character varying(500),
+        "RetentionDays" integer,
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Definitions" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE TABLE emr."SignatureDefinitions" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Description" character varying(500),
+        "EnforceSequence" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_SignatureDefinitions" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE TABLE emr."Headers" (
+        "Id" uuid NOT NULL,
+        "Number" character varying(50) NOT NULL,
+        "EmrDefinitionId" uuid NOT NULL,
+        "DefinitionCode" character varying(50) NOT NULL,
+        "DefinitionName" character varying(200) NOT NULL,
+        "KeyText" character varying(400) NOT NULL,
+        "Description" character varying(500),
+        "ProductionOrderId" uuid,
+        "OrderNumber" character varying(50),
+        "Status" character varying(50) NOT NULL,
+        "RetentionDays" integer,
+        "OpenedBy" character varying(256) NOT NULL,
+        "OpenedAtUtc" timestamp with time zone NOT NULL,
+        "ClosedAtUtc" timestamp with time zone,
+        "RetainUntilUtc" timestamp with time zone,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Headers" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Headers_Definitions_EmrDefinitionId" FOREIGN KEY ("EmrDefinitionId") REFERENCES emr."Definitions" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_Headers_ProductionOrders_ProductionOrderId" FOREIGN KEY ("ProductionOrderId") REFERENCES production."ProductionOrders" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE TABLE emr."RecordDefinitions" (
+        "Id" uuid NOT NULL,
+        "EmrDefinitionId" uuid NOT NULL,
+        "Name" character varying(100) NOT NULL,
+        "Description" character varying(500),
+        "BreakdownCode" character varying(50) NOT NULL,
+        "ExceptionOnly" boolean NOT NULL,
+        "SignatureDefinitionId" uuid,
+        CONSTRAINT "PK_RecordDefinitions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_RecordDefinitions_Definitions_EmrDefinitionId" FOREIGN KEY ("EmrDefinitionId") REFERENCES emr."Definitions" ("Id") ON DELETE CASCADE,
+        CONSTRAINT "FK_RecordDefinitions_SignatureDefinitions_SignatureDefinitionId" FOREIGN KEY ("SignatureDefinitionId") REFERENCES emr."SignatureDefinitions" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE TABLE emr."SignatureStepDefinitions" (
+        "Id" uuid NOT NULL,
+        "EmrSignatureDefinitionId" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "SignatureClass" character varying(50) NOT NULL,
+        "RoleName" character varying(100) NOT NULL,
+        "SequenceNumber" integer NOT NULL,
+        "Timeline" character varying(50) NOT NULL,
+        "IsBlocking" boolean NOT NULL,
+        "Description" character varying(500),
+        CONSTRAINT "PK_SignatureStepDefinitions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_SignatureStepDefinitions_SignatureDefinitions_EmrSignatureD~" FOREIGN KEY ("EmrSignatureDefinitionId") REFERENCES emr."SignatureDefinitions" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE TABLE emr."Annotations" (
+        "Id" uuid NOT NULL,
+        "EmrHeaderId" uuid NOT NULL,
+        "EmrRecordId" uuid,
+        "Kind" character varying(50) NOT NULL,
+        "Text" character varying(1500) NOT NULL,
+        "CreatedBy" character varying(256) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_Annotations" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Annotations_Headers_EmrHeaderId" FOREIGN KEY ("EmrHeaderId") REFERENCES emr."Headers" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE TABLE emr."Records" (
+        "Id" uuid NOT NULL,
+        "EmrHeaderId" uuid NOT NULL,
+        "EmrRecordDefinitionId" uuid NOT NULL,
+        "Name" character varying(100) NOT NULL,
+        "BreakdownCode" character varying(50) NOT NULL,
+        "IsException" boolean NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "EnforceSequence" boolean NOT NULL,
+        "CreatedBy" character varying(256) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_Records" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Records_Headers_EmrHeaderId" FOREIGN KEY ("EmrHeaderId") REFERENCES emr."Headers" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE TABLE emr."FieldDefinitions" (
+        "Id" uuid NOT NULL,
+        "EmrRecordDefinitionId" uuid NOT NULL,
+        "Name" character varying(100) NOT NULL,
+        "Description" character varying(500),
+        "FieldType" character varying(50) NOT NULL,
+        "AllowNull" boolean NOT NULL,
+        "AllowEdit" boolean NOT NULL,
+        CONSTRAINT "PK_FieldDefinitions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_FieldDefinitions_RecordDefinitions_EmrRecordDefinitionId" FOREIGN KEY ("EmrRecordDefinitionId") REFERENCES emr."RecordDefinitions" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE TABLE emr."FieldValues" (
+        "Id" uuid NOT NULL,
+        "EmrRecordId" uuid NOT NULL,
+        "FieldName" character varying(100) NOT NULL,
+        "FieldType" character varying(50) NOT NULL,
+        "AllowNull" boolean NOT NULL,
+        "AllowEdit" boolean NOT NULL,
+        "Value" character varying(2000),
+        CONSTRAINT "PK_FieldValues" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_FieldValues_Records_EmrRecordId" FOREIGN KEY ("EmrRecordId") REFERENCES emr."Records" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE TABLE emr."Signatures" (
+        "Id" uuid NOT NULL,
+        "EmrRecordId" uuid NOT NULL,
+        "StepCode" character varying(50) NOT NULL,
+        "SignatureClass" character varying(50) NOT NULL,
+        "RoleName" character varying(100) NOT NULL,
+        "SequenceNumber" integer NOT NULL,
+        "Timeline" character varying(50) NOT NULL,
+        "IsBlocking" boolean NOT NULL,
+        "IsRequested" boolean NOT NULL,
+        "Reason" character varying(500),
+        "Status" character varying(50) NOT NULL,
+        "SignerUserId" uuid,
+        "SignerUserName" character varying(256),
+        "SignedAtUtc" timestamp with time zone,
+        "Comment" character varying(1000),
+        "RecordDigest" character varying(100),
+        "PreviousSignatureHash" character varying(100),
+        "SignatureHash" character varying(100),
+        "CancelledBy" character varying(256),
+        "CancelledAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_Signatures" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Signatures_Records_EmrRecordId" FOREIGN KEY ("EmrRecordId") REFERENCES emr."Records" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE TABLE emr."FieldValueChanges" (
+        "Id" uuid NOT NULL,
+        "EmrFieldValueId" uuid NOT NULL,
+        "OldValue" character varying(2000),
+        "NewValue" character varying(2000),
+        "Reason" character varying(1000) NOT NULL,
+        "ChangedBy" character varying(256) NOT NULL,
+        "ChangedAtUtc" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_FieldValueChanges" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_FieldValueChanges_FieldValues_EmrFieldValueId" FOREIGN KEY ("EmrFieldValueId") REFERENCES emr."FieldValues" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE INDEX "IX_Annotations_EmrHeaderId" ON emr."Annotations" ("EmrHeaderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE UNIQUE INDEX "IX_Definitions_TenantId_Code" ON emr."Definitions" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE UNIQUE INDEX "IX_FieldDefinitions_EmrRecordDefinitionId_Name" ON emr."FieldDefinitions" ("EmrRecordDefinitionId", "Name");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE INDEX "IX_FieldValueChanges_EmrFieldValueId" ON emr."FieldValueChanges" ("EmrFieldValueId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE UNIQUE INDEX "IX_FieldValues_EmrRecordId_FieldName" ON emr."FieldValues" ("EmrRecordId", "FieldName");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE INDEX "IX_Headers_EmrDefinitionId" ON emr."Headers" ("EmrDefinitionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE INDEX "IX_Headers_ProductionOrderId" ON emr."Headers" ("ProductionOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE UNIQUE INDEX "IX_Headers_TenantId_EmrDefinitionId_KeyText" ON emr."Headers" ("TenantId", "EmrDefinitionId", "KeyText");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE UNIQUE INDEX "IX_Headers_TenantId_Number" ON emr."Headers" ("TenantId", "Number");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE INDEX "IX_Headers_TenantId_Status" ON emr."Headers" ("TenantId", "Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE UNIQUE INDEX "IX_RecordDefinitions_EmrDefinitionId_Name" ON emr."RecordDefinitions" ("EmrDefinitionId", "Name");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE INDEX "IX_RecordDefinitions_SignatureDefinitionId" ON emr."RecordDefinitions" ("SignatureDefinitionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE INDEX "IX_Records_EmrHeaderId" ON emr."Records" ("EmrHeaderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE UNIQUE INDEX "IX_SignatureDefinitions_TenantId_Code" ON emr."SignatureDefinitions" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE INDEX "IX_Signatures_EmrRecordId" ON emr."Signatures" ("EmrRecordId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE INDEX "IX_Signatures_RoleName_Status" ON emr."Signatures" ("RoleName", "Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    CREATE UNIQUE INDEX "IX_SignatureStepDefinitions_EmrSignatureDefinitionId_Code" ON emr."SignatureStepDefinitions" ("EmrSignatureDefinitionId", "Code");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223043724_ElectronicManufacturingRecords') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261223043724_ElectronicManufacturingRecords', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

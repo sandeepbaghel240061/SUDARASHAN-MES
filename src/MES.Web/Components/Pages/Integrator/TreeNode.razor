@@ -1,0 +1,54 @@
+@* One node of the integrator tree, with its children, indented by level. *@
+<div style="padding-left:@(Level * 18)px; display:flex; gap:8px; align-items:center">
+    @if (Node.Children.Count > 0)
+    {
+        <MudIconButton Icon="@(_expanded ? Icons.Material.Filled.ExpandMore : Icons.Material.Filled.ChevronRight)" Size="Size.Small" OnClick="Toggle" />
+    }
+    else
+    {
+        <span style="width:30px"></span>
+    }
+    <MudText Typo="Typo.caption" Color="Color.Secondary" Style="min-width:84px">@Node.Kind</MudText>
+    <MudText Typo="Typo.body2">@Node.Label</MudText>
+    <MudChip T="string" Size="Size.Small" Color="StatusColor()">@Node.Status</MudChip>
+    @if (Node.Detail is not null)
+    {
+        <MudText Typo="Typo.caption" Color="Color.Secondary">@Node.Detail</MudText>
+    }
+</div>
+@if (_expanded)
+{
+    @foreach (var child in Node.Children)
+    {
+        <TreeNode Node="child" Level="Level + 1" />
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public IntegratorNodeDto Node { get; set; } = default!;
+    [Parameter] public int Level { get; set; }
+
+    private bool _expanded;
+
+    protected override void OnInitialized()
+    {
+        // Gateways and connections start open; points and actions start closed.
+        _expanded = Level < 1;
+    }
+
+    private void Toggle()
+    {
+        _expanded = !_expanded;
+    }
+
+    private Color StatusColor()
+    {
+        return Node.Status switch
+        {
+            "Connected" or "Online" or "Good" or "Succeeded" or "Active" => Color.Success,
+            "Disconnected" or "Offline" or "Bad" or "Failed" or "ConditionError" => Color.Error,
+            "Uncertain" or "Connecting" or "Pending" => Color.Warning,
+            _ => Color.Default,
+        };
+    }
+}

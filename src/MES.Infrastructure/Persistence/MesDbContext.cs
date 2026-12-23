@@ -18,6 +18,7 @@ using MES.Domain.Automotive;
 using MES.Domain.Electronics;
 using MES.Domain.Integration;
 using MES.Domain.Reporting;
+using MES.Domain.ElectronicRecords;
 using MES.Domain.Pharmaceutical;
 using MES.Domain.Maintenance;
 using MES.Domain.Quality;
@@ -126,6 +127,9 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<FmeaStudy> FmeaStudies => Set<FmeaStudy>();
     public DbSet<PpapSubmission> PpapSubmissions => Set<PpapSubmission>();
     public DbSet<ElectronicSignature> ElectronicSignatures => Set<ElectronicSignature>();
+    public DbSet<EmrSignatureDefinition> EmrSignatureDefinitions => Set<EmrSignatureDefinition>();
+    public DbSet<EmrDefinition> EmrDefinitions => Set<EmrDefinition>();
+    public DbSet<EmrHeader> EmrHeaders => Set<EmrHeader>();
     public DbSet<BatchRecordReview> BatchRecordReviews => Set<BatchRecordReview>();
     public DbSet<MoistureSensitiveItem> MoistureSensitiveItems => Set<MoistureSensitiveItem>();
     public DbSet<SolderPasteJar> SolderPasteJars => Set<SolderPasteJar>();
@@ -147,6 +151,9 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<MachineEvent> MachineEvents => Set<MachineEvent>();
     public DbSet<TagWriteCommand> TagWriteCommands => Set<TagWriteCommand>();
     public DbSet<EdgeBatchReceipt> EdgeBatchReceipts => Set<EdgeBatchReceipt>();
+    public DbSet<ActionGroup> ActionGroups => Set<ActionGroup>();
+    public DbSet<ActionExecution> ActionExecutions => Set<ActionExecution>();
+    public DbSet<ActionGroupState> ActionGroupStates => Set<ActionGroupState>();
     public DbSet<AndonCall> AndonCalls => Set<AndonCall>();
     public DbSet<AndonEscalationRule> AndonEscalationRules => Set<AndonEscalationRule>();
     public DbSet<UserNotification> Notifications => Set<UserNotification>();

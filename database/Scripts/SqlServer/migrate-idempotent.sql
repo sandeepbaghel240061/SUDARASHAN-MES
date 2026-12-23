@@ -7311,3 +7311,409 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    IF SCHEMA_ID(N'emr') IS NULL EXEC(N'CREATE SCHEMA [emr];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE TABLE [emr].[Definitions] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Description] nvarchar(1000) NULL,
+        [KeyNames] nvarchar(500) NOT NULL,
+        [Reference] nvarchar(500) NULL,
+        [RetentionDays] int NULL,
+        [IsActive] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Definitions] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE TABLE [emr].[SignatureDefinitions] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Description] nvarchar(500) NULL,
+        [EnforceSequence] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_SignatureDefinitions] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE TABLE [emr].[Headers] (
+        [Id] uniqueidentifier NOT NULL,
+        [Number] nvarchar(50) NOT NULL,
+        [EmrDefinitionId] uniqueidentifier NOT NULL,
+        [DefinitionCode] nvarchar(50) NOT NULL,
+        [DefinitionName] nvarchar(200) NOT NULL,
+        [KeyText] nvarchar(400) NOT NULL,
+        [Description] nvarchar(500) NULL,
+        [ProductionOrderId] uniqueidentifier NULL,
+        [OrderNumber] nvarchar(50) NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [RetentionDays] int NULL,
+        [OpenedBy] nvarchar(256) NOT NULL,
+        [OpenedAtUtc] datetimeoffset NOT NULL,
+        [ClosedAtUtc] datetimeoffset NULL,
+        [RetainUntilUtc] datetimeoffset NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Headers] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Headers_Definitions_EmrDefinitionId] FOREIGN KEY ([EmrDefinitionId]) REFERENCES [emr].[Definitions] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Headers_ProductionOrders_ProductionOrderId] FOREIGN KEY ([ProductionOrderId]) REFERENCES [production].[ProductionOrders] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE TABLE [emr].[RecordDefinitions] (
+        [Id] uniqueidentifier NOT NULL,
+        [EmrDefinitionId] uniqueidentifier NOT NULL,
+        [Name] nvarchar(100) NOT NULL,
+        [Description] nvarchar(500) NULL,
+        [BreakdownCode] nvarchar(50) NOT NULL,
+        [ExceptionOnly] bit NOT NULL,
+        [SignatureDefinitionId] uniqueidentifier NULL,
+        CONSTRAINT [PK_RecordDefinitions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_RecordDefinitions_Definitions_EmrDefinitionId] FOREIGN KEY ([EmrDefinitionId]) REFERENCES [emr].[Definitions] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_RecordDefinitions_SignatureDefinitions_SignatureDefinitionId] FOREIGN KEY ([SignatureDefinitionId]) REFERENCES [emr].[SignatureDefinitions] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE TABLE [emr].[SignatureStepDefinitions] (
+        [Id] uniqueidentifier NOT NULL,
+        [EmrSignatureDefinitionId] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [SignatureClass] nvarchar(50) NOT NULL,
+        [RoleName] nvarchar(100) NOT NULL,
+        [SequenceNumber] int NOT NULL,
+        [Timeline] nvarchar(50) NOT NULL,
+        [IsBlocking] bit NOT NULL,
+        [Description] nvarchar(500) NULL,
+        CONSTRAINT [PK_SignatureStepDefinitions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_SignatureStepDefinitions_SignatureDefinitions_EmrSignatureDefinitionId] FOREIGN KEY ([EmrSignatureDefinitionId]) REFERENCES [emr].[SignatureDefinitions] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE TABLE [emr].[Annotations] (
+        [Id] uniqueidentifier NOT NULL,
+        [EmrHeaderId] uniqueidentifier NOT NULL,
+        [EmrRecordId] uniqueidentifier NULL,
+        [Kind] nvarchar(50) NOT NULL,
+        [Text] nvarchar(1500) NOT NULL,
+        [CreatedBy] nvarchar(256) NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        CONSTRAINT [PK_Annotations] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Annotations_Headers_EmrHeaderId] FOREIGN KEY ([EmrHeaderId]) REFERENCES [emr].[Headers] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE TABLE [emr].[Records] (
+        [Id] uniqueidentifier NOT NULL,
+        [EmrHeaderId] uniqueidentifier NOT NULL,
+        [EmrRecordDefinitionId] uniqueidentifier NOT NULL,
+        [Name] nvarchar(100) NOT NULL,
+        [BreakdownCode] nvarchar(50) NOT NULL,
+        [IsException] bit NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [EnforceSequence] bit NOT NULL,
+        [CreatedBy] nvarchar(256) NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        CONSTRAINT [PK_Records] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Records_Headers_EmrHeaderId] FOREIGN KEY ([EmrHeaderId]) REFERENCES [emr].[Headers] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE TABLE [emr].[FieldDefinitions] (
+        [Id] uniqueidentifier NOT NULL,
+        [EmrRecordDefinitionId] uniqueidentifier NOT NULL,
+        [Name] nvarchar(100) NOT NULL,
+        [Description] nvarchar(500) NULL,
+        [FieldType] nvarchar(50) NOT NULL,
+        [AllowNull] bit NOT NULL,
+        [AllowEdit] bit NOT NULL,
+        CONSTRAINT [PK_FieldDefinitions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_FieldDefinitions_RecordDefinitions_EmrRecordDefinitionId] FOREIGN KEY ([EmrRecordDefinitionId]) REFERENCES [emr].[RecordDefinitions] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE TABLE [emr].[FieldValues] (
+        [Id] uniqueidentifier NOT NULL,
+        [EmrRecordId] uniqueidentifier NOT NULL,
+        [FieldName] nvarchar(100) NOT NULL,
+        [FieldType] nvarchar(50) NOT NULL,
+        [AllowNull] bit NOT NULL,
+        [AllowEdit] bit NOT NULL,
+        [Value] nvarchar(2000) NULL,
+        CONSTRAINT [PK_FieldValues] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_FieldValues_Records_EmrRecordId] FOREIGN KEY ([EmrRecordId]) REFERENCES [emr].[Records] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE TABLE [emr].[Signatures] (
+        [Id] uniqueidentifier NOT NULL,
+        [EmrRecordId] uniqueidentifier NOT NULL,
+        [StepCode] nvarchar(50) NOT NULL,
+        [SignatureClass] nvarchar(50) NOT NULL,
+        [RoleName] nvarchar(100) NOT NULL,
+        [SequenceNumber] int NOT NULL,
+        [Timeline] nvarchar(50) NOT NULL,
+        [IsBlocking] bit NOT NULL,
+        [IsRequested] bit NOT NULL,
+        [Reason] nvarchar(500) NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [SignerUserId] uniqueidentifier NULL,
+        [SignerUserName] nvarchar(256) NULL,
+        [SignedAtUtc] datetimeoffset NULL,
+        [Comment] nvarchar(1000) NULL,
+        [RecordDigest] nvarchar(100) NULL,
+        [PreviousSignatureHash] nvarchar(100) NULL,
+        [SignatureHash] nvarchar(100) NULL,
+        [CancelledBy] nvarchar(256) NULL,
+        [CancelledAtUtc] datetimeoffset NULL,
+        CONSTRAINT [PK_Signatures] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Signatures_Records_EmrRecordId] FOREIGN KEY ([EmrRecordId]) REFERENCES [emr].[Records] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE TABLE [emr].[FieldValueChanges] (
+        [Id] uniqueidentifier NOT NULL,
+        [EmrFieldValueId] uniqueidentifier NOT NULL,
+        [OldValue] nvarchar(2000) NULL,
+        [NewValue] nvarchar(2000) NULL,
+        [Reason] nvarchar(1000) NOT NULL,
+        [ChangedBy] nvarchar(256) NOT NULL,
+        [ChangedAtUtc] datetimeoffset NOT NULL,
+        CONSTRAINT [PK_FieldValueChanges] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_FieldValueChanges_FieldValues_EmrFieldValueId] FOREIGN KEY ([EmrFieldValueId]) REFERENCES [emr].[FieldValues] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE INDEX [IX_Annotations_EmrHeaderId] ON [emr].[Annotations] ([EmrHeaderId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Definitions_TenantId_Code] ON [emr].[Definitions] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_FieldDefinitions_EmrRecordDefinitionId_Name] ON [emr].[FieldDefinitions] ([EmrRecordDefinitionId], [Name]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE INDEX [IX_FieldValueChanges_EmrFieldValueId] ON [emr].[FieldValueChanges] ([EmrFieldValueId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_FieldValues_EmrRecordId_FieldName] ON [emr].[FieldValues] ([EmrRecordId], [FieldName]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE INDEX [IX_Headers_EmrDefinitionId] ON [emr].[Headers] ([EmrDefinitionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE INDEX [IX_Headers_ProductionOrderId] ON [emr].[Headers] ([ProductionOrderId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Headers_TenantId_EmrDefinitionId_KeyText] ON [emr].[Headers] ([TenantId], [EmrDefinitionId], [KeyText]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Headers_TenantId_Number] ON [emr].[Headers] ([TenantId], [Number]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE INDEX [IX_Headers_TenantId_Status] ON [emr].[Headers] ([TenantId], [Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_RecordDefinitions_EmrDefinitionId_Name] ON [emr].[RecordDefinitions] ([EmrDefinitionId], [Name]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE INDEX [IX_RecordDefinitions_SignatureDefinitionId] ON [emr].[RecordDefinitions] ([SignatureDefinitionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE INDEX [IX_Records_EmrHeaderId] ON [emr].[Records] ([EmrHeaderId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_SignatureDefinitions_TenantId_Code] ON [emr].[SignatureDefinitions] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE INDEX [IX_Signatures_EmrRecordId] ON [emr].[Signatures] ([EmrRecordId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE INDEX [IX_Signatures_RoleName_Status] ON [emr].[Signatures] ([RoleName], [Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_SignatureStepDefinitions_EmrSignatureDefinitionId_Code] ON [emr].[SignatureStepDefinitions] ([EmrSignatureDefinitionId], [Code]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223043732_ElectronicManufacturingRecords'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261223043732_ElectronicManufacturingRecords', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

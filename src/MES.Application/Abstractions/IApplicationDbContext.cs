@@ -2,6 +2,7 @@ using MES.Domain.Automotive;
 using MES.Domain.Electronics;
 using MES.Domain.Integration;
 using MES.Domain.Reporting;
+using MES.Domain.ElectronicRecords;
 using MES.Domain.Pharmaceutical;
 using MES.Domain.Maintenance;
 using MES.Domain.Workforce;
@@ -98,6 +99,9 @@ public interface IApplicationDbContext
     DbSet<FmeaStudy> FmeaStudies { get; }
     DbSet<PpapSubmission> PpapSubmissions { get; }
     DbSet<ElectronicSignature> ElectronicSignatures { get; }
+    DbSet<EmrSignatureDefinition> EmrSignatureDefinitions { get; }
+    DbSet<EmrDefinition> EmrDefinitions { get; }
+    DbSet<EmrHeader> EmrHeaders { get; }
     DbSet<BatchRecordReview> BatchRecordReviews { get; }
     DbSet<MoistureSensitiveItem> MoistureSensitiveItems { get; }
     DbSet<SolderPasteJar> SolderPasteJars { get; }
@@ -119,6 +123,9 @@ public interface IApplicationDbContext
     DbSet<MachineEvent> MachineEvents { get; }
     DbSet<TagWriteCommand> TagWriteCommands { get; }
     DbSet<EdgeBatchReceipt> EdgeBatchReceipts { get; }
+    DbSet<ActionGroup> ActionGroups { get; }
+    DbSet<ActionExecution> ActionExecutions { get; }
+    DbSet<ActionGroupState> ActionGroupStates { get; }
     DbSet<AndonCall> AndonCalls { get; }
     DbSet<AndonEscalationRule> AndonEscalationRules { get; }
     DbSet<UserNotification> Notifications { get; }

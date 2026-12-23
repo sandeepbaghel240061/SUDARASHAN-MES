@@ -13,6 +13,7 @@ using MES.Automotive;
 using MES.Analytics;
 using MES.Electronics;
 using MES.Integration;
+using MES.ElectronicRecords;
 using MES.Pharmaceutical;
 using MES.Reporting;
 using MES.Maintenance;
@@ -62,6 +63,7 @@ builder.Services.Configure<IntegrationOptions>(builder.Configuration.GetSection(
 builder.Services.AddMesIntegration();
 builder.Services.AddMesAutomotive();
 builder.Services.AddMesPharmaceutical();
+builder.Services.AddMesElectronicRecords();
 builder.Services.AddMesElectronics();
 builder.Services.AddMesReporting();
 builder.Services.Configure<AnalyticsOptions>(builder.Configuration.GetSection(AnalyticsOptions.Section));
@@ -84,6 +86,10 @@ builder.Services.AddMesNotification();
 builder.Services.AddMesMachineIntegration();
 builder.Services.AddMesMachineHousekeeping(
     builder.Configuration.GetValue($"{MachineIntegrationOptions.Section}:RunHousekeeping", true));
+builder.Services.AddMesActionProcessor(
+    builder.Configuration.GetValue(
+        $"{MachineIntegrationOptions.Section}:Integrator:RunProcessor",
+        builder.Configuration.GetValue($"{MachineIntegrationOptions.Section}:RunHousekeeping", true)));
 builder.Services.AddScoped<IPrincipalAccessor, HttpPrincipalAccessor>();
 builder.Services.AddScoped<ICorrelationIdAccessor, HttpCorrelationIdAccessor>();
 builder.Services.AddScoped<TokenService>();
@@ -229,6 +235,7 @@ api.MapSecurityEndpoints();
 api.MapEngineeringEndpoints();
 api.MapProductionEndpoints();
 api.MapMachineEndpoints();
+api.MapIntegratorEndpoints();
 api.MapInventoryEndpoints();
 api.MapQualityEndpoints();
 api.MapMaintenanceEndpoints();
@@ -236,6 +243,7 @@ api.MapWorkforceEndpoints();
 api.MapProcessEndpoints();
 api.MapIntegrationEndpoints();
 api.MapIndustryEndpoints();
+api.MapElectronicRecordEndpoints();
 api.MapReportingEndpoints();
 api.MapAnalyticsEndpoints();
 app.MapEdgeEndpoints();

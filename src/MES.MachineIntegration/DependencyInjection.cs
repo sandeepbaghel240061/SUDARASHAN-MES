@@ -1,4 +1,5 @@
 using MES.MachineIntegration.Drivers;
+using MES.MachineIntegration.Integrator;
 using MES.MachineIntegration.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -27,6 +28,13 @@ public static class DependencyInjection
         services.AddScoped<IEdgeSyncService, EdgeSyncService>();
         services.AddScoped<IMachineHousekeeping, MachineHousekeeping>();
 
+        // Machine Integrator: action groups, formulas, the action queue.
+        services.AddScoped<ActionTriggerService>();
+        services.AddScoped<ActionRunner>();
+        services.AddScoped<IIntegratorConfigurationService, IntegratorConfigurationService>();
+        services.AddScoped<IIntegratorMonitoringService, IntegratorMonitoringService>();
+        services.AddScoped<IActionProcessor, ActionProcessor>();
+
         services.TryAddSingleton<ILiveUpdatePublisher, NoLiveUpdates>();
         return services;
     }
@@ -37,6 +45,19 @@ public static class DependencyInjection
         if (runHousekeeping)
         {
             services.AddHostedService<MachineHousekeepingService>();
+        }
+        return services;
+    }
+
+    /// <summary>
+    /// Runs the Machine Integrator action processor in this host when MachineIntegration:Integrator:RunProcessor is
+    /// true (it follows MachineIntegration:RunHousekeeping when not set). Enable in exactly one host.
+    /// </summary>
+    public static IServiceCollection AddMesActionProcessor(this IServiceCollection services, bool runProcessor)
+    {
+        if (runProcessor)
+        {
+            services.AddHostedService<ActionProcessorService>();
         }
         return services;
     }
