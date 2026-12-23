@@ -39,8 +39,16 @@ public partial class PortalScriptsTests
         var webProjectFolder = Path.Combine(FindRepositoryRoot(), "src", "MES.Web");
         var appRazorText = File.ReadAllText(Path.Combine(webProjectFolder, "Components", "App.razor"));
 
+        // Scripts that a component imports on demand as an ES module are not part of the page-wide script set.
+        var onDemandModuleFileNames = new[] { "model-viewer.js" };
+
         foreach (var scriptFile in Directory.EnumerateFiles(Path.Combine(webProjectFolder, "wwwroot", "js"), "*.js"))
         {
+            if (onDemandModuleFileNames.Contains(Path.GetFileName(scriptFile)))
+            {
+                continue;
+            }
+
             appRazorText.ShouldContain("js/" + Path.GetFileName(scriptFile));
         }
     }
