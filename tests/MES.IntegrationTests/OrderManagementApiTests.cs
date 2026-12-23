@@ -158,7 +158,7 @@ public class OrderManagementApiTests(MesApiFactory factory)
         (await Ok(planner.GetAsync($"{Prod}/orders/{orderId}/readiness"))).GetProperty("canRelease").GetBoolean().ShouldBeTrue();
 
         // A breakdown puts the equipment of the machine down.
-        await Ok(admin.PostJsonAsync(
+        var breakdown = await Ok(admin.PostJsonAsync(
             "/api/v1/maintenance/work-orders",
             new { type = "Breakdown", priority = "Emergency", title = "Press down", equipmentId, failureStartedAtUtc = DateTimeOffset.UtcNow.AddHours(-1) }));
         var readiness = await Ok(planner.GetAsync($"{Prod}/orders/{orderId}/readiness"));
@@ -175,6 +175,11 @@ public class OrderManagementApiTests(MesApiFactory factory)
             new { overrideReason = "Using the spare tooling" }));
         released.GetProperty("status").GetString().ShouldBe("Released");
         HistoryMessages(released).ShouldContain(message => message.Contains("Using the spare tooling"));
+
+        // Repair the press again so the machine of the shared work center is usable by the other tests.
+        var breakdownId = breakdown.GetProperty("workOrder").GetProperty("id").GetGuid();
+        await Ok(admin.PostJsonAsync($"/api/v1/maintenance/work-orders/{breakdownId}/start", new { }));
+        await Ok(admin.PostJsonAsync($"/api/v1/maintenance/work-orders/{breakdownId}/complete", new { failureCode = "HYD", cause = "Seal leaking", remedy = "Seal replaced" }));
     }
 
     [Fact]
