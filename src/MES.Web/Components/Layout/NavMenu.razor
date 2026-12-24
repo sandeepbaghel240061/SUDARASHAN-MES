@@ -1,3 +1,4 @@
+@inject IConfiguration Configuration
 <MudNavMenu Class="pt-2">
     <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">Dashboard</MudNavLink>
 
@@ -44,8 +45,16 @@
 
     @if (Permissions.Has(MES.Shared.Security.Permissions.Production.Read))
     {
+        <MudNavGroup Title="Order management" Icon="@Icons.Material.Filled.Assignment" Expanded="true">
+            <MudNavLink Href="/production/orders" Match="NavLinkMatch.All">All orders</MudNavLink>
+            <MudNavLink Href="/production/orders?status=Created">To release (readiness check)</MudNavLink>
+            <MudNavLink Href="/production/orders?source=Mes">Created in MES</MudNavLink>
+            <MudNavLink Href="/production/orders?source=Erp">Received from ERP</MudNavLink>
+            <MudNavLink Href="/production/orders?overdue=true">Overdue orders</MudNavLink>
+            <MudNavLink Href="/production/orders/archive">Order archive</MudNavLink>
+        </MudNavGroup>
+
         <MudNavGroup Title="Production" Icon="@Icons.Material.Filled.PrecisionManufacturing" Expanded="true">
-            <MudNavLink Href="/production/orders">Production orders</MudNavLink>
             <MudNavLink Href="/production/dispatch">Dispatching</MudNavLink>
             <MudNavLink Href="/production/terminal">Operator terminal</MudNavLink>
             <MudNavLink Href="/production/schedule">Scheduling</MudNavLink>
@@ -150,13 +159,8 @@
 
     @if (Permissions.Has(MES.Shared.Security.Permissions.Deployment.Read))
     {
-        <MudNavGroup Title="Global Process Manager" Icon="@Icons.Material.Filled.CloudSync" Expanded="false">
-            <MudNavLink Href="/deployment" Match="NavLinkMatch.All">Global view</MudNavLink>
-            <MudNavLink Href="/deployment/projects">Projects</MudNavLink>
-            <MudNavLink Href="/deployment/packages">Package repository</MudNavLink>
-            <MudNavLink Href="/deployment/actions">History and approvals</MudNavLink>
-            <MudNavLink Href="/deployment/environments">Environments</MudNavLink>
-        </MudNavGroup>
+        @* The Global Process Manager is a separate application (like the Process Builder). *@
+        <MudNavLink Href="@GlobalProcessManagerUrl" Target="_blank" Icon="@Icons.Material.Filled.CloudSync">Global Process Manager</MudNavLink>
     }
 
     @if (Permissions.Has(MES.Shared.Security.Permissions.Models3D.Read))
@@ -241,4 +245,7 @@
 
 @code {
     [Parameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    // Where the separate Global Process Manager application runs (set GlobalProcessManager:Url to change it).
+    private string GlobalProcessManagerUrl => Configuration["GlobalProcessManager:Url"] ?? "http://localhost:5103";
 }

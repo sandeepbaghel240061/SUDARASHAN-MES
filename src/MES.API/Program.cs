@@ -48,7 +48,10 @@ builder.Host.UseSystemd();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMesInfrastructure(builder.Configuration);
 builder.Services.AddMesEngineering();
+builder.Services.Configure<ProductionOptions>(builder.Configuration.GetSection(ProductionOptions.Section));
 builder.Services.AddMesProduction();
+builder.Services.AddMesProductionHousekeeping(
+    builder.Configuration.GetValue($"{ProductionOptions.Section}:RunHousekeeping", true));
 builder.Services.Configure<InventoryOptions>(builder.Configuration.GetSection(InventoryOptions.Section));
 builder.Services.AddMesWarehouse();
 builder.Services.AddMesWarehouseHousekeeping(
@@ -215,6 +218,17 @@ builder.Services
 var app = builder.Build();
 
 // ---- pipeline ---------------------------------------------------------------------------------
+// Tell the Global Process Manager hub which version this service is (it reads the header when it checks health).
+var serviceVersion = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+app.Use(async (context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers["X-Mes-Version"] = serviceVersion;
+        return Task.CompletedTask;
+    });
+    await next();
+});
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();

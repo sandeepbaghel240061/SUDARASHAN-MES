@@ -97,7 +97,7 @@ internal sealed class WorkforceReadinessCheck(QualificationChecker qualification
         CancellationToken cancellationToken = default)
     {
         var skillCode = context.Operation.SkillCode;
-        if (string.IsNullOrWhiteSpace(skillCode))
+        if (context.IsPreview || string.IsNullOrWhiteSpace(skillCode))
         {
             return [];
         }

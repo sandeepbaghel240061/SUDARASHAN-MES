@@ -1,8 +1,8 @@
-@page "/deployment/projects/{Id:guid}"
+@page "/projects/{Id:guid}"
 @inject Backend Backend
 @inject NavigationManager Navigation
 
-<PageTitle>Deployment project · SUDARASHAN-MES</PageTitle>
+<PageTitle>Deployment project · SUDARASHAN Global Process Manager</PageTitle>
 
 @if (_project is null)
 {
@@ -13,7 +13,7 @@
 <PageHeader Title="@($"{_project.Code} · {_project.Name}")"
             Subtitle="@($"Made on {_project.OwnerSiteCode}{(_project.IsImported ? " (imported, read-only here)" : "")} · newest build {(_project.LastBuildNumber == 0 ? "none yet" : _project.LastBuildNumber.ToString())}")">
     <Actions>
-        <MudButton Variant="Variant.Outlined" Class="mr-2" OnClick="@(() => Navigation.NavigateTo("/deployment/projects"))">All projects</MudButton>
+        <MudButton Variant="Variant.Outlined" Class="mr-2" OnClick="@(() => Navigation.NavigateTo("/projects"))">All projects</MudButton>
         <MudButton Variant="Variant.Outlined" Class="mr-2" OnClick="DetectChanges">Detect changes</MudButton>
         @if (CanGenerate && !_project.IsImported)
         {

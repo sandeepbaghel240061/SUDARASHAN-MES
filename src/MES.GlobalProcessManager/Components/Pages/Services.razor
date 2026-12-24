@@ -1,0 +1,366 @@
+@page "/services"
+@implements IDisposable
+@inject Backend Backend
+
+<PageTitle>Services · SUDARASHAN Global Process Manager</PageTitle>
+<PageHeader Title="Service hub" Subtitle="Every service the Global Process Manager keeps in touch with: health, version, the builds each one holds, and packages pushed to all of them.">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" Class="mr-2" OnClick="CheckAll">Check all now</MudButton>
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenNew">Register service</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+@if (_hub is not null)
+{
+    <MudGrid Class="mb-3">
+        <MudItem xs="6" sm="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Healthy</MudText><MudText Typo="Typo.h5" Color="Color.Success">@_hub.HealthyCount</MudText></MudPaper></MudItem>
+        <MudItem xs="6" sm="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Degraded</MudText><MudText Typo="Typo.h5" Color="Color.Warning">@_hub.DegradedCount</MudText></MudPaper></MudItem>
+        <MudItem xs="6" sm="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Down</MudText><MudText Typo="Typo.h5" Color="Color.Error">@_hub.DownCount</MudText></MudPaper></MudItem>
+        <MudItem xs="6" sm="3"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">Out of step (drift)</MudText><MudText Typo="Typo.h5" Color="Color.Warning">@_hub.DriftedCount</MudText></MudPaper></MudItem>
+    </MudGrid>
+
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Code</th><th>Service</th><th>Kind</th><th>Node</th><th>Health</th><th>Version</th><th>Builds</th><th>Last check</th><th>Last push</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var service in _hub.Services)
+            {
+                var capturedService = service;
+                <tr>
+                    <td>@service.Code</td>
+                    <td>@service.Name<br /><MudText Typo="Typo.caption" Color="Color.Secondary">@service.BaseAddress</MudText></td>
+                    <td>@Formatting.Humanize(service.Kind)</td>
+                    <td>@(service.EnvironmentCode ?? "this system")</td>
+                    <td>
+                        @if (!service.IsActive)
+                        {
+                            <MudChip T="string" Size="Size.Small">off</MudChip>
+                        }
+                        else
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="@HealthColor(service.Health)">@service.Health</MudChip>
+                        }
+                        @if (service.LastError is not null)
+                        {
+                            <br /><MudText Typo="Typo.caption" Color="Color.Error">@service.LastError</MudText>
+                        }
+                    </td>
+                    <td>@service.Version</td>
+                    <td><MudChip T="string" Size="Size.Small" Color="@SyncColor(service.SyncStatus)">@Formatting.Humanize(service.SyncStatus)</MudChip></td>
+                    <td>@Formatting.Local(service.LastCheckedAtUtc)</td>
+                    <td>@(service.LastPushAtUtc is null ? "" : Formatting.Local(service.LastPushAtUtc))</td>
+                    <td>
+                        <MudButton Size="Size.Small" OnClick="@(() => CheckOne(capturedService))">Check</MudButton>
+                        @if (service.AcceptsPackages)
+                        {
+                            <MudButton Size="Size.Small" OnClick="@(() => ShowDrift(capturedService))">Drift</MudButton>
+                        }
+                        <MudButton Size="Size.Small" OnClick="@(() => ShowEvents(capturedService))">Events</MudButton>
+                        @if (CanManage)
+                        {
+                            <MudButton Size="Size.Small" OnClick="@(() => OpenEdit(capturedService))">Change</MudButton>
+                            <MudButton Size="Size.Small" OnClick="@(() => ToggleActive(capturedService))">@(service.IsActive ? "Switch off" : "Switch on")</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_hub.Services.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No services registered yet.</MudText>
+    }
+
+    <MudText Typo="Typo.h6" Class="mt-4 mb-1">Latest events</MudText>
+    <MudSimpleTable Dense="true" Elevation="0">
+        <thead><tr><th>Time</th><th>Kind</th><th>What happened</th></tr></thead>
+        <tbody>
+            @foreach (var serviceEvent in _hub.RecentEvents)
+            {
+                <tr>
+                    <td>@Formatting.Local(serviceEvent.OccurredAtUtc)</td>
+                    <td>@serviceEvent.Kind</td>
+                    <td><span style="@(serviceEvent.IsSuccess ? "" : "color:#c62828")">@serviceEvent.Message</span></td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+}
+
+@if (CanDeploy)
+{
+    <MudText Typo="Typo.h6" Class="mt-4 mb-1">Push a package to every service</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+        The package goes to every active service that holds packages (MES API instances of other nodes). The other kinds of services read the processes and rules from an API, so they follow once that API has the package.
+    </MudText>
+    <div class="d-flex align-center flex-wrap gap-3">
+        <MudSelect T="Guid?" @bind-Value="_pushPackageId" Label="Package" Style="max-width: 420px">
+            @foreach (var package in _packages)
+            {
+                <MudSelectItem T="Guid?" Value="@((Guid?)package.Id)">@package.ProjectCode build @package.BuildNumber (@package.Method)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudCheckBox T="bool" @bind-Value="_pushDeploy" Label="Deploy it there too" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_pushPackageId is null" OnClick="Push">Push to all</MudButton>
+    </div>
+    @if (_pushResult is not null)
+    {
+        <MudSimpleTable Dense="true" Elevation="0" Class="mt-2">
+            <thead><tr><th>Service</th><th>Result</th><th>Message</th></tr></thead>
+            <tbody>
+                @foreach (var result in _pushResult.Results)
+                {
+                    <tr><td>@result.ServiceCode</td><td>@result.Outcome</td><td>@result.Message</td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        @if (_pushResult.Results.Count == 0)
+        {
+            <MudText Color="Color.Secondary" Class="pa-2">No active service holds packages.</MudText>
+        }
+    }
+}
+
+<FormDialog @bind-Visible="_formVisible" Title="@(_editingId is null ? "Register service" : "Change service")" OnSave="Save">
+    <MudTextField @bind-Value="_code" Label="Code" Required="true" Disabled="@(_editingId is not null)" />
+    <MudTextField @bind-Value="_name" Label="Name" Required="true" />
+    <MudSelect T="ServiceKind" @bind-Value="_kind" Label="Kind">
+        @foreach (var kind in Enum.GetValues<ServiceKind>())
+        {
+            <MudSelectItem T="ServiceKind" Value="kind">@Formatting.Humanize(kind)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="_baseAddress" Label="Address (http://host:port)" Required="true" />
+    <MudTextField @bind-Value="_healthPath" Label="Health path (default /health)" />
+    <MudTextField @bind-Value="_environmentCode" Label="Node (environment code; empty = this system)" />
+    <MudTextField @bind-Value="_secretName" Label="Secret name (value is set in the server configuration, Deployment:Secrets)" />
+    <MudCheckBox T="bool" @bind-Value="_acceptsPackages" Label="Holds packages (an MES API: the hub sends it packages and reads its builds)" />
+</FormDialog>
+
+<FormDialog @bind-Visible="_driftVisible" Title="@("Drift of " + _drift?.ServiceName)">
+    @if (_drift is not null)
+    {
+        <MudText Typo="Typo.body2" Class="mb-2">Status: <b>@Formatting.Humanize(_drift.SyncStatus)</b></MudText>
+        @if (_drift.Drift.Count == 0)
+        {
+            <MudText Color="Color.Secondary">No differences between the expected and the reported builds.</MudText>
+        }
+        else
+        {
+            <MudSimpleTable Dense="true" Elevation="0">
+                <thead><tr><th>Project</th><th>Expected</th><th>Reported</th><th>Difference</th></tr></thead>
+                <tbody>
+                    @foreach (var entry in _drift.Drift)
+                    {
+                        <tr><td>@entry.ProjectCode</td><td>@entry.ExpectedBuild</td><td>@entry.ReportedBuild</td><td>@entry.Kind</td></tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+    }
+</FormDialog>
+
+<FormDialog @bind-Visible="_eventsVisible" Title="@("Events of " + _eventsServiceName)">
+    <MudSimpleTable Dense="true" Elevation="0">
+        <thead><tr><th>Time</th><th>Kind</th><th>What happened</th></tr></thead>
+        <tbody>
+            @foreach (var serviceEvent in _events)
+            {
+                <tr><td>@Formatting.Local(serviceEvent.OccurredAtUtc)</td><td>@serviceEvent.Kind</td><td>@serviceEvent.Message</td></tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_events.Count == 0)
+    {
+        <MudText Color="Color.Secondary">Nothing happened yet.</MudText>
+    }
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Deployment.Manage);
+    private bool CanDeploy => Permissions.Has(MES.Shared.Security.Permissions.Deployment.Deploy);
+
+    private ServiceHubDto? _hub;
+    private IReadOnlyList<PackageSummaryDto> _packages = [];
+    private Guid? _pushPackageId;
+    private bool _pushDeploy;
+    private PushResultDto? _pushResult;
+
+    private bool _formVisible;
+    private Guid? _editingId;
+    private string? _code;
+    private string? _name;
+    private ServiceKind _kind = ServiceKind.MesApi;
+    private string? _baseAddress;
+    private string? _healthPath;
+    private string? _environmentCode;
+    private string? _secretName;
+    private bool _acceptsPackages;
+
+    private bool _driftVisible;
+    private ServiceDriftDto? _drift;
+    private bool _eventsVisible;
+    private string _eventsServiceName = "";
+    private IReadOnlyList<ServiceEventDto> _events = [];
+
+    private Timer? _refreshTimer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        var (_, packages) = await Backend.TryAsync<IDeploymentPackageService, PagedResult<PackageSummaryDto>>(
+            packageService => packageService.ListAsync(new PackageFilter(null, null), new PageRequest(1, 100)));
+        _packages = packages?.Items ?? [];
+        // The hub checks services in the background; the page shows the newest state every 15 seconds.
+        _refreshTimer = new Timer(async _ => await InvokeAsync(RefreshQuietly), null, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
+    }
+
+    private async Task RefreshQuietly()
+    {
+        try
+        {
+            var hub = await Backend.QueryQuietlyAsync<IDeploymentServiceHub, ServiceHubDto>(hubService => hubService.OverviewAsync());
+            if (hub is not null)
+            {
+                _hub = hub;
+                StateHasChanged();
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // The page was closed.
+        }
+    }
+
+    private async Task Load()
+    {
+        var (_, hub) = await Backend.TryAsync<IDeploymentServiceHub, ServiceHubDto>(hubService => hubService.OverviewAsync());
+        _hub = hub;
+    }
+
+    private static Color HealthColor(ServiceHealth health) => health switch
+    {
+        ServiceHealth.Healthy => Color.Success,
+        ServiceHealth.Degraded => Color.Warning,
+        ServiceHealth.Down => Color.Error,
+        _ => Color.Default,
+    };
+
+    private static Color SyncColor(ServiceSyncStatus status) => status switch
+    {
+        ServiceSyncStatus.InSync => Color.Success,
+        ServiceSyncStatus.Drifted => Color.Warning,
+        ServiceSyncStatus.Unreachable => Color.Error,
+        _ => Color.Default,
+    };
+
+    private async Task CheckAll()
+    {
+        await Backend.TryAsync<IDeploymentServiceHub, IReadOnlyList<ServiceDto>>(hubService => hubService.CheckNowAsync(null), "All services checked.");
+        await Load();
+    }
+
+    private async Task CheckOne(ServiceDto service)
+    {
+        var serviceId = service.Id;
+        await Backend.TryAsync<IDeploymentServiceHub, IReadOnlyList<ServiceDto>>(hubService => hubService.CheckNowAsync(serviceId));
+        await Load();
+    }
+
+    private async Task ShowDrift(ServiceDto service)
+    {
+        var serviceId = service.Id;
+        var (succeeded, drift) = await Backend.TryAsync<IDeploymentServiceHub, ServiceDriftDto>(hubService => hubService.DriftAsync(serviceId));
+        if (succeeded)
+        {
+            _drift = drift;
+            _driftVisible = true;
+        }
+    }
+
+    private async Task ShowEvents(ServiceDto service)
+    {
+        var serviceId = service.Id;
+        var (succeeded, events) = await Backend.TryAsync<IDeploymentServiceHub, IReadOnlyList<ServiceEventDto>>(hubService => hubService.EventsAsync(serviceId, 50));
+        if (succeeded)
+        {
+            _eventsServiceName = service.Name;
+            _events = events ?? [];
+            _eventsVisible = true;
+        }
+    }
+
+    private void OpenNew()
+    {
+        _editingId = null;
+        _code = _name = _baseAddress = _healthPath = _environmentCode = _secretName = null;
+        _kind = ServiceKind.MesApi;
+        _acceptsPackages = true;
+        _formVisible = true;
+    }
+
+    private void OpenEdit(ServiceDto service)
+    {
+        _editingId = service.Id;
+        _code = service.Code;
+        _name = service.Name;
+        _kind = service.Kind;
+        _baseAddress = service.BaseAddress;
+        _healthPath = service.HealthPath;
+        _environmentCode = service.EnvironmentCode;
+        _secretName = service.SecretName;
+        _acceptsPackages = service.AcceptsPackages;
+        _formVisible = true;
+    }
+
+    private async Task Save(FormDialogResult dialogResult)
+    {
+        var request = new ServiceRequest(_code ?? "", _name ?? "", _kind, _baseAddress ?? "", _healthPath, _environmentCode, _secretName, _acceptsPackages);
+        var editingId = _editingId;
+        var (succeeded, _) = await Backend.TryAsync<IDeploymentServiceHub, ServiceDto>(
+            hubService => editingId is { } serviceId ? hubService.UpdateAsync(serviceId, request) : hubService.RegisterAsync(request),
+            "Service saved.");
+        if (succeeded)
+        {
+            dialogResult.Saved = true;
+            await Load();
+        }
+    }
+
+    private async Task ToggleActive(ServiceDto service)
+    {
+        var serviceId = service.Id;
+        var makeActive = !service.IsActive;
+        var (succeeded, _) = await Backend.TryAsync<IDeploymentServiceHub, ServiceDto>(hubService => hubService.SetActiveAsync(serviceId, makeActive));
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    private async Task Push()
+    {
+        if (_pushPackageId is not { } packageId)
+        {
+            Backend.Warn("Pick a package first.");
+            return;
+        }
+        var deploy = _pushDeploy;
+        var (succeeded, result) = await Backend.TryAsync<IDeploymentServiceHub, PushResultDto>(
+            hubService => hubService.PushPackageAsync(new PushRequest(packageId, deploy, null)));
+        if (succeeded)
+        {
+            _pushResult = result;
+            await Load();
+        }
+    }
+
+    public void Dispose()
+    {
+        _refreshTimer?.Dispose();
+    }
+}

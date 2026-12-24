@@ -1,14 +1,14 @@
-@page "/deployment"
+@page "/"
 @inject Backend Backend
 @inject NavigationManager Navigation
 
-<PageTitle>Global deployment view · SUDARASHAN-MES</PageTitle>
+<PageTitle>Global deployment view · SUDARASHAN Global Process Manager</PageTitle>
 <PageHeader Title="Global deployment view" Subtitle="Which build of every project is in place on every environment, what waits for approval, what failed and where local changes override packages.">
     <Actions>
-        <MudButton Variant="Variant.Outlined" Class="mr-2" OnClick="@(() => Navigation.NavigateTo("/deployment/projects"))">Projects</MudButton>
-        <MudButton Variant="Variant.Outlined" Class="mr-2" OnClick="@(() => Navigation.NavigateTo("/deployment/packages"))">Packages</MudButton>
-        <MudButton Variant="Variant.Outlined" Class="mr-2" OnClick="@(() => Navigation.NavigateTo("/deployment/actions"))">History</MudButton>
-        <MudButton Variant="Variant.Outlined" OnClick="@(() => Navigation.NavigateTo("/deployment/environments"))">Environments</MudButton>
+        <MudButton Variant="Variant.Outlined" Class="mr-2" OnClick="@(() => Navigation.NavigateTo("/projects"))">Projects</MudButton>
+        <MudButton Variant="Variant.Outlined" Class="mr-2" OnClick="@(() => Navigation.NavigateTo("/packages"))">Packages</MudButton>
+        <MudButton Variant="Variant.Outlined" Class="mr-2" OnClick="@(() => Navigation.NavigateTo("/actions"))">History</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="@(() => Navigation.NavigateTo("/environments"))">Environments</MudButton>
     </Actions>
 </PageHeader>
 

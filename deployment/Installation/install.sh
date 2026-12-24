@@ -15,8 +15,8 @@
 #   --admin-password-file FILE        file holding the first administrator password (required)
 #   --jwt-signing-key-file FILE       32+ characters; generated and kept in /etc/sudarashan-mes when left out
 #   --install-dir DIR                 default /opt/sudarashan-mes
-#   --api-port N --web-port N --builder-port N     defaults 5101, 5100, 5102
-#   --skip-process-builder
+#   --api-port N --web-port N --builder-port N --gpm-port N     defaults 5101, 5100, 5102, 5103
+#   --skip-process-builder --skip-global-process-manager
 #   --demo-data                       demonstration data. Never in production.
 #   --dry-run                         print what would be done and change nothing
 set -euo pipefail
@@ -32,7 +32,9 @@ data_dir="/var/lib/sudarashan-mes"
 api_port=5101
 web_port=5100
 builder_port=5102
+gpm_port=5103
 skip_builder="false"
+skip_gpm="false"
 demo_data="false"
 dry_run="false"
 service_user="sudarashan-mes"
@@ -50,6 +52,8 @@ while [[ $# -gt 0 ]]; do
     --api-port) api_port="$2"; shift 2 ;;
     --web-port) web_port="$2"; shift 2 ;;
     --builder-port) builder_port="$2"; shift 2 ;;
+    --gpm-port) gpm_port="$2"; shift 2 ;;
+    --skip-global-process-manager) skip_gpm="true"; shift ;;
     --skip-process-builder) skip_builder="true"; shift ;;
     --demo-data) demo_data="true"; shift ;;
     --dry-run) dry_run="true"; shift ;;
@@ -96,7 +100,7 @@ if ! id "${service_user}" >/dev/null 2>&1; then
   run useradd --system --home-dir "${data_dir}" --shell /usr/sbin/nologin "${service_user}"
 fi
 run install -d -m 0755 "${install_dir}"
-run install -d -m 0750 -o "${service_user}" -g "${service_user}" "${data_dir}" "${data_dir}/dataprotection" "${data_dir}/dataprotection-processbuilder"
+run install -d -m 0750 -o "${service_user}" -g "${service_user}" "${data_dir}" "${data_dir}/dataprotection" "${data_dir}/dataprotection-processbuilder" "${data_dir}/dataprotection-gpm"
 run install -d -m 0750 -o root -g "${service_user}" "${config_dir}"
 
 if [[ "${new_key:-false}" == "true" && "${dry_run}" != "true" ]]; then
@@ -210,14 +214,28 @@ else
   echo "[3/3] Process Builder skipped"
 fi
 
+if [[ "${skip_gpm}" != "true" && -d "${package_dir}/globalprocessmanager" ]]; then
+  echo "[4/4] Global Process Manager"
+  write_environment_file mes-gpm "ASPNETCORE_ENVIRONMENT=Production
+ASPNETCORE_URLS=http://+:${gpm_port}
+MesApi__BaseUrl=http://localhost:${api_port}
+DataProtection__KeysDirectory=${data_dir}/dataprotection-gpm"
+  install_service mes-gpm globalprocessmanager MES.GlobalProcessManager "SUDARASHAN-MES Global Process Manager"
+  run systemctl start mes-gpm
+  wait_for_health "Global Process Manager" "http://localhost:${gpm_port}/" 120
+else
+  echo "[4/4] Global Process Manager skipped"
+fi
+
 cat <<DONE
 
 Installed.
   Portal:          http://localhost:${web_port}
   API:             http://localhost:${api_port}
   Process Builder: http://localhost:${builder_port}
+  Global Process Manager: http://localhost:${gpm_port}
   Sign in as admin with the password from ${admin_password_file}; you are asked to change it.
   Delete that file now. Put a TLS-terminating reverse proxy in front before users outside this machine connect.
   Check the installation: ./validate-installation.sh
-  Logs: journalctl -u mes-api -u mes-web -u mes-processbuilder
+  Logs: journalctl -u mes-api -u mes-web -u mes-processbuilder -u mes-gpm
 DONE

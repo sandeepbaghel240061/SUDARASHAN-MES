@@ -19,6 +19,12 @@ public sealed class DeploymentSettings
 
     public int HousekeepingIntervalSeconds { get; set; } = 30;
 
+    /// <summary>How often the hub checks the health of each registered service, in seconds.</summary>
+    public int ServiceCheckIntervalSeconds { get; set; } = 60;
+
+    /// <summary>A service that failed this many checks in a row counts as down (fewer failures count as degraded).</summary>
+    public int ServiceFailuresBeforeDown { get; set; } = 2;
+
     /// <summary>Deployment notifications that could not be delivered are dropped after this many days.</summary>
     public int NotificationRetentionDays { get; set; } = 6;
 

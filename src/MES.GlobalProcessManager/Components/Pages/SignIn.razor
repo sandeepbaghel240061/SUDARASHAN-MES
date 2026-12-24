@@ -1,0 +1,62 @@
+@page "/signin"
+@inject GpmApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Sign in · SUDARASHAN Global Process Manager</PageTitle>
+
+<MudPaper Class="pa-6 mx-auto mt-12" Style="max-width: 400px" Elevation="2">
+    <MudText Typo="Typo.h5" Class="mb-1">Global Process Manager</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+        Sign in with your MES account. What you can see and do depends on your deployment permissions.
+    </MudText>
+    <MudTextField @bind-Value="_userName" Label="User name" Immediate="true" />
+    <MudTextField @bind-Value="_password" Label="Password" InputType="InputType.Password" Immediate="true" OnKeyUp="OnKeyUp" />
+    @if (_needsMfaCode)
+    {
+        <MudTextField @bind-Value="_mfaCode" Label="Authenticator code" Immediate="true" OnKeyUp="OnKeyUp" />
+    }
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mt-3">@_error</MudAlert>
+    }
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-4" Disabled="_isBusy" OnClick="SignInAsync" FullWidth="true">
+        @(_isBusy ? "Signing in…" : "Sign in")
+    </MudButton>
+</MudPaper>
+
+@code {
+    private string _userName = string.Empty;
+    private string _password = string.Empty;
+    private string _mfaCode = string.Empty;
+    private bool _needsMfaCode;
+    private bool _isBusy;
+    private string? _error;
+
+    private async Task OnKeyUp(KeyboardEventArgs eventArgs)
+    {
+        if (eventArgs.Key == "Enter")
+        {
+            await SignInAsync();
+        }
+    }
+
+    private async Task SignInAsync()
+    {
+        _isBusy = true;
+        _error = null;
+        try
+        {
+            await Api.SignInAsync(_userName.Trim(), _password, _mfaCode);
+            Navigation.NavigateTo("/");
+        }
+        catch (MesApiException exception)
+        {
+            _error = exception.Message;
+            _needsMfaCode = _needsMfaCode || exception.Message.Contains("authenticator", StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+}
