@@ -106,8 +106,12 @@ public sealed class CustomFormField
 {
     public string Name { get; set; } = string.Empty;
     public string? Label { get; set; }
-    /// <summary>Text, MultilineText, Number, Boolean, DateTime or Choice.</summary>
+    /// <summary>Text, MultilineText, Number, Boolean, DateTime, Choice or ReasonCode (a code of the shared reason catalog).</summary>
     public string Kind { get; set; } = "Text";
+    /// <summary>ReasonCode fields only: the category of the shared reason catalog the person chooses from (default Defect).</summary>
+    public string? ReasonCategory { get; set; }
+    /// <summary>Filled in when the form is shown (for ReasonCode fields: the name of each code); not stored in the definition.</summary>
+    public Dictionary<string, string>? Labels { get; set; }
     public bool IsRequired { get; set; }
     public List<string> Choices { get; set; } = [];
     public string? DefaultValue { get; set; }

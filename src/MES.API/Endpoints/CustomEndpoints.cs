@@ -1,5 +1,6 @@
 using MES.Domain.Custom;
 using MES.ProcessEngine.Custom;
+using MES.ProcessEngine.Custom.Projects;
 
 namespace MES.API.Endpoints;
 
@@ -12,6 +13,46 @@ internal static class CustomEndpoints
     public static RouteGroupBuilder MapCustomEndpoints(this RouteGroupBuilder api)
     {
         var custom = api.MapGroup("/custom").WithTags("Custom items");
+
+        // ---- projects (solutions) ----
+        custom.MapGet("/projects/templates", (IProjectService projectService) => projectService.Templates())
+            .WithSummary("Starter templates for projects: assembly, quality, WMS, reporting.");
+        custom.MapPost(
+            "/projects",
+            (CreateProjectRequest request, IProjectService projectService, CancellationToken cancellationToken)
+                => projectService.CreateFromTemplateAsync(request, cancellationToken))
+            .WithSummary("Creates a project and its items as drafts from a template (custom.design).");
+        custom.MapPost(
+            "/projects/{code}/copy",
+            (string code, CopyProjectRequest request, IProjectService projectService, CancellationToken cancellationToken)
+                => projectService.CopyAsync(code, request, cancellationToken))
+            .WithSummary("Copies a project (for example the sample) under a new code, as drafts (custom.design).");
+        custom.MapGet(
+            "/projects/menu",
+            (IProjectService projectService, CancellationToken cancellationToken) => projectService.MenuAsync(cancellationToken))
+            .WithSummary("Menus of the projects that are switched on and open to the signed-in person.");
+        custom.MapPost(
+            "/projects/import",
+            (ImportProjectRequest request, IProjectService projectService, CancellationToken cancellationToken)
+                => projectService.ImportAsync(request, cancellationToken))
+            .WithSummary("Imports a project package as drafts (custom.design).");
+        custom.MapGet(
+            "/projects/{code}/explorer",
+            (string code, IProjectService projectService, CancellationToken cancellationToken) => projectService.ExplorerAsync(code, cancellationToken));
+        custom.MapPost(
+            "/projects/{code}/enabled",
+            (string code, SetProjectEnabledRequest request, IProjectService projectService, CancellationToken cancellationToken)
+                => projectService.SetEnabledAsync(code, request, cancellationToken))
+            .WithSummary("Switches a published project on or off for the whole tenant or one plant (custom.publish).");
+        custom.MapGet(
+            "/projects/{code}/package",
+            (string code, IProjectService projectService, CancellationToken cancellationToken) => projectService.ExportAsync(code, cancellationToken));
+        custom.MapGet(
+            "/projects/{code}/screens/{key}",
+            (string code, string key, IProjectService projectService, CancellationToken cancellationToken) => projectService.ScreenAsync(code, key, cancellationToken));
+        custom.MapPost(
+            "/projects/{code}/screens/{key}/start",
+            (string code, string key, IProjectService projectService, CancellationToken cancellationToken) => projectService.StartProcessAsync(code, key, cancellationToken));
 
         custom.MapGet(
             "/items",

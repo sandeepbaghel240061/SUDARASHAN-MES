@@ -48,6 +48,19 @@ internal static class ProcessBuilderTopics
             .InApplication(HelpApplication.ProcessBuilder)
             .Build();
 
+        yield return HelpTopicBuilder.For("/projects", "Projects", "Build a whole MES solution (assembly, quality defect, warehouse, reporting) from processes, rules and custom items, with a portal menu and dashboards.")
+            .Operation("Start from a template", "Choose a template (for example Quality defect), enter a project code and a name, and press Create project.")
+            .Operation("Release", "Release the items on the Custom page and the processes in the designer (a second person each); then press Release on the project (also a second person).")
+            .Operation("Switch on", "Press Switch on for the whole tenant or for one plant: the menu then shows in the portal for people with custom.submit.")
+            .Operation("Try the sample", "With demo data on, the project DEMO-QD (Quality defect, sample project) is already released and switched on. Open it in the portal menu: capture a defect, look at the defect list and the Pareto.")
+            .Operation("Make your own from the sample", "Open DEMO-QD, enter a new code and name next to Make your own from this project, and press Copy project. Items and the disposition process are copied as drafts with the new code. Change them, release them (a second person), release the project and switch it on.")
+            .Operation("Move to another system", "Press Export package, copy the text, and paste it under Import a package on the other system. Items arrive as drafts. The Global Process Manager can also deploy the released items.")
+            .Field("Parts", "Every item of the project and its state: Published, Draft, Changed, Off or Missing.")
+            .Field("Definition", "The project body as JSON: items, processes, rules, menu entries, dashboards and settings. A tile with groupByColumn is a Pareto.")
+            .Example("Quality defect: capture form with a defect code from the reason catalog, disposition process (rework, repair, scrap, concession) and a Pareto.")
+            .InApplication(HelpApplication.ProcessBuilder)
+            .Build();
+
         yield return HelpTopicBuilder.For("/signin", "Sign in", "Sign in to the builder with your MES account.")
             .Operation("Sign in", "Enter user name and password and press Sign in.")
             .Example("The same administrator you use in the portal.")

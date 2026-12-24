@@ -13,6 +13,8 @@ public enum CustomKind
     Operation = 3,
     /// <summary>A screen with fields that saves to a custom table or starts a process.</summary>
     Form = 4,
+    /// <summary>A whole solution (for example assembly, quality, warehouse or reporting): it groups processes, rules, custom items, a portal menu, dashboards and settings, and is released as one.</summary>
+    Project = 5,
 }
 
 public enum CustomStatus
@@ -133,4 +135,25 @@ public class CustomTableRow : TenantEntity
     {
         DataJson = dataJson;
     }
+}
+
+/// <summary>
+/// Switches a released project on for the whole tenant (no plant) or for one plant. A project that is not enabled
+/// shows no menu and no screens in the portal.
+/// </summary>
+public class CustomProjectEnablement : TenantEntity
+{
+    private CustomProjectEnablement() { }
+
+    public CustomProjectEnablement(string projectCode, Guid? plantId, string actor)
+    {
+        ProjectCode = Guard.Code(projectCode, "Project code");
+        PlantId = plantId;
+        EnabledBy = actor;
+    }
+
+    public string ProjectCode { get; private set; } = default!;
+    /// <summary>Null: enabled for the whole tenant.</summary>
+    public Guid? PlantId { get; private set; }
+    public string EnabledBy { get; private set; } = default!;
 }

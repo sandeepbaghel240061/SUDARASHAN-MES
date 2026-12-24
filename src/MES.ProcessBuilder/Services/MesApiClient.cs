@@ -122,6 +122,35 @@ public sealed class MesApiClient(IHttpClientFactory httpClientFactory, BuilderSe
     public Task<List<MES.ProcessEngine.Custom.ArchivedRowDto>> ArchivedCustomRowsAsync(string tableCode, int skip, int take, CancellationToken cancellationToken = default)
         => GetAsync<List<MES.ProcessEngine.Custom.ArchivedRowDto>>($"custom/tables/{Uri.EscapeDataString(tableCode)}/archived-rows?skip={skip}&take={take}", cancellationToken);
 
+    // ---- projects (solutions) ----
+
+    public Task<List<MES.ProcessEngine.Custom.Projects.ProjectTemplateDto>> ProjectTemplatesAsync(CancellationToken cancellationToken = default)
+        => GetAsync<List<MES.ProcessEngine.Custom.Projects.ProjectTemplateDto>>("custom/projects/templates", cancellationToken);
+
+    public Task<MES.ProcessEngine.Custom.CustomItemDto> CreateProjectAsync(MES.ProcessEngine.Custom.Projects.CreateProjectRequest request, CancellationToken cancellationToken = default)
+        => SendAsync<MES.ProcessEngine.Custom.CustomItemDto>(HttpMethod.Post, "custom/projects", request, cancellationToken);
+
+    public Task<MES.ProcessEngine.Custom.CustomItemDto> CopyProjectAsync(string projectCode, MES.ProcessEngine.Custom.Projects.CopyProjectRequest request, CancellationToken cancellationToken = default)
+        => SendAsync<MES.ProcessEngine.Custom.CustomItemDto>(HttpMethod.Post, $"custom/projects/{Uri.EscapeDataString(projectCode)}/copy", request, cancellationToken);
+
+    public Task<MES.ProcessEngine.Custom.Projects.ProjectExplorerDto> ProjectExplorerAsync(string projectCode, CancellationToken cancellationToken = default)
+        => GetAsync<MES.ProcessEngine.Custom.Projects.ProjectExplorerDto>($"custom/projects/{Uri.EscapeDataString(projectCode)}/explorer", cancellationToken);
+
+    public Task<List<MES.ProcessEngine.Custom.Projects.ProjectEnablementDto>> SetProjectEnabledAsync(string projectCode, Guid? plantId, bool enabled, CancellationToken cancellationToken = default)
+        => SendAsync<List<MES.ProcessEngine.Custom.Projects.ProjectEnablementDto>>(HttpMethod.Post, $"custom/projects/{Uri.EscapeDataString(projectCode)}/enabled", new MES.ProcessEngine.Custom.Projects.SetProjectEnabledRequest(plantId, enabled), cancellationToken);
+
+    public async Task<string> ExportProjectAsync(string projectCode, CancellationToken cancellationToken = default)
+    {
+        var package = await GetAsync<System.Text.Json.JsonElement>($"custom/projects/{Uri.EscapeDataString(projectCode)}/package", cancellationToken);
+        return package.GetRawText();
+    }
+
+    public async Task<MES.ProcessEngine.Custom.Projects.ImportProjectResultDto> ImportProjectAsync(string packageJson, CancellationToken cancellationToken = default)
+    {
+        var package = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(packageJson);
+        return await SendAsync<MES.ProcessEngine.Custom.Projects.ImportProjectResultDto>(HttpMethod.Post, "custom/projects/import", new { package }, cancellationToken);
+    }
+
     public Task<MES.ProcessEngine.Custom.SubmitFormResultDto> SubmitCustomFormAsync(string formCode, Dictionary<string, string?> values, CancellationToken cancellationToken = default)
         => SendAsync<MES.ProcessEngine.Custom.SubmitFormResultDto>(HttpMethod.Post, $"custom/forms/{Uri.EscapeDataString(formCode)}/submit", new MES.ProcessEngine.Custom.SubmitFormRequest(values), cancellationToken);
 

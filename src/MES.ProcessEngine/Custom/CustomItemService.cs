@@ -56,7 +56,8 @@ internal sealed class CustomItemService(
     IClock clock,
     CustomRuntime runtime,
     ICustomDataArchive dataArchive,
-    IProcessExecutionService processExecution) : ICustomItemService
+    IProcessExecutionService processExecution,
+    IReasonCodeRecorder reasonCodeRecorder) : ICustomItemService
 {
     private const int MaximumPageSize = 500;
     private const int MaximumArchiveBatch = 1000;
@@ -215,6 +216,16 @@ internal sealed class CustomItemService(
                 break;
             case CustomKind.Form:
                 await CheckFormReferencesAsync(CustomJson.Read<CustomFormBody>(definition.DraftJson), cancellationToken);
+                break;
+            case CustomKind.Project:
+                var projectProblems = await Projects.ProjectChecks.FindProblemsAsync(
+                    dbContext,
+                    CustomJson.Read<Projects.CustomProjectBody>(definition.DraftJson),
+                    cancellationToken);
+                if (projectProblems.Count > 0)
+                {
+                    throw new DomainException("The project cannot be published: " + string.Join(" ", projectProblems.Take(5)));
+                }
                 break;
         }
     }
@@ -450,16 +461,23 @@ internal sealed class CustomItemService(
             .Where(definition => definition.Kind == CustomKind.Form && definition.IsActive && definition.PublishedJson != null)
             .OrderBy(definition => definition.Name)
             .ToListAsync(cancellationToken);
-        return forms
-            .Select(form => new CustomFormInfoDto(form.Code, form.Name, form.Description, CustomJson.Read<CustomFormBody>(form.PublishedJson!)))
-            .ToList();
+        var infos = new List<CustomFormInfoDto>();
+        foreach (var form in forms)
+        {
+            var body = CustomJson.Read<CustomFormBody>(form.PublishedJson!);
+            await FillReasonChoicesAsync(body, cancellationToken);
+            infos.Add(new CustomFormInfoDto(form.Code, form.Name, form.Description, body));
+        }
+        return infos;
     }
 
     public async Task<CustomFormInfoDto> FormAsync(string formCode, CancellationToken cancellationToken = default)
     {
         await guard.DemandAsync(Permissions.Custom.Submit, cancellationToken);
         var form = await runtime.LoadPublishedAsync(CustomKind.Form, formCode, cancellationToken);
-        return new CustomFormInfoDto(form.Code, form.Name, form.Description, CustomJson.Read<CustomFormBody>(form.PublishedJson!));
+        var formBody = CustomJson.Read<CustomFormBody>(form.PublishedJson!);
+        await FillReasonChoicesAsync(formBody, cancellationToken);
+        return new CustomFormInfoDto(form.Code, form.Name, form.Description, formBody);
     }
 
     public async Task<SubmitFormResultDto> SubmitFormAsync(string formCode, SubmitFormRequest request, CancellationToken cancellationToken = default)
@@ -468,6 +486,7 @@ internal sealed class CustomItemService(
         var form = await runtime.LoadPublishedAsync(CustomKind.Form, formCode, cancellationToken);
         var body = CustomJson.Read<CustomFormBody>(form.PublishedJson!);
         var values = ConvertFormValues(body, request.Values);
+        await CheckAndRecordReasonCodesAsync(body, values, cancellationToken);
         var successMessage = string.IsNullOrWhiteSpace(body.SuccessMessage) ? "Saved." : body.SuccessMessage!;
         switch (body.SubmitKind)
         {
@@ -487,6 +506,73 @@ internal sealed class CustomItemService(
                 return new SubmitFormResultDto(successMessage, null, instance.Number);
             default:
                 return new SubmitFormResultDto(successMessage, null, null);
+        }
+    }
+
+    /// <summary>Gives each ReasonCode field the active codes of its category in the shared catalog (code and name).</summary>
+    private async Task FillReasonChoicesAsync(CustomFormBody body, CancellationToken cancellationToken)
+    {
+        foreach (var field in body.Fields.Where(field => field.Kind.Equals("ReasonCode", StringComparison.OrdinalIgnoreCase)))
+        {
+            var category = CustomValidation.ReasonCategoryOf(field);
+            var codes = await dbContext.ReasonCodes.AsNoTracking()
+                .Where(reasonCode => reasonCode.IsActive && reasonCode.Category == category)
+                .OrderBy(reasonCode => reasonCode.Code)
+                .Take(500)
+                .Select(reasonCode => new { reasonCode.Code, reasonCode.Name })
+                .ToListAsync(cancellationToken);
+            field.Choices = codes.Select(reasonCode => reasonCode.Code).ToList();
+            field.Labels = codes.ToDictionary(reasonCode => reasonCode.Code, reasonCode => reasonCode.Name, StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>
+    /// A ReasonCode field must hold an active code of the shared catalog. The use is recorded through the shared
+    /// recorder, so it counts in the Pareto across modules and the quality rule of the code (a nonconformance) runs.
+    /// </summary>
+    private async Task CheckAndRecordReasonCodesAsync(CustomFormBody body, Dictionary<string, object?> values, CancellationToken cancellationToken)
+    {
+        foreach (var field in body.Fields.Where(field => field.Kind.Equals("ReasonCode", StringComparison.OrdinalIgnoreCase)))
+        {
+            if (values.GetValueOrDefault(field.Name) is not { } chosen)
+            {
+                continue;
+            }
+            var codeText = ExpressionValues.AsText(chosen).Trim().ToUpperInvariant();
+            var category = CustomValidation.ReasonCategoryOf(field);
+            var reasonCode = await dbContext.ReasonCodes.AsNoTracking()
+                .FirstOrDefaultAsync(candidate => candidate.Code == codeText && candidate.IsActive && candidate.Category == category, cancellationToken)
+                ?? throw new DomainException($"'{codeText}' is not an active {category} code of the reason catalog.");
+            values[field.Name] = reasonCode.Code;
+
+            // The codes list where they may be used; pick a quality context the code allows. Without one, only the check is done.
+            MES.Domain.ReasonCodes.ReasonContext? context = null;
+            if (reasonCode.AppliesTo(MES.Domain.ReasonCodes.ReasonContext.NonconformanceReport))
+            {
+                context = MES.Domain.ReasonCodes.ReasonContext.NonconformanceReport;
+            }
+            else if (reasonCode.AppliesTo(MES.Domain.ReasonCodes.ReasonContext.InspectionDecision))
+            {
+                context = MES.Domain.ReasonCodes.ReasonContext.InspectionDecision;
+            }
+            if (context is null)
+            {
+                continue;
+            }
+            decimal? quantity = null;
+            if (values.GetValueOrDefault("quantity") is { } quantityValue
+                && decimal.TryParse(ExpressionValues.AsText(quantityValue), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var parsedQuantity))
+            {
+                quantity = parsedQuantity;
+            }
+            var comment = values.GetValueOrDefault("description") is { } descriptionValue ? ExpressionValues.AsText(descriptionValue) : null;
+            await reasonCodeRecorder.RecordAsync(
+                new ReasonCapture(
+                    context.Value,
+                    reasonCode.Code,
+                    comment,
+                    new MES.Domain.ReasonCodes.ReasonEventFacts(comment, quantity, SourceType: "CustomForm")),
+                cancellationToken);
         }
     }
 

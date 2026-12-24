@@ -10,7 +10,7 @@
     <div style="flex:1;min-width:260px;max-width:340px">
         <h3 class="pb-muted">Custom items</h3>
         <div class="pb-row" style="margin-bottom:6px">
-            @foreach (var kind in Enum.GetValues<CustomKind>())
+            @foreach (var kind in Enum.GetValues<CustomKind>().Where(candidate => candidate != CustomKind.Project))
             {
                 <button class="pb-button @(_kind == kind ? "pb-primary" : "")" @onclick="() => SelectKindAsync(kind)">@KindPlural(kind)</button>
             }
