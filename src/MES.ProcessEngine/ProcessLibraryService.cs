@@ -4,6 +4,7 @@ using MES.Application.Abstractions;
 using MES.Application.Common;
 using MES.Domain.Audit;
 using MES.Domain.Common;
+using MES.Domain.Custom;
 using MES.Domain.ProcessEngine;
 using MES.ProcessEngine.Activities;
 using MES.Shared.Security;
@@ -37,7 +38,8 @@ internal sealed class ProcessLibraryService(
     IAccessGuard guard,
     IAuditTrail audit,
     IClock clock,
-    ActivityLibrary library) : IProcessLibraryService
+    ActivityLibrary library,
+    MES.ProcessEngine.Custom.ICustomItemService customItems) : IProcessLibraryService
 {
     private const int CurrentPackageFormatVersion = 1;
     private const int MaximumSearchHits = 300;
@@ -262,6 +264,7 @@ internal sealed class ProcessLibraryService(
             .Distinct()
             .OrderBy(requiredCode => requiredCode)
             .ToList();
+        var packagedCustomItems = await CollectCustomItemsAsync(definition, graph, cancellationToken);
         return new ProcessPackageDto(
             CurrentPackageFormatVersion,
             definition.Code,
@@ -275,7 +278,9 @@ internal sealed class ProcessLibraryService(
             guard.ActorName,
             clock.UtcNow,
             requiredProcesses,
-            ChecksumOf(graphJson));
+            ChecksumOf(graphJson),
+            packagedCustomItems,
+            packagedCustomItems.Count == 0 ? null : ChecksumOfCustomItems(packagedCustomItems));
     }
 
     public async Task<ImportPackageResultDto> ImportAsync(ImportPackageRequest request, CancellationToken cancellationToken = default)
@@ -296,6 +301,14 @@ internal sealed class ProcessLibraryService(
         {
             throw new DomainException("The package was changed after it was exported (checksum does not match). Export it again.");
         }
+
+        var packagedItems = package.CustomItems ?? [];
+        if (packagedItems.Count > 0
+            && !string.Equals(ChecksumOfCustomItems(packagedItems), package.CustomItemsChecksum, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new DomainException("The custom items of the package were changed after it was exported (checksum does not match). Export it again.");
+        }
+        var importedCustomItems = await ImportCustomItemsAsync(packagedItems, cancellationToken);
 
         var issues = graph.Validate(library)
             .Select(issue => new GraphIssueDto(issue.Severity.ToString(), issue.NodeId, issue.Message))
@@ -333,7 +346,7 @@ internal sealed class ProcessLibraryService(
             dbContext.ProcessDefinitions.Add(created);
             audit.Record(AuditAction.BusinessEvent, nameof(ProcessDefinition), created.Id.ToString(), $"Process {targetCode} imported from a package");
             await dbContext.SaveChangesAsync(cancellationToken);
-            return new ImportPackageResultDto(targetCode, true, 1, missingProcesses, issues);
+            return new ImportPackageResultDto(targetCode, true, 1, missingProcesses, issues, importedCustomItems);
         }
 
         // The process exists: the package becomes a new draft version (one draft at a time).
@@ -350,7 +363,124 @@ internal sealed class ProcessLibraryService(
         existing.Update(existing.Name, existing.Description, existing.Category, existing.IsTemplate, existing.PlantId);
         audit.Record(AuditAction.BusinessEvent, nameof(ProcessDefinition), existing.Id.ToString(), $"Process {targetCode}: package imported as draft version {draft.VersionNumber}");
         await dbContext.SaveChangesAsync(cancellationToken);
-        return new ImportPackageResultDto(targetCode, false, draft.VersionNumber, missingProcesses, issues);
+        return new ImportPackageResultDto(targetCode, false, draft.VersionNumber, missingProcesses, issues, importedCustomItems);
+    }
+
+    // ---- custom items in packages -----------------------------------------------------------------
+
+    /// <summary>
+    /// The published custom items a process needs: the operations its steps use, the tables and functions those
+    /// operations use, and the forms that start the process (with their tables). Only published definitions travel.
+    /// </summary>
+    private async Task<List<MES.ProcessEngine.Custom.CustomItemPackageDto>> CollectCustomItemsAsync(
+        ProcessDefinition definition,
+        ProcessGraph graph,
+        CancellationToken cancellationToken)
+    {
+        var allItems = await dbContext.CustomDefinitions.AsNoTracking()
+            .Where(item => item.PublishedJson != null)
+            .ToListAsync(cancellationToken);
+        var collected = new Dictionary<string, CustomDefinition>(StringComparer.OrdinalIgnoreCase);
+
+        void Add(CustomKind kind, string? code)
+        {
+            if (code is null)
+            {
+                return;
+            }
+            var item = allItems.FirstOrDefault(candidate => candidate.Kind == kind && string.Equals(candidate.Code, code, StringComparison.OrdinalIgnoreCase));
+            if (item is not null)
+            {
+                collected[$"{kind}:{item.Code}"] = item;
+            }
+        }
+
+        foreach (var node in graph.Nodes.Where(node => node.Type == ActivityTypes.CustomOperation))
+        {
+            Add(CustomKind.Operation, node.Setting("operationCode"));
+        }
+        foreach (var form in allItems.Where(item => item.Kind == CustomKind.Form))
+        {
+            var formBody = MES.ProcessEngine.Custom.CustomJson.Read<MES.ProcessEngine.Custom.CustomFormBody>(form.PublishedJson!);
+            if (formBody.SubmitKind == MES.ProcessEngine.Custom.CustomFormSubmitKind.Process
+                && string.Equals(formBody.SubmitTarget, definition.Code, StringComparison.OrdinalIgnoreCase))
+            {
+                Add(CustomKind.Form, form.Code);
+            }
+        }
+        foreach (var form in collected.Values.Where(item => item.Kind == CustomKind.Form).ToList())
+        {
+            var formBody = MES.ProcessEngine.Custom.CustomJson.Read<MES.ProcessEngine.Custom.CustomFormBody>(form.PublishedJson!);
+            if (formBody.SubmitKind == MES.ProcessEngine.Custom.CustomFormSubmitKind.Table)
+            {
+                Add(CustomKind.Table, formBody.SubmitTarget);
+            }
+        }
+        foreach (var operation in collected.Values.Where(item => item.Kind == CustomKind.Operation).ToList())
+        {
+            var operationBody = MES.ProcessEngine.Custom.CustomJson.Read<MES.ProcessEngine.Custom.CustomOperationBody>(operation.PublishedJson!);
+            foreach (var action in operationBody.Actions)
+            {
+                switch (action.Type)
+                {
+                    case MES.ProcessEngine.Custom.CustomActionType.TableInsert:
+                    case MES.ProcessEngine.Custom.CustomActionType.TableUpdate:
+                    case MES.ProcessEngine.Custom.CustomActionType.TableFind:
+                        Add(CustomKind.Table, action.Target);
+                        break;
+                    case MES.ProcessEngine.Custom.CustomActionType.CallFunction:
+                        Add(CustomKind.Function, action.Target);
+                        break;
+                }
+            }
+        }
+        return collected.Values
+            .OrderBy(item => item.Kind)
+            .ThenBy(item => item.Code, StringComparer.Ordinal)
+            .Select(item => new MES.ProcessEngine.Custom.CustomItemPackageDto(item.Kind, item.Code, item.Name, item.Description, item.PublishedJson!))
+            .ToList();
+    }
+
+    /// <summary>Saves the packaged items as drafts (tables and functions first, forms last); a second person publishes them.</summary>
+    private async Task<List<string>> ImportCustomItemsAsync(
+        IReadOnlyList<MES.ProcessEngine.Custom.CustomItemPackageDto> packagedItems,
+        CancellationToken cancellationToken)
+    {
+        var imported = new List<string>();
+        foreach (var item in packagedItems.OrderBy(item => item.Kind switch
+        {
+            CustomKind.Table => 0,
+            CustomKind.Function => 1,
+            CustomKind.Operation => 2,
+            _ => 3,
+        }))
+        {
+            var normalizedBody = MES.ProcessEngine.Custom.CustomValidation.Normalize(item.Kind, item.BodyJson);
+            var existing = await dbContext.CustomDefinitions.AsNoTracking()
+                .FirstOrDefaultAsync(candidate => candidate.Kind == item.Kind && candidate.Code == item.Code.ToUpper(), cancellationToken);
+            if (existing is not null && existing.DraftJson == normalizedBody)
+            {
+                continue;
+            }
+            await customItems.SaveAsync(
+                item.Kind,
+                item.Code,
+                new MES.ProcessEngine.Custom.SaveCustomItemRequest(item.Name, item.Description, normalizedBody),
+                cancellationToken);
+            imported.Add($"{item.Kind} {item.Code}");
+        }
+        return imported;
+    }
+
+    private static string ChecksumOfCustomItems(IReadOnlyList<MES.ProcessEngine.Custom.CustomItemPackageDto> packagedItems)
+    {
+        var canonicalText = string.Join(
+            "\n",
+            packagedItems
+                .OrderBy(item => item.Kind)
+                .ThenBy(item => item.Code, StringComparer.Ordinal)
+                .Select(item => $"{item.Kind}|{item.Code}|{item.BodyJson}"));
+        return ChecksumOf(canonicalText);
     }
 
     // ---- documentation --------------------------------------------------------------------------

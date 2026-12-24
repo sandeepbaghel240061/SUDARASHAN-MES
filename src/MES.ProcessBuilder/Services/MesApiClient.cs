@@ -71,6 +71,60 @@ public sealed class MesApiClient(IHttpClientFactory httpClientFactory, BuilderSe
     public Task<SimulationResultDto> SimulateAsync(SimulateRequest request, CancellationToken cancellationToken = default)
         => SendAsync<SimulationResultDto>(HttpMethod.Post, "processes/simulate", request, cancellationToken);
 
+    // ---- custom items: tables, functions, operations, forms -----------------------------------------
+
+    public Task<List<MES.ProcessEngine.Custom.CustomOperationInfoDto>> CustomOperationsAsync(CancellationToken cancellationToken = default)
+        => GetAsync<List<MES.ProcessEngine.Custom.CustomOperationInfoDto>>("custom/operations", cancellationToken);
+
+    public Task<List<MES.ProcessEngine.Custom.CustomItemSummaryDto>> CustomItemsAsync(MES.Domain.Custom.CustomKind? kind, CancellationToken cancellationToken = default)
+        => GetAsync<List<MES.ProcessEngine.Custom.CustomItemSummaryDto>>(kind is { } wanted ? $"custom/items?kind={wanted}" : "custom/items", cancellationToken);
+
+    public Task<MES.ProcessEngine.Custom.CustomItemDto> CustomItemAsync(MES.Domain.Custom.CustomKind kind, string code, CancellationToken cancellationToken = default)
+        => GetAsync<MES.ProcessEngine.Custom.CustomItemDto>($"custom/items/{kind}/{Uri.EscapeDataString(code)}", cancellationToken);
+
+    public Task<MES.ProcessEngine.Custom.CustomItemDto> SaveCustomItemAsync(MES.Domain.Custom.CustomKind kind, string code, MES.ProcessEngine.Custom.SaveCustomItemRequest request, CancellationToken cancellationToken = default)
+        => SendAsync<MES.ProcessEngine.Custom.CustomItemDto>(HttpMethod.Put, $"custom/items/{kind}/{Uri.EscapeDataString(code)}", request, cancellationToken);
+
+    public Task<MES.ProcessEngine.Custom.CustomItemDto> PublishCustomItemAsync(MES.Domain.Custom.CustomKind kind, string code, CancellationToken cancellationToken = default)
+        => SendAsync<MES.ProcessEngine.Custom.CustomItemDto>(HttpMethod.Post, $"custom/items/{kind}/{Uri.EscapeDataString(code)}/publish", null, cancellationToken);
+
+    public Task<MES.ProcessEngine.Custom.CustomItemDto> DiscardCustomDraftAsync(MES.Domain.Custom.CustomKind kind, string code, CancellationToken cancellationToken = default)
+        => SendAsync<MES.ProcessEngine.Custom.CustomItemDto>(HttpMethod.Post, $"custom/items/{kind}/{Uri.EscapeDataString(code)}/discard-draft", null, cancellationToken);
+
+    public Task<MES.ProcessEngine.Custom.CustomItemDto> SetCustomItemActiveAsync(MES.Domain.Custom.CustomKind kind, string code, bool isActive, CancellationToken cancellationToken = default)
+        => SendAsync<MES.ProcessEngine.Custom.CustomItemDto>(HttpMethod.Post, $"custom/items/{kind}/{Uri.EscapeDataString(code)}/active", new { Active = isActive }, cancellationToken);
+
+    public async Task DeleteCustomItemAsync(MES.Domain.Custom.CustomKind kind, string code, CancellationToken cancellationToken = default)
+    {
+        using var response = await SendAsync(HttpMethod.Delete, $"api/v1/custom/items/{kind}/{Uri.EscapeDataString(code)}", null, requiresSignIn: true, cancellationToken);
+    }
+
+    public Task<MES.ProcessEngine.Custom.TestFunctionResultDto> TestFunctionAsync(MES.ProcessEngine.Custom.TestFunctionRequest request, CancellationToken cancellationToken = default)
+        => SendAsync<MES.ProcessEngine.Custom.TestFunctionResultDto>(HttpMethod.Post, "custom/functions/test", request, cancellationToken);
+
+    public Task<MES.ProcessEngine.Custom.CustomRowPageDto> CustomRowsAsync(string tableCode, int skip, int take, CancellationToken cancellationToken = default)
+        => GetAsync<MES.ProcessEngine.Custom.CustomRowPageDto>($"custom/tables/{Uri.EscapeDataString(tableCode)}/rows?skip={skip}&take={take}", cancellationToken);
+
+    public Task<MES.ProcessEngine.Custom.CustomRowDto> AddCustomRowAsync(string tableCode, Dictionary<string, string?> values, CancellationToken cancellationToken = default)
+        => SendAsync<MES.ProcessEngine.Custom.CustomRowDto>(HttpMethod.Post, $"custom/tables/{Uri.EscapeDataString(tableCode)}/rows", new MES.ProcessEngine.Custom.CustomRowValuesRequest(values), cancellationToken);
+
+    public Task<MES.ProcessEngine.Custom.CustomRowDto> UpdateCustomRowAsync(string tableCode, Guid rowId, Dictionary<string, string?> values, CancellationToken cancellationToken = default)
+        => SendAsync<MES.ProcessEngine.Custom.CustomRowDto>(HttpMethod.Put, $"custom/tables/{Uri.EscapeDataString(tableCode)}/rows/{rowId}", new MES.ProcessEngine.Custom.CustomRowValuesRequest(values), cancellationToken);
+
+    public async Task DeleteCustomRowAsync(string tableCode, Guid rowId, CancellationToken cancellationToken = default)
+    {
+        using var response = await SendAsync(HttpMethod.Delete, $"api/v1/custom/tables/{Uri.EscapeDataString(tableCode)}/rows/{rowId}", null, requiresSignIn: true, cancellationToken);
+    }
+
+    public Task<MES.ProcessEngine.Custom.ArchiveRowsResultDto> ArchiveCustomRowsAsync(string tableCode, int olderThanDays, CancellationToken cancellationToken = default)
+        => SendAsync<MES.ProcessEngine.Custom.ArchiveRowsResultDto>(HttpMethod.Post, $"custom/tables/{Uri.EscapeDataString(tableCode)}/archive", new MES.ProcessEngine.Custom.ArchiveRowsRequest(olderThanDays), cancellationToken);
+
+    public Task<List<MES.ProcessEngine.Custom.ArchivedRowDto>> ArchivedCustomRowsAsync(string tableCode, int skip, int take, CancellationToken cancellationToken = default)
+        => GetAsync<List<MES.ProcessEngine.Custom.ArchivedRowDto>>($"custom/tables/{Uri.EscapeDataString(tableCode)}/archived-rows?skip={skip}&take={take}", cancellationToken);
+
+    public Task<MES.ProcessEngine.Custom.SubmitFormResultDto> SubmitCustomFormAsync(string formCode, Dictionary<string, string?> values, CancellationToken cancellationToken = default)
+        => SendAsync<MES.ProcessEngine.Custom.SubmitFormResultDto>(HttpMethod.Post, $"custom/forms/{Uri.EscapeDataString(formCode)}/submit", new MES.ProcessEngine.Custom.SubmitFormRequest(values), cancellationToken);
+
     // ---- library: tests, search, where used, packages, documentation ------------------------------
 
     public Task<ProcessTestRunDto> RunTestsAsync(string graphJson, CancellationToken cancellationToken = default)

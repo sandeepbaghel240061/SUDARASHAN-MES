@@ -1,0 +1,101 @@
+@using MES.ProcessEngine.Custom
+@inject MesApiClient Api
+
+@* A custom form: fields, where the values go, and a live preview (real submit once published). *@
+
+<div class="pb-section">
+    <h3>Fields</h3>
+    <table class="pb-table">
+        <thead><tr><th>Name</th><th>Label</th><th>Kind</th><th>Required</th><th>Default</th><th>Choices</th><th>Help</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var field in Body.Fields)
+            {
+                <tr>
+                    <td><input @bind="field.Name" @bind:after="OnChanged" style="width:100px" /></td>
+                    <td><input @bind="field.Label" @bind:after="OnChanged" style="width:110px" /></td>
+                    <td>
+                        <select @bind="field.Kind" @bind:after="OnChanged">
+                            @foreach (var kind in FieldKinds) { <option value="@kind">@kind</option> }
+                        </select>
+                    </td>
+                    <td><input type="checkbox" @bind="field.IsRequired" @bind:after="OnChanged" /></td>
+                    <td><input @bind="field.DefaultValue" @bind:after="OnChanged" style="width:80px" /></td>
+                    <td><input value="@string.Join(", ", field.Choices)" style="width:120px" disabled="@(field.Kind != "Choice")"
+                               @onchange="changeEvent => ChangeChoices(field, changeEvent.Value?.ToString())" /></td>
+                    <td><input @bind="field.Help" @bind:after="OnChanged" style="width:140px" /></td>
+                    <td><button class="pb-button" @onclick="() => Remove(field)">✕</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <button class="pb-button" @onclick="Add">+ Field</button>
+</div>
+
+<div class="pb-section">
+    <h3>What happens on submit</h3>
+    <div class="pb-row">
+        <div class="pb-field">
+            <label>Submit to</label>
+            <select @bind="Body.SubmitKind" @bind:after="OnChanged">
+                <option value="@CustomFormSubmitKind.None">Only check the values</option>
+                <option value="@CustomFormSubmitKind.Table">Add a row to a custom table</option>
+                <option value="@CustomFormSubmitKind.Process">Start a process</option>
+            </select>
+        </div>
+        <div class="pb-field">
+            <label>@(Body.SubmitKind == CustomFormSubmitKind.Process ? "Process code" : "Table code")</label>
+            <input @bind="Body.SubmitTarget" @bind:after="OnChanged" disabled="@(Body.SubmitKind == CustomFormSubmitKind.None)" />
+        </div>
+        <div class="pb-field" style="flex:2">
+            <label>Message after submit</label>
+            <input @bind="Body.SuccessMessage" @bind:after="OnChanged" />
+        </div>
+    </div>
+    <div class="pb-help">Field names must be column names (table) or input variable names (process). Operators open published forms in the portal under Forms.</div>
+</div>
+
+<div class="pb-section">
+    <h3>Preview</h3>
+    @if (IsPublished)
+    {
+        <div class="pb-muted">This is the published form: Submit really saves.</div>
+        <FormFill Body="Body" OnSubmit="SubmitAsync" />
+    }
+    else
+    {
+        <div class="pb-muted">Save and publish the form to be able to submit it.</div>
+        <FormFill Body="Body" />
+    }
+</div>
+
+@code {
+    private static readonly string[] FieldKinds = ["Text", "MultilineText", "Number", "Boolean", "DateTime", "Choice"];
+
+    [Parameter, EditorRequired] public CustomFormBody Body { get; set; } = default!;
+    [Parameter, EditorRequired] public string FormCode { get; set; } = default!;
+    [Parameter] public bool IsPublished { get; set; }
+    [Parameter] public Action OnChanged { get; set; } = () => { };
+
+    private Task<SubmitFormResultDto> SubmitAsync(Dictionary<string, string?> values)
+    {
+        return Api.SubmitCustomFormAsync(FormCode, values);
+    }
+
+    private void Add()
+    {
+        Body.Fields.Add(new CustomFormField { Name = $"field{Body.Fields.Count + 1}" });
+        OnChanged();
+    }
+
+    private void Remove(CustomFormField field)
+    {
+        Body.Fields.Remove(field);
+        OnChanged();
+    }
+
+    private void ChangeChoices(CustomFormField field, string? text)
+    {
+        field.Choices = (text ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        OnChanged();
+    }
+}

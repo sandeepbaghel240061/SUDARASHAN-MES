@@ -90,6 +90,43 @@ namespace MES.Migrations.PostgreSql.ArchiveMigrations
                     b.ToTable("ActionExecutions", "archive");
                 });
 
+            modelBuilder.Entity("MES.Infrastructure.Archive.CustomRowHistoryRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ArchivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid>("CustomTableId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DataJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TableCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "TableCode", "CreatedAtUtc");
+
+                    b.ToTable("CustomRows", "archive");
+                });
+
             modelBuilder.Entity("MES.Infrastructure.Archive.IntegrationMessageHistoryRecord", b =>
                 {
                     b.Property<Guid>("Id")

@@ -9056,3 +9056,104 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224154139_CustomItems'
+)
+BEGIN
+    IF SCHEMA_ID(N'custom') IS NULL EXEC(N'CREATE SCHEMA [custom];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224154139_CustomItems'
+)
+BEGIN
+    CREATE TABLE [custom].[CustomDefinitions] (
+        [Id] uniqueidentifier NOT NULL,
+        [Kind] nvarchar(50) NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Description] nvarchar(2000) NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [IsActive] bit NOT NULL,
+        [DraftJson] nvarchar(max) NOT NULL,
+        [PublishedJson] nvarchar(max) NULL,
+        [DraftRevision] int NOT NULL,
+        [PublishedRevision] int NOT NULL,
+        [LastEditedBy] nvarchar(256) NOT NULL,
+        [PublishedBy] nvarchar(256) NULL,
+        [PublishedAtUtc] datetimeoffset NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_CustomDefinitions] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224154139_CustomItems'
+)
+BEGIN
+    CREATE TABLE [custom].[CustomTableRows] (
+        [Id] uniqueidentifier NOT NULL,
+        [CustomTableId] uniqueidentifier NOT NULL,
+        [DataJson] nvarchar(max) NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_CustomTableRows] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_CustomTableRows_CustomDefinitions_CustomTableId] FOREIGN KEY ([CustomTableId]) REFERENCES [custom].[CustomDefinitions] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224154139_CustomItems'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_CustomDefinitions_TenantId_Kind_Code] ON [custom].[CustomDefinitions] ([TenantId], [Kind], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224154139_CustomItems'
+)
+BEGIN
+    CREATE INDEX [IX_CustomTableRows_CustomTableId] ON [custom].[CustomTableRows] ([CustomTableId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224154139_CustomItems'
+)
+BEGIN
+    CREATE INDEX [IX_CustomTableRows_TenantId_CustomTableId_CreatedAtUtc] ON [custom].[CustomTableRows] ([TenantId], [CustomTableId], [CreatedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224154139_CustomItems'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261224154139_CustomItems', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

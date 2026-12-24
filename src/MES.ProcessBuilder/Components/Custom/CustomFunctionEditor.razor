@@ -1,0 +1,126 @@
+@using MES.ProcessEngine.Custom
+@inject MesApiClient Api
+
+@* A reusable function: parameters, one expression, worked examples (checked on publish) and a test run. *@
+
+<div class="pb-section">
+    <h3>Parameters</h3>
+    @foreach (var parameter in Body.Parameters)
+    {
+        <div class="pb-row" style="margin-bottom:4px">
+            <input @bind="parameter.Name" @bind:after="OnChanged" style="width:140px" />
+            <select @bind="parameter.Type" @bind:after="OnChanged">
+                @foreach (var type in Enum.GetValues<ProcessVariableType>()) { <option value="@type">@type</option> }
+            </select>
+            <button class="pb-button" @onclick="() => RemoveParameter(parameter)">✕</button>
+        </div>
+    }
+    <button class="pb-button" @onclick="AddParameter">+ Parameter</button>
+    <div class="pb-field" style="margin-top:8px">
+        <label>Expression (sees only the parameters)</label>
+        <textarea rows="3" @bind="Body.Expression" @bind:after="OnChanged"></textarea>
+    </div>
+</div>
+
+<div class="pb-section">
+    <h3>Examples</h3>
+    <div class="pb-help">Every example must give its expected result before the function can be published.</div>
+    @foreach (var example in Body.Examples)
+    {
+        <div class="pb-row" style="margin-bottom:4px">
+            <input placeholder="name" @bind="example.Name" @bind:after="OnChanged" style="width:120px" />
+            <textarea rows="2" style="width:220px" placeholder="x=4 (one per line)" value="@ArgumentText(example)"
+                      @onchange="changeEvent => ChangeArguments(example, changeEvent.Value?.ToString())"></textarea>
+            <span class="pb-muted">expects</span>
+            <input placeholder="result" @bind="example.Expected" @bind:after="OnChanged" style="width:120px" />
+            <button class="pb-button" @onclick="() => RemoveExample(example)">✕</button>
+        </div>
+    }
+    <button class="pb-button" @onclick="AddExample">+ Example</button>
+</div>
+
+<div class="pb-section">
+    <h3>Try it</h3>
+    @foreach (var parameter in Body.Parameters)
+    {
+        <div class="pb-field">
+            <label>@parameter.Name (@parameter.Type)</label>
+            <input value="@TestArgument(parameter.Name)" @onchange="changeEvent => _testArguments[parameter.Name] = changeEvent.Value?.ToString() ?? string.Empty" />
+        </div>
+    }
+    <button class="pb-button pb-primary" @onclick="TestAsync">Run</button>
+    @if (_result is not null)
+    {
+        @if (_result.Succeeded) { <div class="pb-ok">Result: @_result.Result</div> }
+        else { <div class="pb-bad">@_result.Error</div> }
+        @foreach (var failure in _result.ExampleFailures) { <div class="pb-bad">✗ @failure</div> }
+    }
+</div>
+
+@code {
+    private readonly Dictionary<string, string> _testArguments = new(StringComparer.OrdinalIgnoreCase);
+    private TestFunctionResultDto? _result;
+
+    [Parameter, EditorRequired] public CustomFunctionBody Body { get; set; } = default!;
+    [Parameter] public Action OnChanged { get; set; } = () => { };
+
+    private string TestArgument(string name)
+    {
+        return _testArguments.TryGetValue(name, out var text) ? text : string.Empty;
+    }
+
+    private void AddParameter()
+    {
+        Body.Parameters.Add(new CustomParameter { Name = $"p{Body.Parameters.Count + 1}" });
+        OnChanged();
+    }
+
+    private void RemoveParameter(CustomParameter parameter)
+    {
+        Body.Parameters.Remove(parameter);
+        OnChanged();
+    }
+
+    private void AddExample()
+    {
+        Body.Examples.Add(new CustomFunctionExample { Name = $"example {Body.Examples.Count + 1}" });
+        OnChanged();
+    }
+
+    private void RemoveExample(CustomFunctionExample example)
+    {
+        Body.Examples.Remove(example);
+        OnChanged();
+    }
+
+    private static string ArgumentText(CustomFunctionExample example)
+    {
+        return string.Join("\n", example.Arguments.Select(pair => $"{pair.Key}={pair.Value}"));
+    }
+
+    private void ChangeArguments(CustomFunctionExample example, string? text)
+    {
+        example.Arguments = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in (text ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var separator = line.IndexOf('=');
+            if (separator > 0)
+            {
+                example.Arguments[line[..separator].Trim()] = line[(separator + 1)..].Trim();
+            }
+        }
+        OnChanged();
+    }
+
+    private async Task TestAsync()
+    {
+        try
+        {
+            _result = await Api.TestFunctionAsync(new TestFunctionRequest(CustomJson.Write(Body), new Dictionary<string, string>(_testArguments)));
+        }
+        catch (MesApiException exception)
+        {
+            _result = new TestFunctionResultDto(false, null, exception.Message, []);
+        }
+    }
+}

@@ -43,6 +43,11 @@
         </MudNavGroup>
     }
 
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Custom.Submit))
+    {
+        <MudNavLink Href="/forms" Icon="@Icons.Material.Filled.DynamicForm">Forms</MudNavLink>
+    }
+
     @if (Permissions.Has(MES.Shared.Security.Permissions.Production.Read))
     {
         <MudNavGroup Title="Order management" Icon="@Icons.Material.Filled.Assignment" Expanded="true">

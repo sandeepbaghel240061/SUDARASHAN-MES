@@ -23,6 +23,8 @@ public static class DependencyInjection
         services.Replace(ServiceDescriptor.Scoped<IProcessLauncher>(serviceProvider => serviceProvider.GetRequiredService<ProcessRuntime>()));
         services.AddScoped<IProcessDesignService, ProcessDesignService>();
         services.AddScoped<IProcessLibraryService, ProcessLibraryService>();
+        services.AddScoped<MES.ProcessEngine.Custom.CustomRuntime>();
+        services.AddScoped<MES.ProcessEngine.Custom.ICustomItemService, MES.ProcessEngine.Custom.CustomItemService>();
         services.AddScoped<IProcessExecutionService, ProcessExecutionService>();
         services.AddScoped<IProcessHousekeeping, ProcessHousekeeping>();
         return services;
@@ -73,5 +75,6 @@ public static class DependencyInjection
         services.AddScoped<IProcessActivity, MachineHandshakeActivity>();
         services.AddScoped<IProcessActivity, ApiRequestActivity>();
         services.AddScoped<IProcessActivity, PythonServiceActivity>();
+        services.AddScoped<IProcessActivity, MES.ProcessEngine.Custom.CustomOperationActivity>();
     }
 }

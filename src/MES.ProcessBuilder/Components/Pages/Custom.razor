@@ -1,0 +1,275 @@
+@page "/custom"
+@using MES.Domain.Custom
+@using MES.ProcessEngine.Custom
+@inject MesApiClient Api
+@inject ISnackbar Snackbar
+
+@* Custom items: tables, functions, operations and forms made by developers. Drafts are saved here; a second person publishes. *@
+
+<div class="pb-columns" style="padding:12px;overflow:auto;width:100%;align-items:flex-start">
+    <div style="flex:1;min-width:260px;max-width:340px">
+        <h3 class="pb-muted">Custom items</h3>
+        <div class="pb-row" style="margin-bottom:6px">
+            @foreach (var kind in Enum.GetValues<CustomKind>())
+            {
+                <button class="pb-button @(_kind == kind ? "pb-primary" : "")" @onclick="() => SelectKindAsync(kind)">@KindPlural(kind)</button>
+            }
+        </div>
+        <table class="pb-table">
+            <tbody>
+                @foreach (var item in _items)
+                {
+                    <tr class="pb-clickable @(_item?.Summary.Code == item.Code ? "pb-selected" : "")" @onclick="() => OpenAsync(item.Code)">
+                        <td>@item.Code<div class="pb-muted">@item.Name</div></td>
+                        <td>
+                            <span class="pb-tag @(item.Status == CustomStatus.Published ? "pb-released" : "pb-draft")">@(item.Status == CustomStatus.Published ? "published" : "draft")</span>
+                            @if (item.HasUnpublishedChanges && item.Status == CustomStatus.Published) { <span class="pb-tag pb-draft">changed</span> }
+                            @if (!item.IsActive) { <span class="pb-tag">off</span> }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <div class="pb-section" style="margin-top:8px">
+            <h3>New @_kind.ToString().ToLowerInvariant()</h3>
+            <div class="pb-field"><label>Code</label><input @bind="_newCode" @bind:event="oninput" placeholder="@CodeExample" /></div>
+            <div class="pb-field"><label>Name</label><input @bind="_newName" @bind:event="oninput" /></div>
+            <button class="pb-button pb-primary" disabled="@(string.IsNullOrWhiteSpace(_newCode) || string.IsNullOrWhiteSpace(_newName))" @onclick="CreateAsync">Create draft</button>
+        </div>
+    </div>
+
+    <div style="flex:3;min-width:520px">
+        @if (_error is not null)
+        {
+            <div class="pb-error">@_error</div>
+        }
+        @if (_item is null)
+        {
+            <div class="pb-muted">Choose an item, or create a new one. Developers make their own tables, functions, operations (step types) and forms here without changing core code. Nothing runs until it is published by a second person.</div>
+        }
+        else
+        {
+            <div class="pb-toolbar" style="background:none;padding:0 0 6px 0">
+                <strong>@_item.Summary.Code</strong>
+                <span class="pb-muted">@_item.Summary.Kind · draft @_item.Summary.DraftRevision@(_item.Summary.PublishedRevision > 0 ? $" · published revision {_item.Summary.PublishedRevision} by {_item.Summary.PublishedBy}" : " · never published") · last edited by @_item.Summary.LastEditedBy</span>
+                <span class="pb-spacer"></span>
+                <button class="pb-button pb-primary" disabled="@(!_dirty)" @onclick="SaveAsync">Save draft</button>
+                <button class="pb-button" disabled="@(_dirty || !_item.Summary.HasUnpublishedChanges)" title="A second person publishes the draft" @onclick="PublishAsync">Publish</button>
+                <button class="pb-button" disabled="@(_item.Summary.Status != CustomStatus.Published || !_item.Summary.HasUnpublishedChanges)" @onclick="DiscardAsync">Discard changes</button>
+                <button class="pb-button" disabled="@(_item.Summary.Status != CustomStatus.Published)" @onclick="ToggleActiveAsync">@(_item.Summary.IsActive ? "Switch off" : "Switch on")</button>
+                <button class="pb-button" disabled="@(_item.Summary.Status == CustomStatus.Published)" @onclick="DeleteAsync">Delete</button>
+            </div>
+            <div class="pb-row">
+                <div class="pb-field" style="flex:1"><label>Name</label><input @bind="_name" @bind:after="MarkDirty" /></div>
+                <div class="pb-field" style="flex:2"><label>Description</label><input @bind="_description" @bind:after="MarkDirty" /></div>
+            </div>
+            @switch (_item.Summary.Kind)
+            {
+                case CustomKind.Table:
+                    <CustomTableEditor Body="_tableBody" OnChanged="MarkDirty" />
+                    @if (_item.Summary.Status == CustomStatus.Published)
+                    {
+                        <CustomTableData @key="_item.Summary.Code" TableCode="@_item.Summary.Code" Columns="PublishedColumns()" />
+                    }
+                    break;
+                case CustomKind.Function:
+                    <CustomFunctionEditor Body="_functionBody" OnChanged="MarkDirty" />
+                    break;
+                case CustomKind.Operation:
+                    <CustomOperationEditor Body="_operationBody" OnChanged="MarkDirty" />
+                    break;
+                case CustomKind.Form:
+                    <CustomFormEditor Body="_formBody" FormCode="@_item.Summary.Code" IsPublished="@(_item.Summary.Status == CustomStatus.Published && !_dirty)" OnChanged="MarkDirty" />
+                    break;
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private CustomKind _kind = CustomKind.Table;
+    private List<CustomItemSummaryDto> _items = [];
+    private CustomItemDto? _item;
+    private CustomTableBody _tableBody = new();
+    private CustomFunctionBody _functionBody = new();
+    private CustomOperationBody _operationBody = new();
+    private CustomFormBody _formBody = new();
+    private string _name = string.Empty;
+    private string? _description;
+    private string _newCode = string.Empty;
+    private string _newName = string.Empty;
+    private string? _error;
+    private bool _dirty;
+
+    private string CodeExample => _kind switch
+    {
+        CustomKind.Table => "CT-VISITS",
+        CustomKind.Function => "CF-DOUBLE",
+        CustomKind.Operation => "CO-LOG-ORDER",
+        _ => "CFM-VISIT",
+    };
+
+    private static string KindPlural(CustomKind kind) => kind switch
+    {
+        CustomKind.Table => "Tables",
+        CustomKind.Function => "Functions",
+        CustomKind.Operation => "Operations",
+        _ => "Forms",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            _items = await Api.CustomItemsAsync(_kind);
+        }
+        catch (MesApiException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private async Task SelectKindAsync(CustomKind kind)
+    {
+        _kind = kind;
+        _item = null;
+        _dirty = false;
+        _error = null;
+        await ReloadAsync();
+    }
+
+    private async Task OpenAsync(string code)
+    {
+        _error = null;
+        try
+        {
+            ShowItem(await Api.CustomItemAsync(_kind, code));
+        }
+        catch (MesApiException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private void ShowItem(CustomItemDto item)
+    {
+        _item = item;
+        _name = item.Summary.Name;
+        _description = item.Summary.Description;
+        _dirty = false;
+        switch (item.Summary.Kind)
+        {
+            case CustomKind.Table: _tableBody = CustomJson.Read<CustomTableBody>(item.DraftJson); break;
+            case CustomKind.Function: _functionBody = CustomJson.Read<CustomFunctionBody>(item.DraftJson); break;
+            case CustomKind.Operation: _operationBody = CustomJson.Read<CustomOperationBody>(item.DraftJson); break;
+            case CustomKind.Form: _formBody = CustomJson.Read<CustomFormBody>(item.DraftJson); break;
+        }
+    }
+
+    private List<CustomColumn> PublishedColumns()
+    {
+        return _item?.PublishedJson is { } publishedJson ? CustomJson.Read<CustomTableBody>(publishedJson).Columns : [];
+    }
+
+    private void MarkDirty()
+    {
+        _dirty = true;
+    }
+
+    private string CurrentBodyJson()
+    {
+        return _kind switch
+        {
+            CustomKind.Table => CustomJson.Write(_tableBody),
+            CustomKind.Function => CustomJson.Write(_functionBody),
+            CustomKind.Operation => CustomJson.Write(_operationBody),
+            _ => CustomJson.Write(_formBody),
+        };
+    }
+
+    private async Task CreateAsync()
+    {
+        await RunAsync(async () =>
+        {
+            var emptyBodyJson = _kind switch
+            {
+                CustomKind.Table => CustomJson.Write(new CustomTableBody { Columns = [new CustomColumn { Name = "name", Label = "Name", IsRequired = true }] }),
+                CustomKind.Function => CustomJson.Write(new CustomFunctionBody { Parameters = [new CustomParameter { Name = "x", Type = ProcessVariableType.Number }], Expression = "x" }),
+                CustomKind.Operation => CustomJson.Write(new CustomOperationBody()),
+                _ => CustomJson.Write(new CustomFormBody { Fields = [new CustomFormField { Name = "value", Label = "Value" }] }),
+            };
+            var created = await Api.SaveCustomItemAsync(_kind, _newCode.Trim(), new SaveCustomItemRequest(_newName.Trim(), null, emptyBodyJson));
+            _newCode = string.Empty;
+            _newName = string.Empty;
+            await ReloadAsync();
+            ShowItem(created);
+        });
+    }
+
+    private async Task SaveAsync()
+    {
+        await RunAsync(async () =>
+        {
+            var saved = await Api.SaveCustomItemAsync(_kind, _item!.Summary.Code, new SaveCustomItemRequest(_name, _description, CurrentBodyJson()));
+            ShowItem(saved);
+            await ReloadAsync();
+            Snackbar.Add("Draft saved.", Severity.Success);
+        });
+    }
+
+    private async Task PublishAsync()
+    {
+        await RunAsync(async () =>
+        {
+            ShowItem(await Api.PublishCustomItemAsync(_kind, _item!.Summary.Code));
+            await ReloadAsync();
+            Snackbar.Add("Published.", Severity.Success);
+        });
+    }
+
+    private async Task DiscardAsync()
+    {
+        await RunAsync(async () =>
+        {
+            ShowItem(await Api.DiscardCustomDraftAsync(_kind, _item!.Summary.Code));
+            await ReloadAsync();
+        });
+    }
+
+    private async Task ToggleActiveAsync()
+    {
+        await RunAsync(async () =>
+        {
+            ShowItem(await Api.SetCustomItemActiveAsync(_kind, _item!.Summary.Code, !_item!.Summary.IsActive));
+            await ReloadAsync();
+        });
+    }
+
+    private async Task DeleteAsync()
+    {
+        await RunAsync(async () =>
+        {
+            await Api.DeleteCustomItemAsync(_kind, _item!.Summary.Code);
+            _item = null;
+            await ReloadAsync();
+        });
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _error = null;
+        try
+        {
+            await action();
+        }
+        catch (MesApiException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+}

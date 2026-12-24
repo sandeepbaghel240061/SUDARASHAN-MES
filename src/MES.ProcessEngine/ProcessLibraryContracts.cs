@@ -74,7 +74,11 @@ public sealed record ProcessPackageDto(
     /// <summary>Codes of the processes the design calls as subprocesses; they must exist where the package is imported.</summary>
     IReadOnlyList<string> RequiredProcesses,
     /// <summary>SHA-256 of the design, to detect a package that was changed by hand.</summary>
-    string Checksum);
+    string Checksum,
+    /// <summary>The published custom operations, tables, functions and forms the process needs. They arrive as drafts and must be published (by a second person).</summary>
+    IReadOnlyList<MES.ProcessEngine.Custom.CustomItemPackageDto>? CustomItems = null,
+    /// <summary>SHA-256 of the custom items, to detect a package that was changed by hand.</summary>
+    string? CustomItemsChecksum = null);
 
 public sealed record ImportPackageRequest(
     ProcessPackageDto Package,
@@ -86,4 +90,6 @@ public sealed record ImportPackageResultDto(
     bool CreatedProcess,
     int VersionNumber,
     IReadOnlyList<string> MissingProcesses,
-    IReadOnlyList<GraphIssueDto> Issues);
+    IReadOnlyList<GraphIssueDto> Issues,
+    /// <summary>Custom items saved as drafts by the import, for example "Table CT-LOG".</summary>
+    IReadOnlyList<string>? ImportedCustomItems = null);

@@ -38,6 +38,16 @@ internal static class ProcessBuilderTopics
             .InApplication(HelpApplication.ProcessBuilder)
             .Build();
 
+        yield return HelpTopicBuilder.For("/custom", "Custom items", "Make your own tables, functions, operations (step types) and forms without changing core code.")
+            .Operation("Create", "Choose Tables, Functions, Operations or Forms, enter a code and name, press Create draft, edit and press Save draft.")
+            .Operation("Publish", "A second person presses Publish; the person who last changed the item cannot. Only published items run.")
+            .Operation("Use", "Operations appear as the step Custom operation in the designer; forms appear in the portal under Forms; tables hold rows you add here, from forms or from operations.")
+            .Operation("Archive", "On a table, Archive to ODS moves old rows to the historical database.")
+            .Field("Actions", "Set variables, add / change / find table rows, call a function, or fail the step. They use the safe expression language; no code runs.")
+            .Example("Table CT-LOG (orderNo, quantity), function CF-DOUBLE (x * 2), operation CO-LOG-ORDER that calls the function and adds a row.")
+            .InApplication(HelpApplication.ProcessBuilder)
+            .Build();
+
         yield return HelpTopicBuilder.For("/signin", "Sign in", "Sign in to the builder with your MES account.")
             .Operation("Sign in", "Enter user name and password and press Sign in.")
             .Example("The same administrator you use in the portal.")
