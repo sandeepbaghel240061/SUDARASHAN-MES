@@ -184,6 +184,12 @@ public static class ModuleCatalog
             ModuleStatus.Partial,
             "In development, not production-ready: mapping of 3D model parts to BOM components, operations, machine parts, tools and products (name-based suggestions, manual edit, validation against master data); defects recorded on a part with a marker placed by clicking the model, defect type from the quality defect catalog, reason, severity, quantity, production order, lot, serial number, inspection lot and optional photo; optional nonconformance (NCR) raised in the quality module; defect list with click-to-focus camera; heat-map of the model by defect count, quantity or severity; Pareto by component, defect type or reason; filters by period, order, lot and serial number. Reasons come from the shared reason-code catalog (context ModelDefect). Not yet: archiving old defects to the historical database (ODS), defects raised from the production terminal, CAD conversion."),
         new(
+            "MES.Rework",
+            "Rework and repair",
+            10,
+            ModuleStatus.Partial,
+            "In development, not production-ready: report a defective unit (serial number) or quantity with production order, material, lot and reason from the shared reason-code catalog; decision rework, repair, use as it is (needs a justification), scrap (needs a note) or return to supplier; numbered rework steps done in order; re-inspection; a failed re-inspection starts the next attempt and after the allowed attempts the product can only be scrapped; summary with counts, scrapped quantity and top reasons. Not yet: automatic stock posting of scrap, new routing operations created from rework steps, rework cost, archiving finished orders to the historical database (ODS), screens on the production terminal."),
+        new(
             "MES.Electronics",
             "Electronics industry package",
             8,

@@ -1,0 +1,206 @@
+@page "/rework"
+@inject Backend Backend
+
+<PageTitle>Rework and repair · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Rework and repair" Subtitle="Report a defective unit, decide what happens to it, carry out the rework steps and re-inspect." />
+
+@if (_summary is not null)
+{
+    <MudStack Row="true" Spacing="3" Class="mb-3">
+        <MudChip T="string" Color="Color.Warning">Waiting for decision: @_summary.Open</MudChip>
+        <MudChip T="string" Color="Color.Info">In progress: @_summary.InProgress</MudChip>
+        <MudChip T="string" Color="Color.Info">Waiting for re-inspection: @_summary.AwaitingReinspection</MudChip>
+        <MudChip T="string" Color="Color.Success">Completed: @_summary.Completed</MudChip>
+        <MudChip T="string" Color="Color.Error">Scrapped: @_summary.Scrapped (@_summary.ScrappedQuantity.ToString("0.###"))</MudChip>
+        <MudChip T="string">More than one attempt: @_summary.WithMoreThanOneAttempt</MudChip>
+    </MudStack>
+}
+
+<MudStack Row="true" Spacing="2" Class="mb-2" AlignItems="AlignItems.Center">
+    <MudSelect T="ReworkStatus?" Value="_statusFilter" ValueChanged="StatusChanged" Label="Status" Dense="true" Clearable="true" Style="max-width:240px">
+        @foreach (var status in Enum.GetValues<ReworkStatus>())
+        {
+            <MudSelectItem T="ReworkStatus?" Value="status">@status</MudSelectItem>
+        }
+    </MudSelect>
+    @if (CanReport)
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="OpenReport">Report defective product</MudButton>
+    }
+</MudStack>
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Number</th><th>Status</th><th>Product</th><th>Qty</th><th>Problem</th><th>Decision</th><th>Attempt</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var order in _orders)
+        {
+            <tr>
+                <td>@order.Number</td>
+                <td>@order.Status</td>
+                <td>@(order.SerialNumber ?? order.LotNumber ?? order.MaterialCode ?? order.ProductionOrderNumber)</td>
+                <td>@order.Quantity.ToString("0.###")</td>
+                <td>@order.ProblemDescription</td>
+                <td>@order.Disposition</td>
+                <td>@order.AttemptNumber / @order.MaximumAttempts</td>
+                <td><MudButton Size="Size.Small" OnClick="@(() => OpenDetail(order))">Open</MudButton></td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_orders.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No rework orders.</MudText>
+}
+
+<FormDialog Visible="_reportVisible" VisibleChanged="value => _reportVisible = value" Title="Report defective product" SaveText="Report" OnSave="ReportAsync">
+    <MudTextField @bind-Value="_problem" Label="What is wrong?" Lines="2" Required="true" />
+    <MudNumericField T="decimal" @bind-Value="_quantity" Label="Quantity" Min="0.001m" />
+    <MudTextField @bind-Value="_serialNumber" Label="Serial number (quantity is then 1)" />
+    <MudTextField @bind-Value="_orderNumber" Label="Production order number" />
+    <MudTextField @bind-Value="_materialCode" Label="Material code" />
+    <MudTextField @bind-Value="_lotNumber" Label="Lot number" />
+    <MudTextField @bind-Value="_reasonCode" Label="Reason code (shared catalog)" />
+</FormDialog>
+
+<FormDialog Visible="_detailVisible" VisibleChanged="value => _detailVisible = value" Title="@($"Rework {_selected?.Number}")" SaveText="Close" OnSave="CloseDetailAsync">
+    @if (_selected is { } selected)
+    {
+        <MudText>@selected.ProblemDescription</MudText>
+        <MudText Typo="Typo.caption">Status @selected.Status, attempt @selected.AttemptNumber of @selected.MaximumAttempts @(selected.DispositionNotes is null ? "" : "· " + selected.DispositionNotes)</MudText>
+        @foreach (var step in selected.Steps)
+        {
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudText>@step.AttemptNumber.@step.Sequence @step.Instruction</MudText>
+                @if (step.IsDone)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Success">Done by @step.CompletedBy</MudChip>
+                }
+                else if (CanExecute && selected.Status == ReworkStatus.InProgress)
+                {
+                    <MudButton Size="Size.Small" OnClick="@(() => CompleteStepAsync(step.Id))">Done</MudButton>
+                }
+            </MudStack>
+        }
+        @if (CanDecide && selected.Status == ReworkStatus.Open)
+        {
+            <MudSelect T="ReworkDisposition" @bind-Value="_disposition" Label="Decision" Dense="true">
+                @foreach (var disposition in Enum.GetValues<ReworkDisposition>())
+                {
+                    <MudSelectItem T="ReworkDisposition" Value="disposition">@disposition</MudSelectItem>
+                }
+            </MudSelect>
+            <MudTextField @bind-Value="_decisionNotes" Label="Notes (needed for use as it is and scrap)" Lines="2" />
+            <MudTextField @bind-Value="_stepText" Label="Steps, one per line (rework and repair)" Lines="3" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="DecideAsync">Decide</MudButton>
+        }
+        @if (CanReinspect && selected.Status == ReworkStatus.AwaitingReinspection)
+        {
+            <MudTextField @bind-Value="_decisionNotes" Label="Re-inspection notes" Lines="2" />
+            <MudStack Row="true">
+                <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="@(() => ReinspectAsync(true))">Passed</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="@(() => ReinspectAsync(false))">Failed</MudButton>
+            </MudStack>
+        }
+    }
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<ReworkOrderDto> _orders = [];
+    private ReworkSummaryDto? _summary;
+    private ReworkStatus? _statusFilter;
+    private ReworkOrderDto? _selected;
+    private bool _reportVisible;
+    private bool _detailVisible;
+    private string? _problem;
+    private decimal _quantity = 1;
+    private string? _serialNumber;
+    private string? _orderNumber;
+    private string? _materialCode;
+    private string? _lotNumber;
+    private string? _reasonCode;
+    private ReworkDisposition _disposition = ReworkDisposition.Rework;
+    private string? _decisionNotes;
+    private string? _stepText;
+
+    private bool CanReport => Permissions.Has(MES.Shared.Security.Permissions.Rework.Report);
+    private bool CanDecide => Permissions.Has(MES.Shared.Security.Permissions.Rework.Decide);
+    private bool CanExecute => Permissions.Has(MES.Shared.Security.Permissions.Rework.Execute);
+    private bool CanReinspect => Permissions.Has(MES.Shared.Security.Permissions.Rework.Reinspect);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task StatusChanged(ReworkStatus? status)
+    {
+        _statusFilter = status;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var (listed, page) = await Backend.TryAsync<IReworkService, MES.Shared.Paging.PagedResult<ReworkOrderDto>>(
+            service => service.ListAsync(new MES.Shared.Paging.PageRequest(1, 100), new ReworkFilter(_statusFilter, null, null)));
+        _orders = listed && page is not null ? page.Items : [];
+        var (summarised, summary) = await Backend.TryAsync<IReworkService, ReworkSummaryDto>(service => service.GetSummaryAsync());
+        _summary = summarised ? summary : null;
+    }
+
+    private void OpenReport()
+    {
+        _problem = null;
+        _quantity = 1;
+        _serialNumber = _orderNumber = _materialCode = _lotNumber = _reasonCode = null;
+        _reportVisible = true;
+    }
+
+    private async Task ReportAsync()
+    {
+        var request = new ReportReworkRequest(_problem ?? string.Empty, _quantity, _reasonCode, _orderNumber, _materialCode, _serialNumber, _lotNumber, null);
+        var reported = await Backend.TryAsync<IReworkService>(service => service.ReportAsync(request), "Reported.");
+        if (reported)
+        {
+            _reportVisible = false;
+            await LoadAsync();
+        }
+    }
+
+    private void OpenDetail(ReworkOrderDto order)
+    {
+        _selected = order;
+        _decisionNotes = null;
+        _stepText = null;
+        _detailVisible = true;
+    }
+
+    private async Task CloseDetailAsync()
+    {
+        _detailVisible = false;
+        await LoadAsync();
+    }
+
+    private async Task DecideAsync()
+    {
+        var stepInstructions = (_stepText ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var orderId = _selected!.Id;
+        var (decided, updated) = await Backend.TryAsync<IReworkService, ReworkOrderDto>(
+            service => service.DecideAsync(orderId, new DecideReworkRequest(_disposition, _decisionNotes, stepInstructions)), "Decision saved.");
+        if (decided) { _selected = updated; }
+    }
+
+    private async Task CompleteStepAsync(Guid stepId)
+    {
+        var orderId = _selected!.Id;
+        var (done, updated) = await Backend.TryAsync<IReworkService, ReworkOrderDto>(
+            service => service.CompleteStepAsync(orderId, stepId, new CompleteReworkStepRequest(null)));
+        if (done) { _selected = updated; }
+    }
+
+    private async Task ReinspectAsync(bool passed)
+    {
+        var orderId = _selected!.Id;
+        var (done, updated) = await Backend.TryAsync<IReworkService, ReworkOrderDto>(
+            service => service.ReinspectAsync(orderId, new ReinspectReworkRequest(passed, _decisionNotes)), "Re-inspection saved.");
+        if (done) { _selected = updated; }
+    }
+}

@@ -9014,3 +9014,135 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224153106_Rework'
+)
+BEGIN
+    IF SCHEMA_ID(N'rework') IS NULL EXEC(N'CREATE SCHEMA [rework];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224153106_Rework'
+)
+BEGIN
+    CREATE TABLE [rework].[Orders] (
+        [Id] uniqueidentifier NOT NULL,
+        [Number] nvarchar(50) NOT NULL,
+        [ProblemDescription] nvarchar(1000) NOT NULL,
+        [Quantity] decimal(18,3) NOT NULL,
+        [ReasonCode] nvarchar(50) NULL,
+        [ReasonCodeId] uniqueidentifier NULL,
+        [ProductionOrderId] uniqueidentifier NULL,
+        [ProductionOrderNumber] nvarchar(50) NULL,
+        [MaterialId] uniqueidentifier NULL,
+        [MaterialCode] nvarchar(50) NULL,
+        [SerialUnitId] uniqueidentifier NULL,
+        [SerialNumber] nvarchar(100) NULL,
+        [MaterialLotId] uniqueidentifier NULL,
+        [LotNumber] nvarchar(100) NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [Disposition] nvarchar(50) NULL,
+        [DispositionNotes] nvarchar(1000) NULL,
+        [DecidedBy] nvarchar(256) NULL,
+        [DecidedAtUtc] datetimeoffset NULL,
+        [AttemptNumber] int NOT NULL,
+        [MaximumAttempts] int NOT NULL,
+        [ReportedBy] nvarchar(256) NOT NULL,
+        [ReportedAtUtc] datetimeoffset NOT NULL,
+        [ClosedAtUtc] datetimeoffset NULL,
+        [ClosingNotes] nvarchar(1000) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Orders] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224153106_Rework'
+)
+BEGIN
+    CREATE TABLE [rework].[Steps] (
+        [Id] uniqueidentifier NOT NULL,
+        [ReworkOrderId] uniqueidentifier NOT NULL,
+        [AttemptNumber] int NOT NULL,
+        [Sequence] int NOT NULL,
+        [Instruction] nvarchar(500) NOT NULL,
+        [CompletedAtUtc] datetimeoffset NULL,
+        [CompletedBy] nvarchar(256) NULL,
+        [ResultNotes] nvarchar(500) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Steps] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Steps_Orders_ReworkOrderId] FOREIGN KEY ([ReworkOrderId]) REFERENCES [rework].[Orders] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224153106_Rework'
+)
+BEGIN
+    CREATE INDEX [IX_Orders_ProductionOrderId] ON [rework].[Orders] ([ProductionOrderId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224153106_Rework'
+)
+BEGIN
+    CREATE INDEX [IX_Orders_SerialUnitId] ON [rework].[Orders] ([SerialUnitId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224153106_Rework'
+)
+BEGIN
+    CREATE INDEX [IX_Orders_Status] ON [rework].[Orders] ([Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224153106_Rework'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Orders_TenantId_Number] ON [rework].[Orders] ([TenantId], [Number]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224153106_Rework'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Steps_ReworkOrderId_AttemptNumber_Sequence] ON [rework].[Steps] ([ReworkOrderId], [AttemptNumber], [Sequence]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224153106_Rework'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261224153106_Rework', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

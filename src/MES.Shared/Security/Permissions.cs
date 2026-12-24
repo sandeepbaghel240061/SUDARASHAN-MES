@@ -241,6 +241,20 @@ public static class Permissions
         public const string Map = "modeldefects.map";
     }
 
+    public static class Rework
+    {
+        /// <summary>See rework and repair orders and their summary.</summary>
+        public const string Read = "rework.read";
+        /// <summary>Report a defective unit or quantity.</summary>
+        public const string Report = "rework.report";
+        /// <summary>Decide what is done (rework, repair, use as it is, scrap, return) and cancel.</summary>
+        public const string Decide = "rework.decide";
+        /// <summary>Carry out the rework and repair steps.</summary>
+        public const string Execute = "rework.execute";
+        /// <summary>Record the result of the re-inspection.</summary>
+        public const string Reinspect = "rework.reinspect";
+    }
+
     public static class ReasonCodes
     {
         /// <summary>View the reason catalog and the Pareto analysis of reasons across modules.</summary>
@@ -409,6 +423,11 @@ public static class Permissions
         new(ModelDefects.Read, "3D defects", "See defects on 3D models, heat-map, Pareto chart and part mappings"),
         new(ModelDefects.Record, "3D defects", "Record defects on 3D model parts, add photos, raise nonconformances"),
         new(ModelDefects.Resolve, "3D defects", "Resolve or cancel defects recorded on 3D models"),
+        new(Rework.Read, "Rework", "See rework and repair orders and the summary"),
+        new(Rework.Report, "Rework", "Report a defective unit or quantity for rework"),
+        new(Rework.Decide, "Rework", "Decide rework, repair, use as it is, scrap or return to supplier; cancel"),
+        new(Rework.Execute, "Rework", "Carry out rework and repair steps"),
+        new(Rework.Reinspect, "Rework", "Record the re-inspection after rework"),
         new(ModelDefects.Map, "3D defects", "Map 3D model parts to BOM components, operations, machine parts and tools"),
         new(ReasonCodes.Read, "Reason codes", "View the reason catalog and the Pareto analysis of reasons"),
         new(ReasonCodes.Record, "Reason codes", "Assign reasons to machine stops and import old free-text reasons"),

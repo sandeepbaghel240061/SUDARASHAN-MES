@@ -160,6 +160,11 @@
         <MudNavLink Href="/models-3d" Icon="@Icons.Material.Filled.ViewInAr">3D models</MudNavLink>
     }
 
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Rework.Read))
+    {
+        <MudNavLink Href="/rework" Icon="@Icons.Material.Filled.Build">Rework and repair</MudNavLink>
+    }
+
     @if (Permissions.Has(MES.Shared.Security.Permissions.ModelDefects.Read))
     {
         <MudNavLink Href="/model-defects" Icon="@Icons.Material.Filled.BugReport">3D defects</MudNavLink>
