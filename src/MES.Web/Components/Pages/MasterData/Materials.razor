@@ -5,8 +5,9 @@
 @inject IJSRuntime JS
 
 <PageTitle>Materials · SUDARASHAN-MES</PageTitle>
-<PageHeader Title="Material master" Subtitle="Raw materials, components, semi-finished and finished goods. Lifecycle: Draft → Active → Blocked / Obsolete.">
+<PageHeader ShowExport="false" Title="Material master" Subtitle="Raw materials, components, semi-finished and finished goods. Lifecycle: Draft → Active → Blocked / Obsolete.">
     <Actions>
+        <ExcelMenu EntityKey="materials" Search="_search" OnImported="Load" />
         <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Download" OnClick="Export">Export CSV</MudButton>
         @if (Permissions.Has(MES.Shared.Security.Permissions.MasterData.Import))
         {

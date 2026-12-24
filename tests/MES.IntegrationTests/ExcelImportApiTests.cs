@@ -1,0 +1,209 @@
+using System.Net;
+using System.Net.Http.Headers;
+using ClosedXML.Excel;
+
+namespace MES.IntegrationTests;
+
+/// <summary>Excel template, export, dry run and import of master data through the REST API.</summary>
+[Collection(nameof(ApiCollection))]
+public class ExcelImportApiTests(MesApiFactory factory)
+{
+    private const string Excel = "/api/v1/excel";
+
+    [Fact]
+    public async Task Units_can_be_checked_with_a_dry_run_then_imported_updated_skipped_and_exported()
+    {
+        var admin = await factory.LoginAsync();
+
+        // The template has the headings and an instructions sheet.
+        var templateBytes = await (await admin.GetAsync($"{Excel}/units-of-measure/template")).Content.ReadAsByteArrayAsync();
+        using (var templateWorkbook = new XLWorkbook(new MemoryStream(templateBytes)))
+        {
+            templateWorkbook.Worksheets.Select(worksheet => worksheet.Name).ShouldContain("Instructions");
+            templateWorkbook.Worksheet(1).Cell(1, 1).GetString().ShouldBe("Code");
+        }
+
+        // A sheet with two good rows and one bad row: the dry run reports and saves nothing.
+        var mixedSheet = BuildSheet(
+            ["Code", "Name", "Category", "Decimal places"],
+            ["XLA", "Excel unit A", "Mass", "3"],
+            ["XLB", "Excel unit B", "Count", "0"],
+            ["XLC", "Broken", "NoSuchCategory", ""]);
+        var dryRun = await Import(admin, "units-of-measure", mixedSheet, "dryRun=true");
+        dryRun.GetProperty("createdCount").GetInt32().ShouldBe(2);
+        dryRun.GetProperty("failedCount").GetInt32().ShouldBe(1);
+        dryRun.GetProperty("wasSaved").GetBoolean().ShouldBeFalse();
+        var failedRow = dryRun.GetProperty("rows").EnumerateArray().Single(row => row.GetProperty("outcome").GetString() == "Failed");
+        failedRow.GetProperty("rowNumber").GetInt32().ShouldBe(4);
+        failedRow.GetProperty("message").GetString()!.ShouldContain("NoSuchCategory");
+        (await ListUnitCodes(admin)).ShouldNotContain("XLA");
+
+        // Importing the same sheet for real is all-or-nothing: the bad row keeps everything out.
+        var rejected = await Import(admin, "units-of-measure", mixedSheet, "dryRun=false");
+        rejected.GetProperty("wasSaved").GetBoolean().ShouldBeFalse();
+        (await ListUnitCodes(admin)).ShouldNotContain("XLA");
+
+        // With "skip invalid rows" the good rows are saved.
+        var partial = await Import(admin, "units-of-measure", mixedSheet, "dryRun=false&skipInvalidRows=true");
+        partial.GetProperty("wasSaved").GetBoolean().ShouldBeTrue();
+        partial.GetProperty("createdCount").GetInt32().ShouldBe(2);
+        (await ListUnitCodes(admin)).ShouldContain("XLA");
+        (await ListUnitCodes(admin)).ShouldContain("XLB");
+        (await ListUnitCodes(admin)).ShouldNotContain("XLC");
+
+        // Existing records: update, skip or reject.
+        var changedSheet = BuildSheet(
+            ["Code", "Name", "Category", "Decimal places"],
+            ["XLA", "Excel unit A renamed", "Mass", "2"]);
+        var skipped = await Import(admin, "units-of-measure", changedSheet, "dryRun=false&existing=Skip");
+        skipped.GetProperty("skippedCount").GetInt32().ShouldBe(1);
+        var rejectedExisting = await Import(admin, "units-of-measure", changedSheet, "dryRun=false&existing=Reject");
+        rejectedExisting.GetProperty("failedCount").GetInt32().ShouldBe(1);
+        var updated = await Import(admin, "units-of-measure", changedSheet, "dryRun=false&existing=Update");
+        updated.GetProperty("updatedCount").GetInt32().ShouldBe(1);
+        var unitRows = (await (await admin.GetAsync("/api/v1/master-data/units?search=XLA")).JsonAsync()).GetProperty("items");
+        unitRows[0].GetProperty("name").GetString().ShouldBe("Excel unit A renamed");
+
+        // Export: the same layout the import reads, honouring the search.
+        var exportBytes = await (await admin.GetAsync($"{Excel}/units-of-measure/export?search=XL")).Content.ReadAsByteArrayAsync();
+        using var exportWorkbook = new XLWorkbook(new MemoryStream(exportBytes));
+        var exportedCodes = exportWorkbook.Worksheet(1).RowsUsed().Skip(1).Select(row => row.Cell(1).GetString()).ToList();
+        exportedCodes.ShouldBe(["XLA", "XLB"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task Materials_are_checked_against_units_and_families_and_the_import_is_audited()
+    {
+        var admin = await factory.LoginAsync();
+        var sheet = BuildSheet(
+            ["Code", "Name", "Description", "Type", "Base unit", "Product family", "Lot controlled", "Serial controlled", "Shelf life days", "ERP reference"],
+            ["xl-mat-1", "Excel material", "from sheet", "RawMaterial", "KG", "", "Yes", "No", "365", "E-1"],
+            ["XL-MAT-2", "Bad unit", "", "RawMaterial", "NOPE", "", "", "", "", ""],
+            ["XL-MAT-3", "Bad shelf life", "", "RawMaterial", "KG", "", "", "", "abc", ""],
+            ["XL-MAT-1", "Duplicate in file", "", "RawMaterial", "KG", "", "", "", "", ""]);
+        var report = await Import(admin, "materials", sheet, "dryRun=true");
+        report.GetProperty("createdCount").GetInt32().ShouldBe(1);
+        report.GetProperty("failedCount").GetInt32().ShouldBe(3);
+        var messages = report.GetProperty("rows").EnumerateArray().Select(row => row.GetProperty("message").GetString() ?? "").ToList();
+        messages.ShouldContain(message => message.Contains("Unknown base unit"));
+        messages.ShouldContain(message => message.Contains("not a whole number"));
+        messages.ShouldContain(message => message.Contains("more than once"));
+
+        var good = BuildSheet(
+            ["Code", "Name", "Type", "Base unit", "Lot controlled"],
+            ["XL-MAT-1", "Excel material", "RawMaterial", "KG", "Yes"]);
+        var saved = await Import(admin, "materials", good, "dryRun=false");
+        saved.GetProperty("wasSaved").GetBoolean().ShouldBeTrue();
+        var materials = (await (await admin.GetAsync("/api/v1/master-data/materials?search=XL-MAT-1")).JsonAsync()).GetProperty("items");
+        materials[0].GetProperty("isLotControlled").GetBoolean().ShouldBeTrue();
+
+        // Every check and import is written to the audit trail.
+        var audit = await (await admin.GetAsync("/api/v1/audit?entityType=ExcelImport&pageSize=50")).JsonAsync();
+        audit.GetProperty("items").EnumerateArray()
+            .Select(entry => (entry.GetProperty("reason").GetString() ?? "") + (entry.GetProperty("changes").GetString() ?? ""))
+            .ShouldContain(description => description.StartsWith("Import of Materials"));
+    }
+
+    [Fact]
+    public async Task Wrong_files_and_missing_permissions_are_refused_with_clear_messages()
+    {
+        var admin = await factory.LoginAsync();
+        await TestUsers.CreateAsync(admin, "xl.operator", "Operator");
+        var operatorClient = await factory.LoginAsync("xl.operator", TestUsers.Password);
+
+        // An operator may read master data (export) but not import it.
+        (await operatorClient.GetAsync($"{Excel}/materials/export")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await operatorClient.GetAsync($"{Excel}/materials/template")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var forbiddenImport = await operatorClient.PostAsync(
+            $"{Excel}/materials/import?dryRun=true",
+            new ByteArrayContent(BuildSheet(["Code"], ["X"])));
+        forbiddenImport.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        var entities = await (await operatorClient.GetAsync($"{Excel}/entities")).JsonAsync();
+        entities.EnumerateArray().Single(entity => entity.GetProperty("key").GetString() == "materials")
+            .GetProperty("canImport").GetBoolean().ShouldBeFalse();
+
+        // Not a workbook, and a workbook without the required columns.
+        var notAWorkbook = await PostRaw(admin, "materials", "this is not excel"u8.ToArray(), "dryRun=true");
+        notAWorkbook.GetProperty("fileProblem").GetString()!.ShouldContain(".xlsx");
+        var missingColumns = await Import(admin, "materials", BuildSheet(["Code", "Name"], ["A", "B"]), "dryRun=true");
+        missingColumns.GetProperty("fileProblem").GetString()!.ShouldContain("Type");
+
+        // The report workbook lists every row.
+        var reportJson = await Import(admin, "materials", BuildSheet(["Code", "Name", "Type", "Base unit"], ["XL-R1", "Row", "RawMaterial", "KG"]), "dryRun=true");
+        var reportResponse = await admin.PostJsonAsync($"{Excel}/report", reportJson);
+        reportResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var reportWorkbook = new XLWorkbook(new MemoryStream(await reportResponse.Content.ReadAsByteArrayAsync()));
+        reportWorkbook.Worksheets.Select(worksheet => worksheet.Name).ShouldBe(["Summary", "Rows"]);
+    }
+
+    [Fact]
+    public async Task Organization_lists_and_reason_codes_are_importable_with_their_parents()
+    {
+        var admin = await factory.LoginAsync();
+        var entities = await (await admin.GetAsync($"{Excel}/entities")).JsonAsync();
+        var keys = entities.EnumerateArray().Select(entity => entity.GetProperty("key").GetString()).ToList();
+        keys.ShouldContain("work-centers");
+        keys.ShouldContain("machines");
+        keys.ShouldContain("reason-codes");
+        keys.ShouldContain("suppliers");
+
+        // A new reason code under the starter catalog, then a child of it in the same sheet.
+        var sheet = BuildSheet(
+            ["Code", "Name", "Category", "Parent code", "Contexts", "Severity", "Requires comment"],
+            ["XL-SCRAP-A", "Excel scrap group", "Scrap", "", "ScrapReport", "Major", "No"],
+            ["XL-SCRAP-B", "Excel scrap child", "Scrap", "XL-SCRAP-A", "ScrapReport, ReworkReport", "Minor", "Yes"],
+            ["XL-SCRAP-C", "Bad context", "Scrap", "", "Nowhere", "", ""]);
+        var report = await Import(admin, "reason-codes", sheet, "dryRun=false&skipInvalidRows=true");
+        report.GetProperty("createdCount").GetInt32().ShouldBe(2);
+        report.GetProperty("failedCount").GetInt32().ShouldBe(1);
+
+        // Machines name their work center by code.
+        var machineSheet = BuildSheet(
+            ["Work center code", "Code", "Name"],
+            ["NO-SUCH-WC", "XL-M1", "Machine without a work center"]);
+        var machineReport = await Import(admin, "machines", machineSheet, "dryRun=true");
+        machineReport.GetProperty("failedCount").GetInt32().ShouldBe(1);
+        machineReport.GetProperty("rows")[0].GetProperty("message").GetString()!.ShouldContain("Unknown work center");
+    }
+
+    private async Task<List<string>> ListUnitCodes(HttpClient client)
+    {
+        var page = await (await client.GetAsync("/api/v1/master-data/units?pageSize=200")).JsonAsync();
+        return page.GetProperty("items").EnumerateArray().Select(unit => unit.GetProperty("code").GetString()!).ToList();
+    }
+
+    private static Task<System.Text.Json.JsonElement> Import(HttpClient client, string entityKey, byte[] workbookBytes, string query)
+    {
+        return PostRaw(client, entityKey, workbookBytes, query);
+    }
+
+    private static async Task<System.Text.Json.JsonElement> PostRaw(HttpClient client, string entityKey, byte[] fileBytes, string query)
+    {
+        using var content = new ByteArrayContent(fileBytes);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        var response = await client.PostAsync($"{Excel}/{entityKey}/import?{query}", content);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        return await response.JsonAsync();
+    }
+
+    private static byte[] BuildSheet(string[] headers, params string[][] rows)
+    {
+        using var workbook = new XLWorkbook();
+        var worksheet = workbook.Worksheets.Add("Data");
+        for (var columnIndex = 0; columnIndex < headers.Length; columnIndex++)
+        {
+            worksheet.Cell(1, columnIndex + 1).Value = headers[columnIndex];
+        }
+        for (var rowIndex = 0; rowIndex < rows.Length; rowIndex++)
+        {
+            for (var columnIndex = 0; columnIndex < rows[rowIndex].Length; columnIndex++)
+            {
+                worksheet.Cell(rowIndex + 2, columnIndex + 1).Value = rows[rowIndex][columnIndex];
+            }
+        }
+        using var memoryStream = new MemoryStream();
+        workbook.SaveAs(memoryStream);
+        return memoryStream.ToArray();
+    }
+}

@@ -32,6 +32,7 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         services.AddMesApplication();
+        services.AddSingleton<MES.Application.Spreadsheets.IWorkbookCodec, MES.Infrastructure.Spreadsheets.ClosedXmlWorkbookCodec>();
         services.Configure<DatabaseOptions>(configuration.GetSection(DatabaseOptions.Section));
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.Section));
 

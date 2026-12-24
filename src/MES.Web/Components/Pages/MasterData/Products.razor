@@ -5,8 +5,9 @@
 @inject NavigationManager Nav
 
 <PageTitle>Products · SUDARASHAN-MES</PageTitle>
-<PageHeader Title="Product master" Subtitle="Products with controlled revisions (draft → review → released) and variants.">
+<PageHeader ShowExport="false" Title="Product master" Subtitle="Products with controlled revisions (draft → review → released) and variants.">
     <Actions>
+        <ExcelMenu EntityKey="products" Search="_search" OnImported="Load" />
         @if (CanManage)
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New product</MudButton>

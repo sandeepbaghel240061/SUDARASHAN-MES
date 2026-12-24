@@ -5,8 +5,9 @@
 @inject Backend Backend
 
 <PageTitle>Operators · SUDARASHAN-MES</PageTitle>
-<PageHeader Title="Operator master" Subtitle="Shop-floor personnel and their badges. Skills and qualifications arrive with the Workforce module (Phase 7).">
+<PageHeader ShowExport="false" Title="Operator master" Subtitle="Shop-floor personnel and their badges. Skills and qualifications arrive with the Workforce module (Phase 7).">
     <Actions>
+        <ExcelMenu EntityKey="operators" Search="_search" OnImported="Load" />
         @if (CanManage)
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New operator</MudButton>

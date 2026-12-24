@@ -3,6 +3,8 @@ using MES.Application.Audit;
 using MES.Application.Configuration;
 using MES.Application.MasterData;
 using MES.Application.Organization;
+using MES.Application.Spreadsheets;
+using MES.Application.Spreadsheets.Definitions;
 using MES.Application.SystemInfo;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -21,6 +23,21 @@ public static class DependencyInjection
         services.AddScoped<IMaterialService, MaterialService>();
         services.AddScoped<IProductService, ProductService>();
         services.AddScoped<IAuditQueryService, AuditQueryService>();
+        services.AddScoped<IExcelImportService, ExcelImportService>();
+        // One definition per list that can be imported and exported with Excel. Modules add their own the same way.
+        services.AddScoped<IExcelImportDefinition, UnitOfMeasureImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, ProductFamilyImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, SupplierImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, CustomerImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, MaterialImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, ProductImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, OperatorImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, ToolImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, OperationImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, WorkCenterImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, MachineImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, WarehouseImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, StorageLocationImportDefinition>();
         services.AddScoped<ISystemService, SystemService>();
         // Replaced by the inventory module (MES.Warehouse) when it is registered.
         services.TryAddScoped<IOrderMaterialPosting, NoOrderMaterialPosting>();

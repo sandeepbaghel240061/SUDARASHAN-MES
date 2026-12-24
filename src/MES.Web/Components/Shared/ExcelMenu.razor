@@ -1,0 +1,265 @@
+@using MES.Application.Spreadsheets
+@inject Backend Backend
+@inject IJSRuntime JavaScriptRuntime
+
+@* Excel menu of a master data list: complete export, empty template and the import dialog. *@
+@if (_entity is not null)
+{
+    <MudMenu Label="@Label" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.TableView" EndIcon="@Icons.Material.Filled.ArrowDropDown">
+        @if (_entity.CanExport)
+        {
+            <MudMenuItem OnClick="ExportAll" Icon="@Icons.Material.Filled.Download">Export all (with current search)</MudMenuItem>
+        }
+        @if (_entity.CanImport)
+        {
+            <MudMenuItem OnClick="DownloadTemplate" Icon="@Icons.Material.Filled.FilePresent">Download template</MudMenuItem>
+            <MudMenuItem OnClick="OpenImport" Icon="@Icons.Material.Filled.Upload">Import from Excel...</MudMenuItem>
+        }
+    </MudMenu>
+
+    <MudDialog @bind-Visible="_importDialog" Options="_dialogOptions">
+        <TitleContent><MudText Typo="Typo.h6">Import @_entity.Title from Excel</MudText></TitleContent>
+        <DialogContent>
+            <div style="min-width: min(720px, 92vw)">
+                <MudText Typo="Typo.body2" Class="mb-2">
+                    Use the template: row 1 holds the column headings, one record per row. Columns:
+                    @string.Join(", ", _entity.Columns.Select(column => column.IsRequired ? column.Header + "*" : column.Header)) (* = required).
+                </MudText>
+                <InputFile OnChange="FileSelected" accept=".xlsx" />
+                @if (_fileName is not null)
+                {
+                    <MudText Typo="Typo.caption" Class="d-block mt-1">@_fileName</MudText>
+                }
+                <div class="d-flex gap-4 align-center flex-wrap mt-3">
+                    <MudSelect T="ExistingRecordMode" @bind-Value="_existingMode" Label="If the record already exists" Dense="true" Style="max-width:300px">
+                        <MudSelectItem T="ExistingRecordMode" Value="ExistingRecordMode.Update">Update it</MudSelectItem>
+                        <MudSelectItem T="ExistingRecordMode" Value="ExistingRecordMode.Skip">Leave it as it is</MudSelectItem>
+                        <MudSelectItem T="ExistingRecordMode" Value="ExistingRecordMode.Reject">Report an error</MudSelectItem>
+                    </MudSelect>
+                    <MudCheckBox T="bool" @bind-Value="_skipInvalidRows" Label="Import the good rows even if some rows have errors" />
+                </div>
+
+                @if (_report is not null)
+                {
+                    <MudDivider Class="my-3" />
+                    @if (_report.FileProblem is not null)
+                    {
+                        <MudAlert Severity="Severity.Error">@_report.FileProblem</MudAlert>
+                    }
+                    else
+                    {
+                        <MudAlert Severity="@ReportSeverity()">
+                            @ReportHeadline()
+                        </MudAlert>
+                        <MudSimpleTable Dense="true" Class="mt-2" Style="max-height:320px; overflow:auto" data-mes-export="off">
+                            <thead><tr><th>Row</th><th>Key</th><th>Result</th><th>Message</th></tr></thead>
+                            <tbody>
+                                @foreach (var rowResult in _report.Rows.OrderByDescending(row => row.Outcome == ImportRowOutcome.Failed).ThenBy(row => row.RowNumber).Take(300))
+                                {
+                                    <tr>
+                                        <td>@rowResult.RowNumber</td>
+                                        <td>@rowResult.Key</td>
+                                        <td>@rowResult.Outcome</td>
+                                        <td>@rowResult.Message</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                        @if (_report.Rows.Count > 300)
+                        {
+                            <MudText Typo="Typo.caption">Showing 300 of @_report.Rows.Count rows. Download the report for all of them.</MudText>
+                        }
+                    }
+                }
+            </div>
+        </DialogContent>
+        <DialogActions>
+            @if (_report is { FileProblem: null })
+            {
+                <MudButton OnClick="DownloadReport" StartIcon="@Icons.Material.Filled.Download">Download report</MudButton>
+            }
+            <MudButton OnClick="CloseImport">Close</MudButton>
+            <MudButton Variant="Variant.Outlined" Disabled="@(!HasFile || _busy)" OnClick="CheckFile">Check file (nothing is saved)</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanImportNow || _busy)" OnClick="ImportFile">Import</MudButton>
+        </DialogActions>
+    </MudDialog>
+}
+
+@code {
+    private const long MaximumFileBytes = 10 * 1024 * 1024;
+
+    /// <summary>The import definition key, for example "materials".</summary>
+    [Parameter, EditorRequired] public string EntityKey { get; set; } = "";
+
+    /// <summary>The current search text of the page; the export honours it.</summary>
+    [Parameter] public string? Search { get; set; }
+
+    /// <summary>The button text. Pages with several lists give each menu its own label.</summary>
+    [Parameter] public string Label { get; set; } = "Excel";
+
+    [Parameter] public bool IncludeInactive { get; set; } = true;
+
+    /// <summary>Raised after an import saved something, so the page can reload its list.</summary>
+    [Parameter] public EventCallback OnImported { get; set; }
+
+    private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Large, CloseOnEscapeKey = true, BackdropClick = false };
+
+    private ImportEntityInfo? _entity;
+    private bool _importDialog;
+    private bool _busy;
+    private byte[]? _fileBytes;
+    private string? _fileName;
+    private ExistingRecordMode _existingMode = ExistingRecordMode.Update;
+    private bool _skipInvalidRows;
+    private ImportReport? _report;
+
+    private bool HasFile => _fileBytes is not null;
+
+    /// <summary>Import is offered after a clean check of the same file with the same options.</summary>
+    private bool CanImportNow => HasFile && _report is { WasDryRun: true, FileProblem: null } checkedReport
+        && (checkedReport.FailedCount == 0 || _skipInvalidRows)
+        && checkedReport.CreatedCount + checkedReport.UpdatedCount > 0;
+
+    private string? _loadedEntityKey;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedEntityKey == EntityKey)
+        {
+            return;
+        }
+        _loadedEntityKey = EntityKey;
+        var entities = await Backend.QueryAsync<IExcelImportService, IReadOnlyList<ImportEntityInfo>>(
+            excelImportService => excelImportService.ListEntitiesAsync());
+        _entity = entities.FirstOrDefault(entity => entity.Key == EntityKey);
+    }
+
+    private async Task ExportAll()
+    {
+        var (succeeded, workbookBytes) = await Backend.TryAsync<IExcelImportService, byte[]>(
+            excelImportService => excelImportService.ExportAsync(EntityKey, Search, IncludeInactive));
+        if (succeeded && workbookBytes is not null)
+        {
+            await ExcelDownload.SendAsync(JavaScriptRuntime, $"{EntityKey}-{DateTime.Now:yyyyMMdd-HHmm}.xlsx", workbookBytes);
+        }
+    }
+
+    private async Task DownloadTemplate()
+    {
+        var (succeeded, workbookBytes) = await Backend.TryAsync<IExcelImportService, byte[]>(
+            excelImportService => excelImportService.BuildTemplateAsync(EntityKey));
+        if (succeeded && workbookBytes is not null)
+        {
+            await ExcelDownload.SendAsync(JavaScriptRuntime, $"{EntityKey}-template.xlsx", workbookBytes);
+        }
+    }
+
+    private void OpenImport()
+    {
+        _report = null;
+        _fileBytes = null;
+        _fileName = null;
+        _importDialog = true;
+    }
+
+    private void CloseImport()
+    {
+        _importDialog = false;
+    }
+
+    private async Task FileSelected(InputFileChangeEventArgs fileChange)
+    {
+        _report = null;
+        try
+        {
+            using var fileStream = fileChange.File.OpenReadStream(MaximumFileBytes);
+            using var memoryStream = new MemoryStream();
+            await fileStream.CopyToAsync(memoryStream);
+            _fileBytes = memoryStream.ToArray();
+            _fileName = fileChange.File.Name;
+        }
+        catch (IOException)
+        {
+            _fileBytes = null;
+            _fileName = null;
+            Backend.Warn("The file is too large (limit 10 MB).");
+        }
+    }
+
+    private async Task CheckFile()
+    {
+        await RunImport(dryRun: true);
+    }
+
+    private async Task ImportFile()
+    {
+        await RunImport(dryRun: false);
+        if (_report is { WasSaved: true })
+        {
+            await OnImported.InvokeAsync();
+        }
+    }
+
+    private async Task RunImport(bool dryRun)
+    {
+        if (_fileBytes is null)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            var importOptions = new ImportOptions(_existingMode, dryRun, _skipInvalidRows);
+            (_, _report) = await Backend.TryAsync<IExcelImportService, ImportReport>(async excelImportService =>
+            {
+                using var workbookStream = new MemoryStream(_fileBytes);
+                return await excelImportService.ImportAsync(EntityKey, workbookStream, importOptions);
+            });
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DownloadReport()
+    {
+        if (_report is null)
+        {
+            return;
+        }
+        var (succeeded, reportBytes) = await Backend.TryAsync<IExcelImportService, byte[]>(
+            excelImportService => Task.FromResult(excelImportService.BuildReportWorkbook(_report)));
+        if (succeeded && reportBytes is not null)
+        {
+            await ExcelDownload.SendAsync(JavaScriptRuntime, $"{EntityKey}-import-report.xlsx", reportBytes);
+        }
+    }
+
+    private Severity ReportSeverity()
+    {
+        if (_report is null)
+        {
+            return Severity.Info;
+        }
+        return _report.FailedCount > 0 ? Severity.Warning : Severity.Success;
+    }
+
+    private string ReportHeadline()
+    {
+        if (_report is null)
+        {
+            return "";
+        }
+        var plannedCounts = $"{_report.CreatedCount} to create, {_report.UpdatedCount} to update, {_report.SkippedCount} skipped, {_report.FailedCount} with errors.";
+        if (_report.WasDryRun)
+        {
+            return "Check only, nothing was saved. " + plannedCounts;
+        }
+        if (_report.WasSaved)
+        {
+            return $"Imported: {_report.CreatedCount} created, {_report.UpdatedCount} updated, {_report.SkippedCount} skipped, {_report.FailedCount} with errors.";
+        }
+        return "Nothing was saved because rows have errors. " + plannedCounts;
+    }
+}
