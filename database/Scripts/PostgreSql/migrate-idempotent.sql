@@ -8366,3 +8366,90 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224151823_ServiceHub') THEN
+    CREATE TABLE gpm."ServiceEvents" (
+        "Id" uuid NOT NULL,
+        "ServiceId" uuid NOT NULL,
+        "Kind" character varying(30) NOT NULL,
+        "IsSuccess" boolean NOT NULL,
+        "Message" character varying(500) NOT NULL,
+        "OccurredAtUtc" timestamp with time zone NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_ServiceEvents" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224151823_ServiceHub') THEN
+    CREATE TABLE gpm."Services" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Kind" character varying(50) NOT NULL,
+        "BaseAddress" character varying(500) NOT NULL,
+        "HealthPath" character varying(200) NOT NULL,
+        "EnvironmentId" uuid,
+        "SecretName" character varying(100),
+        "AcceptsPackages" boolean NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "Health" character varying(50) NOT NULL,
+        "Version" character varying(100),
+        "LastCheckedAtUtc" timestamp with time zone,
+        "LastHealthyAtUtc" timestamp with time zone,
+        "LastReportAtUtc" timestamp with time zone,
+        "ConsecutiveFailures" integer NOT NULL,
+        "LastError" character varying(500),
+        "ReportedBuilds" character varying(4000),
+        "HasReportedBuilds" boolean NOT NULL,
+        "LastPushAtUtc" timestamp with time zone,
+        "LastPushResult" character varying(500),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Services" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224151823_ServiceHub') THEN
+    CREATE INDEX "IX_ServiceEvents_TenantId_ServiceId_OccurredAtUtc" ON gpm."ServiceEvents" ("TenantId", "ServiceId", "OccurredAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224151823_ServiceHub') THEN
+    CREATE UNIQUE INDEX "IX_Services_TenantId_Code" ON gpm."Services" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224151823_ServiceHub') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261224151823_ServiceHub', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

@@ -253,3 +253,74 @@ public sealed record LocalOverrideDto(
     int DeployedBuildNumber,
     string SourceSite,
     DateTimeOffset DeployedAtUtc);
+
+// ---- service hub: registry, health, drift, push -----------------------------------------------
+
+public sealed record ServiceDto(
+    Guid Id,
+    string Code,
+    string Name,
+    ServiceKind Kind,
+    string BaseAddress,
+    string HealthPath,
+    string? EnvironmentCode,
+    string? SecretName,
+    bool AcceptsPackages,
+    bool IsActive,
+    ServiceHealth Health,
+    string? Version,
+    DateTimeOffset? LastCheckedAtUtc,
+    DateTimeOffset? LastHealthyAtUtc,
+    DateTimeOffset? LastReportAtUtc,
+    int ConsecutiveFailures,
+    string? LastError,
+    ServiceSyncStatus SyncStatus,
+    DateTimeOffset? LastPushAtUtc,
+    string? LastPushResult);
+
+public sealed record ServiceRequest(
+    string Code,
+    string Name,
+    ServiceKind Kind,
+    string BaseAddress,
+    string? HealthPath,
+    string? EnvironmentCode,
+    string? SecretName,
+    bool AcceptsPackages);
+
+/// <summary>How one project differs between what the hub expects a service to hold and what the service reports.</summary>
+public enum DriftKind
+{
+    /// <summary>The service holds an older build than expected.</summary>
+    Behind = 1,
+    /// <summary>The service holds a newer build than the hub knows of (the report is still on its way, or it was deployed outside the hub).</summary>
+    Ahead = 2,
+    /// <summary>The service does not hold the project at all.</summary>
+    Missing = 3,
+}
+
+public sealed record DriftDto(string ProjectCode, int? ExpectedBuild, int? ReportedBuild, DriftKind Kind);
+
+public sealed record ServiceDriftDto(string ServiceCode, string ServiceName, ServiceSyncStatus SyncStatus, IReadOnlyList<DriftDto> Drift);
+
+public sealed record ServiceEventDto(Guid Id, string Kind, bool IsSuccess, string Message, DateTimeOffset OccurredAtUtc);
+
+public sealed record ServiceHubDto(
+    IReadOnlyList<ServiceDto> Services,
+    int HealthyCount,
+    int DegradedCount,
+    int DownCount,
+    int DriftedCount,
+    IReadOnlyList<ServiceEventDto> RecentEvents);
+
+/// <summary>A service reports in: its version and, if it holds packages, the builds it has.</summary>
+public sealed record HeartbeatRequest(string ServiceCode, string? Version, IReadOnlyDictionary<string, int>? Builds);
+
+/// <summary>What an MES API tells the hub about itself.</summary>
+public sealed record NodeInfoDto(string SiteCode, string? Version, IReadOnlyDictionary<string, int> Builds);
+
+public sealed record PushRequest(Guid PackageId, bool DeployAfterSend, IReadOnlyList<string>? ServiceCodes);
+
+public sealed record PushServiceResultDto(string ServiceCode, string Outcome, string Message);
+
+public sealed record PushResultDto(Guid PackageId, string ProjectCode, int BuildNumber, IReadOnlyList<PushServiceResultDto> Results);

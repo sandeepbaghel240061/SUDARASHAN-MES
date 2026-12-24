@@ -3,7 +3,7 @@
 Moves process definitions and business rules from one installation or environment to another in a controlled way:
 design in development, package, approve, deploy to test and production sites, and roll back if needed.
 Schema `gpm` (live data, PDS). Permissions `gpm.read`, `gpm.design`, `gpm.generate`, `gpm.deploy`, `gpm.approve`, `gpm.manage`.
-API: `/api/v1/deployment`. Portal: `/deployment`.
+API: `/api/v1/deployment`. The screens live in the separate application `src/MES.GlobalProcessManager` (http://localhost:5103); the old portal address `/deployment` redirects there.
 
 ## Concepts
 - **Environment**: a named target (the local one is created automatically from `Deployment:SiteCode`). Remote ones have a URL and a secret name.

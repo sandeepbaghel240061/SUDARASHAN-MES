@@ -1,0 +1,53 @@
+@* Inline dialog used by list pages for create/edit forms. *@
+<MudDialog Visible="Visible" VisibleChanged="VisibleChanged" Options="_options">
+    <TitleContent><MudText Typo="Typo.h6">@Title</MudText></TitleContent>
+    <DialogContent>
+        <div style="min-width: min(560px, 90vw)">
+            @ChildContent
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => VisibleChanged.InvokeAsync(false)">Cancel</MudButton>
+        @if (OnSave.HasDelegate)
+        {
+            <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="_busy" OnClick="Save">@SaveText</MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string SaveText { get; set; } = "Save";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Returns true when saved, which closes the dialog.</summary>
+    [Parameter] public EventCallback<FormDialogResult> OnSave { get; set; }
+
+    private readonly DialogOptions _options = new()
+    {
+        MaxWidth = MaxWidth.Medium,
+        CloseOnEscapeKey = true,
+        BackdropClick = false
+    };
+
+    private bool _busy;
+
+    private async Task Save()
+    {
+        _busy = true;
+        var result = new FormDialogResult();
+        try
+        {
+            await OnSave.InvokeAsync(result);
+        }
+        finally
+        {
+            _busy = false;
+        }
+        if (result.Saved)
+        {
+            await VisibleChanged.InvokeAsync(false);
+        }
+    }
+}

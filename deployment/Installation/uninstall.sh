@@ -19,7 +19,7 @@ done
 run() { if [[ "${dry_run}" == "true" ]]; then echo "[dry run] $*"; else "$@"; fi; }
 if [[ "${dry_run}" != "true" && "${EUID}" -ne 0 ]]; then echo "Run as root (or use --dry-run)." >&2; exit 1; fi
 
-for name in mes-processbuilder mes-web mes-api; do
+for name in mes-gpm mes-processbuilder mes-web mes-api; do
   if [[ -f "/etc/systemd/system/${name}.service" ]]; then
     run systemctl disable --now "${name}" || true
     run rm -f "/etc/systemd/system/${name}.service"

@@ -162,3 +162,33 @@ internal sealed class DeploymentItemResultConfiguration : IEntityTypeConfigurati
         builder.HasIndex(result => result.DeploymentActionId);
     }
 }
+
+internal sealed class ManagedServiceConfiguration : IEntityTypeConfiguration<ManagedService>
+{
+    public void Configure(EntityTypeBuilder<ManagedService> builder)
+    {
+        Cfg.Coded(builder, "Services", Schemas.Deployment);
+        builder.Property(service => service.Name).HasMaxLength(200).IsRequired();
+        builder.Property(service => service.Kind).HasConversion<string>().HasMaxLength(20);
+        builder.Property(service => service.BaseAddress).HasMaxLength(500).IsRequired();
+        builder.Property(service => service.HealthPath).HasMaxLength(200).IsRequired();
+        builder.Property(service => service.SecretName).HasMaxLength(100);
+        builder.Property(service => service.Health).HasConversion<string>().HasMaxLength(20);
+        builder.Property(service => service.Version).HasMaxLength(100);
+        builder.Property(service => service.LastError).HasMaxLength(500);
+        builder.Property(service => service.ReportedBuilds).HasMaxLength(4000);
+        builder.Property(service => service.LastPushResult).HasMaxLength(500);
+    }
+}
+
+internal sealed class ServiceEventConfiguration : IEntityTypeConfiguration<ServiceEvent>
+{
+    public void Configure(EntityTypeBuilder<ServiceEvent> builder)
+    {
+        builder.ToTable("ServiceEvents", Schemas.Deployment);
+        Cfg.Auditable(builder);
+        builder.Property(serviceEvent => serviceEvent.Kind).HasMaxLength(30).IsRequired();
+        builder.Property(serviceEvent => serviceEvent.Message).HasMaxLength(500).IsRequired();
+        builder.HasIndex("TenantId", nameof(ServiceEvent.ServiceId), nameof(ServiceEvent.OccurredAtUtc));
+    }
+}

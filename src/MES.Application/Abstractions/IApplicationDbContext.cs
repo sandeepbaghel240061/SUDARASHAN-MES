@@ -115,6 +115,8 @@ public interface IApplicationDbContext
     DbSet<DeploymentProject> DeploymentProjects { get; }
     DbSet<DeploymentPackage> DeploymentPackages { get; }
     DbSet<DeploymentAction> DeploymentActions { get; }
+    DbSet<ManagedService> ManagedServices { get; }
+    DbSet<ServiceEvent> ServiceEvents { get; }
     DbSet<Model3D> Models3D { get; }
     DbSet<Model3DContent> Model3DContents { get; }
     DbSet<Model3DLink> Model3DLinks { get; }

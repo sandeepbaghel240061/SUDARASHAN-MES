@@ -13,6 +13,7 @@ internal static class DeploymentEndpoints
         MapProjects(deployment.MapGroup("/projects").WithTags("GPM: projects"));
         MapPackages(deployment.MapGroup("/packages").WithTags("GPM: packages"));
         MapActions(deployment.MapGroup("/actions").WithTags("GPM: actions"));
+        MapServices(deployment.MapGroup("/services").WithTags("GPM: service hub"));
         MapGlobalView(deployment.WithTags("GPM: global view"));
         return api;
     }
@@ -138,8 +139,37 @@ internal static class DeploymentEndpoints
             (Guid id, IDeploymentActionService service, CancellationToken cancellationToken) => service.CancelAsync(id, cancellationToken));
     }
 
+    private static void MapServices(RouteGroupBuilder services)
+    {
+        services.MapGet("", (IDeploymentServiceHub hub, CancellationToken cancellationToken) => hub.OverviewAsync(cancellationToken))
+            .WithSummary("Every registered service with health, version and sync status, plus the latest events.");
+        services.MapPost(
+            "",
+            async (ServiceRequest request, IDeploymentServiceHub hub, CancellationToken cancellationToken)
+                => Results.Created(string.Empty, await hub.RegisterAsync(request, cancellationToken)));
+        services.MapPut(
+            "/{id:guid}",
+            (Guid id, ServiceRequest request, IDeploymentServiceHub hub, CancellationToken cancellationToken) => hub.UpdateAsync(id, request, cancellationToken));
+        services.MapPost(
+            "/{id:guid}/active",
+            (Guid id, ActiveRequest request, IDeploymentServiceHub hub, CancellationToken cancellationToken) => hub.SetActiveAsync(id, request.Active, cancellationToken));
+        services.MapPost(
+            "/check",
+            (Guid? id, IDeploymentServiceHub hub, CancellationToken cancellationToken) => hub.CheckNowAsync(id, cancellationToken))
+            .WithSummary("Check the health of one service (id) or of every active service now.");
+        services.MapGet("/{id:guid}/drift", (Guid id, IDeploymentServiceHub hub, CancellationToken cancellationToken) => hub.DriftAsync(id, cancellationToken))
+            .WithSummary("Builds the service reports compared with the builds the hub expects it to hold.");
+        services.MapGet("/{id:guid}/events", (Guid id, int? take, IDeploymentServiceHub hub, CancellationToken cancellationToken) => hub.EventsAsync(id, take ?? 50, cancellationToken));
+        services.MapPost("/heartbeat", (HeartbeatRequest request, IDeploymentServiceHub hub, CancellationToken cancellationToken) => hub.HeartbeatAsync(request, cancellationToken))
+            .WithSummary("A service reports in with its version and the builds it holds.");
+        services.MapPost("/push", (PushRequest request, IDeploymentServiceHub hub, CancellationToken cancellationToken) => hub.PushPackageAsync(request, cancellationToken))
+            .WithSummary("Send a package to every registered service that holds packages, optionally deploying it there.");
+    }
+
     private static void MapGlobalView(RouteGroupBuilder deployment)
     {
+        deployment.MapGet("/node-info", (IDeploymentServiceHub hub, CancellationToken cancellationToken) => hub.NodeInfoAsync(cancellationToken))
+            .WithSummary("Version and held builds of this installation; the hub of another site reads it.");
         deployment.MapGet("/landscape", (IDeploymentLandscapeService service, CancellationToken cancellationToken) => service.LandscapeAsync(cancellationToken));
         deployment.MapGet("/dashboard", (IDeploymentLandscapeService service, CancellationToken cancellationToken) => service.DashboardAsync(cancellationToken));
         deployment.MapGet("/local-overrides", (IDeploymentLandscapeService service, CancellationToken cancellationToken) => service.LocalOverridesAsync(cancellationToken));
