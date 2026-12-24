@@ -9,77 +9,15 @@
     </Actions>
 </PageHeader>
 
-@if (_form is not null)
-{
-    <MudPaper Class="pa-4" Style="max-width:560px">
-        @foreach (var field in _form.Body.Fields)
-        {
-            var fieldName = field.Name;
-            switch (field.Kind)
-            {
-                case "Boolean":
-                    <MudCheckBox T="bool" Label="@(field.Label ?? field.Name)" Value="@(_values.GetValueOrDefault(fieldName) == "true")"
-                                 ValueChanged="@(isChecked => _values[fieldName] = isChecked ? "true" : "false")" />
-                    break;
-                case "Choice":
-                    <MudSelect T="string" Label="@Label(field)" Value="@_values.GetValueOrDefault(fieldName)" ValueChanged="@(chosen => _values[fieldName] = chosen)"
-                               HelperText="@field.Help" Class="mb-2">
-                        @foreach (var choice in field.Choices)
-                        {
-                            <MudSelectItem T="string" Value="@choice">@choice</MudSelectItem>
-                        }
-                    </MudSelect>
-                    break;
-                case "Number":
-                    <MudTextField T="string" Label="@Label(field)" InputType="InputType.Number" Value="@_values.GetValueOrDefault(fieldName)"
-                                  ValueChanged="@(text => _values[fieldName] = text)" HelperText="@field.Help" Class="mb-2" />
-                    break;
-                case "DateTime":
-                    <MudTextField T="string" Label="@Label(field)" InputType="InputType.DateTimeLocal" Value="@_values.GetValueOrDefault(fieldName)"
-                                  ValueChanged="@(text => _values[fieldName] = text)" HelperText="@field.Help" Class="mb-2" />
-                    break;
-                default:
-                    <MudTextField T="string" Label="@Label(field)" Lines="@(field.Kind == "MultilineText" ? 4 : 1)" Value="@_values.GetValueOrDefault(fieldName)"
-                                  ValueChanged="@(text => _values[fieldName] = text)" HelperText="@field.Help" Class="mb-2" />
-                    break;
-            }
-        }
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SubmitAsync">Submit</MudButton>
-    </MudPaper>
-}
+<CustomFormView Form="_form" />
 
 @code {
     [Parameter] public string Code { get; set; } = string.Empty;
 
     private CustomFormInfoDto? _form;
-    private readonly Dictionary<string, string?> _values = new(StringComparer.OrdinalIgnoreCase);
-    private bool _busy;
 
     protected override async Task OnParametersSetAsync()
     {
         (_, _form) = await Backend.TryAsync<ICustomItemService, CustomFormInfoDto>(itemService => itemService.FormAsync(Code));
-        _values.Clear();
-        foreach (var field in _form?.Body.Fields ?? [])
-        {
-            _values[field.Name] = field.DefaultValue;
-        }
-    }
-
-    private static string Label(CustomFormField field) => (field.Label ?? field.Name) + (field.IsRequired ? " *" : "");
-
-    private async Task SubmitAsync()
-    {
-        _busy = true;
-        var (succeeded, result) = await Backend.TryAsync<ICustomItemService, SubmitFormResultDto>(
-            itemService => itemService.SubmitFormAsync(Code, new SubmitFormRequest(new Dictionary<string, string?>(_values))));
-        if (succeeded && result is not null)
-        {
-            Backend.Inform(result.Message + (result.ProcessInstanceNumber is null ? "" : $" Process {result.ProcessInstanceNumber} started."));
-            foreach (var field in _form!.Body.Fields)
-            {
-                _values[field.Name] = field.DefaultValue;
-            }
-        }
-        _busy = false;
     }
 }

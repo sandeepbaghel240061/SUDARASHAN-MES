@@ -8548,3 +8548,43 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224162035_ProjectSolutions') THEN
+    CREATE TABLE custom."CustomProjectEnablements" (
+        "Id" uuid NOT NULL,
+        "ProjectCode" character varying(50) NOT NULL,
+        "PlantId" uuid,
+        "EnabledBy" character varying(256) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_CustomProjectEnablements" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224162035_ProjectSolutions') THEN
+    CREATE INDEX "IX_CustomProjectEnablements_TenantId_ProjectCode_PlantId" ON custom."CustomProjectEnablements" ("TenantId", "ProjectCode", "PlantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224162035_ProjectSolutions') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261224162035_ProjectSolutions', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

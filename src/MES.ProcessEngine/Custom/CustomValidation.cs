@@ -28,7 +28,7 @@ public static partial class CustomValidation
     private static readonly string[] OperationSettingKinds =
         ["Text", "Template", "Expression", "Number", "Boolean", "Choice", "Variable", "MultilineText"];
 
-    private static readonly string[] FormFieldKinds = ["Text", "MultilineText", "Number", "Boolean", "DateTime", "Choice"];
+    private static readonly string[] FormFieldKinds = ["Text", "MultilineText", "Number", "Boolean", "DateTime", "Choice", "ReasonCode"];
 
     public static bool IsValidIdentifier(string? name) => name is not null && NamePattern().IsMatch(name);
 
@@ -53,6 +53,10 @@ public static partial class CustomValidation
                 var form = CustomJson.Read<CustomFormBody>(bodyJson);
                 ValidateForm(form);
                 return CustomJson.Write(form);
+            case CustomKind.Project:
+                var project = CustomJson.Read<Projects.CustomProjectBody>(bodyJson);
+                Projects.ProjectValidation.Validate(project);
+                return CustomJson.Write(project);
             default:
                 throw new DomainException($"Unknown kind {kind}.");
         }
@@ -405,6 +409,12 @@ public static partial class CustomValidation
             {
                 throw new DomainException($"Field '{field.Name}': kind '{field.Kind}' is unknown (use {string.Join(", ", FormFieldKinds)}).");
             }
+            if (field.Kind.Equals("ReasonCode", StringComparison.OrdinalIgnoreCase))
+            {
+                field.ReasonCategory = ReasonCategoryOf(field).ToString();
+                field.Choices = [];
+                field.Labels = null;
+            }
             if (field.Kind.Equals("Choice", StringComparison.OrdinalIgnoreCase) && field.Choices.Count == 0)
             {
                 throw new DomainException($"Field '{field.Name}' is a choice and needs at least one choice.");
@@ -418,6 +428,20 @@ public static partial class CustomValidation
             }
             Guard.Code(body.SubmitTarget, "Submit target");
         }
+    }
+
+    /// <summary>The category of the shared reason catalog a ReasonCode field chooses from.</summary>
+    public static MES.Domain.ReasonCodes.ReasonCategory ReasonCategoryOf(CustomFormField field)
+    {
+        if (string.IsNullOrWhiteSpace(field.ReasonCategory))
+        {
+            return MES.Domain.ReasonCodes.ReasonCategory.Defect;
+        }
+        if (!Enum.TryParse<MES.Domain.ReasonCodes.ReasonCategory>(field.ReasonCategory, ignoreCase: true, out var category))
+        {
+            throw new DomainException($"Field '{field.Name}': reason category '{field.ReasonCategory}' is unknown.");
+        }
+        return category;
     }
 
     /// <summary>The value type a form field produces.</summary>

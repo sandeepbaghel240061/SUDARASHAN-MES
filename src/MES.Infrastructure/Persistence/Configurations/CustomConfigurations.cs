@@ -40,3 +40,15 @@ internal sealed class CustomTableRowConfiguration : IEntityTypeConfiguration<Cus
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class CustomProjectEnablementConfiguration : IEntityTypeConfiguration<CustomProjectEnablement>
+{
+    public void Configure(EntityTypeBuilder<CustomProjectEnablement> builder)
+    {
+        builder.ToTable("CustomProjectEnablements", Schemas.Custom);
+        Cfg.Auditable(builder);
+        builder.Property(enablement => enablement.ProjectCode).HasMaxLength(50).IsRequired();
+        builder.Property(enablement => enablement.EnabledBy).HasMaxLength(256).IsRequired();
+        builder.HasIndex("TenantId", nameof(CustomProjectEnablement.ProjectCode), nameof(CustomProjectEnablement.PlantId));
+    }
+}

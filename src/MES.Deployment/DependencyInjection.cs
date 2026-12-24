@@ -16,6 +16,7 @@ public static class DependencyInjection
         services.TryAddScoped<IPackageTransport, HttpPackageTransport>();
         services.AddScoped<IDeploymentItemHandler, ProcessDefinitionItemHandler>();
         services.AddScoped<IDeploymentItemHandler, BusinessRuleItemHandler>();
+        services.AddScoped<IDeploymentItemHandler, CustomItemHandler>();
         services.AddScoped<ItemHandlers>();
         services.AddScoped<DeploymentSite>();
         services.AddScoped<DeploymentExecutor>();

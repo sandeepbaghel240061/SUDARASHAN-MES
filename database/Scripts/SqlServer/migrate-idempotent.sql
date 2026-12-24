@@ -9157,3 +9157,47 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224162106_ProjectSolutions'
+)
+BEGIN
+    CREATE TABLE [custom].[CustomProjectEnablements] (
+        [Id] uniqueidentifier NOT NULL,
+        [ProjectCode] nvarchar(50) NOT NULL,
+        [PlantId] uniqueidentifier NULL,
+        [EnabledBy] nvarchar(256) NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_CustomProjectEnablements] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224162106_ProjectSolutions'
+)
+BEGIN
+    CREATE INDEX [IX_CustomProjectEnablements_TenantId_ProjectCode_PlantId] ON [custom].[CustomProjectEnablements] ([TenantId], [ProjectCode], [PlantId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224162106_ProjectSolutions'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261224162106_ProjectSolutions', N'10.0.16');
+END;
+
+COMMIT;
+GO
+
