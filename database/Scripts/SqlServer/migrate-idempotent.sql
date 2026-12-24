@@ -8924,7 +8924,49 @@ GO
 BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [configuration].[__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261223171028_ServiceHub'
+    WHERE [MigrationId] = N'20261223160154_OrderManagement'
+)
+BEGIN
+    ALTER TABLE [production].[ProductionOrders] ADD [ArchivedAtUtc] datetimeoffset NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223160154_OrderManagement'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261223160154_OrderManagement', N'10.0.16');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223163117_OrderSource'
+)
+BEGIN
+    ALTER TABLE [production].[ProductionOrders] ADD [Source] nvarchar(50) NOT NULL DEFAULT N'Mes';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261223163117_OrderSource'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261223163117_OrderSource', N'10.0.16');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224151907_ServiceHub'
 )
 BEGIN
     CREATE TABLE [gpm].[ServiceEvents] (
@@ -8949,7 +8991,7 @@ END;
 
 IF NOT EXISTS (
     SELECT * FROM [configuration].[__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261223171028_ServiceHub'
+    WHERE [MigrationId] = N'20261224151907_ServiceHub'
 )
 BEGIN
     CREATE TABLE [gpm].[Services] (
@@ -8988,7 +9030,7 @@ END;
 
 IF NOT EXISTS (
     SELECT * FROM [configuration].[__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261223171028_ServiceHub'
+    WHERE [MigrationId] = N'20261224151907_ServiceHub'
 )
 BEGIN
     CREATE INDEX [IX_ServiceEvents_TenantId_ServiceId_OccurredAtUtc] ON [gpm].[ServiceEvents] ([TenantId], [ServiceId], [OccurredAtUtc]);
@@ -8996,7 +9038,7 @@ END;
 
 IF NOT EXISTS (
     SELECT * FROM [configuration].[__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261223171028_ServiceHub'
+    WHERE [MigrationId] = N'20261224151907_ServiceHub'
 )
 BEGIN
     EXEC(N'CREATE UNIQUE INDEX [IX_Services_TenantId_Code] ON [gpm].[Services] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
@@ -9004,11 +9046,11 @@ END;
 
 IF NOT EXISTS (
     SELECT * FROM [configuration].[__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261223171028_ServiceHub'
+    WHERE [MigrationId] = N'20261224151907_ServiceHub'
 )
 BEGIN
     INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261223171028_ServiceHub', N'10.0.16');
+    VALUES (N'20261224151907_ServiceHub', N'10.0.16');
 END;
 
 COMMIT;

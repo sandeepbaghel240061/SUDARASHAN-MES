@@ -10122,6 +10122,9 @@ namespace MES.Migrations.PostgreSql.Migrations
                     b.Property<DateTimeOffset?>("ActualStart")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("ArchivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("BatchNumber")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
@@ -10242,6 +10245,13 @@ namespace MES.Migrations.PostgreSql.Migrations
                     b.Property<decimal>("ScrapQuantity")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("Mes");
 
                     b.Property<string>("Status")
                         .IsRequired()

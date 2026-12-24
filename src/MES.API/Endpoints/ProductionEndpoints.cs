@@ -25,11 +25,29 @@ internal static class ProductionEndpoints
                 Guid? plantId,
                 Guid? productId,
                 bool? openOnly,
+                Guid? lineId,
+                int? mostUrgentPriority,
+                DateTimeOffset? dueFrom,
+                DateTimeOffset? dueTo,
+                bool? overdueOnly,
+                bool? includeArchived,
+                OrderSource? source,
                 IProductionOrderService productionOrderService,
                 CancellationToken cancellationToken)
             => productionOrderService.ListAsync(
                 pageQuery.ToRequest(),
-                new OrderListFilter(status, plantId, productId, openOnly ?? false),
+                new OrderListFilter(
+                    status,
+                    plantId,
+                    productId,
+                    openOnly ?? false,
+                    lineId,
+                    mostUrgentPriority,
+                    dueFrom,
+                    dueTo,
+                    overdueOnly ?? false,
+                    includeArchived ?? false,
+                    source),
                 cancellationToken));
         group
             .MapGet(
@@ -81,12 +99,102 @@ internal static class ProductionEndpoints
                     id,
                     planningRequest,
                     cancellationToken));
+        group
+            .MapPost(
+                "/{id:guid}/release",
+                (
+                    Guid id,
+                    ReleaseOrderRequest? releaseRequest,
+                    IProductionOrderService productionOrderService,
+                    CancellationToken cancellationToken) => productionOrderService.ReleaseAsync(
+                        id,
+                        releaseRequest ?? new ReleaseOrderRequest(),
+                        cancellationToken))
+            .WithSummary("Releases the order after the readiness check. Blocking problems need an override reason (supervisor).");
+        group
+            .MapGet(
+                "/{id:guid}/readiness",
+                (
+                    Guid id,
+                    bool? requireMaterial,
+                    IOrderReadinessService readinessService,
+                    CancellationToken cancellationToken) => readinessService.CheckAsync(
+                        id,
+                        requireMaterial ?? false,
+                        cancellationToken))
+            .WithSummary("Checks material, equipment, tools, routing revision and dates before release; changes nothing.");
+        group
+            .MapPost(
+                "/{id:guid}/reopen",
+                (
+                    Guid id,
+                    ReopenOrderRequest reopenRequest,
+                    IProductionOrderService productionOrderService,
+                    CancellationToken cancellationToken) => productionOrderService.ReopenAsync(
+                        id,
+                        reopenRequest.Reason,
+                        cancellationToken))
+            .WithSummary("Takes a completed (not closed) order back into production.");
         group.MapPost(
-            "/{id:guid}/release",
+            "/{id:guid}/priority",
             (
                 Guid id,
+                PriorityRequest priorityRequest,
                 IProductionOrderService productionOrderService,
-                CancellationToken cancellationToken) => productionOrderService.ReleaseAsync(id, cancellationToken));
+                CancellationToken cancellationToken) => productionOrderService.ChangePriorityAsync(
+                    id,
+                    priorityRequest.Priority,
+                    cancellationToken));
+        group.MapPost(
+            "/{id:guid}/reschedule",
+            (
+                Guid id,
+                RescheduleOrderRequest rescheduleRequest,
+                IProductionOrderService productionOrderService,
+                CancellationToken cancellationToken) => productionOrderService.RescheduleAsync(
+                    id,
+                    rescheduleRequest,
+                    cancellationToken));
+        group
+            .MapPost(
+                "/bulk",
+                (
+                    BulkOrderActionRequest bulkRequest,
+                    IProductionOrderService productionOrderService,
+                    CancellationToken cancellationToken) => productionOrderService.BulkActionAsync(
+                        bulkRequest,
+                        cancellationToken))
+            .WithSummary("Release, hold, resume, cancel or reprioritise several orders; each order succeeds or fails on its own.");
+        group
+            .MapGet(
+                "/archive",
+                (
+                    [AsParameters] PageQuery pageQuery,
+                    DateTimeOffset? finishedFrom,
+                    DateTimeOffset? finishedTo,
+                    IOrderArchiveService orderArchiveService,
+                    CancellationToken cancellationToken) => orderArchiveService.ListAsync(
+                        pageQuery.ToRequest(),
+                        finishedFrom,
+                        finishedTo,
+                        cancellationToken))
+            .WithSummary("Finished orders in the historical database (ODS).");
+        group.MapGet(
+            "/archive/{id:guid}",
+            (
+                Guid id,
+                IOrderArchiveService orderArchiveService,
+                CancellationToken cancellationToken) => orderArchiveService.GetAsync(id, cancellationToken));
+        group
+            .MapPost(
+                "/archive/run",
+                (
+                    ArchiveRunRequest? archiveRunRequest,
+                    IOrderArchiveService orderArchiveService,
+                    CancellationToken cancellationToken) => orderArchiveService.RunAsync(
+                        archiveRunRequest?.OlderThanDays,
+                        cancellationToken))
+            .WithSummary("Copies closed and cancelled orders to the historical database now.");
         group.MapPost(
             "/{id:guid}/hold",
             (

@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace MES.Migrations.SqlServer.Migrations
 {
     [DbContext(typeof(MesDbContext))]
-    [Migration("20261223171028_ServiceHub")]
+    [Migration("20261224151907_ServiceHub")]
     partial class ServiceHub
     {
         /// <inheritdoc />
@@ -10118,6 +10118,9 @@ namespace MES.Migrations.SqlServer.Migrations
                     b.Property<DateTimeOffset?>("ActualStart")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("ArchivedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("BatchNumber")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
@@ -10238,6 +10241,13 @@ namespace MES.Migrations.SqlServer.Migrations
                     b.Property<decimal>("ScrapQuantity")
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasDefaultValue("Mes");
 
                     b.Property<string>("Status")
                         .IsRequired()

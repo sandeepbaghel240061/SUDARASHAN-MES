@@ -33,6 +33,11 @@ public interface IProductionOrderService
     Task<OrderDto> CreateAsync(CreateOrderRequest request, CancellationToken cancellationToken = default);
     Task<OrderDto> UpdatePlanningAsync(Guid id, PlanningRequest request, CancellationToken cancellationToken = default);
     Task<OrderDto> ReleaseAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<OrderDto> ReleaseAsync(Guid id, ReleaseOrderRequest request, CancellationToken cancellationToken = default);
+    Task<OrderDto> ReopenAsync(Guid id, string? reason, CancellationToken cancellationToken = default);
+    Task<OrderDto> ChangePriorityAsync(Guid id, int priority, CancellationToken cancellationToken = default);
+    Task<OrderDto> RescheduleAsync(Guid id, RescheduleOrderRequest request, CancellationToken cancellationToken = default);
+    Task<BulkOrderResultDto> BulkActionAsync(BulkOrderActionRequest request, CancellationToken cancellationToken = default);
     Task<OrderDto> HoldAsync(Guid id, string? reason, CancellationToken cancellationToken = default, string? reasonCode = null);
     Task<OrderDto> ResumeAsync(Guid id, CancellationToken cancellationToken = default);
     Task<OrderDto> CancelAsync(Guid id, string? reason, CancellationToken cancellationToken = default, string? reasonCode = null);
@@ -59,7 +64,9 @@ internal sealed class ProductionOrderService(
     IAuditTrail audit,
     IClock clock,
     IOutboundEventPublisher outboundEvents,
-    IReasonCodeRecorder reasonCodeRecorder) : IProductionOrderService
+    IReasonCodeRecorder reasonCodeRecorder,
+    IOrderReadinessService readinessService,
+    ErpChangeContext erpChange) : IProductionOrderService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -80,6 +87,39 @@ internal sealed class ProductionOrderService(
                 productionOrder => productionOrder.Status != OrderStatus.Closed
                 && productionOrder.Status != OrderStatus.Cancelled
                 && productionOrder.Status != OrderStatus.Completed);
+        }
+        if (!filter.IncludeArchived)
+        {
+            productionOrderQuery = productionOrderQuery.Where(productionOrder => productionOrder.ArchivedAtUtc == null);
+        }
+        if (filter.Source is { } orderSource)
+        {
+            productionOrderQuery = productionOrderQuery.Where(productionOrder => productionOrder.Source == orderSource);
+        }
+        if (filter.LineId is { } lineId)
+        {
+            productionOrderQuery = productionOrderQuery.Where(productionOrder => productionOrder.ProductionLineId == lineId);
+        }
+        if (filter.MostUrgentPriority is { } mostUrgentPriority)
+        {
+            productionOrderQuery = productionOrderQuery.Where(productionOrder => productionOrder.Priority <= mostUrgentPriority);
+        }
+        if (filter.DueFrom is { } dueFrom)
+        {
+            productionOrderQuery = productionOrderQuery.Where(productionOrder => productionOrder.DueDate >= dueFrom);
+        }
+        if (filter.DueTo is { } dueTo)
+        {
+            productionOrderQuery = productionOrderQuery.Where(productionOrder => productionOrder.DueDate <= dueTo);
+        }
+        if (filter.OverdueOnly)
+        {
+            var overdueNow = clock.UtcNow;
+            productionOrderQuery = productionOrderQuery.Where(
+                productionOrder => productionOrder.DueDate < overdueNow
+                && productionOrder.Status != OrderStatus.Completed
+                && productionOrder.Status != OrderStatus.Closed
+                && productionOrder.Status != OrderStatus.Cancelled);
         }
         if (filter.PlantId is { } plantId)
         {
@@ -181,7 +221,8 @@ internal sealed class ProductionOrderService(
                             && scheduledEnd > dueDateValue)),
                 currentOperation is null
                     ? null
-                    : $"{currentOperation.OperationNumber} {currentOperation.Name} ({currentOperation.Status})");
+                    : $"{currentOperation.OperationNumber} {currentOperation.Name} ({currentOperation.Status})",
+                productionOrder.Source);
         }).ToList(), total, page.SafePage, page.SafePageSize);
     }
 
@@ -275,6 +316,15 @@ internal sealed class ProductionOrderService(
     public async Task<OrderDto> CreateAsync(CreateOrderRequest request, CancellationToken cancellationToken = default)
     {
         await guard.DemandAsync(Permissions.Production.Plan, cancellationToken);
+        if (request.Source == OrderSource.Erp)
+        {
+            if (!erpChange.IsActive)
+            {
+                throw new ValidationFailedException(
+                    nameof(request.Source),
+                    "Only the inbound ERP flow can create an order as an ERP order. Orders created here are MES orders.");
+            }
+        }
         var product = await Db.Products
             .AsNoTracking()
             .FirstOrDefaultAsync(existingProduct => existingProduct.Id == request.ProductId, cancellationToken)
@@ -386,7 +436,8 @@ internal sealed class ProductionOrderService(
             request.CustomerId,
             request.ExternalReference,
             request.OverDeliveryTolerancePercent,
-            request.Notes);
+            request.Notes,
+            request.Source);
         var order = ProductionOrder.Create(
             number,
             header,
@@ -441,18 +492,151 @@ internal sealed class ProductionOrderService(
                 request.OverDeliveryTolerancePercent,
                 request.Notes),
             clock.UtcNow,
-            guard.ActorName);
+            guard.ActorName,
+            await IsChangeFromErpAsync(order, cancellationToken));
         return await SaveAsync(order, null, cancellationToken);
     }
 
     public Task<OrderDto> ReleaseAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        return ReleaseAsync(id, new ReleaseOrderRequest(), cancellationToken);
+    }
+
+    /// <summary>
+    /// Releases the order after the readiness check. Blocking findings (equipment down, calibration, tools) stop the
+    /// release unless a supervisor gives an override reason; material shortages stop it only when the request
+    /// requires material availability.
+    /// </summary>
+    public async Task<OrderDto> ReleaseAsync(
+        Guid id,
+        ReleaseOrderRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await guard.DemandAsync(Permissions.Production.Plan, cancellationToken);
+        var readiness = await readinessService.CheckAsync(id, request.RequireMaterialAvailability, cancellationToken);
+        var overrideReason = string.IsNullOrWhiteSpace(request.OverrideReason) ? null : request.OverrideReason.Trim();
+        if (!readiness.CanRelease)
+        {
+            if (overrideReason is null)
+            {
+                var problems = readiness.Items
+                    .Where(item => item.Severity == ReadinessSeverity.Blocking)
+                    .Select(item => item.Message);
+                throw new DomainException(
+                    $"Order {readiness.OrderNumber} is not ready for release: {string.Join(" ", problems)} "
+                    + "A supervisor can release it anyway by giving an override reason.");
+            }
+            await guard.DemandAsync(Permissions.Production.Supervise, cancellationToken);
+        }
+        var order = await data.LoadAsync(id, cancellationToken);
+        order.Release(clock.UtcNow, guard.ActorName, readiness.CanRelease ? null : overrideReason);
+        return await SaveAsync(order, "released", cancellationToken);
+    }
+
+    public Task<OrderDto> ReopenAsync(Guid id, string? reason, CancellationToken cancellationToken = default)
+    {
+        return ActAsync(
+            id,
+            Permissions.Production.Supervise,
+            (productionOrder, now, actor) => productionOrder.Reopen(reason ?? "", now, actor),
+            "reopened",
+            cancellationToken);
+    }
+
+    public Task<OrderDto> ChangePriorityAsync(Guid id, int priority, CancellationToken cancellationToken = default)
+    {
         return ActAsync(
             id,
             Permissions.Production.Plan,
-            (productionOrder, now, actor) => productionOrder.Release(now, actor),
-            "released",
+            (productionOrder, now, actor) => productionOrder.ChangePriority(priority, now, actor),
+            $"priority changed to {priority}",
             cancellationToken);
+    }
+
+    public async Task<OrderDto> RescheduleAsync(Guid id, RescheduleOrderRequest request, CancellationToken cancellationToken = default)
+    {
+        await guard.DemandAsync(Permissions.Production.Plan, cancellationToken);
+        var order = await data.LoadAsync(id, cancellationToken);
+        order.Reschedule(
+            request.PlannedStart,
+            request.DueDate,
+            request.Reason,
+            clock.UtcNow,
+            guard.ActorName,
+            await IsChangeFromErpAsync(order, cancellationToken));
+        return await SaveAsync(order, "rescheduled", cancellationToken);
+    }
+
+    /// <summary>
+    /// The dates and the quantity of an ERP order belong to the ERP. A change counts as coming from the ERP only
+    /// while the inbound ERP flow is running (see <see cref="ErpChangeContext"/>).
+    /// </summary>
+    private Task<bool> IsChangeFromErpAsync(ProductionOrder order, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(order.Source == OrderSource.Erp && erpChange.IsActive);
+    }
+
+    /// <summary>
+    /// Runs one action on several orders. Every order is handled and saved on its own: an order that cannot take the
+    /// action (wrong status, readiness problem, missing right) is reported, and the others are still processed.
+    /// </summary>
+    public async Task<BulkOrderResultDto> BulkActionAsync(
+        BulkOrderActionRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        const int maximumOrders = 200;
+        var orderIds = (request.OrderIds ?? []).Distinct().ToList();
+        if (orderIds.Count == 0)
+        {
+            throw new ValidationFailedException(nameof(request.OrderIds), "Select at least one order.");
+        }
+        if (orderIds.Count > maximumOrders)
+        {
+            throw new ValidationFailedException(
+                nameof(request.OrderIds),
+                $"At most {maximumOrders} orders can be changed at once.");
+        }
+        if (request.Action == BulkOrderAction.SetPriority && request.Priority is null)
+        {
+            throw new ValidationFailedException(nameof(request.Priority), "Give the new priority (1 to 9).");
+        }
+        var numbers = await Db.ProductionOrders
+            .AsNoTracking()
+            .Where(productionOrder => orderIds.Contains(productionOrder.Id))
+            .ToDictionaryAsync(productionOrder => productionOrder.Id, productionOrder => productionOrder.Number, cancellationToken);
+
+        var results = new List<BulkOrderItemResultDto>();
+        foreach (var orderId in orderIds)
+        {
+            var orderNumber = numbers.GetValueOrDefault(orderId);
+            try
+            {
+                var resultingOrder = request.Action switch
+                {
+                    BulkOrderAction.Release => await ReleaseAsync(
+                        orderId,
+                        new ReleaseOrderRequest(request.OverrideReason, request.RequireMaterialAvailability),
+                        cancellationToken),
+                    BulkOrderAction.Hold => await HoldAsync(orderId, request.Reason, cancellationToken, request.ReasonCode),
+                    BulkOrderAction.Resume => await ResumeAsync(orderId, cancellationToken),
+                    BulkOrderAction.Cancel => await CancelAsync(orderId, request.Reason, cancellationToken, request.ReasonCode),
+                    _ => await ChangePriorityAsync(orderId, request.Priority!.Value, cancellationToken),
+                };
+                results.Add(new BulkOrderItemResultDto(
+                    orderId,
+                    resultingOrder.Number,
+                    true,
+                    $"{request.Action} done; order is now {resultingOrder.Status}."));
+            }
+            catch (Exception exception) when (exception is DomainException or ApplicationErrorException)
+            {
+                results.Add(new BulkOrderItemResultDto(orderId, orderNumber, false, exception.Message));
+            }
+        }
+        return new BulkOrderResultDto(
+            results.Count(result => result.Succeeded),
+            results.Count(result => !result.Succeeded),
+            results);
     }
 
     public Task<OrderDto> HoldAsync(

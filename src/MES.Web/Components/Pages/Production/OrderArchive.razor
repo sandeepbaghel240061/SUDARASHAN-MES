@@ -1,0 +1,131 @@
+@page "/production/orders/archive"
+@inject Backend Backend
+
+<PageTitle>Order archive · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Order archive" Subtitle="Finished orders kept in the historical database (ODS). The live list only shows current orders.">
+    <Actions>
+        <MudButton Variant="Variant.Text" Href="/production/orders" StartIcon="@Icons.Material.Filled.ArrowBack">Orders</MudButton>
+        @if (CanSupervise)
+        {
+            <MudButton Variant="Variant.Outlined" OnClick="ArchiveNow">Archive finished orders now</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3">
+    <MudTextField T="string" Value="_search" ValueChanged="Search" Placeholder="Order, product, batch or ERP reference" Adornment="Adornment.Start"
+                  AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="300" Immediate="true" Style="max-width:360px" />
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr><th>Order</th><th>Product</th><th>Status</th><th class="text-right">Qty</th><th class="text-right">Good</th><th class="text-right">Scrap</th><th>ERP reference</th><th>Finished</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var archivedOrder in _page?.Items ?? [])
+            {
+                <tr style="cursor:pointer" @onclick="() => Open(archivedOrder.Id)">
+                    <td><b>@archivedOrder.Number</b><br /><MudText Typo="Typo.caption">@archivedOrder.Type@(archivedOrder.BatchNumber is null ? "" : $" · batch {archivedOrder.BatchNumber}")</MudText></td>
+                    <td>@archivedOrder.ProductCode<br /><MudText Typo="Typo.caption">@archivedOrder.PlantCode</MudText></td>
+                    <td>@archivedOrder.Status</td>
+                    <td class="text-right">@archivedOrder.Quantity.ToString("0.###")</td>
+                    <td class="text-right">@archivedOrder.GoodQuantity.ToString("0.###")</td>
+                    <td class="text-right">@archivedOrder.ScrapQuantity.ToString("0.###")</td>
+                    <td>@archivedOrder.ExternalReference</td>
+                    <td>@Formatting.Local(archivedOrder.FinishedAtUtc)</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <Pager Total="@(_page?.TotalCount ?? 0)" Page="_pageNumber" PageSize="25" PageChanged="GoTo" />
+</MudPaper>
+
+<FormDialog @bind-Visible="_detailVisible" Title="@($"Archived order {_detail?.Summary.Number}")" SaveText="Close" OnSave="CloseDetail">
+    @if (_detail is { } archivedOrderDetail)
+    {
+        <MudText Typo="Typo.body2" Class="mb-2">
+            @archivedOrderDetail.Summary.ProductCode · @archivedOrderDetail.Summary.Status · @archivedOrderDetail.Summary.GoodQuantity.ToString("0.###") good of
+            @archivedOrderDetail.Summary.Quantity.ToString("0.###"), finished @Formatting.Local(archivedOrderDetail.Summary.FinishedAtUtc)
+        </MudText>
+        <MudText Typo="Typo.subtitle2">History</MudText>
+        <MudSimpleTable Dense="true" Elevation="0">
+            <thead><tr><th>When</th><th>Event</th><th>By</th><th>Message</th></tr></thead>
+            <tbody>
+                @foreach (var historyEvent in HistoryOf(archivedOrderDetail))
+                {
+                    <tr><td>@historyEvent.When</td><td>@historyEvent.Kind</td><td>@historyEvent.Actor</td><td>@historyEvent.Message</td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+    private bool CanSupervise => Permissions.Has(MES.Shared.Security.Permissions.Production.Supervise);
+    private PagedResult<ArchivedOrderSummaryDto>? _page;
+    private ArchivedOrderDto? _detail;
+    private string? _search;
+    private int _pageNumber = 1;
+    private bool _detailVisible;
+
+    private sealed record HistoryLine(string When, string Kind, string Actor, string Message);
+
+    protected override Task OnInitializedAsync() => Load();
+
+    private async Task Load()
+    {
+        (_, _page) = await Backend.TryAsync<IOrderArchiveService, PagedResult<ArchivedOrderSummaryDto>>(
+            orderArchiveService => orderArchiveService.ListAsync(new PageRequest(_pageNumber, 25, _search), null, null));
+    }
+
+    private async Task Search(string? searchText)
+    {
+        _search = searchText;
+        _pageNumber = 1;
+        await Load();
+    }
+
+    private async Task GoTo(int pageNumber)
+    {
+        _pageNumber = pageNumber;
+        await Load();
+    }
+
+    private async Task Open(Guid orderId)
+    {
+        (_, _detail) = await Backend.TryAsync<IOrderArchiveService, ArchivedOrderDto>(
+            orderArchiveService => orderArchiveService.GetAsync(orderId));
+        _detailVisible = _detail is not null;
+    }
+
+    private Task CloseDetail(FormDialogResult dialogResult)
+    {
+        dialogResult.Saved = true;
+        return Task.CompletedTask;
+    }
+
+    private static IEnumerable<HistoryLine> HistoryOf(ArchivedOrderDto archivedOrder)
+    {
+        if (!archivedOrder.Order.TryGetProperty("history", out var events) || events.ValueKind != System.Text.Json.JsonValueKind.Array)
+        {
+            yield break;
+        }
+        foreach (var historyEvent in events.EnumerateArray())
+        {
+            yield return new HistoryLine(
+                historyEvent.TryGetProperty("occurredAtUtc", out var occurredAt) ? occurredAt.GetString() ?? "" : "",
+                historyEvent.TryGetProperty("kind", out var kind) ? kind.ToString() : "",
+                historyEvent.TryGetProperty("actor", out var actor) ? actor.GetString() ?? "" : "",
+                historyEvent.TryGetProperty("message", out var message) ? message.GetString() ?? "" : "");
+        }
+    }
+
+    private async Task ArchiveNow()
+    {
+        var (succeeded, result) = await Backend.TryAsync<IOrderArchiveService, ArchiveRunResultDto>(
+            orderArchiveService => orderArchiveService.RunAsync(0));
+        if (succeeded && result is not null)
+        {
+            await Load();
+        }
+    }
+}

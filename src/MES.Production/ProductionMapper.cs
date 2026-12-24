@@ -203,7 +203,8 @@ internal sealed class ProductionMapper(ProductionData data)
             relatedDtos,
             productionOrder.CreatedAtUtc,
             productionOrder.CreatedBy,
-            productionOrder.Version);
+            productionOrder.Version,
+            productionOrder.Source);
     }
 
     public async Task<List<OrderOperationDto>> OperationsAsync(
