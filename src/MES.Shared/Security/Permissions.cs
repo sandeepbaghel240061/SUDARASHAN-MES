@@ -241,6 +241,16 @@ public static class Permissions
         public const string Map = "modeldefects.map";
     }
 
+    public static class Kitting
+    {
+        /// <summary>See kits and their pick lines.</summary>
+        public const string Read = "kitting.read";
+        /// <summary>Record picks and clear picks of kit lines.</summary>
+        public const string Pick = "kitting.pick";
+        /// <summary>Create, issue and cancel kits.</summary>
+        public const string Manage = "kitting.manage";
+    }
+
     public static class Rework
     {
         /// <summary>See rework and repair orders and their summary.</summary>
@@ -423,6 +433,9 @@ public static class Permissions
         new(ModelDefects.Read, "3D defects", "See defects on 3D models, heat-map, Pareto chart and part mappings"),
         new(ModelDefects.Record, "3D defects", "Record defects on 3D model parts, add photos, raise nonconformances"),
         new(ModelDefects.Resolve, "3D defects", "Resolve or cancel defects recorded on 3D models"),
+        new(Kitting.Read, "Kitting", "See kits and pick lines"),
+        new(Kitting.Pick, "Kitting", "Pick material for kit lines"),
+        new(Kitting.Manage, "Kitting", "Create, issue and cancel kits"),
         new(Rework.Read, "Rework", "See rework and repair orders and the summary"),
         new(Rework.Report, "Rework", "Report a defective unit or quantity for rework"),
         new(Rework.Decide, "Rework", "Decide rework, repair, use as it is, scrap or return to supplier; cancel"),

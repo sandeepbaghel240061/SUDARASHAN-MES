@@ -24,6 +24,7 @@ public static class Schemas
     public const string Models3D = "models3d";
     public const string ModelDefects = "modeldefects";
     public const string Rework = "rework";
+    public const string Kitting = "kitting";
     public const string Deployment = "gpm";
     public const string Quality = "quality";
     public const string ReasonCodes = "reasoncodes";
@@ -41,7 +42,7 @@ public static class Schemas
     public static readonly string[] All =
     [
         Security, Organization, MasterData, Engineering, Bom, Routing, ProcessEngine, Production, Machine, Automation,
-        Automotive, Pharmaceutical, ElectronicRecords, Electronics, Models3D, ModelDefects, Rework, Deployment, Quality, ReasonCodes, Maintenance, Warehouse, Material, Workforce, Traceability,
+        Automotive, Pharmaceutical, ElectronicRecords, Electronics, Models3D, ModelDefects, Rework, Kitting, Deployment, Quality, ReasonCodes, Maintenance, Warehouse, Material, Workforce, Traceability,
         Integration, Reporting, Audit, Configuration, Notification,
     ];
 

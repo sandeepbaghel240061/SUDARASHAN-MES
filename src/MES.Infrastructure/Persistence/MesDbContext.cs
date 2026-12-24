@@ -21,6 +21,7 @@ using MES.Domain.Reporting;
 using MES.Domain.Deployment;
 using MES.Domain.ElectronicRecords;
 using MES.Domain.ModelDefects;
+using MES.Domain.Kitting;
 using MES.Domain.Rework;
 using MES.Domain.Models3D;
 using MES.Domain.Pharmaceutical;
@@ -152,6 +153,8 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<Model3DAnnotation> Model3DAnnotations => Set<Model3DAnnotation>();
     public DbSet<ModelComponentMapping> ModelComponentMappings => Set<ModelComponentMapping>();
     public DbSet<ModelDefect> ModelDefects => Set<ModelDefect>();
+    public DbSet<Kit> Kits => Set<Kit>();
+    public DbSet<KitLine> KitLines => Set<KitLine>();
     public DbSet<ReworkOrder> ReworkOrders => Set<ReworkOrder>();
     public DbSet<ReworkStep> ReworkSteps => Set<ReworkStep>();
     public DbSet<ModelDefectPhoto> ModelDefectPhotos => Set<ModelDefectPhoto>();

@@ -1,0 +1,119 @@
+@page "/kits"
+@inject Backend Backend
+
+<PageTitle>Kitting · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Kitting and staging" Subtitle="Gather the material of a production order, stage it next to the line and issue it to the order." />
+
+<MudStack Row="true" Spacing="2" Class="mb-2" AlignItems="AlignItems.Center">
+    <MudSelect T="KitStatus?" Value="_statusFilter" ValueChanged="StatusChanged" Label="Status" Dense="true" Clearable="true" Style="max-width:200px">
+        @foreach (var status in Enum.GetValues<KitStatus>())
+        {
+            <MudSelectItem T="KitStatus?" Value="status">@status</MudSelectItem>
+        }
+    </MudSelect>
+    @if (CanManage)
+    {
+        <MudTextField @bind-Value="_newOrderNumber" Label="Production order number" Style="max-width:240px" />
+        <MudTextField @bind-Value="_newStagingArea" Label="Staging area" Style="max-width:200px" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">Create kit</MudButton>
+    }
+</MudStack>
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Kit</th><th>Order</th><th>Status</th><th>Picked</th><th>Staging area</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var kit in _kits)
+        {
+            <tr>
+                <td>@kit.Number</td>
+                <td>@kit.ProductionOrderNumber</td>
+                <td>@kit.Status</td>
+                <td>@kit.PercentPicked.ToString("0.#") %</td>
+                <td>@kit.StagingArea</td>
+                <td>
+                    <MudButton Size="Size.Small" OnClick="@(() => Select(kit))">Open</MudButton>
+                    @if (CanManage && kit.Status == KitStatus.Staged)
+                    {
+                        <MudButton Size="Size.Small" Color="Color.Success" OnClick="@(() => IssueAsync(kit))">Issue to order</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_kits.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No kits.</MudText>
+}
+
+@if (_selected is { } selected)
+{
+    <MudText Typo="Typo.h6" Class="mt-4">@selected.Number for order @selected.ProductionOrderNumber</MudText>
+    <MudSimpleTable Dense="true" Elevation="0">
+        <thead><tr><th>Item</th><th>Material</th><th>Required</th><th>Picked</th><th>Lot</th><th>Short at creation</th></tr></thead>
+        <tbody>
+            @foreach (var line in selected.Lines)
+            {
+                <tr>
+                    <td>@line.ItemNumber</td>
+                    <td>@line.MaterialCode @line.MaterialName</td>
+                    <td>@line.RequiredQuantity.ToString("0.###") @line.UomCode</td>
+                    <td>@line.PickedQuantity.ToString("0.###")</td>
+                    <td>@line.LotNumber</td>
+                    <td>@(line.ShortQuantityAtCreation > 0 ? line.ShortQuantityAtCreation.ToString("0.###") : "")</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <MudText Typo="Typo.caption">Picks are recorded through the API or the pick station (kitting.pick); this list shows the progress.</MudText>
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<KitDto> _kits = [];
+    private KitDto? _selected;
+    private KitStatus? _statusFilter;
+    private string? _newOrderNumber;
+    private string? _newStagingArea;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Kitting.Manage);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task StatusChanged(KitStatus? status)
+    {
+        _statusFilter = status;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var (listed, page) = await Backend.TryAsync<IKitService, MES.Shared.Paging.PagedResult<KitDto>>(
+            service => service.ListAsync(new MES.Shared.Paging.PageRequest(1, 100), new KitFilter(_statusFilter, null)));
+        _kits = listed && page is not null ? page.Items : [];
+    }
+
+    private void Select(KitDto kit) => _selected = kit;
+
+    private async Task CreateAsync()
+    {
+        var request = new CreateKitRequest(_newOrderNumber ?? string.Empty, _newStagingArea, null);
+        var (created, kit) = await Backend.TryAsync<IKitService, KitDto>(service => service.CreateAsync(request), "Kit created.");
+        if (created)
+        {
+            _selected = kit;
+            await LoadAsync();
+        }
+    }
+
+    private async Task IssueAsync(KitDto kit)
+    {
+        var (issued, updated) = await Backend.TryAsync<IKitService, KitDto>(service => service.IssueAsync(kit.Id), "Kit issued to the order.");
+        if (issued)
+        {
+            _selected = updated;
+            await LoadAsync();
+        }
+    }
+}

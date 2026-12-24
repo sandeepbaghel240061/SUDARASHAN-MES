@@ -30,6 +30,7 @@ public static class SystemRoles
                 .ToArray()),
             [PlantManager] = ("Manages plant organization and configuration",
             [
+                Permissions.Kitting.Read,
                 Permissions.Rework.Read,
                 Permissions.Deployment.Read,
                 Permissions.Deployment.Approve,
@@ -228,6 +229,7 @@ public static class SystemRoles
             ]),
             [Operator] = ("Shop-floor operator",
             [
+                Permissions.Kitting.Read,
                 Permissions.Rework.Read,
                 Permissions.Rework.Report,
                 Permissions.Rework.Execute,
@@ -249,6 +251,8 @@ public static class SystemRoles
             ]),
             [ProductionPlanner] = ("Plans, schedules and dispatches production orders",
             [
+                Permissions.Kitting.Read,
+                Permissions.Kitting.Manage,
                 Permissions.Organization.Read,
                 Permissions.MasterData.Read,
                 Permissions.Engineering.Read,
@@ -265,6 +269,9 @@ public static class SystemRoles
             ]),
             [ProductionSupervisor] = ("Runs the shift: dispatching, execution, holds, reversals, rework and order completion",
             [
+                Permissions.Kitting.Read,
+                Permissions.Kitting.Pick,
+                Permissions.Kitting.Manage,
                 Permissions.Rework.Read,
                 Permissions.Rework.Report,
                 Permissions.Rework.Decide,
@@ -310,6 +317,8 @@ public static class SystemRoles
             ]),
             [TeamLeader] = ("First responder on the line: answers Andon calls and supports operators",
             [
+                Permissions.Kitting.Read,
+                Permissions.Kitting.Pick,
                 Permissions.Rework.Read,
                 Permissions.Rework.Report,
                 Permissions.Rework.Execute,
@@ -367,6 +376,9 @@ public static class SystemRoles
             ]),
             [StoreKeeper] = ("Receives, stores, moves and issues material and counts stock",
             [
+                Permissions.Kitting.Read,
+                Permissions.Kitting.Pick,
+                Permissions.Kitting.Manage,
                 Permissions.Organization.Read,
                 Permissions.MasterData.Read,
                 Permissions.Engineering.Read,
