@@ -1,0 +1,262 @@
+@page "/library"
+@inject MesApiClient Api
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IJSRuntime JavaScript
+
+@* The process library: search across all designs, find out where a process is used, move designs between environments. *@
+
+<div style="padding:12px;overflow:auto;width:100%">
+    <div class="pb-columns">
+        <div style="flex:3">
+            <h3 class="pb-muted">Search all processes</h3>
+            <div class="pb-row" style="max-width:640px;margin-bottom:6px">
+                <input style="flex:3" placeholder="Step name, setting, expression, variable… (at least 2 characters)" @bind="_searchText" @bind:event="oninput" @onkeydown="SearchKeyDown" />
+                <label class="pb-muted"><input type="checkbox" @bind="_includeHistory" /> Include old versions</label>
+                <button class="pb-button pb-primary" disabled="@_busy" @onclick="SearchAsync">Search</button>
+            </div>
+            @if (_hits is not null)
+            {
+                <div class="pb-muted">@_hits.Count hit(s)@(_hits.Count >= 300 ? " (showing the first 300)" : "")</div>
+                <table class="pb-table">
+                    <thead><tr><th>Process</th><th>Version</th><th>Step</th><th>Found in</th><th>Text</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var hit in _hits)
+                        {
+                            <tr>
+                                <td>@hit.ProcessCode <span class="pb-muted">@hit.ProcessName</span></td>
+                                <td>@hit.VersionNumber <span class="pb-tag @(hit.VersionStatus == ProcessVersionStatus.Draft ? "pb-draft" : "pb-released")">@hit.VersionStatus</span></td>
+                                <td>@(hit.NodeName ?? hit.NodeId)</td>
+                                <td>@hit.MatchedIn</td>
+                                <td>@hit.Snippet</td>
+                                <td style="white-space:nowrap">
+                                    <button class="pb-button" @onclick="() => Open(hit.ProcessCode)">Open</button>
+                                    <button class="pb-button" @onclick="() => ShowWhereUsedAsync(hit.ProcessCode)">Where used</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+
+            <h3 class="pb-muted" style="margin-top:16px">Where is a process used?</h3>
+            <div class="pb-row" style="max-width:640px;margin-bottom:6px">
+                <select style="flex:2" @bind="_whereUsedCode">
+                    <option value="">Choose a process…</option>
+                    @foreach (var definition in _definitions)
+                    {
+                        <option value="@definition.Code">@definition.Code · @definition.Name</option>
+                    }
+                </select>
+                <button class="pb-button pb-primary" disabled="@(_busy || string.IsNullOrEmpty(_whereUsedCode))" @onclick="() => ShowWhereUsedAsync(_whereUsedCode)">Show</button>
+            </div>
+            @if (_whereUsed is not null)
+            {
+                <div class="pb-section">
+                    <h3>@_whereUsed.ProcessCode</h3>
+                    <div>Instances: <strong>@_whereUsed.RunningInstances</strong> running or waiting, @_whereUsed.TotalInstances in total.</div>
+                    <h4 class="pb-muted">Called as a subprocess by</h4>
+                    @if (_whereUsed.CalledByProcesses.Count == 0)
+                    {
+                        <div class="pb-muted">No other process calls it.</div>
+                    }
+                    @foreach (var usage in _whereUsed.CalledByProcesses)
+                    {
+                        <div>
+                            <a class="pb-link" @onclick="() => Open(usage.ProcessCode)">@usage.ProcessCode</a>
+                            version @usage.VersionNumber (@usage.VersionStatus), step "@usage.NodeName"
+                        </div>
+                    }
+                    <h4 class="pb-muted">Calls these processes</h4>
+                    @if (_whereUsed.CallsProcesses.Count == 0)
+                    {
+                        <div class="pb-muted">None.</div>
+                    }
+                    @foreach (var calledCode in _whereUsed.CallsProcesses)
+                    {
+                        <div><a class="pb-link" @onclick="() => Open(calledCode)">@calledCode</a></div>
+                    }
+                    <h4 class="pb-muted">Triggers</h4>
+                    @if (_whereUsed.Triggers.Count == 0)
+                    {
+                        <div class="pb-muted">None.</div>
+                    }
+                    @foreach (var trigger in _whereUsed.Triggers)
+                    {
+                        <div>@trigger.Kind @(trigger.EventName is null ? "" : $"({trigger.EventName})") · @(trigger.IsActive ? "active" : "off")</div>
+                    }
+                    <h4 class="pb-muted">Business rules that start it</h4>
+                    @if (_whereUsed.StartedByRules.Count == 0)
+                    {
+                        <div class="pb-muted">None.</div>
+                    }
+                    @foreach (var rule in _whereUsed.StartedByRules)
+                    {
+                        <div>@rule.RuleCode · @rule.RuleName · @rule.Status · at @rule.TriggerPoint</div>
+                    }
+                </div>
+            }
+        </div>
+
+        <div style="flex:2">
+            <h3 class="pb-muted">Import a package</h3>
+            <div class="pb-section">
+                <div class="pb-help">A package is a process design exported from another environment (File → Export package). The import checks its checksum, creates a new process, or adds a new draft version to a process that exists.</div>
+                <div class="pb-field">
+                    <label>Package file</label>
+                    <InputFile OnChange="PackageChosenAsync" accept=".json" />
+                </div>
+                @if (_package is not null)
+                {
+                    <div>
+                        <strong>@_package.Code</strong> · @_package.Name · version @_package.SourceVersionNumber ·
+                        exported by @_package.ExportedBy on @_package.ExportedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
+                    </div>
+                    @if (_package.RequiredProcesses.Count > 0)
+                    {
+                        <div class="pb-muted">Calls: @string.Join(", ", _package.RequiredProcesses)</div>
+                    }
+                    <div class="pb-field">
+                        <label>Import under another code (optional, always creates a new process)</label>
+                        <input @bind="_newCode" />
+                    </div>
+                    <button class="pb-button pb-primary" disabled="@_busy" @onclick="ImportAsync">Import</button>
+                }
+                @if (_importResult is not null)
+                {
+                    <div class="pb-ok" style="margin-top:6px">
+                        @(_importResult.CreatedProcess ? "Created process" : $"Added draft version {_importResult.VersionNumber} to")
+                        <a class="pb-link" @onclick="() => Open(_importResult.ProcessCode)">@_importResult.ProcessCode</a>.
+                    </div>
+                    @if (_importResult.MissingProcesses.Count > 0)
+                    {
+                        <div class="pb-warning">These called processes do not exist here yet: @string.Join(", ", _importResult.MissingProcesses)</div>
+                    }
+                    @foreach (var issue in _importResult.Issues)
+                    {
+                        <div class="@(issue.Severity == "Error" ? "pb-bad" : "pb-warning")">@issue.Severity: @issue.Message</div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private const long MaximumPackageBytes = 5 * 1024 * 1024;
+
+    private List<ProcessDefinitionDto> _definitions = [];
+    private List<ProcessSearchHitDto>? _hits;
+    private ProcessWhereUsedDto? _whereUsed;
+    private ProcessPackageDto? _package;
+    private ImportPackageResultDto? _importResult;
+    private string _searchText = string.Empty;
+    private bool _includeHistory;
+    private string _whereUsedCode = string.Empty;
+    private string _newCode = string.Empty;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _definitions = await Api.DefinitionsAsync(null, includeInactive: false);
+        }
+        catch (MesApiException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+    }
+
+    private async Task SearchKeyDown(KeyboardEventArgs keyEvent)
+    {
+        if (keyEvent.Key == "Enter")
+        {
+            await SearchAsync();
+        }
+    }
+
+    private async Task SearchAsync()
+    {
+        _busy = true;
+        try
+        {
+            _hits = await Api.SearchProcessesAsync(_searchText, _includeHistory);
+        }
+        catch (MesApiException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ShowWhereUsedAsync(string processCode)
+    {
+        _busy = true;
+        try
+        {
+            _whereUsedCode = processCode;
+            _whereUsed = await Api.WhereUsedAsync(processCode);
+        }
+        catch (MesApiException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Open(string processCode)
+    {
+        Navigation.NavigateTo($"process/{Uri.EscapeDataString(processCode)}");
+    }
+
+    private async Task PackageChosenAsync(InputFileChangeEventArgs fileEvent)
+    {
+        _package = null;
+        _importResult = null;
+        try
+        {
+            using var stream = fileEvent.File.OpenReadStream(MaximumPackageBytes);
+            using var reader = new StreamReader(stream);
+            var json = await reader.ReadToEndAsync();
+            _package = MesApiClient.PackageFromJson(json);
+            if (_package is null || string.IsNullOrWhiteSpace(_package.GraphJson))
+            {
+                _package = null;
+                Snackbar.Add("This file is not a process package.", Severity.Error);
+            }
+        }
+        catch (Exception exception) when (exception is System.Text.Json.JsonException or IOException)
+        {
+            Snackbar.Add("This file could not be read as a process package.", Severity.Error);
+        }
+    }
+
+    private async Task ImportAsync()
+    {
+        if (_package is null)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            _importResult = await Api.ImportPackageAsync(new ImportPackageRequest(_package, string.IsNullOrWhiteSpace(_newCode) ? null : _newCode.Trim()));
+            _definitions = await Api.DefinitionsAsync(null, includeInactive: false);
+        }
+        catch (MesApiException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

@@ -114,6 +114,42 @@ internal static class ProcessEndpoints
             (string processCode, int version, IProcessDesignService designService, CancellationToken cancellationToken)
                 => designService.RetireAsync(processCode, version, cancellationToken));
 
+        group.MapPost(
+            "/tests/run",
+            (RunTestsRequest request, IProcessDesignService designService, CancellationToken cancellationToken)
+                => designService.RunTestsAsync(request.GraphJson, cancellationToken))
+            .WithSummary("Runs the saved test cases of a design given as JSON (nothing is saved).");
+        group.MapPost(
+            "/definitions/{processCode}/tests/run",
+            (string processCode, int? version, IProcessDesignService designService, CancellationToken cancellationToken)
+                => designService.RunTestsAsync(processCode, version, cancellationToken))
+            .WithSummary("Runs the saved test cases of a stored version.");
+        group.MapGet(
+            "/search",
+            (string text, bool? includeHistory, IProcessLibraryService libraryService, CancellationToken cancellationToken)
+                => libraryService.SearchAsync(text, includeHistory ?? false, cancellationToken))
+            .WithSummary("Finds text in the designs of all processes: steps, settings, conditions, variables, tests (process.read).");
+        group.MapGet(
+            "/definitions/{processCode}/where-used",
+            (string processCode, IProcessLibraryService libraryService, CancellationToken cancellationToken)
+                => libraryService.WhereUsedAsync(processCode, cancellationToken))
+            .WithSummary("Which processes, triggers and rules use this process, and how many instances exist.");
+        group.MapGet(
+            "/definitions/{processCode}/package",
+            (string processCode, int? version, IProcessLibraryService libraryService, CancellationToken cancellationToken)
+                => libraryService.ExportAsync(processCode, version, cancellationToken))
+            .WithSummary("Exports a version as a package (design plus checksum) that can be imported in another environment.");
+        group.MapPost(
+            "/packages/import",
+            (ImportPackageRequest request, IProcessLibraryService libraryService, CancellationToken cancellationToken)
+                => libraryService.ImportAsync(request, cancellationToken))
+            .WithSummary("Imports a package: a new process, or a new draft version of an existing one (process.design).");
+        group.MapGet(
+            "/definitions/{processCode}/documentation",
+            async (string processCode, int? version, IProcessLibraryService libraryService, CancellationToken cancellationToken)
+                => Results.Text(await libraryService.DocumentAsync(processCode, version, cancellationToken), "text/markdown"))
+            .WithSummary("The documentation of a design as Markdown.");
+
         group.MapGet(
             "/definitions/{processCode}/triggers",
             (string processCode, IProcessDesignService designService, CancellationToken cancellationToken)

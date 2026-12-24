@@ -29,6 +29,15 @@ internal static class ProcessBuilderTopics
             .InApplication(HelpApplication.ProcessBuilder)
             .Build();
 
+        yield return HelpTopicBuilder.For("/library", "Process library", "Search all designs, see where a process is used, import and export packages.")
+            .Operation("Search", "Type at least 2 characters and press Search; Include old versions also looks in released history.")
+            .Operation("Where used", "Choose a process and press Show: callers, triggers, rules that start it and instances.")
+            .Operation("Import", "Choose a package file (File, Export package in the designer) and press Import.")
+            .Field("Checksum", "A package that was changed by hand after export is refused.")
+            .Example("Search 'torque' to find every step that uses a torque setting.")
+            .InApplication(HelpApplication.ProcessBuilder)
+            .Build();
+
         yield return HelpTopicBuilder.For("/signin", "Sign in", "Sign in to the builder with your MES account.")
             .Operation("Sign in", "Enter user name and password and press Sign in.")
             .Example("The same administrator you use in the portal.")

@@ -71,6 +71,43 @@ public sealed class MesApiClient(IHttpClientFactory httpClientFactory, BuilderSe
     public Task<SimulationResultDto> SimulateAsync(SimulateRequest request, CancellationToken cancellationToken = default)
         => SendAsync<SimulationResultDto>(HttpMethod.Post, "processes/simulate", request, cancellationToken);
 
+    // ---- library: tests, search, where used, packages, documentation ------------------------------
+
+    public Task<ProcessTestRunDto> RunTestsAsync(string graphJson, CancellationToken cancellationToken = default)
+        => SendAsync<ProcessTestRunDto>(HttpMethod.Post, "processes/tests/run", new RunTestsRequest(graphJson), cancellationToken);
+
+    public Task<List<ProcessSearchHitDto>> SearchProcessesAsync(string text, bool includeHistory, CancellationToken cancellationToken = default)
+        => GetAsync<List<ProcessSearchHitDto>>(
+            $"processes/search?text={Uri.EscapeDataString(text)}&includeHistory={includeHistory.ToString().ToLowerInvariant()}",
+            cancellationToken);
+
+    public Task<ProcessWhereUsedDto> WhereUsedAsync(string processCode, CancellationToken cancellationToken = default)
+        => GetAsync<ProcessWhereUsedDto>($"processes/definitions/{Uri.EscapeDataString(processCode)}/where-used", cancellationToken);
+
+    public Task<ProcessPackageDto> ExportPackageAsync(string processCode, int? versionNumber, CancellationToken cancellationToken = default)
+    {
+        var path = $"processes/definitions/{Uri.EscapeDataString(processCode)}/package";
+        return GetAsync<ProcessPackageDto>(versionNumber is { } number ? $"{path}?version={number}" : path, cancellationToken);
+    }
+
+    public Task<ImportPackageResultDto> ImportPackageAsync(ImportPackageRequest request, CancellationToken cancellationToken = default)
+        => SendAsync<ImportPackageResultDto>(HttpMethod.Post, "processes/packages/import", request, cancellationToken);
+
+    /// <summary>The Markdown documentation of a design.</summary>
+    public async Task<string> DocumentationAsync(string processCode, int? versionNumber, CancellationToken cancellationToken = default)
+    {
+        var path = $"api/v1/processes/definitions/{Uri.EscapeDataString(processCode)}/documentation";
+        using var response = await SendAsync(HttpMethod.Get, versionNumber is { } number ? $"{path}?version={number}" : path, null, requiresSignIn: true, cancellationToken);
+        return await response.Content.ReadAsStringAsync(cancellationToken);
+    }
+
+    /// <summary>Writes a package as JSON in the same layout the import reads.</summary>
+    public static string PackageToJson(ProcessPackageDto package)
+        => JsonSerializer.Serialize(package, new JsonSerializerOptions(JsonOptions) { WriteIndented = true });
+
+    public static ProcessPackageDto? PackageFromJson(string json)
+        => JsonSerializer.Deserialize<ProcessPackageDto>(json, JsonOptions);
+
     public Task<List<ProcessDefinitionDto>> DefinitionsAsync(string? search, bool includeInactive, CancellationToken cancellationToken = default)
     {
         var query = $"processes/definitions?includeInactive={includeInactive.ToString().ToLowerInvariant()}";

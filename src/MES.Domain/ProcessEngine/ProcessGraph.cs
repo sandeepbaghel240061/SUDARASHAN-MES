@@ -107,6 +107,30 @@ public sealed class ProcessVariableDefinition
     public string? Description { get; set; }
 }
 
+/// <summary>
+/// A saved test of a process design: the inputs and the answers of the tester at steps, and what must be true when
+/// the run ends. Test cases are stored inside the design, so they are versioned and frozen with it. A release is
+/// refused while a test case fails.
+/// </summary>
+public sealed class ProcessTestCase
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    /// <summary>Input variables as text.</summary>
+    public Dictionary<string, string> Inputs { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The answers of the tester at steps, by step id (same meaning as in a simulation).</summary>
+    public Dictionary<string, string> StepValues { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The status the run must end with: Completed, Failed or Cancelled.</summary>
+    public string ExpectedStatus { get; set; } = "Completed";
+    /// <summary>Variables that must have these values (as text) at the end.</summary>
+    public Dictionary<string, string> ExpectedVariables { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Step ids that must have run.</summary>
+    public List<string> ExpectedStepsVisited { get; set; } = [];
+    /// <summary>Step ids that must not have run.</summary>
+    public List<string> ExpectedStepsNotVisited { get; set; } = [];
+}
+
 public enum GraphIssueSeverity
 {
     Error = 1,
@@ -134,6 +158,8 @@ public sealed class ProcessGraph
     public List<ProcessNode> Nodes { get; set; } = [];
     public List<ProcessEdge> Edges { get; set; } = [];
     public List<ProcessVariableDefinition> Variables { get; set; } = [];
+    /// <summary>Saved tests of the design (see <see cref="ProcessTestCase"/>).</summary>
+    public List<ProcessTestCase> TestCases { get; set; } = [];
 
     public static ProcessGraph Empty()
     {
@@ -156,6 +182,15 @@ public sealed class ProcessGraph
             graph.Nodes ??= [];
             graph.Edges ??= [];
             graph.Variables ??= [];
+            graph.TestCases ??= [];
+            foreach (var testCase in graph.TestCases)
+            {
+                testCase.Inputs = new Dictionary<string, string>(testCase.Inputs ?? [], StringComparer.OrdinalIgnoreCase);
+                testCase.StepValues = new Dictionary<string, string>(testCase.StepValues ?? [], StringComparer.OrdinalIgnoreCase);
+                testCase.ExpectedVariables = new Dictionary<string, string>(testCase.ExpectedVariables ?? [], StringComparer.OrdinalIgnoreCase);
+                testCase.ExpectedStepsVisited ??= [];
+                testCase.ExpectedStepsNotVisited ??= [];
+            }
             foreach (var node in graph.Nodes)
             {
                 node.Settings = new Dictionary<string, string>(node.Settings ?? [], StringComparer.OrdinalIgnoreCase);
@@ -220,6 +255,7 @@ public sealed class ProcessGraph
         ValidateNodes(activityRules, issues);
         ValidateEdges(issues);
         ValidateVariables(issues);
+        ValidateTestCases(issues);
         if (issues.Any(issue => issue.Severity == GraphIssueSeverity.Error))
         {
             return issues;
@@ -400,6 +436,36 @@ public sealed class ProcessGraph
     public static bool IsTerminal(string type)
     {
         return type is ActivityTypes.End or ActivityTypes.Stop or ActivityTypes.Abandon;
+    }
+
+    private void ValidateTestCases(List<GraphIssue> issues)
+    {
+        var seenTestCaseIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var testCase in TestCases)
+        {
+            var label = string.IsNullOrWhiteSpace(testCase.Name) ? testCase.Id : testCase.Name;
+            if (string.IsNullOrWhiteSpace(testCase.Id) || !seenTestCaseIds.Add(testCase.Id))
+            {
+                issues.Add(new GraphIssue(GraphIssueSeverity.Error, null, $"Test case '{label}' needs its own id."));
+            }
+            foreach (var inputName in testCase.Inputs.Keys)
+            {
+                if (!Variables.Any(variable => string.Equals(variable.Name, inputName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    issues.Add(new GraphIssue(GraphIssueSeverity.Warning, null, $"Test case '{label}' gives input '{inputName}', which is not a variable of the process."));
+                }
+            }
+            var referencedStepIds = testCase.StepValues.Keys
+                .Concat(testCase.ExpectedStepsVisited)
+                .Concat(testCase.ExpectedStepsNotVisited);
+            foreach (var stepId in referencedStepIds)
+            {
+                if (FindNode(stepId) is null)
+                {
+                    issues.Add(new GraphIssue(GraphIssueSeverity.Warning, null, $"Test case '{label}' refers to step '{stepId}', which does not exist."));
+                }
+            }
+        }
     }
 
     private void ValidateVariables(List<GraphIssue> issues)

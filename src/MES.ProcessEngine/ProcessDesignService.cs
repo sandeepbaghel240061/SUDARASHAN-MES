@@ -37,6 +37,12 @@ public interface IProcessDesignService
 
     Task<SimulationResultDto> SimulateAsync(SimulateRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>Runs the saved test cases of a design (given as JSON, so unsaved changes can be tested).</summary>
+    Task<ProcessTestRunDto> RunTestsAsync(string graphJson, CancellationToken cancellationToken = default);
+
+    /// <summary>Runs the saved test cases of a stored version (default: the draft, else the active version).</summary>
+    Task<ProcessTestRunDto> RunTestsAsync(string processCode, int? versionNumber, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<ProcessTriggerDto>> TriggersAsync(string processCode, CancellationToken cancellationToken = default);
     Task<ProcessTriggerDto> AddTriggerAsync(string processCode, TriggerRequest request, CancellationToken cancellationToken = default);
     Task<ProcessTriggerDto> UpdateTriggerAsync(Guid triggerId, TriggerRequest request, CancellationToken cancellationToken = default);
@@ -266,6 +272,17 @@ internal sealed class ProcessDesignService(
             throw new DomainException(
                 $"Version {versionNumber} has {issues.Count} error(s) and cannot be released: " + string.Join(" ", issues.Take(3).Select(issue => issue.Message)));
         }
+        var releaseGraph = version.Graph();
+        if (releaseGraph.TestCases.Count > 0)
+        {
+            var testRun = await RunTestCasesAsync(releaseGraph, cancellationToken);
+            if (testRun.Failed > 0)
+            {
+                var failedNames = string.Join(", ", testRun.Results.Where(result => !result.Passed).Take(3).Select(result => result.TestCaseName));
+                throw new DomainException(
+                    $"Version {versionNumber} cannot be released: {testRun.Failed} of {testRun.Total} test case(s) fail ({failedNames}). Run the tests in the Process Builder.");
+            }
+        }
         var previousActive = definition.ActiveVersionNumber;
         definition.Release(versionNumber, request.ReleaseNote, clock.UtcNow, guard.ActorName);
         audit.Record(
@@ -307,6 +324,11 @@ internal sealed class ProcessDesignService(
     public async Task<SimulationResultDto> SimulateAsync(SimulateRequest request, CancellationToken cancellationToken = default)
     {
         await guard.DemandAsync(Permissions.Process.Design, cancellationToken);
+        return await SimulateWithoutPermissionCheckAsync(request, cancellationToken);
+    }
+
+    private async Task<SimulationResultDto> SimulateWithoutPermissionCheckAsync(SimulateRequest request, CancellationToken cancellationToken)
+    {
         var graph = ProcessGraph.FromJson(request.GraphJson);
         var inputs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, text) in request.Inputs ?? [])
@@ -348,7 +370,81 @@ internal sealed class ProcessDesignService(
             request.Session,
             guard.ActorName,
             clock.UtcNow,
-            cancellationToken);
+            cancellationToken,
+            request.BreakpointConditions);
+    }
+
+    // ---- test cases -----------------------------------------------------------------------------
+
+    public async Task<ProcessTestRunDto> RunTestsAsync(string graphJson, CancellationToken cancellationToken = default)
+    {
+        await guard.DemandAsync(Permissions.Process.Design, cancellationToken);
+        return await RunTestCasesAsync(ProcessGraph.FromJson(graphJson), cancellationToken);
+    }
+
+    public async Task<ProcessTestRunDto> RunTestsAsync(string processCode, int? versionNumber, CancellationToken cancellationToken = default)
+    {
+        await guard.DemandAsync(Permissions.Process.Design, cancellationToken);
+        var definition = await LoadAsync(processCode, tracking: false, cancellationToken);
+        return await RunTestCasesAsync(PickVersion(definition, versionNumber).Graph(), cancellationToken);
+    }
+
+    /// <summary>Runs every test case of the design in the simulator and compares the end of the run with what the test expects.</summary>
+    private async Task<ProcessTestRunDto> RunTestCasesAsync(ProcessGraph graph, CancellationToken cancellationToken)
+    {
+        var graphJson = graph.ToJson();
+        var results = new List<ProcessTestResultDto>();
+        foreach (var testCase in graph.TestCases)
+        {
+            var failures = new List<string>();
+            var actualStatus = "Not run";
+            var stepsRun = 0;
+            try
+            {
+                var simulation = await SimulateWithoutPermissionCheckAsync(
+                    new SimulateRequest(graphJson, testCase.Inputs, testCase.StepValues, [], false, null),
+                    cancellationToken);
+                actualStatus = simulation.Status.ToString();
+                stepsRun = simulation.Steps.Count;
+                CompareWithExpectation(testCase, simulation, failures);
+            }
+            catch (DomainException exception)
+            {
+                failures.Add($"The test could not run: {exception.Message}");
+            }
+            results.Add(new ProcessTestResultDto(testCase.Id, testCase.Name, failures.Count == 0, actualStatus, stepsRun, failures));
+        }
+        var passedCount = results.Count(result => result.Passed);
+        return new ProcessTestRunDto(results.Count, passedCount, results.Count - passedCount, results);
+    }
+
+    private static void CompareWithExpectation(ProcessTestCase testCase, SimulationResultDto simulation, List<string> failures)
+    {
+        if (!string.Equals(simulation.Status.ToString(), testCase.ExpectedStatus, StringComparison.OrdinalIgnoreCase))
+        {
+            var errorText = string.IsNullOrWhiteSpace(simulation.ErrorMessage) ? string.Empty : $" ({simulation.ErrorMessage})";
+            failures.Add($"Expected status {testCase.ExpectedStatus} but the run ended as {simulation.Status}{errorText}.");
+        }
+        var finalVariables = ProcessVariables.FromJson(simulation.VariablesJson);
+        foreach (var (variableName, expectedText) in testCase.ExpectedVariables)
+        {
+            var actualText = finalVariables.TryGetValue(variableName, out var actualValue)
+                ? ExpressionValues.AsText(actualValue)
+                : "(not set)";
+            if (!string.Equals(actualText, expectedText, StringComparison.OrdinalIgnoreCase))
+            {
+                failures.Add($"Expected {variableName} = '{expectedText}' but it was '{actualText}'.");
+            }
+        }
+        var visitedStepIds = simulation.Steps.Select(step => step.NodeId).ToHashSet(StringComparer.Ordinal);
+        foreach (var stepId in testCase.ExpectedStepsVisited.Where(stepId => !visitedStepIds.Contains(stepId)))
+        {
+            failures.Add($"Step '{stepId}' should have run but did not.");
+        }
+        foreach (var stepId in testCase.ExpectedStepsNotVisited.Where(stepId => visitedStepIds.Contains(stepId)))
+        {
+            failures.Add($"Step '{stepId}' should not have run but did.");
+        }
     }
 
     // ---- triggers -------------------------------------------------------------------------------

@@ -266,6 +266,7 @@
                     <button class="@(_bottomTab == BottomTab.Output ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Output">Output</button>
                     <button class="@(_bottomTab == BottomTab.Problems ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Problems">Problems @(Active is { Issues.Count: > 0 } ? $"({Active.Issues.Count})" : "")</button>
                     <button class="@(_bottomTab == BottomTab.Debugger ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Debugger">Debugger</button>
+                    <button class="@(_bottomTab == BottomTab.Tests ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Tests">Tests @(Active is { Editor.Graph.TestCases.Count: > 0 } ? $"({Active.Editor.Graph.TestCases.Count})" : "")</button>
                     <button class="@(_bottomTab == BottomTab.Versions ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Versions">Versions</button>
                     <button class="@(_bottomTab == BottomTab.Triggers ? "pb-current" : "")" @onclick="() => _bottomTab = BottomTab.Triggers">Triggers</button>
                     <span class="pb-spacer"></span>
@@ -304,7 +305,10 @@
                 @if (Active is not null)
                 {
                     <div class="pb-tabcontent" style="@(_bottomTab == BottomTab.Debugger ? "" : "display:none")">
-                        <DebugPanel @key="Active.Code" @ref="_debugPanel" Editor="Active.Editor" Breakpoints="Active.Breakpoints" OnStateChanged="OnDebugStateChanged" />
+                        <DebugPanel @key="Active.Code" @ref="_debugPanel" Editor="Active.Editor" Breakpoints="Active.Breakpoints" OnStateChanged="OnDebugStateChanged" OnSaveAsTestCase="SaveRunAsTestCase" />
+                    </div>
+                    <div class="pb-tabcontent" style="@(_bottomTab == BottomTab.Tests ? "" : "display:none")">
+                        <TestsPanel @key="Active.Code" Editor="Active.Editor" CanEdit="Active.IsDraft" OnChanged="StateHasChanged" />
                     </div>
                     <div class="pb-tabcontent" style="@(_bottomTab == BottomTab.Versions ? "" : "display:none")">
                         <VersionsPanel Definition="Active.Definition" HasUnsavedChanges="Active.Editor.IsDirty"
@@ -403,7 +407,7 @@
 @code {
     private enum LeftTab { Explorer, Toolbox }
     private enum RightTab { Properties, Variables, Session, Help }
-    private enum BottomTab { Output, Problems, Debugger, Versions, Triggers }
+    private enum BottomTab { Output, Problems, Debugger, Tests, Versions, Triggers }
 
     private sealed record OutputLine(DateTimeOffset Time, string Text, Severity Severity);
     private sealed record ProcessFolder(string Name, List<ProcessDefinitionDto> Processes);
@@ -701,6 +705,8 @@
                 new MenuCommand("Close", () => { CloseDocument(Active!); return Task.CompletedTask; }, hasDocument),
                 MenuCommand.Separator,
                 new MenuCommand("Export design as JSON", ExportAsync, hasDocument),
+                new MenuCommand("Export package (with checksum)…", ExportPackageAsync, hasDocument),
+                new MenuCommand("Export documentation (Markdown)…", ExportDocumentationAsync, hasDocument),
                 new MenuCommand("Save diagram as image", SaveImageAsync, hasDocument),
                 new MenuCommand("Print…", PrintAsync, hasDocument),
                 MenuCommand.Separator,
@@ -739,6 +745,7 @@
                 new MenuCommand((_showRight && _rightTab == RightTab.Help ? "✓ " : "") + "Expression help", () => { _showRight = true; _rightTab = RightTab.Help; return Task.CompletedTask; }),
                 new MenuCommand((_showBottom && _bottomTab == BottomTab.Problems ? "✓ " : "") + "Validation messages", () => { ShowBottom(BottomTab.Problems); return Task.CompletedTask; }),
                 new MenuCommand((_showBottom && _bottomTab == BottomTab.Debugger ? "✓ " : "") + "Debugger (test run)", () => { ShowBottom(BottomTab.Debugger); return Task.CompletedTask; }),
+                new MenuCommand((_showBottom && _bottomTab == BottomTab.Tests ? "✓ " : "") + "Test cases", () => { ShowBottom(BottomTab.Tests); return Task.CompletedTask; }),
                 new MenuCommand("Hide all tool panes", () => { _showLeft = _showRight = _showBottom = false; return Task.CompletedTask; }),
                 new MenuCommand("Show all tool panes", () => { _showLeft = _showRight = _showBottom = true; return Task.CompletedTask; }),
                 MenuCommand.Separator,
@@ -1559,6 +1566,64 @@
             $"{Active.Code}-v{Active.OpenVersionNumber}.json",
             "application/json",
             Active.Editor.Graph.ToJson());
+    }
+
+    /// <summary>Downloads the open version as a package that another environment can import.</summary>
+    private async Task ExportPackageAsync()
+    {
+        if (Active is null)
+        {
+            return;
+        }
+        try
+        {
+            var package = await Api.ExportPackageAsync(Active.Code, Active.OpenVersionNumber);
+            await JavaScript.InvokeVoidAsync(
+                "processCanvas.download",
+                $"{Active.Code}-v{Active.OpenVersionNumber}.mes-process.json",
+                "application/json",
+                MesApiClient.PackageToJson(package));
+            Notify($"Package of {Active.Code} version {Active.OpenVersionNumber} exported.", Severity.Success);
+        }
+        catch (MesApiException exception)
+        {
+            Notify(exception.Message, Severity.Error);
+        }
+    }
+
+    private async Task ExportDocumentationAsync()
+    {
+        if (Active is null)
+        {
+            return;
+        }
+        try
+        {
+            var documentation = await Api.DocumentationAsync(Active.Code, Active.OpenVersionNumber);
+            await JavaScript.InvokeVoidAsync(
+                "processCanvas.download",
+                $"{Active.Code}-v{Active.OpenVersionNumber}.md",
+                "text/markdown",
+                documentation);
+        }
+        catch (MesApiException exception)
+        {
+            Notify(exception.Message, Severity.Error);
+        }
+    }
+
+    /// <summary>The debugger recorded a run as a test case: add it to the design (drafts only).</summary>
+    private void SaveRunAsTestCase(ProcessTestCase testCase)
+    {
+        if (Active is not { IsDraft: true })
+        {
+            Notify("Open the draft version to save test cases.", Severity.Warning);
+            return;
+        }
+        Active.Editor.BeginChange();
+        Active.Editor.Graph.TestCases.Add(testCase);
+        ShowBottom(BottomTab.Tests);
+        Notify($"Test case '{testCase.Name}' added. Save the design to keep it.", Severity.Success);
     }
 
     private async Task SignOutAsync()

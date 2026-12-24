@@ -139,7 +139,9 @@ public sealed record SimulateRequest(
     /// <summary>Debugging: stop after every step.</summary>
     bool StepByStep,
     /// <summary>Debugging: continue a paused session (the state returned by the previous call).</summary>
-    DebugSessionDto? Session);
+    DebugSessionDto? Session,
+    /// <summary>Conditional breakpoints by step id: pause only when the expression is true (the step must also be in Breakpoints).</summary>
+    Dictionary<string, string>? BreakpointConditions = null);
 
 /// <summary>The state of a paused debug session; the client sends it back to continue.</summary>
 public sealed record DebugSessionDto(

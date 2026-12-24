@@ -44,6 +44,8 @@ internal sealed class RunRequest
     /// <summary>Sequence number of the first step this run records.</summary>
     public int FirstSequence { get; init; } = 1;
     public ISet<string> Breakpoints { get; init; } = new HashSet<string>();
+    /// <summary>Conditional breakpoints: the runner only pauses at the step when the expression is true (step id to expression).</summary>
+    public IReadOnlyDictionary<string, string> BreakpointConditions { get; init; } = new Dictionary<string, string>();
     /// <summary>Debugger: execute exactly one step, then pause.</summary>
     public bool StepOnce { get; init; }
     /// <summary>Debugger: do not stop at the breakpoint of this step the first time (it was the one paused at).</summary>
@@ -90,7 +92,7 @@ internal sealed class ProcessRunner(ActivityLibrary library, IServiceProvider se
             {
                 return Failed(stepsExecuted, $"Step '{token.NodeId}' no longer exists in the process.", token.NodeId);
             }
-            if (request.Breakpoints.Contains(node.Id) && skipBreakpointNodeId != node.Id)
+            if (request.Breakpoints.Contains(node.Id) && skipBreakpointNodeId != node.Id && BreakpointConditionIsMet(request, node.Id))
             {
                 return Paused(state, stepsExecuted, node.Id);
             }
@@ -152,6 +154,26 @@ internal sealed class ProcessRunner(ActivityLibrary library, IServiceProvider se
             status = ProcessInstanceStatus.Cancelled;
         }
         return new RunOutcome(status, stepsExecuted, null, null, null);
+    }
+
+    /// <summary>
+    /// A breakpoint without a condition always pauses. With a condition it pauses only when the expression is true;
+    /// an expression that cannot be evaluated pauses too, so the problem is seen.
+    /// </summary>
+    private static bool BreakpointConditionIsMet(RunRequest request, string nodeId)
+    {
+        if (!request.BreakpointConditions.TryGetValue(nodeId, out var conditionExpression) || string.IsNullOrWhiteSpace(conditionExpression))
+        {
+            return true;
+        }
+        try
+        {
+            return ExpressionValues.AsCondition(ExpressionEvaluator.Evaluate(conditionExpression, request.Variables), conditionExpression);
+        }
+        catch (DomainException)
+        {
+            return true;
+        }
     }
 
     private static RunOutcome Paused(ProcessExecutionState state, int stepsExecuted, string nodeId)

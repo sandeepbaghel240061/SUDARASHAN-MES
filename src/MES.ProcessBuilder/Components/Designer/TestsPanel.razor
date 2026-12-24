@@ -1,0 +1,166 @@
+@inject MesApiClient Api
+
+@* The saved test cases of the design: kept inside the design (versioned), run against the simulator, and checked at release. *@
+
+<div class="pb-toolbar" style="background:none;padding:0 0 6px 0">
+    <button class="pb-button pb-primary" disabled="@_busy" @onclick="RunAllAsync">▶ Run all tests</button>
+    <button class="pb-button" disabled="@(!CanEdit)" @onclick="AddTestCase">+ New test case</button>
+    <span class="pb-muted">
+        @if (_lastRun is null)
+        {
+            <text>@Editor.Graph.TestCases.Count test case(s). A release is refused while a test case fails. Use "Save run as test" in the Debugger to record one from a run.</text>
+        }
+        else
+        {
+            <span class="@(_lastRun.Failed == 0 ? "pb-ok" : "pb-bad")">@_lastRun.Passed of @_lastRun.Total passed</span>
+        }
+    </span>
+</div>
+
+@if (_errorMessage is not null)
+{
+    <div class="pb-error">@_errorMessage</div>
+}
+
+@foreach (var testCase in Editor.Graph.TestCases.ToList())
+{
+    var result = _lastRun?.Results.FirstOrDefault(candidate => candidate.TestCaseId == testCase.Id);
+    <div class="pb-section" style="margin-bottom:8px">
+        <div class="pb-row">
+            <input style="flex:2" disabled="@(!CanEdit)" value="@testCase.Name" @onchange="changeEvent => Rename(testCase, changeEvent.Value?.ToString())" />
+            <select disabled="@(!CanEdit)" value="@testCase.ExpectedStatus" @onchange="changeEvent => ChangeExpectedStatus(testCase, changeEvent.Value?.ToString())">
+                <option value="Completed">Must complete</option>
+                <option value="Failed">Must fail</option>
+                <option value="Cancelled">Must be cancelled</option>
+            </select>
+            @if (result is not null)
+            {
+                <strong class="@(result.Passed ? "pb-ok" : "pb-bad")">@(result.Passed ? "Passed" : "Failed") (@result.StepsRun steps)</strong>
+            }
+            <button class="pb-button" disabled="@(!CanEdit)" @onclick="() => Remove(testCase)">Delete</button>
+        </div>
+        <div class="pb-columns">
+            <div class="pb-field">
+                <label>Inputs (name=value per line)</label>
+                <textarea rows="3" disabled="@(!CanEdit)" value="@LinesOf(testCase.Inputs)" @onchange="changeEvent => ChangeInputs(testCase, changeEvent.Value?.ToString())"></textarea>
+            </div>
+            <div class="pb-field">
+                <label>Answers at steps (stepId=value)</label>
+                <textarea rows="3" disabled="@(!CanEdit)" value="@LinesOf(testCase.StepValues)" @onchange="changeEvent => ChangeAnswers(testCase, changeEvent.Value?.ToString())"></textarea>
+            </div>
+            <div class="pb-field">
+                <label>Expected variables at the end (name=value)</label>
+                <textarea rows="3" disabled="@(!CanEdit)" value="@LinesOf(testCase.ExpectedVariables)" @onchange="changeEvent => ChangeExpectedVariables(testCase, changeEvent.Value?.ToString())"></textarea>
+            </div>
+            <div class="pb-field">
+                <label>Steps that must run / must not run (ids, comma separated)</label>
+                <input disabled="@(!CanEdit)" placeholder="must run" value="@string.Join(", ", testCase.ExpectedStepsVisited)" @onchange="changeEvent => ChangeVisited(testCase, changeEvent.Value?.ToString())" />
+                <input disabled="@(!CanEdit)" placeholder="must not run" value="@string.Join(", ", testCase.ExpectedStepsNotVisited)" @onchange="changeEvent => ChangeNotVisited(testCase, changeEvent.Value?.ToString())" />
+            </div>
+        </div>
+        @if (result is { Passed: false })
+        {
+            @foreach (var failure in result.Failures)
+            {
+                <div class="pb-bad">✗ @failure</div>
+            }
+        }
+    </div>
+}
+
+@code {
+    private ProcessTestRunDto? _lastRun;
+    private string? _errorMessage;
+    private bool _busy;
+
+    [Parameter, EditorRequired] public GraphEditor Editor { get; set; } = default!;
+    /// <summary>Only a draft can be changed.</summary>
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private async Task RunAllAsync()
+    {
+        _busy = true;
+        _errorMessage = null;
+        try
+        {
+            _lastRun = await Api.RunTestsAsync(Editor.Graph.ToJson());
+        }
+        catch (MesApiException exception)
+        {
+            _errorMessage = exception.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task AddTestCase()
+    {
+        Editor.BeginChange();
+        var testNumber = Editor.Graph.TestCases.Count + 1;
+        Editor.Graph.TestCases.Add(NewTestCase($"Test {testNumber}"));
+        await OnChanged.InvokeAsync();
+    }
+
+    /// <summary>A new empty test case with its own id.</summary>
+    public static ProcessTestCase NewTestCase(string name)
+    {
+        return new ProcessTestCase { Id = "t" + Guid.NewGuid().ToString("N")[..8], Name = name };
+    }
+
+    private async Task Change(Action change)
+    {
+        if (!CanEdit)
+        {
+            return;
+        }
+        Editor.BeginChange();
+        change();
+        _lastRun = null;
+        await OnChanged.InvokeAsync();
+    }
+
+    private Task Rename(ProcessTestCase testCase, string? name) => Change(() => testCase.Name = name ?? string.Empty);
+
+    private Task ChangeExpectedStatus(ProcessTestCase testCase, string? status) => Change(() => testCase.ExpectedStatus = status ?? "Completed");
+
+    private Task ChangeInputs(ProcessTestCase testCase, string? text) => Change(() => testCase.Inputs = ParseLines(text));
+
+    private Task ChangeAnswers(ProcessTestCase testCase, string? text) => Change(() => testCase.StepValues = ParseLines(text));
+
+    private Task ChangeExpectedVariables(ProcessTestCase testCase, string? text) => Change(() => testCase.ExpectedVariables = ParseLines(text));
+
+    private Task ChangeVisited(ProcessTestCase testCase, string? text) => Change(() => testCase.ExpectedStepsVisited = ParseList(text));
+
+    private Task ChangeNotVisited(ProcessTestCase testCase, string? text) => Change(() => testCase.ExpectedStepsNotVisited = ParseList(text));
+
+    private Task Remove(ProcessTestCase testCase) => Change(() => Editor.Graph.TestCases.Remove(testCase));
+
+    private static string LinesOf(Dictionary<string, string> values)
+    {
+        return string.Join("\n", values.Select(pair => $"{pair.Key}={pair.Value}"));
+    }
+
+    private static Dictionary<string, string> ParseLines(string? text)
+    {
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in (text ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var separator = line.IndexOf('=');
+            if (separator > 0)
+            {
+                values[line[..separator].Trim()] = line[(separator + 1)..].Trim();
+            }
+        }
+        return values;
+    }
+
+    private static List<string> ParseList(string? text)
+    {
+        return (text ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+    }
+}
