@@ -1,0 +1,168 @@
+@using MES.ProcessEngine.Custom
+@inject MesApiClient Api
+
+@* The rows of a published custom table: add, change, delete and archive to the historical database (ODS). *@
+
+<div class="pb-section">
+    <h3>Rows</h3>
+    @if (_error is not null) { <div class="pb-error">@_error</div> }
+    @if (_message is not null) { <div class="pb-ok">@_message</div> }
+    <div class="pb-toolbar" style="background:none;padding:0 0 6px 0">
+        <button class="pb-button" @onclick="LoadAsync">⟳ Refresh</button>
+        <span class="pb-muted">@(_page?.Total ?? 0) row(s) in the live database</span>
+        <span class="pb-spacer"></span>
+        <label class="pb-muted">Archive rows older than</label>
+        <input type="number" min="1" style="width:70px" @bind="_archiveDays" />
+        <span class="pb-muted">days</span>
+        <button class="pb-button" @onclick="ArchiveAsync">Archive to ODS</button>
+        <button class="pb-button" @onclick="ToggleArchiveAsync">@(_showArchive ? "Hide" : "Show") archived rows</button>
+    </div>
+    <table class="pb-table">
+        <thead>
+            <tr>
+                @foreach (var column in Columns) { <th>@(column.Label ?? column.Name)</th> }
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in _page?.Rows ?? [])
+            {
+                <tr>
+                    @foreach (var column in Columns)
+                    {
+                        <td>
+                            <input value="@Text(row.Values, column.Name)" style="width:110px"
+                                   @onchange="changeEvent => ChangeValueAsync(row, column.Name, changeEvent.Value?.ToString())" />
+                        </td>
+                    }
+                    <td><button class="pb-button" @onclick="() => DeleteAsync(row)">Delete</button></td>
+                </tr>
+            }
+            <tr>
+                @foreach (var column in Columns)
+                {
+                    <td><input placeholder="@(column.IsRequired ? "required" : "")" style="width:110px" @bind="_newValues[column.Name]" /></td>
+                }
+                <td><button class="pb-button pb-primary" @onclick="AddAsync">Add row</button></td>
+            </tr>
+        </tbody>
+    </table>
+    @if (_showArchive)
+    {
+        <h4 class="pb-muted">Archived rows (historical database)</h4>
+        <table class="pb-table">
+            <thead><tr><th>Created</th>@foreach (var column in Columns) { <th>@(column.Label ?? column.Name)</th> }</tr></thead>
+            <tbody>
+                @foreach (var archived in _archived)
+                {
+                    <tr>
+                        <td>@archived.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                        @foreach (var column in Columns) { <td>@Text(archived.Values, column.Name)</td> }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    private CustomRowPageDto? _page;
+    private List<ArchivedRowDto> _archived = [];
+    private readonly Dictionary<string, string?> _newValues = new(StringComparer.OrdinalIgnoreCase);
+    private string? _error;
+    private string? _message;
+    private int _archiveDays = 365;
+    private bool _showArchive;
+
+    [Parameter, EditorRequired] public string TableCode { get; set; } = default!;
+    [Parameter, EditorRequired] public List<CustomColumn> Columns { get; set; } = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        foreach (var column in Columns)
+        {
+            _newValues[column.Name] = null;
+        }
+        await LoadAsync();
+    }
+
+    private static string Text(Dictionary<string, object?> values, string columnName)
+    {
+        return values.TryGetValue(columnName, out var value) && value is not null
+            ? MES.Domain.ProcessEngine.Expressions.ExpressionValues.AsText(value)
+            : string.Empty;
+    }
+
+    private async Task LoadAsync()
+    {
+        await RunAsync(async () => _page = await Api.CustomRowsAsync(TableCode, 0, 200));
+    }
+
+    private async Task AddAsync()
+    {
+        await RunAsync(async () =>
+        {
+            await Api.AddCustomRowAsync(TableCode, new Dictionary<string, string?>(_newValues.Where(pair => !string.IsNullOrWhiteSpace(pair.Value))));
+            foreach (var column in Columns)
+            {
+                _newValues[column.Name] = null;
+            }
+            _page = await Api.CustomRowsAsync(TableCode, 0, 200);
+        });
+    }
+
+    private async Task ChangeValueAsync(CustomRowDto row, string columnName, string? text)
+    {
+        await RunAsync(async () =>
+        {
+            await Api.UpdateCustomRowAsync(TableCode, row.Id, new Dictionary<string, string?> { [columnName] = text });
+            _page = await Api.CustomRowsAsync(TableCode, 0, 200);
+        });
+    }
+
+    private async Task DeleteAsync(CustomRowDto row)
+    {
+        await RunAsync(async () =>
+        {
+            await Api.DeleteCustomRowAsync(TableCode, row.Id);
+            _page = await Api.CustomRowsAsync(TableCode, 0, 200);
+        });
+    }
+
+    private async Task ArchiveAsync()
+    {
+        await RunAsync(async () =>
+        {
+            var result = await Api.ArchiveCustomRowsAsync(TableCode, _archiveDays);
+            _message = $"{result.ArchivedRows} row(s) moved to the historical database.";
+            _page = await Api.CustomRowsAsync(TableCode, 0, 200);
+            if (_showArchive)
+            {
+                _archived = await Api.ArchivedCustomRowsAsync(TableCode, 0, 200);
+            }
+        });
+    }
+
+    private async Task ToggleArchiveAsync()
+    {
+        _showArchive = !_showArchive;
+        if (_showArchive)
+        {
+            await RunAsync(async () => _archived = await Api.ArchivedCustomRowsAsync(TableCode, 0, 200));
+        }
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _error = null;
+        _message = null;
+        try
+        {
+            await action();
+        }
+        catch (MesApiException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+}

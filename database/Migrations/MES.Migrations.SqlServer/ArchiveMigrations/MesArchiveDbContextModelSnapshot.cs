@@ -90,6 +90,43 @@ namespace MES.Migrations.SqlServer.ArchiveMigrations
                     b.ToTable("ActionExecutions", "archive");
                 });
 
+            modelBuilder.Entity("MES.Infrastructure.Archive.CustomRowHistoryRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ArchivedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid>("CustomTableId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DataJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("TableCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "TableCode", "CreatedAtUtc");
+
+                    b.ToTable("CustomRows", "archive");
+                });
+
             modelBuilder.Entity("MES.Infrastructure.Archive.IntegrationMessageHistoryRecord", b =>
                 {
                     b.Property<Guid>("Id")

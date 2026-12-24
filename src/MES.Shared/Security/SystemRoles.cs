@@ -78,6 +78,7 @@ public static class SystemRoles
                 Permissions.Workforce.Manage,
                 Permissions.Process.Read,
                 Permissions.Process.Execute,
+                Permissions.Custom.Submit,
                 Permissions.Process.Supervise,
                 Permissions.Rules.Read,
             ]),
@@ -146,6 +147,7 @@ public static class SystemRoles
                 Permissions.Workforce.Read,
                 Permissions.Process.Read,
                 Permissions.Process.Execute,
+                Permissions.Custom.Submit,
                 Permissions.Rules.Read,
                 Permissions.Rules.Manage,
                 Permissions.Rules.Activate,
@@ -292,6 +294,7 @@ public static class SystemRoles
                 Permissions.Workforce.Read,
                 Permissions.Process.Read,
                 Permissions.Process.Execute,
+                Permissions.Custom.Submit,
             ]),
             [TeamLeader] = ("First responder on the line: answers Andon calls and supports operators",
             [
@@ -324,6 +327,7 @@ public static class SystemRoles
                 Permissions.Workforce.Read,
                 Permissions.Process.Read,
                 Permissions.Process.Execute,
+                Permissions.Custom.Submit,
             ]),
             [MaintenanceTechnician] = ("Responds to machine alarms and maintenance Andon calls",
             [
@@ -346,6 +350,7 @@ public static class SystemRoles
                 Permissions.Inventory.Read,
                 Permissions.Process.Read,
                 Permissions.Process.Execute,
+                Permissions.Custom.Submit,
             ]),
             [StoreKeeper] = ("Receives, stores, moves and issues material and counts stock",
             [
@@ -364,6 +369,7 @@ public static class SystemRoles
                 Permissions.Maintenance.Read,
                 Permissions.Process.Read,
                 Permissions.Process.Execute,
+                Permissions.Custom.Submit,
             ]),
             [QualityInspector] = ("Inspects incoming, in-process and final material and reports nonconformances",
             [
@@ -391,6 +397,7 @@ public static class SystemRoles
                 Permissions.Maintenance.Calibrate,
                 Permissions.Process.Read,
                 Permissions.Process.Execute,
+                Permissions.Custom.Submit,
             ]),
             [MaintenanceManager] = ("Plans maintenance and calibration, assigns technicians and closes maintenance work orders",
             [
@@ -428,6 +435,11 @@ public static class SystemRoles
             ]),
             [ProcessEngineer] = ("Designs processes and business rules; releases processes designed by others",
             [
+                Permissions.Custom.Read,
+                Permissions.Custom.Design,
+                Permissions.Custom.Publish,
+                Permissions.Custom.Data,
+                Permissions.Custom.Submit,
                 Permissions.Deployment.Read,
                 Permissions.Deployment.Design,
                 Permissions.Deployment.Generate,
@@ -449,6 +461,7 @@ public static class SystemRoles
                 Permissions.Process.Design,
                 Permissions.Process.Release,
                 Permissions.Process.Execute,
+                Permissions.Custom.Submit,
                 Permissions.Rules.Read,
                 Permissions.Rules.Manage,
                 Permissions.Rules.Activate,

@@ -1,0 +1,48 @@
+@using MES.ProcessEngine.Custom
+
+@* The columns of a custom table. Columns of a published table can only be added once it has rows. *@
+
+<div class="pb-section">
+    <h3>Columns</h3>
+    <table class="pb-table">
+        <thead><tr><th>Name</th><th>Label</th><th>Type</th><th>Required</th><th>Unique</th><th>Default</th><th>Max length</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var column in Body.Columns)
+            {
+                <tr>
+                    <td><input @bind="column.Name" @bind:after="OnChanged" style="width:120px" /></td>
+                    <td><input @bind="column.Label" @bind:after="OnChanged" style="width:120px" /></td>
+                    <td>
+                        <select @bind="column.Type" @bind:after="OnChanged">
+                            @foreach (var type in Enum.GetValues<ProcessVariableType>()) { <option value="@type">@type</option> }
+                        </select>
+                    </td>
+                    <td><input type="checkbox" @bind="column.IsRequired" @bind:after="OnChanged" /></td>
+                    <td><input type="checkbox" @bind="column.IsUnique" @bind:after="OnChanged" /></td>
+                    <td><input @bind="column.DefaultValue" @bind:after="OnChanged" style="width:90px" /></td>
+                    <td><input type="number" @bind="column.MaximumLength" @bind:after="OnChanged" style="width:70px" disabled="@(column.Type != ProcessVariableType.Text)" /></td>
+                    <td><button class="pb-button" @onclick="() => Remove(column)">✕</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <button class="pb-button" @onclick="Add">+ Column</button>
+    <div class="pb-help">Rows are stored by the platform; no SQL is needed. Names: letters, digits and _, starting with a letter.</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CustomTableBody Body { get; set; } = default!;
+    [Parameter] public Action OnChanged { get; set; } = () => { };
+
+    private void Add()
+    {
+        Body.Columns.Add(new CustomColumn { Name = $"column{Body.Columns.Count + 1}" });
+        OnChanged();
+    }
+
+    private void Remove(CustomColumn column)
+    {
+        Body.Columns.Remove(column);
+        OnChanged();
+    }
+}

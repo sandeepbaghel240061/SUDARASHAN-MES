@@ -229,13 +229,58 @@ internal sealed class ProcessDesignService(
         await guard.DemandAsync(Permissions.Process.Read, cancellationToken);
         var definition = await LoadAsync(processCode, tracking: false, cancellationToken);
         var version = PickVersion(definition, versionNumber);
-        return ToValidationResult(version.Graph().Validate(library));
+        return ToValidationResult(await ValidateWithCustomItemsAsync(version.Graph(), cancellationToken));
     }
 
     public async Task<ValidationResultDto> ValidateGraphJsonAsync(string graphJson, CancellationToken cancellationToken = default)
     {
         await guard.DemandAsync(Permissions.Process.Read, cancellationToken);
-        return ToValidationResult(ProcessGraph.FromJson(graphJson).Validate(library));
+        return ToValidationResult(await ValidateWithCustomItemsAsync(ProcessGraph.FromJson(graphJson), cancellationToken));
+    }
+
+    /// <summary>
+    /// The structural checks of the design plus a check of every custom operation step: the operation must be
+    /// published and active, its required settings given, and connections must use its outcomes.
+    /// </summary>
+    private async Task<IReadOnlyList<GraphIssue>> ValidateWithCustomItemsAsync(ProcessGraph graph, CancellationToken cancellationToken)
+    {
+        var issues = graph.Validate(library).ToList();
+        foreach (var node in graph.Nodes.Where(node => node.Type == ActivityTypes.CustomOperation))
+        {
+            var operationCode = node.Setting("operationCode");
+            if (operationCode is null)
+            {
+                continue;
+            }
+            var operation = await dbContext.CustomDefinitions.AsNoTracking()
+                .FirstOrDefaultAsync(
+                    definition => definition.Kind == MES.Domain.Custom.CustomKind.Operation && definition.Code == operationCode.ToUpper(),
+                    cancellationToken);
+            if (operation?.PublishedJson is null || !operation.IsActive)
+            {
+                issues.Add(new GraphIssue(GraphIssueSeverity.Error, node.Id, $"Custom operation '{operationCode}' does not exist, is not published or is switched off."));
+                continue;
+            }
+            var body = MES.ProcessEngine.Custom.CustomJson.Read<MES.ProcessEngine.Custom.CustomOperationBody>(operation.PublishedJson);
+            foreach (var setting in body.Settings.Where(setting => setting.IsRequired && string.IsNullOrWhiteSpace(setting.DefaultValue)))
+            {
+                if (node.Setting(MES.ProcessEngine.Custom.CustomValidation.OperationArgumentPrefix + setting.Name) is null)
+                {
+                    issues.Add(new GraphIssue(GraphIssueSeverity.Error, node.Id, $"'{setting.Label ?? setting.Name}' of custom operation {operation.Code} is required."));
+                }
+            }
+            foreach (var edge in graph.Outgoing(node.Id).Where(edge => !edge.IsErrorPath && !string.IsNullOrWhiteSpace(edge.Outcome)))
+            {
+                if (!body.Outcomes.Contains(edge.Outcome!, StringComparer.OrdinalIgnoreCase))
+                {
+                    issues.Add(new GraphIssue(
+                        GraphIssueSeverity.Warning,
+                        node.Id,
+                        $"Connection outcome '{edge.Outcome}' is not an outcome of custom operation {operation.Code} ({string.Join(", ", body.Outcomes)})."));
+                }
+            }
+        }
+        return issues;
     }
 
     // ---- versions -------------------------------------------------------------------------------
@@ -266,7 +311,7 @@ internal sealed class ProcessDesignService(
         await guard.DemandAsync(Permissions.Process.Release, cancellationToken);
         var definition = await LoadAsync(processCode, tracking: true, cancellationToken);
         var version = definition.GetVersion(versionNumber);
-        var issues = version.Graph().Validate(library).Where(issue => issue.Severity == GraphIssueSeverity.Error).ToList();
+        var issues = (await ValidateWithCustomItemsAsync(version.Graph(), cancellationToken)).Where(issue => issue.Severity == GraphIssueSeverity.Error).ToList();
         if (issues.Count > 0)
         {
             throw new DomainException(

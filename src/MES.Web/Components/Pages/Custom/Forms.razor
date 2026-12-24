@@ -1,0 +1,31 @@
+@page "/forms"
+@using MES.ProcessEngine.Custom
+@inject Backend Backend
+
+<PageTitle>Forms · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Forms" Subtitle="Forms made by developers in the Process Builder (Custom items). Open one to fill it in." />
+
+<MudPaper Class="pa-3">
+    @if (_forms is { Count: 0 })
+    {
+        <MudText Typo="Typo.body2">No forms have been published yet.</MudText>
+    }
+    <MudList T="string" Dense="true">
+        @foreach (var form in _forms ?? [])
+        {
+            <MudListItem T="string" Href="@($"/forms/{Uri.EscapeDataString(form.Code)}")">
+                <b>@form.Name</b> <MudText Typo="Typo.caption" Inline="true">@form.Code @(string.IsNullOrWhiteSpace(form.Description) ? "" : "· " + form.Description)</MudText>
+            </MudListItem>
+        }
+    </MudList>
+</MudPaper>
+
+@code {
+    private List<CustomFormInfoDto>? _forms;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (_, forms) = await Backend.TryAsync<ICustomItemService, IReadOnlyList<CustomFormInfoDto>>(itemService => itemService.FormsAsync());
+        _forms = forms?.ToList();
+    }
+}

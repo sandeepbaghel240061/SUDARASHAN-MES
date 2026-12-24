@@ -60,6 +60,7 @@ public static class DependencyInjection
             services.AddScoped<IIntegrationHistoryArchive, NoIntegrationHistoryArchive>();
             services.AddScoped<IActionExecutionArchive, NoActionExecutionArchive>();
             services.AddScoped<IProductionOrderArchive, NoProductionOrderArchive>();
+            services.AddScoped<ICustomDataArchive, NoCustomDataArchive>();
         }
         else
         {
@@ -76,6 +77,7 @@ public static class DependencyInjection
             services.AddScoped<IIntegrationHistoryArchive, IntegrationHistoryArchive>();
             services.AddScoped<IActionExecutionArchive, ActionExecutionArchive>();
             services.AddScoped<IProductionOrderArchive, ProductionOrderArchive>();
+            services.AddScoped<ICustomDataArchive, CustomDataArchive>();
         }
 
         services.AddMemoryCache();

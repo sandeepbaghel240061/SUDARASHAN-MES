@@ -65,6 +65,7 @@ public static class HelpCatalog
         topics.AddRange(ReasonCodeTopics.Create());
         topics.AddRange(DeploymentTopics.Create());
         topics.AddRange(ProcessBuilderTopics.Create());
+        topics.AddRange(CustomFormTopics.Create());
         return topics;
     }
 
