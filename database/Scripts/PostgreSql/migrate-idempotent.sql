@@ -8334,7 +8334,43 @@ START TRANSACTION;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223171017_ServiceHub') THEN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223160135_OrderManagement') THEN
+    ALTER TABLE production."ProductionOrders" ADD "ArchivedAtUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223160135_OrderManagement') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261223160135_OrderManagement', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223163049_OrderSource') THEN
+    ALTER TABLE production."ProductionOrders" ADD "Source" character varying(50) NOT NULL DEFAULT 'Mes';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223163049_OrderSource') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261223163049_OrderSource', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224151823_ServiceHub') THEN
     CREATE TABLE gpm."ServiceEvents" (
         "Id" uuid NOT NULL,
         "ServiceId" uuid NOT NULL,
@@ -8358,7 +8394,7 @@ END $EF$;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223171017_ServiceHub') THEN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224151823_ServiceHub') THEN
     CREATE TABLE gpm."Services" (
         "Id" uuid NOT NULL,
         "Code" character varying(50) NOT NULL,
@@ -8396,23 +8432,23 @@ END $EF$;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223171017_ServiceHub') THEN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224151823_ServiceHub') THEN
     CREATE INDEX "IX_ServiceEvents_TenantId_ServiceId_OccurredAtUtc" ON gpm."ServiceEvents" ("TenantId", "ServiceId", "OccurredAtUtc");
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223171017_ServiceHub') THEN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224151823_ServiceHub') THEN
     CREATE UNIQUE INDEX "IX_Services_TenantId_Code" ON gpm."Services" ("TenantId", "Code") WHERE "IsDeleted" = false;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261223171017_ServiceHub') THEN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224151823_ServiceHub') THEN
     INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20261223171017_ServiceHub', '10.0.16');
+    VALUES ('20261224151823_ServiceHub', '10.0.16');
     END IF;
 END $EF$;
 COMMIT;

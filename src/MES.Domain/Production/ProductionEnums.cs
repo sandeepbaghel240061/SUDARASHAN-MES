@@ -18,6 +18,15 @@ public enum ManufacturingMode
     Hybrid = 5,
 }
 
+/// <summary>Where an order comes from. ERP orders keep the quantity and the dates the ERP owns.</summary>
+public enum OrderSource
+{
+    /// <summary>Created in the MES by a planner; fully editable in the MES.</summary>
+    Mes = 1,
+    /// <summary>Received from the ERP (inbound flow); quantity and dates are changed only by the ERP.</summary>
+    Erp = 2,
+}
+
 public enum OrderType
 {
     /// <summary>Normal production of the product.</summary>
@@ -79,4 +88,9 @@ public enum OrderEventKind
     ConfirmationReversed = 18,
     MaterialConsumed = 19,
     ReworkOrdered = 20,
+    Reopened = 21,
+    Rescheduled = 22,
+    PriorityChanged = 23,
+    /// <summary>The order was copied to the historical database (ODS).</summary>
+    Archived = 24,
 }
