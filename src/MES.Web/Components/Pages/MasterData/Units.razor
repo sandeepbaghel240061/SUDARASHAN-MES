@@ -4,8 +4,9 @@
 @inject Backend Backend
 
 <PageTitle>Units of measure · SUDARASHAN-MES</PageTitle>
-<PageHeader Title="Units of measure" Subtitle="Units and conversion factors. Conversions work both ways and chain automatically (e.g. MG → G → KG).">
+<PageHeader ShowExport="false" Title="Units of measure" Subtitle="Units and conversion factors. Conversions work both ways and chain automatically (e.g. MG → G → KG).">
     <Actions>
+        <ExcelMenu EntityKey="units-of-measure" Search="_search" OnImported="Load" />
         @if (CanManage)
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New unit</MudButton>

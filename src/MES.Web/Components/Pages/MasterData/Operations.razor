@@ -4,8 +4,9 @@
 @inject Backend Backend
 
 <PageTitle>Operations · SUDARASHAN-MES</PageTitle>
-<PageHeader Title="Operation master" Subtitle="Reusable operation definitions with standard setup and cycle times. Routings (Phase 2) will reference these.">
+<PageHeader ShowExport="false" Title="Operation master" Subtitle="Reusable operation definitions with standard setup and cycle times. Routings (Phase 2) will reference these.">
     <Actions>
+        <ExcelMenu EntityKey="operations" Search="_search" OnImported="Load" />
         @if (CanManage)
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New operation</MudButton>

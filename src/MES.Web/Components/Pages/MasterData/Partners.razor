@@ -6,8 +6,9 @@
 @inject NavigationManager Nav
 
 <PageTitle>@Title · SUDARASHAN-MES</PageTitle>
-<PageHeader Title="@Title" Subtitle="@(Kind == PartnerKind.Supplier ? "Supplier master with approval status." : "Customer master.")">
+<PageHeader ShowExport="false" Title="@Title" Subtitle="@(Kind == PartnerKind.Supplier ? "Supplier master with approval status." : "Customer master.")">
     <Actions>
+        <ExcelMenu EntityKey="@(Kind == PartnerKind.Supplier ? "suppliers" : "customers")" Search="_search" OnImported="Load" />
         @if (CanManage)
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New @Kind.ToString().ToLowerInvariant()</MudButton>

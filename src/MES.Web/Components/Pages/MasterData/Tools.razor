@@ -4,8 +4,9 @@
 @inject Backend Backend
 
 <PageTitle>Tools · SUDARASHAN-MES</PageTitle>
-<PageHeader Title="Tool master" Subtitle="Basic tool register with calibration due dates. Tool life, usage tracking and calibration workflows arrive in Phase 7.">
+<PageHeader ShowExport="false" Title="Tool master" Subtitle="Basic tool register with calibration due dates. Tool life, usage tracking and calibration workflows arrive in Phase 7.">
     <Actions>
+        <ExcelMenu EntityKey="tools" Search="_search" OnImported="Load" />
         @if (CanManage)
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New tool</MudButton>

@@ -4,8 +4,9 @@
 @inject Backend Backend
 
 <PageTitle>Product families · SUDARASHAN-MES</PageTitle>
-<PageHeader Title="Product families" Subtitle="Group products and materials by family and industry.">
+<PageHeader ShowExport="false" Title="Product families" Subtitle="Group products and materials by family and industry.">
     <Actions>
+        <ExcelMenu EntityKey="product-families" Search="_search" OnImported="Load" />
         @if (CanManage)
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">New family</MudButton>
