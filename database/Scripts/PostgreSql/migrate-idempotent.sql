@@ -8769,3 +8769,152 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224164217_Shipping') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'shipping') THEN
+            CREATE SCHEMA shipping;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224164217_Shipping') THEN
+    CREATE TABLE shipping."PackUnits" (
+        "Id" uuid NOT NULL,
+        "Number" character varying(50) NOT NULL,
+        "Kind" character varying(50) NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "Note" character varying(500),
+        "ParentId" uuid,
+        "ShipmentId" uuid,
+        "MaterialId" uuid,
+        "MaterialCode" character varying(50),
+        "Quantity" numeric(18,4) NOT NULL,
+        "ClosedAtUtc" timestamp with time zone,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_PackUnits" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224164217_Shipping') THEN
+    CREATE TABLE shipping."Shipments" (
+        "Id" uuid NOT NULL,
+        "Number" character varying(50) NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "CustomerId" uuid,
+        "CustomerCode" character varying(50),
+        "Carrier" character varying(100),
+        "Reference" character varying(100),
+        "TrackingNumber" character varying(100),
+        "ShippedAtUtc" timestamp with time zone,
+        "ShippedBy" character varying(256),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Shipments" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224164217_Shipping') THEN
+    CREATE TABLE shipping."PackedSerials" (
+        "Id" uuid NOT NULL,
+        "PackUnitId" uuid NOT NULL,
+        "SerialUnitId" uuid NOT NULL,
+        "SerialNumber" character varying(50) NOT NULL,
+        "MaterialCode" character varying(50) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        CONSTRAINT "PK_PackedSerials" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_PackedSerials_PackUnits_PackUnitId" FOREIGN KEY ("PackUnitId") REFERENCES shipping."PackUnits" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224164217_Shipping') THEN
+    CREATE UNIQUE INDEX "IX_PackedSerials_PackUnitId_SerialUnitId" ON shipping."PackedSerials" ("PackUnitId", "SerialUnitId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224164217_Shipping') THEN
+    CREATE INDEX "IX_PackedSerials_SerialUnitId" ON shipping."PackedSerials" ("SerialUnitId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224164217_Shipping') THEN
+    CREATE INDEX "IX_PackUnits_ParentId" ON shipping."PackUnits" ("ParentId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224164217_Shipping') THEN
+    CREATE INDEX "IX_PackUnits_ShipmentId" ON shipping."PackUnits" ("ShipmentId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224164217_Shipping') THEN
+    CREATE UNIQUE INDEX "IX_PackUnits_TenantId_Number" ON shipping."PackUnits" ("TenantId", "Number") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224164217_Shipping') THEN
+    CREATE INDEX "IX_Shipments_Status" ON shipping."Shipments" ("Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224164217_Shipping') THEN
+    CREATE UNIQUE INDEX "IX_Shipments_TenantId_Number" ON shipping."Shipments" ("TenantId", "Number") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224164217_Shipping') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261224164217_Shipping', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

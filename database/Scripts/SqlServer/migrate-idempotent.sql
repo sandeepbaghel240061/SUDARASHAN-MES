@@ -9392,3 +9392,163 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224164250_Shipping'
+)
+BEGIN
+    IF SCHEMA_ID(N'shipping') IS NULL EXEC(N'CREATE SCHEMA [shipping];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224164250_Shipping'
+)
+BEGIN
+    CREATE TABLE [shipping].[PackUnits] (
+        [Id] uniqueidentifier NOT NULL,
+        [Number] nvarchar(50) NOT NULL,
+        [Kind] nvarchar(50) NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [Note] nvarchar(500) NULL,
+        [ParentId] uniqueidentifier NULL,
+        [ShipmentId] uniqueidentifier NULL,
+        [MaterialId] uniqueidentifier NULL,
+        [MaterialCode] nvarchar(50) NULL,
+        [Quantity] decimal(18,4) NOT NULL,
+        [ClosedAtUtc] datetimeoffset NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_PackUnits] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224164250_Shipping'
+)
+BEGIN
+    CREATE TABLE [shipping].[Shipments] (
+        [Id] uniqueidentifier NOT NULL,
+        [Number] nvarchar(50) NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [CustomerId] uniqueidentifier NULL,
+        [CustomerCode] nvarchar(50) NULL,
+        [Carrier] nvarchar(100) NULL,
+        [Reference] nvarchar(100) NULL,
+        [TrackingNumber] nvarchar(100) NULL,
+        [ShippedAtUtc] datetimeoffset NULL,
+        [ShippedBy] nvarchar(256) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Shipments] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224164250_Shipping'
+)
+BEGIN
+    CREATE TABLE [shipping].[PackedSerials] (
+        [Id] uniqueidentifier NOT NULL,
+        [PackUnitId] uniqueidentifier NOT NULL,
+        [SerialUnitId] uniqueidentifier NOT NULL,
+        [SerialNumber] nvarchar(50) NOT NULL,
+        [MaterialCode] nvarchar(50) NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_PackedSerials] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_PackedSerials_PackUnits_PackUnitId] FOREIGN KEY ([PackUnitId]) REFERENCES [shipping].[PackUnits] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224164250_Shipping'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_PackedSerials_PackUnitId_SerialUnitId] ON [shipping].[PackedSerials] ([PackUnitId], [SerialUnitId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224164250_Shipping'
+)
+BEGIN
+    CREATE INDEX [IX_PackedSerials_SerialUnitId] ON [shipping].[PackedSerials] ([SerialUnitId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224164250_Shipping'
+)
+BEGIN
+    CREATE INDEX [IX_PackUnits_ParentId] ON [shipping].[PackUnits] ([ParentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224164250_Shipping'
+)
+BEGIN
+    CREATE INDEX [IX_PackUnits_ShipmentId] ON [shipping].[PackUnits] ([ShipmentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224164250_Shipping'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_PackUnits_TenantId_Number] ON [shipping].[PackUnits] ([TenantId], [Number]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224164250_Shipping'
+)
+BEGIN
+    CREATE INDEX [IX_Shipments_Status] ON [shipping].[Shipments] ([Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224164250_Shipping'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Shipments_TenantId_Number] ON [shipping].[Shipments] ([TenantId], [Number]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224164250_Shipping'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261224164250_Shipping', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

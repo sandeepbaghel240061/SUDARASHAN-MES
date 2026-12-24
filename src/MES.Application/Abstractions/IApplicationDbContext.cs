@@ -25,6 +25,7 @@ using MES.Domain.Kitting;
 using MES.Domain.ReasonCodes;
 using MES.Domain.Rework;
 using MES.Domain.Serialization;
+using MES.Domain.Shipping;
 using MES.Domain.Security;
 using Microsoft.EntityFrameworkCore;
 
@@ -128,6 +129,9 @@ public interface IApplicationDbContext
     DbSet<ModelDefect> ModelDefects { get; }
     DbSet<SerialNumberScheme> SerialNumberSchemes { get; }
     DbSet<DefectGranularityRule> DefectGranularityRules { get; }
+    DbSet<PackUnit> PackUnits { get; }
+    DbSet<PackedSerial> PackedSerials { get; }
+    DbSet<Shipment> Shipments { get; }
     DbSet<Kit> Kits { get; }
     DbSet<KitLine> KitLines { get; }
     DbSet<ReworkOrder> ReworkOrders { get; }

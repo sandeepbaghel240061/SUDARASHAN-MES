@@ -30,6 +30,7 @@ public static class SystemRoles
                 .ToArray()),
             [PlantManager] = ("Manages plant organization and configuration",
             [
+                Permissions.Shipping.Read,
                 Permissions.Serialization.Read,
                 Permissions.Kitting.Read,
                 Permissions.Rework.Read,
@@ -115,6 +116,7 @@ public static class SystemRoles
             ]),
             [QualityManager] = ("Approves revisions and changes; owns inspection plans, usage decisions, nonconformances and CAPA",
             [
+                Permissions.Shipping.Read,
                 Permissions.Serialization.Read,
                 Permissions.Serialization.Manage,
                 Permissions.Rework.Read,
@@ -205,6 +207,7 @@ public static class SystemRoles
             ]),
             [Auditor] = ("Read-only access including the audit trail",
             [
+                Permissions.Shipping.Read,
                 Permissions.Rework.Read,
                 Permissions.Deployment.Read,
                 Permissions.ElectronicRecords.Read,
@@ -234,6 +237,8 @@ public static class SystemRoles
             ]),
             [Operator] = ("Shop-floor operator",
             [
+                Permissions.Shipping.Read,
+                Permissions.Shipping.Pack,
                 Permissions.Kitting.Read,
                 Permissions.Rework.Read,
                 Permissions.Rework.Report,
@@ -256,6 +261,7 @@ public static class SystemRoles
             ]),
             [ProductionPlanner] = ("Plans, schedules and dispatches production orders",
             [
+                Permissions.Shipping.Read,
                 Permissions.Serialization.Read,
                 Permissions.Kitting.Read,
                 Permissions.Kitting.Manage,
@@ -275,6 +281,8 @@ public static class SystemRoles
             ]),
             [ProductionSupervisor] = ("Runs the shift: dispatching, execution, holds, reversals, rework and order completion",
             [
+                Permissions.Shipping.Read,
+                Permissions.Shipping.Pack,
                 Permissions.Serialization.Read,
                 Permissions.Kitting.Read,
                 Permissions.Kitting.Pick,
@@ -324,6 +332,8 @@ public static class SystemRoles
             ]),
             [TeamLeader] = ("First responder on the line: answers Andon calls and supports operators",
             [
+                Permissions.Shipping.Read,
+                Permissions.Shipping.Pack,
                 Permissions.Kitting.Read,
                 Permissions.Kitting.Pick,
                 Permissions.Rework.Read,
@@ -383,6 +393,9 @@ public static class SystemRoles
             ]),
             [StoreKeeper] = ("Receives, stores, moves and issues material and counts stock",
             [
+                Permissions.Shipping.Read,
+                Permissions.Shipping.Pack,
+                Permissions.Shipping.Ship,
                 Permissions.Serialization.Read,
                 Permissions.Kitting.Read,
                 Permissions.Kitting.Pick,

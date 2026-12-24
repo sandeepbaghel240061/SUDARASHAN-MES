@@ -24,6 +24,7 @@ using MES.Domain.ModelDefects;
 using MES.Domain.Kitting;
 using MES.Domain.Rework;
 using MES.Domain.Serialization;
+using MES.Domain.Shipping;
 using MES.Domain.Models3D;
 using MES.Domain.Pharmaceutical;
 using MES.Domain.Maintenance;
@@ -156,6 +157,9 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<ModelDefect> ModelDefects => Set<ModelDefect>();
     public DbSet<SerialNumberScheme> SerialNumberSchemes => Set<SerialNumberScheme>();
     public DbSet<DefectGranularityRule> DefectGranularityRules => Set<DefectGranularityRule>();
+    public DbSet<PackUnit> PackUnits => Set<PackUnit>();
+    public DbSet<PackedSerial> PackedSerials => Set<PackedSerial>();
+    public DbSet<Shipment> Shipments => Set<Shipment>();
     public DbSet<Kit> Kits => Set<Kit>();
     public DbSet<KitLine> KitLines => Set<KitLine>();
     public DbSet<ReworkOrder> ReworkOrders => Set<ReworkOrder>();

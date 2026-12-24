@@ -190,6 +190,12 @@ public static class ModuleCatalog
             ModuleStatus.Partial,
             "In development, not production-ready: report a defective unit (serial number) or quantity with production order, material, lot and reason from the shared reason-code catalog; decision rework, repair, use as it is (needs a justification), scrap (needs a note) or return to supplier; numbered rework steps done in order; re-inspection; a failed re-inspection starts the next attempt and after the allowed attempts the product can only be scrapped; summary with counts, scrapped quantity and top reasons. Not yet: automatic stock posting of scrap, new routing operations created from rework steps, rework cost, archiving finished orders to the historical database (ODS), screens on the production terminal."),
         new(
+            "MES.Shipping",
+            "Packaging and shipping",
+            10,
+            ModuleStatus.Partial,
+            "In development, not production-ready: cartons, pallets and containers (handling units) with serial-numbered units or a plain quantity, nested carton in pallet in container; a serial number must be in stock, is in one active unit only and cannot be packed or shipped with an open defect; close and reopen; shipments to a customer with carrier and reference, added closed units, pack list, ship with tracking number, cancel; trace of a serial number to carton, pallet and shipment. Not yet: stock posting of the goods issue (shipped serials stay in stock), labels and SSCC barcodes, ASN to the ERP, delivery notes, weights and dimensions, packaging instructions by product, screens."),
+        new(
             "MES.Serialization",
             "Serial numbers and defect level",
             10,
