@@ -50,7 +50,10 @@ builder.Host.UseSystemd();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMesInfrastructure(builder.Configuration);
 builder.Services.AddMesEngineering();
+builder.Services.Configure<ProductionOptions>(builder.Configuration.GetSection(ProductionOptions.Section));
 builder.Services.AddMesProduction();
+builder.Services.AddMesProductionHousekeeping(
+    builder.Configuration.GetValue($"{ProductionOptions.Section}:RunHousekeeping", true));
 builder.Services.Configure<InventoryOptions>(builder.Configuration.GetSection(InventoryOptions.Section));
 builder.Services.AddMesWarehouse();
 builder.Services.AddMesWarehouseHousekeeping(

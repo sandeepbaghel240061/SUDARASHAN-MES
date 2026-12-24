@@ -45,8 +45,16 @@
 
     @if (Permissions.Has(MES.Shared.Security.Permissions.Production.Read))
     {
+        <MudNavGroup Title="Order management" Icon="@Icons.Material.Filled.Assignment" Expanded="true">
+            <MudNavLink Href="/production/orders" Match="NavLinkMatch.All">All orders</MudNavLink>
+            <MudNavLink Href="/production/orders?status=Created">To release (readiness check)</MudNavLink>
+            <MudNavLink Href="/production/orders?source=Mes">Created in MES</MudNavLink>
+            <MudNavLink Href="/production/orders?source=Erp">Received from ERP</MudNavLink>
+            <MudNavLink Href="/production/orders?overdue=true">Overdue orders</MudNavLink>
+            <MudNavLink Href="/production/orders/archive">Order archive</MudNavLink>
+        </MudNavGroup>
+
         <MudNavGroup Title="Production" Icon="@Icons.Material.Filled.PrecisionManufacturing" Expanded="true">
-            <MudNavLink Href="/production/orders">Production orders</MudNavLink>
             <MudNavLink Href="/production/dispatch">Dispatching</MudNavLink>
             <MudNavLink Href="/production/terminal">Operator terminal</MudNavLink>
             <MudNavLink Href="/production/schedule">Scheduling</MudNavLink>

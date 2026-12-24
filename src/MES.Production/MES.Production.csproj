@@ -5,6 +5,7 @@
   <ItemGroup>
     <!-- Split queries for deep aggregate loads (provider-neutral relational API). -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
   </ItemGroup>
   <ItemGroup><InternalsVisibleTo Include="MES.UnitTests" /></ItemGroup>
 </Project>

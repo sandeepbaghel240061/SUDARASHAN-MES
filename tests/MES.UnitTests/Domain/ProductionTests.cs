@@ -89,6 +89,33 @@ internal static class ProductionFixtures
         return order;
     }
 
+    public static ProductionOrder ErpOrder(decimal quantity = 10)
+    {
+        var (routing, revision) = Routing();
+        var (bom, bomRevision) = Bom();
+        var order = ProductionOrder.Create(
+            "PO-E1",
+            new ProductionOrderHeader(
+                OrderType.Standard,
+                ManufacturingMode.Discrete,
+                Product,
+                null,
+                Plant,
+                null,
+                quantity,
+                Ea,
+                Source: OrderSource.Erp,
+                ExternalReference: "4711"),
+            routing,
+            revision,
+            bom,
+            bomRevision,
+            Now,
+            "erp.service");
+        order.Release(Now, "erp.service");
+        return order;
+    }
+
     public static OrderOperation Op(this ProductionOrder productionOrder, int number)
     {
         return productionOrder.Operations.Single(orderOperation => orderOperation.OperationNumber == number);

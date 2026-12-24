@@ -18,12 +18,23 @@ else
             {
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Release">Release</MudButton>
             }
+            @if (CanPlan && _order.Status is OrderStatus.Created or OrderStatus.Released)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="ShowReadiness">Readiness check</MudButton>
+            }
+            @if (CanSupervise && _order.Status == OrderStatus.Completed)
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Warning" OnClick="() => Ask(AskKind.Reopen)">Reopen</MudButton>
+            }
             @if (CanPlan && _order.Status is OrderStatus.Created or OrderStatus.Released or OrderStatus.InProgress or OrderStatus.OnHold)
             {
                 <MudButton Variant="Variant.Outlined" OnClick="EditPlanning">Planning</MudButton>
-                <MudButton Variant="Variant.Outlined" OnClick="() => Ask(AskKind.Split)">Split</MudButton>
+                @if (_order.Source == OrderSource.Mes)
+                {
+                    <MudButton Variant="Variant.Outlined" OnClick="() => Ask(AskKind.Split)">Split</MudButton>
+                }
             }
-            @if (CanPlan && _order.Status is OrderStatus.Created or OrderStatus.Released)
+            @if (CanPlan && _order.Source == OrderSource.Mes && _order.Status is OrderStatus.Created or OrderStatus.Released)
             {
                 <MudButton Variant="Variant.Outlined" OnClick="() => Ask(AskKind.Merge)">Merge</MudButton>
             }
@@ -59,6 +70,7 @@ else
             <MudPaper Class="pa-3" Style="height:100%">
                 <div class="d-flex align-center gap-3 flex-wrap">
                     <OrderStatusChip Status="_order.Status" />
+                    <MudChip T="string" Size="Size.Small" Color="@(_order.Source == OrderSource.Erp ? Color.Info : Color.Default)">@(_order.Source == OrderSource.Erp ? "From ERP" : "Created in MES")</MudChip>
                     @if (_order.StatusReason is not null)
                     {
                         <MudText Typo="Typo.body2" Color="Color.Warning">@_order.StatusReason</MudText>
@@ -286,7 +298,7 @@ else
     {
         <ReasonCodePicker Context="AskContext" @bind-Code="_askReasonCode" @bind-Text="_askText" CodeLabel="Reason code" TextLabel="Reason" Required="true" Lines="2" />
     }
-    @if (_ask == AskKind.Reverse)
+    @if (_ask is AskKind.Reverse or AskKind.Reopen)
     {
         <MudTextField @bind-Value="_askText" Label="Reason" Required="true" Lines="2" />
     }
@@ -296,12 +308,50 @@ else
     }
 </FormDialog>
 
+<FormDialog @bind-Visible="_readinessVisible" Title="@(_order is { Status: OrderStatus.Created } ? "Release readiness" : "Readiness check")" SaveText="@(_order is { Status: OrderStatus.Created } ? "Release" : "Close")" OnSave="SubmitReadiness">
+    @if (_readiness is { } orderReadiness)
+    {
+        @if (orderReadiness.Items.Count == 0)
+        {
+            <MudAlert Severity="Severity.Success" Class="mb-2">Everything checked is ready: material, equipment, tools and dates.</MudAlert>
+        }
+        else
+        {
+            <MudSimpleTable Dense="true" Elevation="0" Class="mb-2">
+                <thead><tr><th>Severity</th><th>Area</th><th>Finding</th></tr></thead>
+                <tbody>
+                    @foreach (var readinessItem in orderReadiness.Items)
+                    {
+                        <tr>
+                            <td><MudChip T="string" Size="Size.Small" Color="@(readinessItem.Severity == ReadinessSeverity.Blocking ? Color.Error : readinessItem.Severity == ReadinessSeverity.Warning ? Color.Warning : Color.Default)">@readinessItem.Severity</MudChip></td>
+                            <td>@readinessItem.Category</td>
+                            <td>@readinessItem.Message</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+        <MudCheckBox T="bool" @bind-Value="_requireMaterial" Label="Material shortages block the release" />
+        @if (!orderReadiness.CanRelease && _order is { Status: OrderStatus.Created })
+        {
+            @if (CanSupervise)
+            {
+                <MudTextField @bind-Value="_overrideReason" Label="Override reason (releases despite the blocking problems)" Lines="2" />
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Error">A supervisor must release this order because of the blocking problems.</MudAlert>
+            }
+        }
+    }
+</FormDialog>
+
 <FormDialog @bind-Visible="_planningVisible" Title="Planning" OnSave="SavePlanning">
     <MudGrid Spacing="2">
         <MudItem xs="6"><MudNumericField T="int" @bind-Value="_planningPriority" Label="Priority (1 = urgent)" Min="1" Max="9" /></MudItem>
         <MudItem xs="6"><MudNumericField T="decimal" @bind-Value="_overDeliveryTolerancePercent" Label="Over-delivery %" Min="0" Max="100" /></MudItem>
-        <MudItem xs="6"><MudDatePicker @bind-Date="_planningStart" Label="Planned start" DateFormat="yyyy-MM-dd" Clearable="true" /></MudItem>
-        <MudItem xs="6"><MudDatePicker @bind-Date="_planningDue" Label="Due date" DateFormat="yyyy-MM-dd" Clearable="true" /></MudItem>
+        <MudItem xs="6"><MudDatePicker @bind-Date="_planningStart" Label="Planned start" DateFormat="yyyy-MM-dd" Clearable="true" ReadOnly="@(_order?.Source == OrderSource.Erp)" HelperText="@(_order?.Source == OrderSource.Erp ? "Owned by the ERP" : null)" /></MudItem>
+        <MudItem xs="6"><MudDatePicker @bind-Date="_planningDue" Label="Due date" DateFormat="yyyy-MM-dd" Clearable="true" ReadOnly="@(_order?.Source == OrderSource.Erp)" HelperText="@(_order?.Source == OrderSource.Erp ? "Owned by the ERP" : null)" /></MudItem>
         <MudItem xs="6"><MudTextField @bind-Value="_planningBatchNumber" Label="Batch number" /></MudItem>
         <MudItem xs="12"><MudTextField @bind-Value="_planningNotes" Label="Notes" Lines="2" /></MudItem>
     </MudGrid>
@@ -314,10 +364,12 @@ else
     private bool CanExecute => Permissions.Has(MES.Shared.Security.Permissions.Production.Execute);
     private bool CanSupervise => Permissions.Has(MES.Shared.Security.Permissions.Production.Supervise);
 
-    private enum AskKind { Split, Merge, Hold, Cancel, CompleteShort, Rework, Reverse, Consume }
+    private enum AskKind { Split, Merge, Hold, Cancel, CompleteShort, Rework, Reverse, Consume, Reopen }
     private OrderDto? _order;
     private AskKind _ask;
-    private bool _askVisible, _planningVisible;
+    private bool _askVisible, _planningVisible, _readinessVisible, _requireMaterial;
+    private OrderReadinessDto? _readiness;
+    private string? _overrideReason;
     private decimal _askQuantity, _overDeliveryTolerancePercent;
     private string? _askText, _askReasonCode, _planningBatchNumber, _planningNotes;
 
@@ -337,7 +389,7 @@ else
     private string AskTitle => _ask switch
     {
         AskKind.Split => "Split order", AskKind.Merge => "Merge orders", AskKind.Hold => "Put on hold", AskKind.Cancel => "Cancel order",
-        AskKind.CompleteShort => "Complete short", AskKind.Rework => "Create rework order", AskKind.Reverse => "Reverse confirmation", _ => "Record consumption",
+        AskKind.CompleteShort => "Complete short", AskKind.Rework => "Create rework order", AskKind.Reverse => "Reverse confirmation", AskKind.Reopen => "Reopen order", _ => "Record consumption",
     };
 
     protected override Task OnParametersSetAsync() => Load();
@@ -357,7 +409,48 @@ else
         }
     }
 
-    private Task Release() => Run(productionOrderService => productionOrderService.ReleaseAsync(Id), "Order released.");
+    /// <summary>Checks readiness first; the order is released at once when nothing needs a decision, otherwise the findings are shown.</summary>
+    private async Task Release()
+    {
+        await LoadReadiness();
+        if (_readiness is { CanRelease: true, WarningCount: 0 })
+        {
+            await Run(productionOrderService => productionOrderService.ReleaseAsync(Id), "Order released.");
+            return;
+        }
+        _readinessVisible = true;
+    }
+
+    private async Task ShowReadiness()
+    {
+        await LoadReadiness();
+        _readinessVisible = true;
+    }
+
+    private async Task LoadReadiness()
+    {
+        _overrideReason = null;
+        (_, _readiness) = await Backend.TryAsync<IOrderReadinessService, OrderReadinessDto>(
+            orderReadinessService => orderReadinessService.CheckAsync(Id, _requireMaterial));
+    }
+
+    private async Task SubmitReadiness(FormDialogResult dialogResult)
+    {
+        if (_order is not { Status: OrderStatus.Created })
+        {
+            dialogResult.Saved = true;
+            return;
+        }
+        var request = new ReleaseOrderRequest(_overrideReason, _requireMaterial);
+        var (succeeded, order) = await Backend.TryAsync<IProductionOrderService, OrderDto>(
+            productionOrderService => productionOrderService.ReleaseAsync(Id, request),
+            "Order released.");
+        if (succeeded)
+        {
+            _order = order;
+            dialogResult.Saved = true;
+        }
+    }
     private Task Resume() => Run(productionOrderService => productionOrderService.ResumeAsync(Id), "Order resumed.");
     private Task Close() => Run(productionOrderService => productionOrderService.CloseAsync(Id), "Order closed.");
 
@@ -430,6 +523,9 @@ else
             AskKind.CompleteShort => await Backend.TryAsync<IProductionOrderService, OrderDto>(
                 productionOrderService => productionOrderService.CompleteAsync(Id, _askText, default, _askReasonCode),
                 "Order completed."),
+            AskKind.Reopen => await Backend.TryAsync<IProductionOrderService, OrderDto>(
+                productionOrderService => productionOrderService.ReopenAsync(Id, _askText),
+                "Order reopened."),
             AskKind.Reverse => await Backend.TryAsync<IShopFloorService, OrderDto>(
                 shopFloorService => shopFloorService.ReverseConfirmationAsync(Id, _reverseTarget!.Id, _askText),
                 "Confirmation reversed."),
