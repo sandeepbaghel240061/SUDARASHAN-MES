@@ -8453,3 +8453,127 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224153056_Rework') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'rework') THEN
+            CREATE SCHEMA rework;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224153056_Rework') THEN
+    CREATE TABLE rework."Orders" (
+        "Id" uuid NOT NULL,
+        "Number" character varying(50) NOT NULL,
+        "ProblemDescription" character varying(1000) NOT NULL,
+        "Quantity" numeric(18,3) NOT NULL,
+        "ReasonCode" character varying(50),
+        "ReasonCodeId" uuid,
+        "ProductionOrderId" uuid,
+        "ProductionOrderNumber" character varying(50),
+        "MaterialId" uuid,
+        "MaterialCode" character varying(50),
+        "SerialUnitId" uuid,
+        "SerialNumber" character varying(100),
+        "MaterialLotId" uuid,
+        "LotNumber" character varying(100),
+        "Status" character varying(50) NOT NULL,
+        "Disposition" character varying(50),
+        "DispositionNotes" character varying(1000),
+        "DecidedBy" character varying(256),
+        "DecidedAtUtc" timestamp with time zone,
+        "AttemptNumber" integer NOT NULL,
+        "MaximumAttempts" integer NOT NULL,
+        "ReportedBy" character varying(256) NOT NULL,
+        "ReportedAtUtc" timestamp with time zone NOT NULL,
+        "ClosedAtUtc" timestamp with time zone,
+        "ClosingNotes" character varying(1000),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Orders" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224153056_Rework') THEN
+    CREATE TABLE rework."Steps" (
+        "Id" uuid NOT NULL,
+        "ReworkOrderId" uuid NOT NULL,
+        "AttemptNumber" integer NOT NULL,
+        "Sequence" integer NOT NULL,
+        "Instruction" character varying(500) NOT NULL,
+        "CompletedAtUtc" timestamp with time zone,
+        "CompletedBy" character varying(256),
+        "ResultNotes" character varying(500),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        CONSTRAINT "PK_Steps" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Steps_Orders_ReworkOrderId" FOREIGN KEY ("ReworkOrderId") REFERENCES rework."Orders" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224153056_Rework') THEN
+    CREATE INDEX "IX_Orders_ProductionOrderId" ON rework."Orders" ("ProductionOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224153056_Rework') THEN
+    CREATE INDEX "IX_Orders_SerialUnitId" ON rework."Orders" ("SerialUnitId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224153056_Rework') THEN
+    CREATE INDEX "IX_Orders_Status" ON rework."Orders" ("Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224153056_Rework') THEN
+    CREATE UNIQUE INDEX "IX_Orders_TenantId_Number" ON rework."Orders" ("TenantId", "Number") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224153056_Rework') THEN
+    CREATE UNIQUE INDEX "IX_Steps_ReworkOrderId_AttemptNumber_Sequence" ON rework."Steps" ("ReworkOrderId", "AttemptNumber", "Sequence");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224153056_Rework') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261224153056_Rework', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

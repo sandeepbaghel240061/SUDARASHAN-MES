@@ -22,6 +22,7 @@ using MES.Domain.ProcessEngine;
 using MES.Domain.Production;
 using MES.Domain.Quality;
 using MES.Domain.ReasonCodes;
+using MES.Domain.Rework;
 using MES.Domain.Security;
 using Microsoft.EntityFrameworkCore;
 
@@ -123,6 +124,8 @@ public interface IApplicationDbContext
     DbSet<Model3DAnnotation> Model3DAnnotations { get; }
     DbSet<ModelComponentMapping> ModelComponentMappings { get; }
     DbSet<ModelDefect> ModelDefects { get; }
+    DbSet<ReworkOrder> ReworkOrders { get; }
+    DbSet<ReworkStep> ReworkSteps { get; }
     DbSet<ModelDefectPhoto> ModelDefectPhotos { get; }
     DbSet<BatchRecordReview> BatchRecordReviews { get; }
     DbSet<MoistureSensitiveItem> MoistureSensitiveItems { get; }

@@ -26,6 +26,7 @@
     <ProjectReference Include="..\..\database\Migrations\MES.Migrations.PostgreSql\MES.Migrations.PostgreSql.csproj" />
     <ProjectReference Include="..\..\database\Migrations\MES.Migrations.SqlServer\MES.Migrations.SqlServer.csproj" />
     <ProjectReference Include="..\MES.ModelDefects\MES.ModelDefects.csproj" />
+    <ProjectReference Include="..\MES.Rework\MES.Rework.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="MudBlazor" />

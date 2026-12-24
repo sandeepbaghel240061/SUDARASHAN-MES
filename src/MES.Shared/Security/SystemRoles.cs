@@ -30,6 +30,7 @@ public static class SystemRoles
                 .ToArray()),
             [PlantManager] = ("Manages plant organization and configuration",
             [
+                Permissions.Rework.Read,
                 Permissions.Deployment.Read,
                 Permissions.Deployment.Approve,
                 Permissions.Deployment.Deploy,
@@ -83,6 +84,8 @@ public static class SystemRoles
             ]),
             [Engineer] = ("Maintains master data, BOMs, routings and engineering changes",
             [
+                Permissions.Rework.Read,
+                Permissions.Rework.Decide,
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
                 Permissions.ModelDefects.Read,
@@ -108,6 +111,10 @@ public static class SystemRoles
             ]),
             [QualityManager] = ("Approves revisions and changes; owns inspection plans, usage decisions, nonconformances and CAPA",
             [
+                Permissions.Rework.Read,
+                Permissions.Rework.Report,
+                Permissions.Rework.Decide,
+                Permissions.Rework.Reinspect,
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
                 Permissions.ModelDefects.Read,
@@ -192,6 +199,7 @@ public static class SystemRoles
             ]),
             [Auditor] = ("Read-only access including the audit trail",
             [
+                Permissions.Rework.Read,
                 Permissions.Deployment.Read,
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
@@ -220,6 +228,9 @@ public static class SystemRoles
             ]),
             [Operator] = ("Shop-floor operator",
             [
+                Permissions.Rework.Read,
+                Permissions.Rework.Report,
+                Permissions.Rework.Execute,
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
                 Permissions.ModelDefects.Read,
@@ -254,6 +265,10 @@ public static class SystemRoles
             ]),
             [ProductionSupervisor] = ("Runs the shift: dispatching, execution, holds, reversals, rework and order completion",
             [
+                Permissions.Rework.Read,
+                Permissions.Rework.Report,
+                Permissions.Rework.Decide,
+                Permissions.Rework.Execute,
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
                 Permissions.ModelDefects.Read,
@@ -295,6 +310,9 @@ public static class SystemRoles
             ]),
             [TeamLeader] = ("First responder on the line: answers Andon calls and supports operators",
             [
+                Permissions.Rework.Read,
+                Permissions.Rework.Report,
+                Permissions.Rework.Execute,
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
                 Permissions.ModelDefects.Read,
@@ -367,6 +385,9 @@ public static class SystemRoles
             ]),
             [QualityInspector] = ("Inspects incoming, in-process and final material and reports nonconformances",
             [
+                Permissions.Rework.Read,
+                Permissions.Rework.Report,
+                Permissions.Rework.Reinspect,
                 Permissions.ElectronicRecords.Read,
                 Permissions.Models3D.Read,
                 Permissions.ModelDefects.Read,
