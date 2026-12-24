@@ -97,3 +97,46 @@ public enum LandscapeState
     Behind = 2,
     UpToDate = 3,
 }
+
+/// <summary>The kinds of services the Global Process Manager keeps track of.</summary>
+public enum ServiceKind
+{
+    /// <summary>An MES API instance. It receives packages and holds the processes and rules.</summary>
+    MesApi = 1,
+    /// <summary>The portal (web application).</summary>
+    Portal = 2,
+    ProcessBuilder = 3,
+    /// <summary>A rule engine or process engine host that runs apart from the API.</summary>
+    RuleEngine = 4,
+    /// <summary>An integration service (ERP, PLM and other connections).</summary>
+    Integration = 5,
+    /// <summary>The edge gateway or another machine-side service.</summary>
+    EdgeGateway = 6,
+    /// <summary>Anything else that should show up in the hub.</summary>
+    Other = 7,
+}
+
+/// <summary>What the last health check of a service found.</summary>
+public enum ServiceHealth
+{
+    /// <summary>Not checked yet.</summary>
+    Unknown = 1,
+    Healthy = 2,
+    /// <summary>It answers, but with a warning or after failing a few times.</summary>
+    Degraded = 3,
+    Down = 4,
+}
+
+/// <summary>Whether the service holds the builds the hub expects it to hold.</summary>
+public enum ServiceSyncStatus
+{
+    /// <summary>The service has not reported its builds yet.</summary>
+    Unknown = 1,
+    InSync = 2,
+    /// <summary>At least one project differs from what the hub expects (older, newer or missing).</summary>
+    Drifted = 3,
+    /// <summary>The service cannot be reached, so its state is not known.</summary>
+    Unreachable = 4,
+    /// <summary>The service does not hold packages; it reads processes and rules from an API and only its health counts.</summary>
+    NotApplicable = 5,
+}

@@ -365,4 +365,84 @@ public class DeploymentApiTests(MesApiFactory factory)
         rolledBack.GetProperty("status").GetString().ShouldBe("Succeeded");
         (await Ok(engineer.GetAsync($"{Processes}/definitions/GPMF-NEW"))).GetProperty("isActive").GetBoolean().ShouldBeFalse();
     }
+
+    [Fact]
+    public async Task The_separate_global_process_manager_app_can_read_the_permissions_of_the_signed_in_user()
+    {
+        var admin = await factory.LoginAsync();
+        await TestUsers.CreateAsync(admin, "gpm.app.engineer", "ProcessEngineer");
+        await TestUsers.CreateAsync(admin, "gpm.app.operator", "Operator");
+        var engineer = await factory.LoginAsync("gpm.app.engineer", TestUsers.Password);
+        var operatorClient = await factory.LoginAsync("gpm.app.operator", TestUsers.Password);
+
+        var engineerPermissions = (await Ok(engineer.GetAsync("/api/v1/auth/permissions")))
+            .EnumerateArray().Select(permission => permission.GetString()).ToList();
+        engineerPermissions.ShouldContain("gpm.design");
+
+        var operatorPermissions = (await Ok(operatorClient.GetAsync("/api/v1/auth/permissions")))
+            .EnumerateArray().Select(permission => permission.GetString()).ToList();
+        operatorPermissions.ShouldNotContain("gpm.design");
+        operatorPermissions.ShouldNotContain("gpm.deploy");
+    }
+
+    [Fact]
+    public async Task The_hub_registers_services_checks_their_health_and_finds_drift()
+    {
+        var admin = await factory.LoginAsync();
+        await TestUsers.CreateAsync(admin, "gpm.hub.operator", "Operator");
+        var operatorClient = await factory.LoginAsync("gpm.hub.operator", TestUsers.Password);
+
+        // The node: an environment that reports its deployed build, and an API service that belongs to it.
+        await Ok(admin.PostJsonAsync(
+            $"{Deployment}/environments",
+            new { code = "HUB-B", name = "Plant B", kind = "Production", address = "http://127.0.0.1:1", secretName = "hub-b" }));
+        await Ok(admin.PostJsonAsync(
+            $"{Deployment}/notifications",
+            new { environmentCode = "HUB-B", projectCode = "HUB-PROJECT", buildNumber = 2, deployedAtUtc = DateTimeOffset.UtcNow, deployedBy = "plant b" }));
+        var service = await Ok(admin.PostJsonAsync(
+            $"{Deployment}/services",
+            new { code = "HUB-B-API", name = "API of plant B", kind = "MesApi", baseAddress = "http://127.0.0.1:1", environmentCode = "HUB-B", secretName = "hub-b", acceptsPackages = true }));
+        var serviceId = service.GetProperty("id").GetGuid();
+        service.GetProperty("syncStatus").GetString().ShouldBe("Unknown");
+        (await admin.PostJsonAsync($"{Deployment}/services", new { code = "HUB-B-API", name = "Again", kind = "MesApi", baseAddress = "http://127.0.0.1:2" }))
+            .StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await operatorClient.PostJsonAsync($"{Deployment}/services", new { code = "NOPE", name = "No", kind = "Portal", baseAddress = "http://localhost:5100" }))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        // The service reports an older build than the hub expects: drift.
+        await Ok(admin.PostJsonAsync(
+            $"{Deployment}/services/heartbeat",
+            new { serviceCode = "HUB-B-API", version = "9.9.9", builds = new Dictionary<string, int> { ["HUB-PROJECT"] = 1 } }));
+        var drift = await Ok(admin.GetAsync($"{Deployment}/services/{serviceId}/drift"));
+        drift.GetProperty("syncStatus").GetString().ShouldBe("Drifted");
+        drift.GetProperty("drift")[0].GetProperty("kind").GetString().ShouldBe("Behind");
+        drift.GetProperty("drift")[0].GetProperty("expectedBuild").GetInt32().ShouldBe(2);
+
+        // It catches up: back in step.
+        await Ok(admin.PostJsonAsync(
+            $"{Deployment}/services/heartbeat",
+            new { serviceCode = "HUB-B-API", version = "9.9.9", builds = new Dictionary<string, int> { ["HUB-PROJECT"] = 2 } }));
+        (await Ok(admin.GetAsync($"{Deployment}/services/{serviceId}/drift"))).GetProperty("syncStatus").GetString().ShouldBe("InSync");
+
+        // Nothing listens on the address: two checks in a row make the service Down and Unreachable.
+        await Ok(admin.PostAsync($"{Deployment}/services/check?id={serviceId}", null));
+        var afterSecondCheck = await Ok(admin.PostAsync($"{Deployment}/services/check?id={serviceId}", null));
+        afterSecondCheck[0].GetProperty("health").GetString().ShouldBe("Down");
+        afterSecondCheck[0].GetProperty("syncStatus").GetString().ShouldBe("Unreachable");
+
+        var overview = await Ok(admin.GetAsync($"{Deployment}/services"));
+        overview.GetProperty("downCount").GetInt32().ShouldBeGreaterThanOrEqualTo(1);
+        var events = await Ok(admin.GetAsync($"{Deployment}/services/{serviceId}/events"));
+        events.EnumerateArray().Select(entry => entry.GetProperty("kind").GetString()).ShouldContain("Health");
+
+        // Pushing a package that does not exist is refused; an operator may not push at all.
+        (await admin.PostJsonAsync($"{Deployment}/services/push", new { packageId = Guid.NewGuid(), deployAfterSend = false }))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await operatorClient.PostJsonAsync($"{Deployment}/services/push", new { packageId = Guid.NewGuid(), deployAfterSend = false }))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        // The node information other hubs read.
+        var nodeInfo = await Ok(admin.GetAsync($"{Deployment}/node-info"));
+        nodeInfo.GetProperty("siteCode").GetString().ShouldNotBeNullOrWhiteSpace();
+    }
 }

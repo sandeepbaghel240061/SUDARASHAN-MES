@@ -1,8 +1,8 @@
-@page "/deployment/projects"
+@page "/projects"
 @inject Backend Backend
 @inject NavigationManager Navigation
 
-<PageTitle>Deployment projects · SUDARASHAN-MES</PageTitle>
+<PageTitle>Deployment projects · SUDARASHAN Global Process Manager</PageTitle>
 <PageHeader Title="Deployment projects" Subtitle="A project lists the processes and rules that are transported together. Packages are generated from a project.">
     <Actions>
         @if (CanDesign)
@@ -27,7 +27,7 @@
                 <td>@project.OwnerSiteCode</td>
                 <td>@project.ItemCount</td>
                 <td>@(project.LastBuildNumber == 0 ? "-" : project.LastBuildNumber.ToString())</td>
-                <td><MudButton Size="Size.Small" OnClick="@(() => Navigation.NavigateTo($"/deployment/projects/{capturedProject.Id}"))">Open</MudButton></td>
+                <td><MudButton Size="Size.Small" OnClick="@(() => Navigation.NavigateTo($"/projects/{capturedProject.Id}"))">Open</MudButton></td>
             </tr>
         }
     </tbody>
@@ -93,7 +93,7 @@
         if (succeeded && project is not null)
         {
             dialogResult.Saved = true;
-            Navigation.NavigateTo($"/deployment/projects/{project.Id}");
+            Navigation.NavigateTo($"/projects/{project.Id}");
         }
     }
 }

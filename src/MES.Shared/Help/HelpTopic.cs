@@ -15,6 +15,7 @@ public enum HelpApplication
 {
     Portal,
     ProcessBuilder,
+    GlobalProcessManager,
 }
 
 public sealed record HelpTopic(

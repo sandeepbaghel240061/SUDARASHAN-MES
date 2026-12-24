@@ -152,6 +152,8 @@ public sealed class DemoDataSeeder(ILogger<DemoDataSeeder> logger)
             .Where(record => record.SourceType == DemoDataSet.ReasonEventSourceType).ExecuteDeleteAsync(cancellationToken));
         await TryDeleteAsync("deployment projects", () => dbContext.DeploymentProjects
             .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
+        await TryDeleteAsync("hub services", () => dbContext.ManagedServices
+            .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
         await TryDeleteAsync("deployment environments", () => dbContext.DeploymentEnvironments
             .Where(record => record.Code.StartsWith(prefix)).ExecuteDeleteAsync(cancellationToken));
         await TryDeleteAsync("business rules", () => dbContext.BusinessRules
@@ -328,6 +330,38 @@ public sealed class DemoDataSeeder(ILogger<DemoDataSeeder> logger)
                 DemoDataSet.PlantBEnvironmentCode, "Plant B production (demo)", EnvironmentKind.Production, "Plant B", "Germany",
                 "https://mes-plant-b.example.test", "demo-plant-b-token", isLocal: false, isPrimary: false, requiresApproval: true));
         }
+
+        // The services of this installation (they answer when the apps run on their usual ports) and one remote API.
+        await AddDemoServiceIfMissingAsync(dbContext, DemoDataSet.ApiServiceCode, "MES API (this system)", ServiceKind.MesApi, "http://localhost:5101", null, acceptsPackages: true, cancellationToken);
+        await AddDemoServiceIfMissingAsync(dbContext, DemoDataSet.PortalServiceCode, "Portal (this system)", ServiceKind.Portal, "http://localhost:5100", null, acceptsPackages: false, cancellationToken);
+        await AddDemoServiceIfMissingAsync(dbContext, DemoDataSet.ProcessBuilderServiceCode, "Process Builder (this system)", ServiceKind.ProcessBuilder, "http://localhost:5102", "/", acceptsPackages: false, cancellationToken);
+        await AddDemoServiceIfMissingAsync(dbContext, DemoDataSet.PlantBApiServiceCode, "MES API of plant B (demo)", ServiceKind.MesApi, "https://mes-plant-b.example.test", null, acceptsPackages: true, cancellationToken, DemoDataSet.PlantBEnvironmentCode);
+    }
+
+    private static async Task AddDemoServiceIfMissingAsync(
+        MesDbContext dbContext,
+        string serviceCode,
+        string serviceName,
+        ServiceKind kind,
+        string baseAddress,
+        string? healthPath,
+        bool acceptsPackages,
+        CancellationToken cancellationToken,
+        string? environmentCode = null)
+    {
+        if (await dbContext.ManagedServices.AnyAsync(existing => existing.Code == serviceCode, cancellationToken))
+        {
+            return;
+        }
+        Guid? environmentId = null;
+        if (environmentCode is not null)
+        {
+            environmentId = await dbContext.DeploymentEnvironments
+                .Where(environment => environment.Code == environmentCode)
+                .Select(environment => (Guid?)environment.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+        dbContext.ManagedServices.Add(new ManagedService(serviceCode, serviceName, kind, baseAddress, healthPath, environmentId, null, acceptsPackages));
     }
 
     private static async Task AddDemoRuleIfMissingAsync(

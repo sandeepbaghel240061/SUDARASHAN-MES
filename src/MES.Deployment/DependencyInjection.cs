@@ -24,6 +24,8 @@ public static class DependencyInjection
         services.AddScoped<IDeploymentPackageService, DeploymentPackageService>();
         services.AddScoped<IDeploymentActionService, DeploymentActionService>();
         services.AddScoped<IDeploymentLandscapeService, DeploymentLandscapeService>();
+        services.AddScoped<DeploymentServiceHub>();
+        services.AddScoped<IDeploymentServiceHub>(serviceProvider => serviceProvider.GetRequiredService<DeploymentServiceHub>());
         services.AddScoped<IDeploymentHousekeeping, DeploymentHousekeeping>();
         return services;
     }

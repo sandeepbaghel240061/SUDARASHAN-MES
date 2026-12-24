@@ -46,8 +46,10 @@ param(
     [int] $ApiPort = 5101,
     [int] $WebPort = 5100,
     [int] $ProcessBuilderPort = 5102,
+    [int] $GlobalProcessManagerPort = 5103,
 
     [switch] $SkipProcessBuilder,
+    [switch] $SkipGlobalProcessManager,
     [switch] $SkipFirewall,
 
     # Put the demonstration data (a simulated torque machine TRQ-0001) in the database. Never in production.
@@ -61,6 +63,7 @@ $serviceNames = [ordered]@{
     Api            = 'SudarshanMES-Api'
     Web            = 'SudarshanMES-Web'
     ProcessBuilder = 'SudarshanMES-ProcessBuilder'
+    GlobalProcessManager = 'SudarshanMES-GlobalProcessManager'
 }
 
 function Test-Administrator {
@@ -207,6 +210,13 @@ $webSettings['ASPNETCORE_URLS'] = "http://+:$WebPort"
 $webSettings['Database__SkipInitialization'] = 'true'
 $webSettings['DataProtection__KeysDirectory'] = $keysDirectory
 
+$globalProcessManagerSettings = @{
+    ASPNETCORE_ENVIRONMENT        = 'Production'
+    ASPNETCORE_URLS               = "http://+:$GlobalProcessManagerPort"
+    'MesApi__BaseUrl'             = $apiAddress
+    'DataProtection__KeysDirectory' = (Join-Path $DataDirectory 'dataprotection-gpm')
+}
+
 $builderSettings = @{
     ASPNETCORE_ENVIRONMENT        = 'Production'
     ASPNETCORE_URLS               = "http://+:$ProcessBuilderPort"
@@ -253,8 +263,24 @@ else {
     Write-Host '[3/3] Process Builder skipped'
 }
 
+if (-not $SkipGlobalProcessManager -and (Test-Path (Join-Path $packageDirectory 'globalprocessmanager'))) {
+    Write-Host '[4/4] Global Process Manager'
+    $script:SourceDirectory = Join-Path $packageDirectory 'globalprocessmanager'
+    Install-MesService -ServiceName $serviceNames.GlobalProcessManager -DisplayName 'SUDARASHAN-MES Global Process Manager' `
+        -Description 'Keeps processes and rules in step across the related sites of SUDARASHAN-MES.' `
+        -ApplicationDirectory (Join-Path $InstallDirectory 'globalprocessmanager') -ExecutableName 'MES.GlobalProcessManager.exe' `
+        -Settings $globalProcessManagerSettings
+    if ($PSCmdlet.ShouldProcess($serviceNames.GlobalProcessManager, 'Start service')) {
+        Start-Service -Name $serviceNames.GlobalProcessManager
+        Wait-ForHealth 'Global Process Manager' "http://localhost:$GlobalProcessManagerPort/" 120
+    }
+}
+else {
+    Write-Host '[4/4] Global Process Manager skipped'
+}
+
 if (-not $SkipFirewall) {
-    foreach ($rule in @(@{ Name = 'SUDARASHAN-MES API'; Port = $ApiPort }, @{ Name = 'SUDARASHAN-MES Portal'; Port = $WebPort }, @{ Name = 'SUDARASHAN-MES Process Builder'; Port = $ProcessBuilderPort })) {
+    foreach ($rule in @(@{ Name = 'SUDARASHAN-MES API'; Port = $ApiPort }, @{ Name = 'SUDARASHAN-MES Portal'; Port = $WebPort }, @{ Name = 'SUDARASHAN-MES Process Builder'; Port = $ProcessBuilderPort }, @{ Name = 'SUDARASHAN-MES Global Process Manager'; Port = $GlobalProcessManagerPort })) {
         if ($PSCmdlet.ShouldProcess($rule.Name, "Allow inbound TCP $($rule.Port)")) {
             Get-NetFirewallRule -DisplayName $rule.Name -ErrorAction SilentlyContinue | Remove-NetFirewallRule
             New-NetFirewallRule -DisplayName $rule.Name -Direction Inbound -Protocol TCP -LocalPort $rule.Port -Action Allow | Out-Null
@@ -267,6 +293,7 @@ Write-Host 'Installed.'
 Write-Host "  Portal:          http://localhost:$WebPort"
 Write-Host "  API and Swagger: $apiAddress  (Swagger is off in production)"
 Write-Host "  Process Builder: http://localhost:$ProcessBuilderPort"
+Write-Host "  Global Process Manager: http://localhost:$GlobalProcessManagerPort"
 Write-Host '  Sign in as admin with the password you gave; you are asked to change it.'
 Write-Host '  Put a TLS-terminating reverse proxy (IIS ARR, nginx, Caddy) in front before users outside this machine connect.'
 Write-Host '  Check the installation: .\validate-installation.ps1'

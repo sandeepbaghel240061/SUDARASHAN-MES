@@ -20,7 +20,6 @@
     <ProjectReference Include="..\MES.Analytics\MES.Analytics.csproj" />
     <ProjectReference Include="..\MES.Maintenance\MES.Maintenance.csproj" />
     <ProjectReference Include="..\MES.ProcessEngine\MES.ProcessEngine.csproj" />
-    <ProjectReference Include="..\MES.Deployment\MES.Deployment.csproj" />
     <ProjectReference Include="..\MES.RuleEngine\MES.RuleEngine.csproj" />
     <ProjectReference Include="..\MES.Workforce\MES.Workforce.csproj" />
     <ProjectReference Include="..\MES.MachineIntegration\MES.MachineIntegration.csproj" />
