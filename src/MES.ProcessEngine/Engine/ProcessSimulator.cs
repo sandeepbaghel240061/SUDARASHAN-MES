@@ -28,7 +28,8 @@ internal sealed class ProcessSimulator(
         DebugSessionDto? session,
         string actor,
         DateTimeOffset now,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyDictionary<string, string>? breakpointConditions = null)
     {
         var issues = graph.Validate(library)
             .Select(issue => new GraphIssueDto(issue.Severity.ToString(), issue.NodeId, issue.Message))
@@ -85,6 +86,7 @@ internal sealed class ProcessSimulator(
             MaximumSteps = MaximumSimulatedSteps,
             FirstSequence = firstSequence,
             Breakpoints = new HashSet<string>(breakpoints),
+            BreakpointConditions = breakpointConditions ?? new Dictionary<string, string>(),
             StepOnce = stepByStep,
             SkipBreakpointNodeId = skipBreakpointNodeId,
             Environment = environment,

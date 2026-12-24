@@ -23,7 +23,9 @@ public static class GraphMerge
         var nodeIds = nodes.Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         edges = edges.Where(edge => nodeIds.Contains(edge.From) && nodeIds.Contains(edge.To)).ToList();
 
-        var merged = new ProcessGraph { Nodes = nodes, Edges = edges, Variables = variables };
+        var testCases = MergeList(baseGraph.TestCases, local.TestCases, remote.TestCases, testCase => testCase.Id, ref conflicts);
+
+        var merged = new ProcessGraph { Nodes = nodes, Edges = edges, Variables = variables, TestCases = testCases };
         return new MergeResult(merged, conflicts);
     }
 

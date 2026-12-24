@@ -37,3 +37,12 @@ The window follows the layout of a classic process-builder console:
 
 The sign-in is kept encrypted in the browser tab, so a reload does not sign you out. The engine, the rule engine and the
 contracts live in `MES.ProcessEngine` and `MES.RuleEngine` and are shared with the API.
+
+## Library, tests and packages (rework 2026-12-24)
+
+- **Test cases** are stored inside the design (`ProcessGraph.TestCases`), so they are versioned and frozen with a release. Bottom pane "Tests": inputs, answers at steps, expected status, expected variables, steps that must / must not run. The Debugger can record a finished run as a test ("Save run as test"). A release is refused while a test case fails.
+- **Conditional breakpoints**: Debugger field "Breakpoint conditions" (`stepId: expression`).
+- **Library page** (`/library`): search across all designs (step names, settings, expressions, variables, tests), where-used (callers, triggers, rules that start the process, instances), package import.
+- **Packages**: File, Export package writes the design with a SHA-256 checksum; import creates a new process (or a new draft version of an existing one) and lists called processes that are missing.
+- **Documentation**: File, Export documentation writes the design as Markdown.
+- API: `POST /processes/tests/run`, `POST /processes/definitions/{code}/tests/run`, `GET /processes/search`, `GET /processes/definitions/{code}/where-used`, `/package`, `/documentation`, `POST /processes/packages/import`.

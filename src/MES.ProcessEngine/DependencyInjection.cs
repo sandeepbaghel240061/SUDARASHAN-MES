@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<ProcessRuntime>();
         services.Replace(ServiceDescriptor.Scoped<IProcessLauncher>(serviceProvider => serviceProvider.GetRequiredService<ProcessRuntime>()));
         services.AddScoped<IProcessDesignService, ProcessDesignService>();
+        services.AddScoped<IProcessLibraryService, ProcessLibraryService>();
         services.AddScoped<IProcessExecutionService, ProcessExecutionService>();
         services.AddScoped<IProcessHousekeeping, ProcessHousekeeping>();
         return services;

@@ -8,6 +8,7 @@
     <button class="pb-button" disabled="@(_busy || _session is null)" @onclick="() => ContinueAsync(false)">▶ Continue</button>
     <button class="pb-button" disabled="@(_busy || _session is null)" @onclick="() => ContinueAsync(true)">⏭ Next step</button>
     <button class="pb-button" disabled="@(_session is null && _steps.Count == 0)" @onclick="Stop">■ Stop</button>
+    <button class="pb-button" title="Keep this run as a saved test case: its inputs, answers and end result" disabled="@(_status is null || _session is not null)" @onclick="SaveRunAsTestAsync">💾 Save run as test</button>
     <span class="pb-muted">Breakpoints: @(Breakpoints.Count == 0 ? "none (select a step and press the breakpoint button)" : string.Join(", ", Breakpoints))</span>
 </div>
 
@@ -26,6 +27,11 @@
             <label>Answers at steps (one per line: stepId=value)</label>
             <textarea rows="4" @bind="_stepAnswers" @bind:event="oninput" placeholder="@AnswerPlaceholder"></textarea>
             <span class="pb-help">approved / rejected for approvals, the scanned or read value, received / timeout for event waits.</span>
+        </div>
+        <div class="pb-field">
+            <label>Breakpoint conditions (one per line: stepId: expression)</label>
+            <textarea rows="2" @bind="_breakpointConditionText" @bind:event="oninput" placeholder="n4: torque > 20"></textarea>
+            <span class="pb-help">A breakpoint with a condition only pauses when the expression is true.</span>
         </div>
     </div>
     <div style="flex:2">
@@ -68,6 +74,7 @@
     private readonly Dictionary<string, string> _inputs = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<SimulatedStepDto> _steps = [];
     private string _stepAnswers = string.Empty;
+    private string _breakpointConditionText = string.Empty;
     private string? _errorMessage;
     private string _variablesJson = "{}";
     private ProcessInstanceStatus? _status;
@@ -78,6 +85,8 @@
     [Parameter, EditorRequired] public GraphEditor Editor { get; set; } = default!;
     [Parameter] public ISet<string> Breakpoints { get; set; } = new HashSet<string>();
     [Parameter] public EventCallback<DebugState> OnStateChanged { get; set; }
+    /// <summary>Raised with a new test case made from the last finished run.</summary>
+    [Parameter] public EventCallback<ProcessTestCase> OnSaveAsTestCase { get; set; }
 
     public Task StartAsync(bool stepByStep)
     {
@@ -129,7 +138,8 @@
                 ParseAnswers(),
                 Breakpoints.ToList(),
                 stepByStep,
-                session);
+                session,
+                ParseBreakpointConditions());
             var result = await Api.SimulateAsync(request);
             _steps.AddRange(result.Steps);
             _status = result.Status;
@@ -164,6 +174,48 @@
     {
         var visited = new HashSet<string>(_steps.Select(step => step.NodeId));
         return OnStateChanged.InvokeAsync(new DebugState(pausedNodeId, failedNodeId, visited, _variablesJson, _session is not null));
+    }
+
+    /// <summary>Turns the last finished run into a test case: same inputs and answers, expecting the same end.</summary>
+    private async Task SaveRunAsTestAsync()
+    {
+        if (_status is null)
+        {
+            return;
+        }
+        var testCase = new ProcessTestCase
+        {
+            Id = "t" + Guid.NewGuid().ToString("N")[..8],
+            Name = $"Recorded run {DateTime.Now:yyyy-MM-dd HH:mm}",
+            Inputs = new Dictionary<string, string>(_inputs, StringComparer.OrdinalIgnoreCase),
+            StepValues = ParseAnswers(),
+            ExpectedStatus = _status.Value.ToString(),
+            ExpectedStepsVisited = _steps.Select(step => step.NodeId).Distinct().ToList(),
+        };
+        // Expect the output variables as they were at the end of this run.
+        var finalVariables = MES.Domain.ProcessEngine.ProcessVariables.FromJson(_variablesJson);
+        foreach (var variable in Editor.Graph.Variables.Where(variable => variable.Direction is ProcessVariableDirection.Output or ProcessVariableDirection.InputOutput))
+        {
+            if (finalVariables.TryGetValue(variable.Name, out var finalValue))
+            {
+                testCase.ExpectedVariables[variable.Name] = MES.Domain.ProcessEngine.Expressions.ExpressionValues.AsText(finalValue);
+            }
+        }
+        await OnSaveAsTestCase.InvokeAsync(testCase);
+    }
+
+    private Dictionary<string, string> ParseBreakpointConditions()
+    {
+        var conditions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in _breakpointConditionText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var separator = line.IndexOf(':');
+            if (separator > 0)
+            {
+                conditions[line[..separator].Trim()] = line[(separator + 1)..].Trim();
+            }
+        }
+        return conditions;
     }
 
     private Dictionary<string, string> ParseAnswers()
