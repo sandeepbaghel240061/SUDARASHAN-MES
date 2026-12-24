@@ -31,6 +31,7 @@
     <ProjectReference Include="..\MES.Kitting\MES.Kitting.csproj" />
     <ProjectReference Include="..\MES.Serialization\MES.Serialization.csproj" />
     <ProjectReference Include="..\MES.Shipping\MES.Shipping.csproj" />
+    <ProjectReference Include="..\MES.Recipes\MES.Recipes.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
