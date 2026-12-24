@@ -25,6 +25,13 @@ public sealed class ProductionOptions
     /// <summary>A closed or cancelled order is copied to the historical database (ODS) this many days after its last change.</summary>
     public int ArchiveAfterDays { get; set; } = 90;
 
+    /// <summary>
+    /// Every production order is assigned to exactly one production line: required when the order is created (also
+    /// from the ERP), released and rescheduled, and the line cannot be changed after release. Set to false only for
+    /// plants that do not work with lines.
+    /// </summary>
+    public bool RequireProductionLine { get; set; } = true;
+
     /// <summary>Orders archived per round.</summary>
     public int ArchiveBatchSize { get; set; } = 100;
 }

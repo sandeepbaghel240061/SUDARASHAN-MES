@@ -24,6 +24,7 @@ using MES.Domain.Quality;
 using MES.Domain.Kitting;
 using MES.Domain.ReasonCodes;
 using MES.Domain.Rework;
+using MES.Domain.Serialization;
 using MES.Domain.Security;
 using Microsoft.EntityFrameworkCore;
 
@@ -125,6 +126,8 @@ public interface IApplicationDbContext
     DbSet<Model3DAnnotation> Model3DAnnotations { get; }
     DbSet<ModelComponentMapping> ModelComponentMappings { get; }
     DbSet<ModelDefect> ModelDefects { get; }
+    DbSet<SerialNumberScheme> SerialNumberSchemes { get; }
+    DbSet<DefectGranularityRule> DefectGranularityRules { get; }
     DbSet<Kit> Kits { get; }
     DbSet<KitLine> KitLines { get; }
     DbSet<ReworkOrder> ReworkOrders { get; }

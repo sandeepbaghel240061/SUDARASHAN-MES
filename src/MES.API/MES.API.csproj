@@ -29,6 +29,7 @@
     <ProjectReference Include="..\MES.ModelDefects\MES.ModelDefects.csproj" />
     <ProjectReference Include="..\MES.Rework\MES.Rework.csproj" />
     <ProjectReference Include="..\MES.Kitting\MES.Kitting.csproj" />
+    <ProjectReference Include="..\MES.Serialization\MES.Serialization.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />

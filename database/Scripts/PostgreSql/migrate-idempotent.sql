@@ -8686,3 +8686,86 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224155845_Serialization') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'serialization') THEN
+            CREATE SCHEMA serialization;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224155845_Serialization') THEN
+    CREATE TABLE serialization."DefectGranularityRules" (
+        "Id" uuid NOT NULL,
+        "Scope" character varying(50) NOT NULL,
+        "ScopeId" uuid NOT NULL,
+        "Granularity" character varying(50) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_DefectGranularityRules" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224155845_Serialization') THEN
+    CREATE TABLE serialization."Schemes" (
+        "Id" uuid NOT NULL,
+        "MaterialId" uuid NOT NULL,
+        "Pattern" character varying(100) NOT NULL,
+        "SequenceLength" integer NOT NULL,
+        "StartAt" integer NOT NULL,
+        "ResetPolicy" character varying(50) NOT NULL,
+        "NextSequence" bigint NOT NULL,
+        "PeriodKey" character varying(20),
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Schemes" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224155845_Serialization') THEN
+    CREATE UNIQUE INDEX "IX_DefectGranularityRules_TenantId_Scope_ScopeId" ON serialization."DefectGranularityRules" ("TenantId", "Scope", "ScopeId") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224155845_Serialization') THEN
+    CREATE UNIQUE INDEX "IX_Schemes_TenantId_MaterialId" ON serialization."Schemes" ("TenantId", "MaterialId") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224155845_Serialization') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261224155845_Serialization', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

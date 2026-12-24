@@ -16,6 +16,8 @@ internal static class ReworkEndpoints
             "",
             ([AsParameters] PageQuery pageQuery, ReworkStatus? status, string? productionOrderNumber, string? serialNumber, IReworkService service, CancellationToken cancellationToken)
                 => service.ListAsync(pageQuery.ToRequest(), new ReworkFilter(status, productionOrderNumber, serialNumber), cancellationToken));
+        group.MapGet("/units/{serialNumber}/history", (string serialNumber, IReworkService service, CancellationToken cancellationToken) => service.GetUnitHistoryAsync(serialNumber, cancellationToken))
+            .WithSummary("Every defect, rework and repair of one unit (serial number), oldest first.");
         group.MapGet("/{id:guid}", (Guid id, IReworkService service, CancellationToken cancellationToken) => service.GetAsync(id, cancellationToken));
         group.MapPost(
             "",

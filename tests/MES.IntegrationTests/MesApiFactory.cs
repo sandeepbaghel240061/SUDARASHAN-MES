@@ -61,6 +61,8 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
         builder.UseSetting("Jwt:SigningKey", "integration-test-signing-key-0123456789-abcdef");
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("Seed:DemoData", "true");
+        // Most tests create orders without a line; the one-order-one-line tests switch the rule on while they run.
+        builder.UseSetting("Production:RequireProductionLine", "false");
         builder.UseSetting("Security:LoginRateLimitPerMinute", "1000");
         builder.UseSetting("Security:Lockout:MaxFailedAttempts", "3");
         // Tests post gateway uploads themselves; the background housekeeping would race with the assertions.

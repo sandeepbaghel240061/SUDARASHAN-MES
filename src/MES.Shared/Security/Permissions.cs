@@ -241,6 +241,14 @@ public static class Permissions
         public const string Map = "modeldefects.map";
     }
 
+    public static class Serialization
+    {
+        /// <summary>See serial number schemes and defect granularity rules.</summary>
+        public const string Read = "serialization.read";
+        /// <summary>Set serial number schemes, reserve numbers and set defect granularity rules.</summary>
+        public const string Manage = "serialization.manage";
+    }
+
     public static class Kitting
     {
         /// <summary>See kits and their pick lines.</summary>
@@ -433,6 +441,8 @@ public static class Permissions
         new(ModelDefects.Read, "3D defects", "See defects on 3D models, heat-map, Pareto chart and part mappings"),
         new(ModelDefects.Record, "3D defects", "Record defects on 3D model parts, add photos, raise nonconformances"),
         new(ModelDefects.Resolve, "3D defects", "Resolve or cancel defects recorded on 3D models"),
+        new(Serialization.Read, "Serialization", "See serial number schemes and defect granularity rules"),
+        new(Serialization.Manage, "Serialization", "Set serial number schemes, reserve numbers and set defect granularity"),
         new(Kitting.Read, "Kitting", "See kits and pick lines"),
         new(Kitting.Pick, "Kitting", "Pick material for kit lines"),
         new(Kitting.Manage, "Kitting", "Create, issue and cancel kits"),

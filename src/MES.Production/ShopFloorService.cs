@@ -79,6 +79,7 @@ internal sealed class ShopFloorService(
     ICurrentUser user,
     IOrderMaterialPosting materialPosting,
     IOperationQualityGate qualityGate,
+    IUnitBookingGate unitBookingGate,
     IEnumerable<IOperationReadinessCheck> readinessChecks,
     IEnumerable<IOperationUsageRecorder> usageRecorders,
     IBusinessRuleGate businessRuleGate,
@@ -345,6 +346,17 @@ internal sealed class ShopFloorService(
         {
             // Blocking quality checkpoints must have passed before the operation can be finished.
             await qualityGate.EnsureOperationCanFinishAsync(order, operation, cancellationToken);
+        }
+        if (request.GoodQuantity > 0)
+        {
+            // A unit with an open defect cannot be booked good until the defect is repaired, scrapped or accepted.
+            if (request.SerialNumber is not null && request.GoodQuantity != 1)
+            {
+                throw new ValidationFailedException(nameof(request.GoodQuantity), "A booking with a serial number is for exactly one unit.");
+            }
+            await unitBookingGate.EnsureCanBookAsync(
+                new UnitBookingCheck(order.Id, order.Number, order.Quantity, order.GoodQuantity, request.GoodQuantity, request.SerialNumber),
+                cancellationToken);
         }
         var resources = ResourcesOf(order, operation, request.MachineId, request.OperatorId) with { IsStart = false };
         // The operator who reports must be qualified; equipment and tools were checked at the start.
