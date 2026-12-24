@@ -23,6 +23,7 @@ using MES.Domain.Production;
 using MES.Domain.Quality;
 using MES.Domain.Kitting;
 using MES.Domain.ReasonCodes;
+using MES.Domain.Recipes;
 using MES.Domain.Rework;
 using MES.Domain.Serialization;
 using MES.Domain.Shipping;
@@ -129,6 +130,14 @@ public interface IApplicationDbContext
     DbSet<ModelDefect> ModelDefects { get; }
     DbSet<SerialNumberScheme> SerialNumberSchemes { get; }
     DbSet<DefectGranularityRule> DefectGranularityRules { get; }
+    DbSet<Recipe> Recipes { get; }
+    DbSet<RecipePhase> RecipePhases { get; }
+    DbSet<RecipeParameter> RecipeParameters { get; }
+    DbSet<RecipeIngredient> RecipeIngredients { get; }
+    DbSet<Batch> Batches { get; }
+    DbSet<BatchPhase> BatchPhases { get; }
+    DbSet<BatchValue> BatchValues { get; }
+    DbSet<BatchIngredient> BatchIngredients { get; }
     DbSet<PackUnit> PackUnits { get; }
     DbSet<PackedSerial> PackedSerials { get; }
     DbSet<Shipment> Shipments { get; }

@@ -8918,3 +8918,308 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'recipes') THEN
+            CREATE SCHEMA recipes;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    CREATE TABLE recipes."Batches" (
+        "Id" uuid NOT NULL,
+        "Number" character varying(50) NOT NULL,
+        "RecipeId" uuid NOT NULL,
+        "RecipeCode" character varying(50) NOT NULL,
+        "RecipeRevision" character varying(50) NOT NULL,
+        "ProductMaterialCode" character varying(50) NOT NULL,
+        "PlannedQuantity" numeric(18,4) NOT NULL,
+        "ActualQuantity" numeric(18,4),
+        "UomCode" character varying(20) NOT NULL,
+        "ProductionOrderNumber" character varying(50),
+        "ProductLotNumber" character varying(50),
+        "Status" character varying(50) NOT NULL,
+        "StartedAtUtc" timestamp with time zone,
+        "FinishedAtUtc" timestamp with time zone,
+        "DeviationCount" integer NOT NULL,
+        "AbortReason" character varying(500),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Batches" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    CREATE TABLE recipes."Recipes" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Revision" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "ProductMaterialId" uuid NOT NULL,
+        "ProductMaterialCode" character varying(50) NOT NULL,
+        "BatchSize" numeric(18,4) NOT NULL,
+        "UomCode" character varying(20) NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "ReleasedAtUtc" timestamp with time zone,
+        "ReleasedBy" character varying(256),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Recipes" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    CREATE TABLE recipes."BatchIngredients" (
+        "Id" uuid NOT NULL,
+        "BatchId" uuid NOT NULL,
+        "MaterialId" uuid NOT NULL,
+        "MaterialCode" character varying(50) NOT NULL,
+        "PlannedQuantity" numeric(18,4) NOT NULL,
+        "TolerancePercent" numeric(9,4) NOT NULL,
+        "ActualQuantity" numeric(18,4),
+        "LotNumber" character varying(50),
+        "DeviationNote" character varying(500),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        CONSTRAINT "PK_BatchIngredients" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_BatchIngredients_Batches_BatchId" FOREIGN KEY ("BatchId") REFERENCES recipes."Batches" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    CREATE TABLE recipes."BatchPhases" (
+        "Id" uuid NOT NULL,
+        "BatchId" uuid NOT NULL,
+        "Sequence" integer NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Instruction" character varying(1000),
+        "Status" character varying(50) NOT NULL,
+        "StartedAtUtc" timestamp with time zone,
+        "StartedBy" character varying(256),
+        "CompletedAtUtc" timestamp with time zone,
+        "CompletedBy" character varying(256),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        CONSTRAINT "PK_BatchPhases" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_BatchPhases_Batches_BatchId" FOREIGN KEY ("BatchId") REFERENCES recipes."Batches" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    CREATE TABLE recipes."RecipeIngredients" (
+        "Id" uuid NOT NULL,
+        "RecipeId" uuid NOT NULL,
+        "MaterialId" uuid NOT NULL,
+        "MaterialCode" character varying(50) NOT NULL,
+        "QuantityPerBatch" numeric(18,4) NOT NULL,
+        "TolerancePercent" numeric(9,4) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        CONSTRAINT "PK_RecipeIngredients" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_RecipeIngredients_Recipes_RecipeId" FOREIGN KEY ("RecipeId") REFERENCES recipes."Recipes" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    CREATE TABLE recipes."RecipePhases" (
+        "Id" uuid NOT NULL,
+        "RecipeId" uuid NOT NULL,
+        "Sequence" integer NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Instruction" character varying(1000),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        CONSTRAINT "PK_RecipePhases" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_RecipePhases_Recipes_RecipeId" FOREIGN KEY ("RecipeId") REFERENCES recipes."Recipes" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    CREATE TABLE recipes."BatchValues" (
+        "Id" uuid NOT NULL,
+        "PhaseId" uuid NOT NULL,
+        "Name" character varying(100) NOT NULL,
+        "Unit" character varying(20),
+        "Target" numeric(18,4),
+        "Minimum" numeric(18,4),
+        "Maximum" numeric(18,4),
+        "IsCritical" boolean NOT NULL,
+        "ActualValue" numeric(18,4),
+        "InSpecification" boolean,
+        "DeviationNote" character varying(500),
+        "RecordedBy" character varying(256),
+        "RecordedAtUtc" timestamp with time zone,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        CONSTRAINT "PK_BatchValues" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_BatchValues_BatchPhases_PhaseId" FOREIGN KEY ("PhaseId") REFERENCES recipes."BatchPhases" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    CREATE TABLE recipes."RecipeParameters" (
+        "Id" uuid NOT NULL,
+        "PhaseId" uuid NOT NULL,
+        "Name" character varying(100) NOT NULL,
+        "Unit" character varying(20),
+        "Target" numeric(18,4),
+        "Minimum" numeric(18,4),
+        "Maximum" numeric(18,4),
+        "IsCritical" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        CONSTRAINT "PK_RecipeParameters" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_RecipeParameters_RecipePhases_PhaseId" FOREIGN KEY ("PhaseId") REFERENCES recipes."RecipePhases" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    CREATE INDEX "IX_Batches_Status" ON recipes."Batches" ("Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    CREATE UNIQUE INDEX "IX_Batches_TenantId_Number" ON recipes."Batches" ("TenantId", "Number") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    CREATE INDEX "IX_BatchIngredients_BatchId" ON recipes."BatchIngredients" ("BatchId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    CREATE UNIQUE INDEX "IX_BatchPhases_BatchId_Sequence" ON recipes."BatchPhases" ("BatchId", "Sequence");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    CREATE INDEX "IX_BatchValues_PhaseId" ON recipes."BatchValues" ("PhaseId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    CREATE INDEX "IX_RecipeIngredients_RecipeId" ON recipes."RecipeIngredients" ("RecipeId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    CREATE INDEX "IX_RecipeParameters_PhaseId" ON recipes."RecipeParameters" ("PhaseId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    CREATE UNIQUE INDEX "IX_RecipePhases_RecipeId_Sequence" ON recipes."RecipePhases" ("RecipeId", "Sequence");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    CREATE UNIQUE INDEX "IX_Recipes_TenantId_Code_Revision" ON recipes."Recipes" ("TenantId", "Code", "Revision") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224165155_Recipes') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261224165155_Recipes', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

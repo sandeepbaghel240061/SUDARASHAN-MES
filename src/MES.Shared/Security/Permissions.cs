@@ -241,6 +241,18 @@ public static class Permissions
         public const string Map = "modeldefects.map";
     }
 
+    public static class Recipes
+    {
+        /// <summary>See recipes and batch records.</summary>
+        public const string Read = "recipes.read";
+        /// <summary>Create recipes, phases, parameters and ingredients; create revisions.</summary>
+        public const string Manage = "recipes.manage";
+        /// <summary>Release a recipe revision for production or make it obsolete.</summary>
+        public const string Release = "recipes.release";
+        /// <summary>Create and run batches: weigh, record values, complete phases and batches.</summary>
+        public const string Execute = "recipes.execute";
+    }
+
     public static class Shipping
     {
         /// <summary>See handling units, shipments and the trace of serial numbers.</summary>
@@ -451,6 +463,10 @@ public static class Permissions
         new(ModelDefects.Read, "3D defects", "See defects on 3D models, heat-map, Pareto chart and part mappings"),
         new(ModelDefects.Record, "3D defects", "Record defects on 3D model parts, add photos, raise nonconformances"),
         new(ModelDefects.Resolve, "3D defects", "Resolve or cancel defects recorded on 3D models"),
+        new(Recipes.Read, "Recipes", "See recipes and batch records"),
+        new(Recipes.Manage, "Recipes", "Create recipes, phases, parameters, ingredients and revisions"),
+        new(Recipes.Release, "Recipes", "Release recipe revisions or make them obsolete"),
+        new(Recipes.Execute, "Recipes", "Create and run batches, record weights and process values"),
         new(Shipping.Read, "Shipping", "See handling units, shipments and the trace of serial numbers"),
         new(Shipping.Pack, "Shipping", "Pack serial numbers and quantities into cartons, pallets and containers"),
         new(Shipping.Ship, "Shipping", "Create, ship and cancel shipments"),

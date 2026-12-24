@@ -9552,3 +9552,326 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    IF SCHEMA_ID(N'recipes') IS NULL EXEC(N'CREATE SCHEMA [recipes];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    CREATE TABLE [recipes].[Batches] (
+        [Id] uniqueidentifier NOT NULL,
+        [Number] nvarchar(50) NOT NULL,
+        [RecipeId] uniqueidentifier NOT NULL,
+        [RecipeCode] nvarchar(50) NOT NULL,
+        [RecipeRevision] nvarchar(50) NOT NULL,
+        [ProductMaterialCode] nvarchar(50) NOT NULL,
+        [PlannedQuantity] decimal(18,4) NOT NULL,
+        [ActualQuantity] decimal(18,4) NULL,
+        [UomCode] nvarchar(20) NOT NULL,
+        [ProductionOrderNumber] nvarchar(50) NULL,
+        [ProductLotNumber] nvarchar(50) NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [StartedAtUtc] datetimeoffset NULL,
+        [FinishedAtUtc] datetimeoffset NULL,
+        [DeviationCount] int NOT NULL,
+        [AbortReason] nvarchar(500) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Batches] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    CREATE TABLE [recipes].[Recipes] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Revision] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [ProductMaterialId] uniqueidentifier NOT NULL,
+        [ProductMaterialCode] nvarchar(50) NOT NULL,
+        [BatchSize] decimal(18,4) NOT NULL,
+        [UomCode] nvarchar(20) NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [ReleasedAtUtc] datetimeoffset NULL,
+        [ReleasedBy] nvarchar(256) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Recipes] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    CREATE TABLE [recipes].[BatchIngredients] (
+        [Id] uniqueidentifier NOT NULL,
+        [BatchId] uniqueidentifier NOT NULL,
+        [MaterialId] uniqueidentifier NOT NULL,
+        [MaterialCode] nvarchar(50) NOT NULL,
+        [PlannedQuantity] decimal(18,4) NOT NULL,
+        [TolerancePercent] decimal(9,4) NOT NULL,
+        [ActualQuantity] decimal(18,4) NULL,
+        [LotNumber] nvarchar(50) NULL,
+        [DeviationNote] nvarchar(500) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_BatchIngredients] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_BatchIngredients_Batches_BatchId] FOREIGN KEY ([BatchId]) REFERENCES [recipes].[Batches] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    CREATE TABLE [recipes].[BatchPhases] (
+        [Id] uniqueidentifier NOT NULL,
+        [BatchId] uniqueidentifier NOT NULL,
+        [Sequence] int NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Instruction] nvarchar(1000) NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [StartedAtUtc] datetimeoffset NULL,
+        [StartedBy] nvarchar(256) NULL,
+        [CompletedAtUtc] datetimeoffset NULL,
+        [CompletedBy] nvarchar(256) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_BatchPhases] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_BatchPhases_Batches_BatchId] FOREIGN KEY ([BatchId]) REFERENCES [recipes].[Batches] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    CREATE TABLE [recipes].[RecipeIngredients] (
+        [Id] uniqueidentifier NOT NULL,
+        [RecipeId] uniqueidentifier NOT NULL,
+        [MaterialId] uniqueidentifier NOT NULL,
+        [MaterialCode] nvarchar(50) NOT NULL,
+        [QuantityPerBatch] decimal(18,4) NOT NULL,
+        [TolerancePercent] decimal(9,4) NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_RecipeIngredients] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_RecipeIngredients_Recipes_RecipeId] FOREIGN KEY ([RecipeId]) REFERENCES [recipes].[Recipes] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    CREATE TABLE [recipes].[RecipePhases] (
+        [Id] uniqueidentifier NOT NULL,
+        [RecipeId] uniqueidentifier NOT NULL,
+        [Sequence] int NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Instruction] nvarchar(1000) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_RecipePhases] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_RecipePhases_Recipes_RecipeId] FOREIGN KEY ([RecipeId]) REFERENCES [recipes].[Recipes] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    CREATE TABLE [recipes].[BatchValues] (
+        [Id] uniqueidentifier NOT NULL,
+        [PhaseId] uniqueidentifier NOT NULL,
+        [Name] nvarchar(100) NOT NULL,
+        [Unit] nvarchar(20) NULL,
+        [Target] decimal(18,4) NULL,
+        [Minimum] decimal(18,4) NULL,
+        [Maximum] decimal(18,4) NULL,
+        [IsCritical] bit NOT NULL,
+        [ActualValue] decimal(18,4) NULL,
+        [InSpecification] bit NULL,
+        [DeviationNote] nvarchar(500) NULL,
+        [RecordedBy] nvarchar(256) NULL,
+        [RecordedAtUtc] datetimeoffset NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_BatchValues] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_BatchValues_BatchPhases_PhaseId] FOREIGN KEY ([PhaseId]) REFERENCES [recipes].[BatchPhases] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    CREATE TABLE [recipes].[RecipeParameters] (
+        [Id] uniqueidentifier NOT NULL,
+        [PhaseId] uniqueidentifier NOT NULL,
+        [Name] nvarchar(100) NOT NULL,
+        [Unit] nvarchar(20) NULL,
+        [Target] decimal(18,4) NULL,
+        [Minimum] decimal(18,4) NULL,
+        [Maximum] decimal(18,4) NULL,
+        [IsCritical] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_RecipeParameters] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_RecipeParameters_RecipePhases_PhaseId] FOREIGN KEY ([PhaseId]) REFERENCES [recipes].[RecipePhases] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    CREATE INDEX [IX_Batches_Status] ON [recipes].[Batches] ([Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Batches_TenantId_Number] ON [recipes].[Batches] ([TenantId], [Number]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    CREATE INDEX [IX_BatchIngredients_BatchId] ON [recipes].[BatchIngredients] ([BatchId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_BatchPhases_BatchId_Sequence] ON [recipes].[BatchPhases] ([BatchId], [Sequence]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    CREATE INDEX [IX_BatchValues_PhaseId] ON [recipes].[BatchValues] ([PhaseId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    CREATE INDEX [IX_RecipeIngredients_RecipeId] ON [recipes].[RecipeIngredients] ([RecipeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    CREATE INDEX [IX_RecipeParameters_PhaseId] ON [recipes].[RecipeParameters] ([PhaseId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_RecipePhases_RecipeId_Sequence] ON [recipes].[RecipePhases] ([RecipeId], [Sequence]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Recipes_TenantId_Code_Revision] ON [recipes].[Recipes] ([TenantId], [Code], [Revision]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224165231_Recipes'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261224165231_Recipes', N'10.0.16');
+END;
+
+COMMIT;
+GO
+
