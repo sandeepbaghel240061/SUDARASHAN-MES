@@ -8541,3 +8541,112 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224154412_Kitting') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'kitting') THEN
+            CREATE SCHEMA kitting;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224154412_Kitting') THEN
+    CREATE TABLE kitting."Kits" (
+        "Id" uuid NOT NULL,
+        "Number" character varying(50) NOT NULL,
+        "ProductionOrderId" uuid NOT NULL,
+        "ProductionOrderNumber" character varying(50) NOT NULL,
+        "StagingArea" character varying(100),
+        "RequiredByUtc" timestamp with time zone,
+        "Status" character varying(50) NOT NULL,
+        "IssuedAtUtc" timestamp with time zone,
+        "CancelReason" character varying(500),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_Kits" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224154412_Kitting') THEN
+    CREATE TABLE kitting."KitLines" (
+        "Id" uuid NOT NULL,
+        "KitId" uuid NOT NULL,
+        "ComponentId" uuid NOT NULL,
+        "ItemNumber" integer NOT NULL,
+        "MaterialId" uuid NOT NULL,
+        "MaterialCode" character varying(50) NOT NULL,
+        "MaterialName" character varying(200) NOT NULL,
+        "RequiredQuantity" numeric(18,4) NOT NULL,
+        "UomCode" character varying(20) NOT NULL,
+        "IsLotControlled" boolean NOT NULL,
+        "ShortQuantityAtCreation" numeric(18,4) NOT NULL,
+        "IsBackflushed" boolean NOT NULL,
+        "PickedQuantity" numeric(18,4) NOT NULL,
+        "FromStorageLocationId" uuid,
+        "LotId" uuid,
+        "LotNumber" character varying(100),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        CONSTRAINT "PK_KitLines" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_KitLines_Kits_KitId" FOREIGN KEY ("KitId") REFERENCES kitting."Kits" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224154412_Kitting') THEN
+    CREATE UNIQUE INDEX "IX_KitLines_KitId_ComponentId" ON kitting."KitLines" ("KitId", "ComponentId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224154412_Kitting') THEN
+    CREATE INDEX "IX_Kits_ProductionOrderId" ON kitting."Kits" ("ProductionOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224154412_Kitting') THEN
+    CREATE INDEX "IX_Kits_Status" ON kitting."Kits" ("Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224154412_Kitting') THEN
+    CREATE UNIQUE INDEX "IX_Kits_TenantId_Number" ON kitting."Kits" ("TenantId", "Number") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261224154412_Kitting') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261224154412_Kitting', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

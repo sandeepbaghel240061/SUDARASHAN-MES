@@ -190,6 +190,12 @@ public static class ModuleCatalog
             ModuleStatus.Partial,
             "In development, not production-ready: report a defective unit (serial number) or quantity with production order, material, lot and reason from the shared reason-code catalog; decision rework, repair, use as it is (needs a justification), scrap (needs a note) or return to supplier; numbered rework steps done in order; re-inspection; a failed re-inspection starts the next attempt and after the allowed attempts the product can only be scrapped; summary with counts, scrapped quantity and top reasons. Not yet: automatic stock posting of scrap, new routing operations created from rework steps, rework cost, archiving finished orders to the historical database (ODS), screens on the production terminal."),
         new(
+            "MES.Kitting",
+            "Kitting and staging",
+            10,
+            ModuleStatus.Partial,
+            "In development, not production-ready: a kit per production order with a pick line for every open component (serial-controlled components are left out; backflushed ones are staged but consumed by production, not by the kit issue), shortage warning when the kit is made, picks with quantity, lot and source location (a line is picked from one place), staging area, progress in percent, issue of the whole kit to the order through the warehouse module (stock, genealogy, consumption), cancel. Not yet: pick waves for several orders, pick by serial number, return of unused kit material, labels and mobile picking screen, automatic kit creation on release."),
+        new(
             "MES.Electronics",
             "Electronics industry package",
             8,

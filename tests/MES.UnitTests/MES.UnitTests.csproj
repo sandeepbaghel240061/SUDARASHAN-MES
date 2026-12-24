@@ -29,6 +29,7 @@
     <ProjectReference Include="..\MES.PerformanceTests\MES.PerformanceTests.csproj" />
     <ProjectReference Include="..\..\src\MES.ModelDefects\MES.ModelDefects.csproj" />
     <ProjectReference Include="..\..\src\MES.Rework\MES.Rework.csproj" />
+    <ProjectReference Include="..\..\src\MES.Kitting\MES.Kitting.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

@@ -21,6 +21,7 @@ using MES.Domain.Organization;
 using MES.Domain.ProcessEngine;
 using MES.Domain.Production;
 using MES.Domain.Quality;
+using MES.Domain.Kitting;
 using MES.Domain.ReasonCodes;
 using MES.Domain.Rework;
 using MES.Domain.Security;
@@ -124,6 +125,8 @@ public interface IApplicationDbContext
     DbSet<Model3DAnnotation> Model3DAnnotations { get; }
     DbSet<ModelComponentMapping> ModelComponentMappings { get; }
     DbSet<ModelDefect> ModelDefects { get; }
+    DbSet<Kit> Kits { get; }
+    DbSet<KitLine> KitLines { get; }
     DbSet<ReworkOrder> ReworkOrders { get; }
     DbSet<ReworkStep> ReworkSteps { get; }
     DbSet<ModelDefectPhoto> ModelDefectPhotos { get; }

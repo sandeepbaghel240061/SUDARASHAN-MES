@@ -9146,3 +9146,119 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224154453_Kitting'
+)
+BEGIN
+    IF SCHEMA_ID(N'kitting') IS NULL EXEC(N'CREATE SCHEMA [kitting];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224154453_Kitting'
+)
+BEGIN
+    CREATE TABLE [kitting].[Kits] (
+        [Id] uniqueidentifier NOT NULL,
+        [Number] nvarchar(50) NOT NULL,
+        [ProductionOrderId] uniqueidentifier NOT NULL,
+        [ProductionOrderNumber] nvarchar(50) NOT NULL,
+        [StagingArea] nvarchar(100) NULL,
+        [RequiredByUtc] datetimeoffset NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [IssuedAtUtc] datetimeoffset NULL,
+        [CancelReason] nvarchar(500) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Kits] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224154453_Kitting'
+)
+BEGIN
+    CREATE TABLE [kitting].[KitLines] (
+        [Id] uniqueidentifier NOT NULL,
+        [KitId] uniqueidentifier NOT NULL,
+        [ComponentId] uniqueidentifier NOT NULL,
+        [ItemNumber] int NOT NULL,
+        [MaterialId] uniqueidentifier NOT NULL,
+        [MaterialCode] nvarchar(50) NOT NULL,
+        [MaterialName] nvarchar(200) NOT NULL,
+        [RequiredQuantity] decimal(18,4) NOT NULL,
+        [UomCode] nvarchar(20) NOT NULL,
+        [IsLotControlled] bit NOT NULL,
+        [ShortQuantityAtCreation] decimal(18,4) NOT NULL,
+        [IsBackflushed] bit NOT NULL,
+        [PickedQuantity] decimal(18,4) NOT NULL,
+        [FromStorageLocationId] uniqueidentifier NULL,
+        [LotId] uniqueidentifier NULL,
+        [LotNumber] nvarchar(100) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_KitLines] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_KitLines_Kits_KitId] FOREIGN KEY ([KitId]) REFERENCES [kitting].[Kits] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224154453_Kitting'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_KitLines_KitId_ComponentId] ON [kitting].[KitLines] ([KitId], [ComponentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224154453_Kitting'
+)
+BEGIN
+    CREATE INDEX [IX_Kits_ProductionOrderId] ON [kitting].[Kits] ([ProductionOrderId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224154453_Kitting'
+)
+BEGIN
+    CREATE INDEX [IX_Kits_Status] ON [kitting].[Kits] ([Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224154453_Kitting'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Kits_TenantId_Number] ON [kitting].[Kits] ([TenantId], [Number]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224154453_Kitting'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261224154453_Kitting', N'10.0.16');
+END;
+
+COMMIT;
+GO
+
