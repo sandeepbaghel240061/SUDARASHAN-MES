@@ -292,7 +292,8 @@ public sealed record ConfirmRequest(
     bool IsFinal = false,
     string? Comment = null,
     string? ScrapReasonCode = null,
-    string? ReworkReasonCode = null);
+    string? ReworkReasonCode = null,
+    string? SerialNumber = null);
 public sealed record ConsumptionRequest(decimal Quantity);
 
 public sealed record WorkCenterOptionDto(

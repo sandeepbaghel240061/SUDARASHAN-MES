@@ -11,6 +11,7 @@ using MES.Analytics;
 using MES.Electronics;
 using MES.ModelDefects;
 using MES.Kitting;
+using MES.Serialization;
 using MES.Rework;
 using MES.Models3D;
 using MES.Integration;
@@ -91,6 +92,7 @@ builder.Services.AddMesModels3D(builder.Configuration.GetValue("Models3D:MaxFile
 builder.Services.AddMesModelDefects();
 builder.Services.AddMesRework();
 builder.Services.AddMesKitting();
+builder.Services.AddMesSerialization();
 builder.Services.AddMesReporting();
 builder.Services.Configure<AnalyticsOptions>(builder.Configuration.GetSection(AnalyticsOptions.Section));
 builder.Services.AddMesAnalytics();

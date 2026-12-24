@@ -1,4 +1,6 @@
+using MES.Application.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace MES.Rework;
 
@@ -11,6 +13,7 @@ public static class DependencyInjection
     public static IServiceCollection AddMesRework(this IServiceCollection services)
     {
         services.AddScoped<IReworkService, ReworkService>();
+        services.Replace(ServiceDescriptor.Scoped<IUnitBookingGate, UnitBookingGate>());
         return services;
     }
 }

@@ -370,7 +370,8 @@ public class ProductionApiTests(MesApiFactory factory)
         string code,
         string type,
         Guid unitOfMeasureId,
-        bool isLotControlled)
+        bool isLotControlled,
+        bool isSerialControlled = false)
     {
         return (await Ok(client.PostJsonAsync("/api/v1/master-data/materials",
                 new
@@ -380,7 +381,7 @@ public class ProductionApiTests(MesApiFactory factory)
                     type,
                     baseUomId = unitOfMeasureId,
                     isLotControlled,
-                    isSerialControlled = false
+                    isSerialControlled
                 }))).GetProperty("id").GetGuid();
     }
 }

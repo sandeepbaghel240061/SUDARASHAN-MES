@@ -243,6 +243,17 @@ internal sealed class ProductionOrderInboundHandler(
         var dueDate = MaterialInboundHandler.ParseDate(document, "dueDate");
         var batchNumber = FieldMapper.FindText(document, "batchNumber");
         var notes = FieldMapper.FindText(document, "notes");
+        var lineCode = FieldMapper.FindText(document, "productionLineCode") ?? FieldMapper.FindText(document, "lineCode");
+        Guid? productionLineId = null;
+        if (lineCode is not null)
+        {
+            var normalizedLineCode = lineCode.Trim().ToUpperInvariant();
+            var line = await dbContext.ProductionLines
+                .AsNoTracking()
+                .FirstOrDefaultAsync(existingLine => existingLine.Code == normalizedLineCode, cancellationToken)
+                ?? throw new ValidationFailedException("productionLineCode", $"Production line '{lineCode}' does not exist in the MES.");
+            productionLineId = line.Id;
+        }
 
         if (existingOrder is not null)
         {
@@ -256,6 +267,7 @@ internal sealed class ProductionOrderInboundHandler(
                 dueDate,
                 batchNumber,
                 notes,
+                productionLineId,
                 actionText,
                 reasonText,
                 releaseExistingOrder,
@@ -293,6 +305,7 @@ internal sealed class ProductionOrderInboundHandler(
             Priority: priority ?? 5,
             PlannedStart: plannedStart,
             DueDate: dueDate,
+            ProductionLineId: productionLineId,
             BatchNumber: batchNumber,
             CustomerId: customerId,
             ExternalReference: externalReference,
@@ -312,6 +325,7 @@ internal sealed class ProductionOrderInboundHandler(
         DateTimeOffset? dueDate,
         string? batchNumber,
         string? notes,
+        Guid? productionLineId,
         string? actionText,
         string? reasonText,
         bool releaseExistingOrder,
@@ -336,12 +350,18 @@ internal sealed class ProductionOrderInboundHandler(
                 existingOrder.Number,
                 $"Production order {existingOrder.Number} is already {existingOrder.Status}; the change from the ERP was not applied.");
         }
+        if (productionLineId is { } requestedLineId && requestedLineId != existingOrder.ProductionLineId && existingOrder.Status != OrderStatus.Created)
+        {
+            throw new ValidationFailedException(
+                "productionLineCode",
+                $"Production order {existingOrder.Number} is {existingOrder.Status}; its production line cannot be changed after release.");
+        }
         var messages = new List<string>();
         var planning = new PlanningRequest(
             priority ?? existingOrder.Priority,
             plannedStart ?? existingOrder.PlannedStart,
             dueDate ?? existingOrder.DueDate,
-            existingOrder.ProductionLineId,
+            productionLineId ?? existingOrder.ProductionLineId,
             batchNumber ?? existingOrder.BatchNumber,
             existingOrder.OverDeliveryTolerancePercent,
             notes ?? existingOrder.Notes,

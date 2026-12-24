@@ -30,6 +30,7 @@ public static class SystemRoles
                 .ToArray()),
             [PlantManager] = ("Manages plant organization and configuration",
             [
+                Permissions.Serialization.Read,
                 Permissions.Kitting.Read,
                 Permissions.Rework.Read,
                 Permissions.Deployment.Read,
@@ -85,6 +86,8 @@ public static class SystemRoles
             ]),
             [Engineer] = ("Maintains master data, BOMs, routings and engineering changes",
             [
+                Permissions.Serialization.Read,
+                Permissions.Serialization.Manage,
                 Permissions.Rework.Read,
                 Permissions.Rework.Decide,
                 Permissions.ElectronicRecords.Read,
@@ -112,6 +115,8 @@ public static class SystemRoles
             ]),
             [QualityManager] = ("Approves revisions and changes; owns inspection plans, usage decisions, nonconformances and CAPA",
             [
+                Permissions.Serialization.Read,
+                Permissions.Serialization.Manage,
                 Permissions.Rework.Read,
                 Permissions.Rework.Report,
                 Permissions.Rework.Decide,
@@ -251,6 +256,7 @@ public static class SystemRoles
             ]),
             [ProductionPlanner] = ("Plans, schedules and dispatches production orders",
             [
+                Permissions.Serialization.Read,
                 Permissions.Kitting.Read,
                 Permissions.Kitting.Manage,
                 Permissions.Organization.Read,
@@ -269,6 +275,7 @@ public static class SystemRoles
             ]),
             [ProductionSupervisor] = ("Runs the shift: dispatching, execution, holds, reversals, rework and order completion",
             [
+                Permissions.Serialization.Read,
                 Permissions.Kitting.Read,
                 Permissions.Kitting.Pick,
                 Permissions.Kitting.Manage,
@@ -376,6 +383,7 @@ public static class SystemRoles
             ]),
             [StoreKeeper] = ("Receives, stores, moves and issues material and counts stock",
             [
+                Permissions.Serialization.Read,
                 Permissions.Kitting.Read,
                 Permissions.Kitting.Pick,
                 Permissions.Kitting.Manage,
@@ -397,6 +405,7 @@ public static class SystemRoles
             ]),
             [QualityInspector] = ("Inspects incoming, in-process and final material and reports nonconformances",
             [
+                Permissions.Serialization.Read,
                 Permissions.Rework.Read,
                 Permissions.Rework.Report,
                 Permissions.Rework.Reinspect,
@@ -461,6 +470,8 @@ public static class SystemRoles
             ]),
             [ProcessEngineer] = ("Designs processes and business rules; releases processes designed by others",
             [
+                Permissions.Serialization.Read,
+                Permissions.Serialization.Manage,
                 Permissions.Deployment.Read,
                 Permissions.Deployment.Design,
                 Permissions.Deployment.Generate,

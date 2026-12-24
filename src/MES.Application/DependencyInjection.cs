@@ -38,6 +38,11 @@ public static class DependencyInjection
         // Replaced by the reason code module (MES.ReasonCodes) and the quality module (MES.Quality) when registered.
         services.TryAddScoped<IReasonCodeRecorder, NoReasonCodeRecorder>();
         services.TryAddScoped<IReasonQualityActions, NoReasonQualityActions>();
+        // Replaced by the serialization module (MES.Serialization) when registered.
+        services.TryAddScoped<ISerialNumberAllocator, OrderPrefixSerialNumberAllocator>();
+        services.TryAddScoped<IDefectGranularityResolver, NoDefectGranularityResolver>();
+        // Replaced by the rework module (MES.Rework) when registered.
+        services.TryAddScoped<IUnitBookingGate, NoUnitBookingGate>();
         return services;
     }
 }

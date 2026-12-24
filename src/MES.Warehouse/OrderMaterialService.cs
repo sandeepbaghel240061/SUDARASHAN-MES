@@ -42,7 +42,8 @@ internal sealed class OrderMaterialService(
     IAuditTrail audit,
     IClock clock,
     IQualityInspectionRequests qualityInspectionRequests,
-    IBusinessRuleGate businessRuleGate) : IOrderMaterialService
+    IBusinessRuleGate businessRuleGate,
+    ISerialNumberAllocator serialAllocator) : IOrderMaterialService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -463,7 +464,7 @@ internal sealed class OrderMaterialService(
         return newLot;
     }
 
-    /// <summary>Serial numbers ORDER-0001, ORDER-0002 ... continuing after the ones the order already produced.</summary>
+    /// <summary>Serial numbers from the serial scheme of the material (default ORDER-0001, ORDER-0002 ...).</summary>
     private async Task<List<string>> GeneratedSerialNumbersAsync(
         ProductionOrder order,
         Material material,
@@ -476,15 +477,14 @@ internal sealed class OrderMaterialService(
                 "quantity",
                 $"Material {material.Code} is serial-controlled; the quantity must be a whole number.");
         }
-        var producedSoFar = await Db.SerialUnits.CountAsync(
-            serialUnit => serialUnit.ProducedByOrderId == order.Id,
+        var lineCode = order.ProductionLineId is { } lineId
+            ? await Db.ProductionLines.AsNoTracking().Where(line => line.Id == lineId).Select(line => line.Code).FirstOrDefaultAsync(cancellationToken)
+            : null;
+        var plantCode = await Db.Plants.AsNoTracking().Where(plant => plant.Id == order.PlantId).Select(plant => plant.Code).FirstOrDefaultAsync(cancellationToken);
+        var allocated = await serialAllocator.AllocateAsync(
+            new SerialAllocationRequest(material.Id, material.Code, (int)quantity, order.Id, order.Number, lineCode, plantCode),
             cancellationToken);
-        var serialNumbers = new List<string>();
-        for (var index = 1; index <= (int)quantity; index++)
-        {
-            serialNumbers.Add($"{order.Number}-{producedSoFar + index:0000}");
-        }
-        return serialNumbers;
+        return allocated.ToList();
     }
 
     private async Task<decimal> ReceivedOutputInOrderUnitAsync(

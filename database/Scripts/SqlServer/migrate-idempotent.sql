@@ -9304,3 +9304,91 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224155924_Serialization'
+)
+BEGIN
+    IF SCHEMA_ID(N'serialization') IS NULL EXEC(N'CREATE SCHEMA [serialization];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224155924_Serialization'
+)
+BEGIN
+    CREATE TABLE [serialization].[DefectGranularityRules] (
+        [Id] uniqueidentifier NOT NULL,
+        [Scope] nvarchar(50) NOT NULL,
+        [ScopeId] uniqueidentifier NOT NULL,
+        [Granularity] nvarchar(50) NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_DefectGranularityRules] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224155924_Serialization'
+)
+BEGIN
+    CREATE TABLE [serialization].[Schemes] (
+        [Id] uniqueidentifier NOT NULL,
+        [MaterialId] uniqueidentifier NOT NULL,
+        [Pattern] nvarchar(100) NOT NULL,
+        [SequenceLength] int NOT NULL,
+        [StartAt] int NOT NULL,
+        [ResetPolicy] nvarchar(50) NOT NULL,
+        [NextSequence] bigint NOT NULL,
+        [PeriodKey] nvarchar(20) NULL,
+        [IsActive] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Schemes] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224155924_Serialization'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_DefectGranularityRules_TenantId_Scope_ScopeId] ON [serialization].[DefectGranularityRules] ([TenantId], [Scope], [ScopeId]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224155924_Serialization'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Schemes_TenantId_MaterialId] ON [serialization].[Schemes] ([TenantId], [MaterialId]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224155924_Serialization'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261224155924_Serialization', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

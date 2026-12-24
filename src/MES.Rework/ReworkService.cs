@@ -20,6 +20,7 @@ public interface IReworkService
     Task<ReworkOrderDto> CompleteStepAsync(Guid reworkOrderId, Guid stepId, CompleteReworkStepRequest request, CancellationToken cancellationToken = default);
     Task<ReworkOrderDto> ReinspectAsync(Guid reworkOrderId, ReinspectReworkRequest request, CancellationToken cancellationToken = default);
     Task<ReworkOrderDto> CancelAsync(Guid reworkOrderId, CancelReworkRequest request, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ReworkOrderDto>> GetUnitHistoryAsync(string serialNumber, CancellationToken cancellationToken = default);
     Task<ReworkSummaryDto> GetSummaryAsync(CancellationToken cancellationToken = default);
 }
 
@@ -28,7 +29,8 @@ internal sealed class ReworkService(
     IAccessGuard guard,
     IAuditTrail audit,
     IClock clock,
-    IReasonCodeRecorder reasonRecorder) : IReworkService
+    IReasonCodeRecorder reasonRecorder,
+    IDefectGranularityResolver granularityResolver) : IReworkService
 {
     private const string NumberPrefix = "RWK";
 
@@ -74,6 +76,18 @@ internal sealed class ReworkService(
                 .Where(existing => existing.Id == lotId)
                 .Select(existing => existing.LotNumber)
                 .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        // The level at which defects are logged (rules per product, line or plant): against the order or against units.
+        var granularity = await granularityResolver.ResolveAsync(
+            productionOrder?.ProductId, productionOrder?.ProductionLineId, productionOrder?.PlantId, cancellationToken);
+        if (granularity == MES.Domain.Serialization.DefectGranularity.Unit && serialUnit is null)
+        {
+            throw new ValidationFailedException("serialNumber", "Defects of this product are logged per unit: give the serial number of the defective unit.");
+        }
+        if (granularity == MES.Domain.Serialization.DefectGranularity.Order && productionOrder is null)
+        {
+            throw new ValidationFailedException("productionOrderNumber", "Defects of this product are logged against the production order: give the order number.");
         }
 
         var reasonCode = string.IsNullOrWhiteSpace(request.ReasonCode) ? null : request.ReasonCode.Trim().ToUpperInvariant();
@@ -208,6 +222,17 @@ internal sealed class ReworkService(
         audit.Record(AuditAction.BusinessEvent, nameof(ReworkOrder), reworkOrder.Id.ToString(), $"Rework {reworkOrder.Number} cancelled: {request.Reason}");
         await db.SaveChangesAsync(cancellationToken);
         return ToDto(reworkOrder);
+    }
+
+    public async Task<IReadOnlyList<ReworkOrderDto>> GetUnitHistoryAsync(string serialNumber, CancellationToken cancellationToken = default)
+    {
+        await guard.DemandAsync(Permissions.Rework.Read, cancellationToken);
+        var number = (serialNumber ?? string.Empty).Trim().ToUpperInvariant();
+        var orders = await db.ReworkOrders.AsNoTracking().Include(order => order.Steps)
+            .Where(order => order.SerialNumber == number)
+            .OrderBy(order => order.ReportedAtUtc)
+            .ToListAsync(cancellationToken);
+        return orders.Select(ToDto).ToList();
     }
 
     public async Task<ReworkSummaryDto> GetSummaryAsync(CancellationToken cancellationToken = default)

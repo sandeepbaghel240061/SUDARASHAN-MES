@@ -9,6 +9,7 @@ using MES.Shared.Paging;
 using MES.Shared.Security;
 using MES.Shared.Time;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace MES.Production;
 
@@ -66,7 +67,8 @@ internal sealed class ProductionOrderService(
     IOutboundEventPublisher outboundEvents,
     IReasonCodeRecorder reasonCodeRecorder,
     IOrderReadinessService readinessService,
-    ErpChangeContext erpChange) : IProductionOrderService
+    ErpChangeContext erpChange,
+    IOptions<ProductionOptions> productionOptions) : IProductionOrderService
 {
     private IApplicationDbContext Db => data.Db;
 
@@ -337,6 +339,12 @@ internal sealed class ProductionOrderService(
         {
             throw new ValidationFailedException(nameof(request.PlantId), "Select an active plant.");
         }
+        if (productionOptions.Value.RequireProductionLine && request.ProductionLineId is null)
+        {
+            throw new ValidationFailedException(
+                nameof(request.ProductionLineId),
+                "Every production order is assigned to exactly one production line. Choose the line for this order.");
+        }
         if (request.ProductionLineId is { } line
             && await data.PlantOfLineAsync(line, cancellationToken) != request.PlantId)
         {
@@ -475,6 +483,12 @@ internal sealed class ProductionOrderService(
         {
             Db.ExpectVersion(order, version);
         }
+        if (productionOptions.Value.RequireProductionLine && request.ProductionLineId is null)
+        {
+            throw new ValidationFailedException(
+                nameof(request.ProductionLineId),
+                "Every production order is assigned to exactly one production line; the line cannot be removed.");
+        }
         if (request.ProductionLineId is { } line
             && await data.PlantOfLineAsync(line, cancellationToken) != order.PlantId)
         {
@@ -529,6 +543,7 @@ internal sealed class ProductionOrderService(
             await guard.DemandAsync(Permissions.Production.Supervise, cancellationToken);
         }
         var order = await data.LoadAsync(id, cancellationToken);
+        RequireLine(order, "released");
         order.Release(clock.UtcNow, guard.ActorName, readiness.CanRelease ? null : overrideReason);
         return await SaveAsync(order, "released", cancellationToken);
     }
@@ -553,10 +568,21 @@ internal sealed class ProductionOrderService(
             cancellationToken);
     }
 
+    /// <summary>Releasing and rescheduling need the line the order runs on (one order, one line).</summary>
+    private void RequireLine(ProductionOrder order, string action)
+    {
+        if (productionOptions.Value.RequireProductionLine && order.ProductionLineId is null)
+        {
+            throw new MES.Domain.Common.DomainException(
+                $"Order {order.Number} cannot be {action}: it has no production line. Assign exactly one production line in the planning of the order first.");
+        }
+    }
+
     public async Task<OrderDto> RescheduleAsync(Guid id, RescheduleOrderRequest request, CancellationToken cancellationToken = default)
     {
         await guard.DemandAsync(Permissions.Production.Plan, cancellationToken);
         var order = await data.LoadAsync(id, cancellationToken);
+        RequireLine(order, "rescheduled");
         order.Reschedule(
             request.PlannedStart,
             request.DueDate,

@@ -190,6 +190,12 @@ public static class ModuleCatalog
             ModuleStatus.Partial,
             "In development, not production-ready: report a defective unit (serial number) or quantity with production order, material, lot and reason from the shared reason-code catalog; decision rework, repair, use as it is (needs a justification), scrap (needs a note) or return to supplier; numbered rework steps done in order; re-inspection; a failed re-inspection starts the next attempt and after the allowed attempts the product can only be scrapped; summary with counts, scrapped quantity and top reasons. Not yet: automatic stock posting of scrap, new routing operations created from rework steps, rework cost, archiving finished orders to the historical database (ODS), screens on the production terminal."),
         new(
+            "MES.Serialization",
+            "Serial numbers and defect level",
+            10,
+            ModuleStatus.Partial,
+            "In development, not production-ready: a product is serialized when its material is serial-controlled; serial number scheme per material (pattern with sequence, year, month, day, order, line, plant and material tokens, sequence length, first number, restart never/yearly/monthly/daily), unique numbers per material with already used numbers skipped, preview and reservation of numbers for labels, used when output is received; rules for the level at which defects are logged (order or unit) per plant, line or product, most specific wins, followed by rework and repair. Not yet: check digits or customer formats, serial ranges imported from ERP, defect level in 3D defects and nonconformances."),
+        new(
             "MES.Kitting",
             "Kitting and staging",
             10,
