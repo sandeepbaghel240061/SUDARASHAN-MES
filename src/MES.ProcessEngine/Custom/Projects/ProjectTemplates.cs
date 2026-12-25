@@ -39,7 +39,7 @@ internal sealed class ProjectTemplateContent
     }
 }
 
-internal static class ProjectTemplates
+internal static partial class ProjectTemplates
 {
     public static IReadOnlyList<ProjectTemplate> All { get; } =
     [
@@ -49,6 +49,13 @@ internal static class ProjectTemplates
             Name = "Quality defect",
             Description = "Capture a defect with a code of the shared reason catalog, decide the disposition (rework, repair, scrap, concession) with approval, and rank defects in a Pareto.",
             Build = BuildQualityDefect,
+        },
+        new ProjectTemplate
+        {
+            Code = "ORDER-MANAGEMENT",
+            Name = "Order management",
+            Description = "Orders from intake to confirmation: a table of orders, forms, an intake process with approval, parallel steps, subprocess and follow-up, and a reference process that shows the settings of every other action. Variables are explained one by one.",
+            Build = BuildOrderManagement,
         },
         new ProjectTemplate
         {

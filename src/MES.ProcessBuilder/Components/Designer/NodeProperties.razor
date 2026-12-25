@@ -67,6 +67,11 @@
                     case "Variable":
                         <input list="pb-variable-names" value="@currentValue" disabled="@ReadOnly"
                                @onchange="changeEvent => ChangeSetting(setting.Name, changeEvent.Value?.ToString() ?? string.Empty)" />
+                        @if (!ReadOnly && !string.IsNullOrWhiteSpace(currentValue) && !Editor.Graph.Variables.Any(variable => variable.Name.Equals(currentValue.Trim(), StringComparison.OrdinalIgnoreCase)))
+                        {
+                            <span class="pb-bad">'@currentValue' is not a declared variable.</span>
+                            <button class="pb-button" @onclick="() => DeclareAsync(currentValue)">Declare '@currentValue' as a variable</button>
+                        }
                         break;
                     case "MultilineText":
                         <textarea rows="4" disabled="@ReadOnly" value="@currentValue"
@@ -78,6 +83,18 @@
                         @if (_expressionErrors.TryGetValue(setting.Name, out var expressionError))
                         {
                             <span class="pb-bad">@expressionError</span>
+                        }
+                        @if (Editor.Graph.Variables.Count > 0)
+                        {
+                            <span class="pb-help">Variables you can use: @string.Join(", ", Editor.Graph.Variables.Select(variable => variable.Name))</span>
+                        }
+                        @foreach (var unknownName in Editor.UndeclaredNames(currentValue))
+                        {
+                            <span class="pb-help">'@unknownName' is not a declared variable (fine for a system value).</span>
+                            @if (!ReadOnly)
+                            {
+                                <button class="pb-button" @onclick="() => DeclareAsync(unknownName)">Declare '@unknownName'</button>
+                            }
                         }
                         break;
                     default:
@@ -203,6 +220,12 @@
     {
         Editor.BeginChange();
         Node.RetryDelaySeconds = int.TryParse(changeEvent.Value?.ToString(), out var seconds) ? Math.Clamp(seconds, 0, 86400) : 30;
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task DeclareAsync(string name)
+    {
+        Editor.DeclareVariable(name);
         await OnChanged.InvokeAsync();
     }
 

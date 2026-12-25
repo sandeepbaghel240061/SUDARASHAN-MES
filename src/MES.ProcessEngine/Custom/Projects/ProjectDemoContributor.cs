@@ -19,12 +19,17 @@ internal sealed class ProjectDemoContributor : IDemoDataContributor
 
     public async Task SeedAsync(IApplicationDbContext dbContext, CancellationToken cancellationToken)
     {
-        var projectCode = DemoDataSet.QualityDefectProjectCode;
+        await SeedProjectAsync(dbContext, "QUALITY-DEFECT", DemoDataSet.QualityDefectProjectCode, DemoDataSet.QualityDefectProjectName, cancellationToken);
+        await SeedProjectAsync(dbContext, "ORDER-MANAGEMENT", DemoDataSet.OrderManagementProjectCode, DemoDataSet.OrderManagementProjectName, cancellationToken);
+    }
+
+    private static async Task SeedProjectAsync(IApplicationDbContext dbContext, string templateCode, string projectCode, string projectName, CancellationToken cancellationToken)
+    {
         if (await dbContext.CustomDefinitions.AnyAsync(definition => definition.Kind == CustomKind.Project && definition.Code == projectCode, cancellationToken))
         {
             return;
         }
-        var template = ProjectTemplates.Find("QUALITY-DEFECT")!;
+        var template = ProjectTemplates.Find(templateCode)!;
         var content = template.Build(projectCode);
         var now = DateTimeOffset.UtcNow;
 
@@ -33,6 +38,10 @@ internal sealed class ProjectDemoContributor : IDemoDataContributor
         {
             var definition = AddReleased(dbContext, CustomKind.Table, $"{projectCode}-{table.Suffix}", table.Name, table.Description, CustomJson.Write(table.Body), now);
             tables[definition.Code] = definition;
+        }
+        foreach (var function in content.Functions)
+        {
+            AddReleased(dbContext, CustomKind.Function, $"{projectCode}-{function.Suffix}", function.Name, function.Description, CustomJson.Write(function.Body), now);
         }
         foreach (var operation in content.Operations)
         {
@@ -50,10 +59,17 @@ internal sealed class ProjectDemoContributor : IDemoDataContributor
             dbContext.ProcessDefinitions.Add(definition);
         }
         var projectBody = content.ToProjectBody(projectCode, template.Code);
-        AddReleased(dbContext, CustomKind.Project, projectCode, DemoDataSet.QualityDefectProjectName, template.Description, CustomJson.Write(projectBody), now);
+        AddReleased(dbContext, CustomKind.Project, projectCode, projectName, template.Description, CustomJson.Write(projectBody), now);
         dbContext.CustomProjectEnablements.Add(new CustomProjectEnablement(projectCode, null, ReleaserName));
 
-        await AddSampleRowsAsync(dbContext, projectCode, tables, cancellationToken);
+        if (templateCode == "QUALITY-DEFECT")
+        {
+            await AddSampleRowsAsync(dbContext, projectCode, tables, cancellationToken);
+        }
+        else if (templateCode == "ORDER-MANAGEMENT")
+        {
+            AddSampleOrders(dbContext, projectCode, tables);
+        }
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
@@ -82,6 +98,41 @@ internal sealed class ProjectDemoContributor : IDemoDataContributor
         definition.Publish(ReleaserName, now);
         dbContext.CustomDefinitions.Add(definition);
         return definition;
+    }
+
+    /// <summary>Six sample orders in different states, so the list and the overview have something to show.</summary>
+    private static void AddSampleOrders(IApplicationDbContext dbContext, string projectCode, Dictionary<string, CustomDefinition> tables)
+    {
+        var orders = tables[$"{projectCode}-ORDERS"];
+        var events = tables[$"{projectCode}-EVENTS"];
+        var samples = new (string No, string Customer, decimal Quantity, decimal Price, string Priority, string Status)[]
+        {
+            ("DEMO-SO-1001", "Apex Motors Pvt Ltd (demo)", 20, 450, "Normal", "Open"),
+            ("DEMO-SO-1002", "Apex Motors Pvt Ltd (demo)", 5, 980, "Urgent", "Open"),
+            ("DEMO-SO-1003", "Bharat Hydraulics (demo)", 100, 120, "Normal", "Confirmed"),
+            ("DEMO-SO-1004", "Bharat Hydraulics (demo)", 12, 300, "Normal", "Approved"),
+            ("DEMO-SO-1005", "Kaveri Engineering (demo)", 40, 75, "Normal", "Rejected"),
+            ("DEMO-SO-1006", "Kaveri Engineering (demo)", 8, 1500, "Urgent", "Created"),
+        };
+        foreach (var sample in samples)
+        {
+            dbContext.CustomTableRows.Add(new CustomTableRow(orders.Id, ProcessVariables.ToJson(new Dictionary<string, object?>
+            {
+                ["orderNo"] = sample.No,
+                ["customer"] = sample.Customer,
+                ["productCode"] = DemoDataSet.PumpProductCode,
+                ["quantity"] = sample.Quantity,
+                ["unitPrice"] = sample.Price,
+                ["valueTotal"] = sample.Quantity * sample.Price,
+                ["priority"] = sample.Priority,
+                ["status"] = sample.Status,
+            })));
+            dbContext.CustomTableRows.Add(new CustomTableRow(events.Id, ProcessVariables.ToJson(new Dictionary<string, object?>
+            {
+                ["orderNo"] = sample.No,
+                ["event"] = $"Order is {sample.Status}",
+            })));
+        }
     }
 
     /// <summary>Six sample defects (codes from the shared reason catalog, when it has defect codes) and the decisions on three of them.</summary>

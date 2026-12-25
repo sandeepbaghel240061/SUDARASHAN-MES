@@ -282,6 +282,9 @@ public static class SystemRoles
             ]),
             [ProductionPlanner] = ("Plans, schedules and dispatches production orders",
             [
+                Permissions.Custom.Submit,
+                Permissions.Process.Execute,
+                Permissions.Process.Read,
                 Permissions.Recipes.Read,
                 Permissions.Shipping.Read,
                 Permissions.Serialization.Read,

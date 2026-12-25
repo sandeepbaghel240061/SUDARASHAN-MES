@@ -275,9 +275,85 @@ public class SampleProjectApiTests(MesApiFactory factory)
         var pareto = await (await client.GetAsync($"{Custom}/projects/DEMO-QD/screens/pareto")).JsonAsync();
         pareto.GetProperty("tiles")[0].GetProperty("pareto").GetArrayLength().ShouldBeGreaterThan(0);
 
+        // The Order management sample is there too, with its orders.
+        sample = menus.EnumerateArray().Single(menu => menu.GetProperty("code").GetString() == "DEMO-OM");
+        sample.GetProperty("entries").GetArrayLength().ShouldBe(6);
+        (await (await client.GetAsync($"{Custom}/projects/DEMO-OM/screens/orders")).JsonAsync()).GetProperty("rows").GetArrayLength().ShouldBe(6);
+        var orderExplorer = await (await admin.GetAsync($"{Custom}/projects/DEMO-OM/explorer")).JsonAsync();
+        orderExplorer.GetProperty("problems").GetArrayLength().ShouldBe(0);
+
         // The sample is a healthy released project.
         var explorer = await (await admin.GetAsync($"{Custom}/projects/DEMO-QD/explorer")).JsonAsync();
         explorer.GetProperty("problems").GetArrayLength().ShouldBe(0);
         explorer.GetProperty("parts").EnumerateArray().ShouldAllBe(part => part.GetProperty("state").GetString() == "Published");
+    }
+}
+
+/// <summary>The Order management project: every process of it is valid, and the order intake runs end to end.</summary>
+[Collection(nameof(ApiCollection))]
+public class OrderManagementProjectApiTests(MesApiFactory factory)
+{
+    private const string Custom = "/api/v1/custom";
+    private const string Processes = "/api/v1/processes";
+
+    private static async Task<JsonElement> Ok(Task<HttpResponseMessage> call)
+    {
+        var response = await call;
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException(
+                $"{(int)response.StatusCode} {response.RequestMessage?.Method} {response.RequestMessage?.RequestUri}: {await response.Content.ReadAsStringAsync()}");
+        }
+        return response.StatusCode == HttpStatusCode.NoContent ? default : await response.JsonAsync();
+    }
+
+    [Fact]
+    public async Task The_order_management_project_is_valid_and_the_intake_runs_to_the_delivery_date()
+    {
+        var admin = await factory.LoginAsync();
+        await TestUsers.CreateAsync(admin, "om.designer", "ProcessEngineer");
+        await TestUsers.CreateAsync(admin, "om.publisher", "ProcessEngineer");
+        await TestUsers.CreateAsync(admin, "om.planner", "ProductionPlanner");
+        await TestUsers.CreateAsync(admin, "om.planner2", "ProductionPlanner");
+        var designer = await factory.LoginAsync("om.designer", TestUsers.Password);
+        var publisher = await factory.LoginAsync("om.publisher", TestUsers.Password);
+        var planner = await factory.LoginAsync("om.planner", TestUsers.Password);
+        var secondPlanner = await factory.LoginAsync("om.planner2", TestUsers.Password);
+
+        await Ok(designer.PostJsonAsync($"{Custom}/projects", new { templateCode = "ORDER-MANAGEMENT", projectCode = "OM1", name = "Orders" }));
+        var explorer = await Ok(designer.GetAsync($"{Custom}/projects/OM1/explorer"));
+        var parts = explorer.GetProperty("parts").EnumerateArray().Select(part => (kind: part.GetProperty("kind").GetString()!, code: part.GetProperty("code").GetString()!)).ToList();
+        parts.Count(part => part.kind == "Process").ShouldBe(4);
+
+        foreach (var (kind, code) in parts.Where(part => part.kind is not ("Process" or "Rule")).OrderBy(part => part.kind switch { "Table" => 0, "Function" => 1, "Operation" => 2, _ => 3 }))
+        {
+            await Ok(publisher.PostAsync($"{Custom}/items/{kind}/{code}/publish", null));
+        }
+        foreach (var process in new[] { "OM1-ORDER-INTAKE", "OM1-ORDER-CHECKLIST", "OM1-ORDER-FOLLOW-UP", "OM1-ORDER-REFERENCE" })
+        {
+            var validation = await Ok(designer.GetAsync($"{Processes}/definitions/{process}/validation"));
+            validation.GetProperty("isValid").GetBoolean().ShouldBeTrue($"{process}: {validation.GetRawText()}");
+        }
+        foreach (var process in new[] { "OM1-ORDER-INTAKE", "OM1-ORDER-CHECKLIST", "OM1-ORDER-FOLLOW-UP", "OM1-ORDER-REFERENCE" })
+        {
+            await Ok(publisher.PostJsonAsync($"{Processes}/definitions/{process}/versions/1/release", new { releaseNote = "first" }));
+        }
+        await Ok(publisher.PostAsync($"{Custom}/items/Project/OM1/publish", null));
+        await Ok(publisher.PostJsonAsync($"{Custom}/projects/OM1/enabled", new { enabled = true }));
+
+        // A small order: no approval, product from the demo data, then the planner confirms the delivery date.
+        var started = await Ok(planner.PostJsonAsync($"{Custom}/forms/OM1-NEW-ORDER/submit", new { values = new Dictionary<string, string?> { ["orderNo"] = "SO-100", ["customer"] = "Apex", ["productCode"] = "DEMO-PUMP-100", ["quantity"] = "2", ["unitPrice"] = "50" } }));
+        started.GetProperty("processInstanceNumber").GetString().ShouldNotBeNullOrEmpty();
+        var dateTask = (await Ok(secondPlanner.GetAsync($"{Processes}/tasks?mineOnly=true"))).EnumerateArray().First(task => task.GetProperty("title").GetString()!.Contains("SO-100"));
+        // The person who entered the order cannot confirm the date (four eyes); a second planner does.
+        (await planner.PostJsonAsync($"{Processes}/tasks/{dateTask.GetProperty("id").GetGuid()}/input", new { value = "2026-12-30" })).IsSuccessStatusCode.ShouldBeFalse();
+        await Ok(secondPlanner.PostJsonAsync($"{Processes}/tasks/{dateTask.GetProperty("id").GetGuid()}/input", new { value = "2026-12-30" }));
+
+        var orders = await Ok(planner.GetAsync($"{Custom}/projects/OM1/screens/orders"));
+        var row = orders.GetProperty("rows").EnumerateArray().Single().GetProperty("values");
+        row.GetProperty("orderNo").GetString().ShouldBe("SO-100");
+        row.GetProperty("valueTotal").GetDecimal().ShouldBe(100m);
+        row.GetProperty("status").GetString().ShouldBe("Open");
+        (await Ok(planner.GetAsync($"{Custom}/projects/OM1/screens/events"))).GetProperty("rows").GetArrayLength().ShouldBe(1);
     }
 }
