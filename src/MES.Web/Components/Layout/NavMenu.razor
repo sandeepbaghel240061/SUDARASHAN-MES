@@ -60,6 +60,14 @@
             <MudNavLink Href="/production/schedule">Scheduling</MudNavLink>
             <MudNavLink Href="/production/wip">Work in process</MudNavLink>
             <MudNavLink Href="/production/history">Production history</MudNavLink>
+            @if (Permissions.Has(MES.Shared.Security.Permissions.Engineering.Read))
+            {
+                <MudNavLink Href="/product-projects">Product projects</MudNavLink>
+            }
+            @if (Permissions.Has(MES.Shared.Security.Permissions.Serialization.Read))
+            {
+                <MudNavLink Href="/serial-schemes">Serial number schemes</MudNavLink>
+            }
         </MudNavGroup>
     }
 

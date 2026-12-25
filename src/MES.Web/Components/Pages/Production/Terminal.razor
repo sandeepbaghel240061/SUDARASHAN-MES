@@ -121,6 +121,7 @@ else
                         {
                             <MudText Typo="Typo.subtitle1">Report production</MudText>
                             <MudGrid Spacing="2">
+                                <MudItem xs="12" sm="6"><MudTextField @bind-Value="_serialNumber" Label="Unit serial number (one unit per report)" HelperText="Leave empty to report a quantity." Variant="Variant.Outlined" /></MudItem>
                                 <MudItem xs="4"><MudNumericField T="decimal" @bind-Value="_good" Label="Good" Min="0" Variant="Variant.Outlined" /></MudItem>
                                 <MudItem xs="4"><MudNumericField T="decimal" @bind-Value="_scrap" Label="Scrap" Min="0" Variant="Variant.Outlined" /></MudItem>
                                 <MudItem xs="4"><MudNumericField T="decimal" @bind-Value="_rework" Label="Rework" Min="0" Variant="Variant.Outlined" /></MudItem>
@@ -244,11 +245,13 @@ else
         ResetReport();
     }
 
+    private string? _serialNumber;
+
     private void ResetReport()
     {
         _good = _scrap = _rework = 0;
         _labor = null;
-        _scrapReason = _comment = _scrapReasonCode = _reworkReasonCode = null;
+        _scrapReason = _comment = _scrapReasonCode = _reworkReasonCode = _serialNumber = null;
         _final = false;
     }
 
@@ -303,7 +306,8 @@ else
             _final,
             _comment,
             _scrapReasonCode,
-            _reworkReasonCode);
+            _reworkReasonCode,
+            string.IsNullOrWhiteSpace(_serialNumber) ? null : _serialNumber.Trim());
         if (await Act(
             shopFloorService => shopFloorService.ConfirmAsync(_job!.OperationId, request),
             "Production reported."))

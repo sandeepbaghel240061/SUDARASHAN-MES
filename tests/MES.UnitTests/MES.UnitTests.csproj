@@ -31,6 +31,7 @@
     <ProjectReference Include="..\..\src\MES.Rework\MES.Rework.csproj" />
     <ProjectReference Include="..\..\src\MES.Kitting\MES.Kitting.csproj" />
     <ProjectReference Include="..\..\src\MES.Serialization\MES.Serialization.csproj" />
+    <ProjectReference Include="../../src/MES.ProductProjects/MES.ProductProjects.csproj" />
     <ProjectReference Include="..\..\src\MES.Shipping\MES.Shipping.csproj" />
     <ProjectReference Include="..\..\src\MES.Recipes\MES.Recipes.csproj" />
     <ProjectReference Include="..\..\src\MES.Energy\MES.Energy.csproj" />
