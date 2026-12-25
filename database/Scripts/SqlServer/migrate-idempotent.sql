@@ -10084,3 +10084,139 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225114750_DocumentControl'
+)
+BEGIN
+    IF SCHEMA_ID(N'documents') IS NULL EXEC(N'CREATE SCHEMA [documents];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225114750_DocumentControl'
+)
+BEGIN
+    CREATE TABLE [documents].[ControlledDocuments] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Title] nvarchar(200) NOT NULL,
+        [Category] nvarchar(50) NOT NULL,
+        [OwnerName] nvarchar(256) NOT NULL,
+        [RequiresAcknowledgement] bit NOT NULL,
+        [ReviewIntervalMonths] int NULL,
+        [IsObsolete] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_ControlledDocuments] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225114750_DocumentControl'
+)
+BEGIN
+    CREATE TABLE [documents].[DocumentAcknowledgements] (
+        [Id] uniqueidentifier NOT NULL,
+        [DocumentId] uniqueidentifier NOT NULL,
+        [RevisionId] uniqueidentifier NOT NULL,
+        [RevisionNumber] int NOT NULL,
+        [UserName] nvarchar(256) NOT NULL,
+        [AcknowledgedAtUtc] datetimeoffset NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_DocumentAcknowledgements] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225114750_DocumentControl'
+)
+BEGIN
+    CREATE TABLE [documents].[DocumentRevisions] (
+        [Id] uniqueidentifier NOT NULL,
+        [DocumentId] uniqueidentifier NOT NULL,
+        [Number] int NOT NULL,
+        [ContentReference] nvarchar(500) NOT NULL,
+        [ChangeSummary] nvarchar(1000) NOT NULL,
+        [Author] nvarchar(256) NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [ApprovedBy] nvarchar(256) NULL,
+        [EffectiveFromUtc] datetimeoffset NULL,
+        [RejectionReason] nvarchar(1000) NULL,
+        [ObsoleteReason] nvarchar(500) NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_DocumentRevisions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_DocumentRevisions_ControlledDocuments_DocumentId] FOREIGN KEY ([DocumentId]) REFERENCES [documents].[ControlledDocuments] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225114750_DocumentControl'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_ControlledDocuments_TenantId_Code] ON [documents].[ControlledDocuments] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225114750_DocumentControl'
+)
+BEGIN
+    CREATE INDEX [IX_DocumentAcknowledgements_DocumentId] ON [documents].[DocumentAcknowledgements] ([DocumentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225114750_DocumentControl'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_DocumentAcknowledgements_RevisionId_UserName] ON [documents].[DocumentAcknowledgements] ([RevisionId], [UserName]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225114750_DocumentControl'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_DocumentRevisions_DocumentId_Number] ON [documents].[DocumentRevisions] ([DocumentId], [Number]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225114750_DocumentControl'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261225114750_DocumentControl', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

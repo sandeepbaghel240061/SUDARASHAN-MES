@@ -27,6 +27,7 @@ using MES.Domain.Energy;
 using MES.Domain.Recipes;
 using MES.Domain.Rework;
 using MES.Domain.Serialization;
+using MES.Domain.DocumentControl;
 using MES.Domain.Shipping;
 using MES.Domain.SupplierQuality;
 using MES.Domain.Security;
@@ -132,6 +133,9 @@ public interface IApplicationDbContext
     DbSet<ModelDefect> ModelDefects { get; }
     DbSet<SerialNumberScheme> SerialNumberSchemes { get; }
     DbSet<DefectGranularityRule> DefectGranularityRules { get; }
+    DbSet<ControlledDocument> ControlledDocuments { get; }
+    DbSet<DocumentRevision> DocumentRevisions { get; }
+    DbSet<DocumentAcknowledgement> DocumentAcknowledgements { get; }
     DbSet<SupplierCorrectiveAction> SupplierCorrectiveActions { get; }
     DbSet<EnergyMeter> EnergyMeters { get; }
     DbSet<EnergyReading> EnergyReadings { get; }
