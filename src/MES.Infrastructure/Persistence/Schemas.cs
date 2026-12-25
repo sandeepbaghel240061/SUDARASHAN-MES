@@ -27,6 +27,7 @@ public static class Schemas
     public const string Kitting = "kitting";
     public const string Shipping = "shipping";
     public const string Recipes = "recipes";
+    public const string Energy = "energy";
     public const string Serialization = "serialization";
     public const string Deployment = "gpm";
     public const string Quality = "quality";
@@ -45,7 +46,7 @@ public static class Schemas
     public static readonly string[] All =
     [
         Security, Organization, MasterData, Engineering, Bom, Routing, ProcessEngine, Production, Machine, Automation,
-        Automotive, Pharmaceutical, ElectronicRecords, Electronics, Models3D, ModelDefects, Rework, Kitting, Shipping, Recipes, Serialization, Deployment, Quality, ReasonCodes, Maintenance, Warehouse, Material, Workforce, Traceability,
+        Automotive, Pharmaceutical, ElectronicRecords, Electronics, Models3D, ModelDefects, Rework, Kitting, Shipping, Recipes, Energy, Serialization, Deployment, Quality, ReasonCodes, Maintenance, Warehouse, Material, Workforce, Traceability,
         Integration, Reporting, Audit, Configuration, Notification,
     ];
 

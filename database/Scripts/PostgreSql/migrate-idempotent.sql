@@ -9223,3 +9223,130 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225113306_Energy') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'energy') THEN
+            CREATE SCHEMA energy;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225113306_Energy') THEN
+    CREATE TABLE energy."EmissionFactors" (
+        "Id" uuid NOT NULL,
+        "EnergyType" character varying(50) NOT NULL,
+        "UomCode" character varying(20) NOT NULL,
+        "KilogramsCo2PerUnit" numeric(18,6) NOT NULL,
+        "ValidFromUtc" timestamp with time zone NOT NULL,
+        "Source" character varying(200),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_EmissionFactors" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225113306_Energy') THEN
+    CREATE TABLE energy."EnergyMeters" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "EnergyType" character varying(50) NOT NULL,
+        "UomCode" character varying(20) NOT NULL,
+        "EquipmentCode" character varying(50),
+        "ProductionLineCode" character varying(50),
+        "IsActive" boolean NOT NULL,
+        "LastReadingValue" numeric(18,4),
+        "LastReadingAtUtc" timestamp with time zone,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_EnergyMeters" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225113306_Energy') THEN
+    CREATE TABLE energy."EnergyReadings" (
+        "Id" uuid NOT NULL,
+        "MeterId" uuid NOT NULL,
+        "ReadingAtUtc" timestamp with time zone NOT NULL,
+        "ReadingValue" numeric(18,4) NOT NULL,
+        "Consumption" numeric(18,4) NOT NULL,
+        "MeterWasReplaced" boolean NOT NULL,
+        "ProductionOrderNumber" character varying(50),
+        "RecordedBy" character varying(256),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_EnergyReadings" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_EnergyReadings_EnergyMeters_MeterId" FOREIGN KEY ("MeterId") REFERENCES energy."EnergyMeters" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225113306_Energy') THEN
+    CREATE INDEX "IX_EmissionFactors_EnergyType_UomCode_ValidFromUtc" ON energy."EmissionFactors" ("EnergyType", "UomCode", "ValidFromUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225113306_Energy') THEN
+    CREATE UNIQUE INDEX "IX_EnergyMeters_TenantId_Code" ON energy."EnergyMeters" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225113306_Energy') THEN
+    CREATE INDEX "IX_EnergyReadings_MeterId_ReadingAtUtc" ON energy."EnergyReadings" ("MeterId", "ReadingAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225113306_Energy') THEN
+    CREATE INDEX "IX_EnergyReadings_ProductionOrderNumber" ON energy."EnergyReadings" ("ProductionOrderNumber");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225113306_Energy') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261225113306_Energy', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

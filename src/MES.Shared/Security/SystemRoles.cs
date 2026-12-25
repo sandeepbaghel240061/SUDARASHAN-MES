@@ -30,6 +30,7 @@ public static class SystemRoles
                 .ToArray()),
             [PlantManager] = ("Manages plant organization and configuration",
             [
+                Permissions.Energy.Read,
                 Permissions.Recipes.Read,
                 Permissions.Shipping.Read,
                 Permissions.Serialization.Read,
@@ -88,6 +89,8 @@ public static class SystemRoles
             ]),
             [Engineer] = ("Maintains master data, BOMs, routings and engineering changes",
             [
+                Permissions.Energy.Read,
+                Permissions.Energy.Manage,
                 Permissions.Recipes.Read,
                 Permissions.Recipes.Manage,
                 Permissions.Serialization.Read,
@@ -212,6 +215,7 @@ public static class SystemRoles
             ]),
             [Auditor] = ("Read-only access including the audit trail",
             [
+                Permissions.Energy.Read,
                 Permissions.Recipes.Read,
                 Permissions.Shipping.Read,
                 Permissions.Rework.Read,
@@ -243,6 +247,8 @@ public static class SystemRoles
             ]),
             [Operator] = ("Shop-floor operator",
             [
+                Permissions.Energy.Read,
+                Permissions.Energy.Record,
                 Permissions.Recipes.Read,
                 Permissions.Recipes.Execute,
                 Permissions.Shipping.Read,
@@ -290,6 +296,8 @@ public static class SystemRoles
             ]),
             [ProductionSupervisor] = ("Runs the shift: dispatching, execution, holds, reversals, rework and order completion",
             [
+                Permissions.Energy.Read,
+                Permissions.Energy.Record,
                 Permissions.Recipes.Read,
                 Permissions.Recipes.Execute,
                 Permissions.Shipping.Read,
@@ -343,6 +351,8 @@ public static class SystemRoles
             ]),
             [TeamLeader] = ("First responder on the line: answers Andon calls and supports operators",
             [
+                Permissions.Energy.Read,
+                Permissions.Energy.Record,
                 Permissions.Recipes.Read,
                 Permissions.Recipes.Execute,
                 Permissions.Shipping.Read,
@@ -497,6 +507,7 @@ public static class SystemRoles
             ]),
             [ProcessEngineer] = ("Designs processes and business rules; releases processes designed by others",
             [
+                Permissions.Energy.Read,
                 Permissions.Recipes.Read,
                 Permissions.Recipes.Manage,
                 Permissions.Serialization.Read,

@@ -253,6 +253,16 @@ public static class Permissions
         public const string Execute = "recipes.execute";
     }
 
+    public static class Energy
+    {
+        /// <summary>See energy meters, readings, emission factors and the consumption summary.</summary>
+        public const string Read = "energy.read";
+        /// <summary>Record meter readings.</summary>
+        public const string Record = "energy.record";
+        /// <summary>Create and deactivate meters; maintain emission factors.</summary>
+        public const string Manage = "energy.manage";
+    }
+
     public static class Shipping
     {
         /// <summary>See handling units, shipments and the trace of serial numbers.</summary>
@@ -467,6 +477,9 @@ public static class Permissions
         new(Recipes.Manage, "Recipes", "Create recipes, phases, parameters, ingredients and revisions"),
         new(Recipes.Release, "Recipes", "Release recipe revisions or make them obsolete"),
         new(Recipes.Execute, "Recipes", "Create and run batches, record weights and process values"),
+        new(Energy.Read, "Energy", "See energy meters, readings, emission factors and the consumption summary"),
+        new(Energy.Record, "Energy", "Record energy meter readings"),
+        new(Energy.Manage, "Energy", "Create and deactivate energy meters, maintain emission factors"),
         new(Shipping.Read, "Shipping", "See handling units, shipments and the trace of serial numbers"),
         new(Shipping.Pack, "Shipping", "Pack serial numbers and quantities into cartons, pallets and containers"),
         new(Shipping.Ship, "Shipping", "Create, ship and cancel shipments"),
