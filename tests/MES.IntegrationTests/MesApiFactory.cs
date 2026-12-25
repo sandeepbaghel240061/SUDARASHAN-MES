@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Npgsql;
+using Oracle.ManagedDataAccess.Client;
 using Testcontainers.PostgreSql;
 
 namespace MES.IntegrationTests;
@@ -14,6 +15,8 @@ namespace MES.IntegrationTests;
 /// Hosts the API in memory against a throw-away PostgreSQL database.
 /// Set MES_TEST_CONNECTIONSTRING to use an existing server (a new database is created and dropped);
 /// otherwise a PostgreSQL container is started with Testcontainers (requires Docker).
+/// Set MES_TEST_ORACLE_CONNECTION (and MES_TEST_ORACLE_ARCHIVE_CONNECTION) to run the same tests against an Oracle
+/// server instead. Those two Oracle users must be throw-away users: ALL tables of both users are dropped before the run.
 /// Set MES_TEST_PROVIDER=SqlServer (with MES_TEST_CONNECTIONSTRING pointing to a SQL Server, for example
 /// "Server=localhost;User Id=sa;Password=...;TrustServerCertificate=true") to run the same tests on Microsoft SQL Server.
 /// </summary>
@@ -36,8 +39,23 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
     private string _archiveConnectionString = "";
     private string _archiveDatabaseName = "";
 
+    private bool _oracle;
+
     public async ValueTask InitializeAsync()
     {
+        var oracleConnection = Environment.GetEnvironmentVariable("MES_TEST_ORACLE_CONNECTION");
+        if (!string.IsNullOrWhiteSpace(oracleConnection))
+        {
+            _oracle = true;
+            _connectionString = oracleConnection;
+            _archiveConnectionString = Environment.GetEnvironmentVariable("MES_TEST_ORACLE_ARCHIVE_CONNECTION")
+                ?? throw new InvalidOperationException("MES_TEST_ORACLE_ARCHIVE_CONNECTION is required together with MES_TEST_ORACLE_CONNECTION.");
+            await DropAllOracleTablesAsync(_connectionString);
+            await DropAllOracleTablesAsync(_archiveConnectionString);
+            _ = Server;
+            return;
+        }
+
         var external = Environment.GetEnvironmentVariable("MES_TEST_CONNECTIONSTRING");
         if (UseSqlServer)
         {
@@ -77,7 +95,7 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Mes", _connectionString);
         builder.UseSetting("ConnectionStrings:MesArchive", _archiveConnectionString);
-        builder.UseSetting("Database:Provider", UseSqlServer ? "SqlServer" : "PostgreSql");
+        builder.UseSetting("Database:Provider", _oracle ? "Oracle" : UseSqlServer ? "SqlServer" : "PostgreSql");
         builder.UseSetting("Jwt:SigningKey", "integration-test-signing-key-0123456789-abcdef");
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("Seed:DemoData", "true");
@@ -103,6 +121,10 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
         if (_container is not null)
         {
             await _container.DisposeAsync();
+        }
+        if (_oracle)
+        {
+            OracleConnection.ClearAllPools();
         }
         if (UseSqlServer && _serverConnection is not null && _databaseName is not null)
         {
@@ -131,6 +153,21 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
                 await command.ExecuteNonQueryAsync();
             }
         }
+    }
+
+    private static async Task DropAllOracleTablesAsync(string connectionString)
+    {
+        await using var connection = new OracleConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            BEGIN
+              FOR table_row IN (SELECT table_name FROM user_tables) LOOP
+                EXECUTE IMMEDIATE 'DROP TABLE "' || table_row.table_name || '" CASCADE CONSTRAINTS PURGE';
+              END LOOP;
+            END;
+            """;
+        await command.ExecuteNonQueryAsync();
     }
 
     public async Task<HttpClient> LoginAsync(string userName = "admin", string? password = null)

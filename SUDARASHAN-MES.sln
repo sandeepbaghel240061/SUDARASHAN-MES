@@ -107,6 +107,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MES.Configuration", "src\ME
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MES.ConfigurationManager", "src\MES.ConfigurationManager\MES.ConfigurationManager.csproj", "{8201F500-2F31-420B-98E1-D9C4AF2F7178}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MES.Migrations.Oracle", "database\Migrations\MES.Migrations.Oracle\MES.Migrations.Oracle.csproj", "{E13EEB74-336C-48DD-AC10-8CC638AFF638}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -693,6 +695,18 @@ Global
 		{8201F500-2F31-420B-98E1-D9C4AF2F7178}.Release|x64.Build.0 = Release|Any CPU
 		{8201F500-2F31-420B-98E1-D9C4AF2F7178}.Release|x86.ActiveCfg = Release|Any CPU
 		{8201F500-2F31-420B-98E1-D9C4AF2F7178}.Release|x86.Build.0 = Release|Any CPU
+		{E13EEB74-336C-48DD-AC10-8CC638AFF638}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E13EEB74-336C-48DD-AC10-8CC638AFF638}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E13EEB74-336C-48DD-AC10-8CC638AFF638}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{E13EEB74-336C-48DD-AC10-8CC638AFF638}.Debug|x64.Build.0 = Debug|Any CPU
+		{E13EEB74-336C-48DD-AC10-8CC638AFF638}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E13EEB74-336C-48DD-AC10-8CC638AFF638}.Debug|x86.Build.0 = Debug|Any CPU
+		{E13EEB74-336C-48DD-AC10-8CC638AFF638}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E13EEB74-336C-48DD-AC10-8CC638AFF638}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E13EEB74-336C-48DD-AC10-8CC638AFF638}.Release|x64.ActiveCfg = Release|Any CPU
+		{E13EEB74-336C-48DD-AC10-8CC638AFF638}.Release|x64.Build.0 = Release|Any CPU
+		{E13EEB74-336C-48DD-AC10-8CC638AFF638}.Release|x86.ActiveCfg = Release|Any CPU
+		{E13EEB74-336C-48DD-AC10-8CC638AFF638}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -747,5 +761,6 @@ Global
 		{2E9B89E9-A2D6-4678-8EB1-20850E79758E} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{465F4BA8-40F2-4086-93B1-744CC0990AF3} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{8201F500-2F31-420B-98E1-D9C4AF2F7178} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{E13EEB74-336C-48DD-AC10-8CC638AFF638} = {203E8F3F-6AB9-DB41-7410-B1838221121C}
 	EndGlobalSection
 EndGlobal

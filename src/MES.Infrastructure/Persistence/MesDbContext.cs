@@ -246,6 +246,8 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
+    public bool IsOracle => Database.ProviderName?.Contains("Oracle", StringComparison.Ordinal) == true;
+
     public bool IsSqlServer => Database.ProviderName?.Contains("SqlServer", StringComparison.Ordinal) == true;
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -319,6 +321,11 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
                     .MakeGenericMethod(color);
                 method.Invoke(this, [builder, tenantScoped, softDelete]);
             }
+        }
+
+        if (IsOracle)
+        {
+            OracleModelAdjustments.Apply(builder);
         }
     }
 
@@ -409,7 +416,7 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     }
 
     /// <summary>SQL predicate for filtered unique indexes that ignore soft-deleted rows.</summary>
-    public string NotDeletedFilter => IsSqlServer ? "[IsDeleted] = 0" : "\"IsDeleted\" = false";
+    public string NotDeletedFilter => IsSqlServer ? "[IsDeleted] = 0" : IsOracle ? "\"IsDeleted\" = 0" : "\"IsDeleted\" = false";
 
     public void ExpectVersion(IVersioned entity, Guid expectedVersion)
     {
@@ -683,6 +690,9 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
                 case Npgsql.PostgresException pageResult when pageResult.SqlState == "23505":
                     return true;
                 case Microsoft.Data.SqlClient.SqlException sql when sql.Number is 2601 or 2627:
+                    return true;
+                case Oracle.ManagedDataAccess.Client.OracleException oracleException when oracleException.Number == 1:
+                    // ORA-00001: unique constraint violated
                     return true;
             }
         }

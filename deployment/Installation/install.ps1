@@ -24,7 +24,7 @@
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
-    [ValidateSet('SqlServer', 'PostgreSql')]
+    [ValidateSet('SqlServer', 'PostgreSql', 'Oracle')]
     [string] $DatabaseProvider = 'SqlServer',
 
     [Parameter(Mandatory = $true)]
