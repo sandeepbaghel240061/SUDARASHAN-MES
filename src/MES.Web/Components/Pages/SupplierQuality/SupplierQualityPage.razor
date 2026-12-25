@@ -1,0 +1,139 @@
+@page "/supplier-quality"
+@inject Backend Backend
+
+<PageTitle>Supplier quality · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Supplier quality" Subtitle="Supplier scorecards from incoming inspections, nonconformances and overdue corrective actions, and the corrective action requests (SCAR) sent to suppliers." />
+
+<MudText Typo="Typo.h6">Supplier scorecards (last 365 days)</MudText>
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Supplier</th><th>Lots decided</th><th>Accepted</th><th>With deviation</th><th>Rejected</th><th>Acceptance</th><th>Nonconformances</th><th>Open SCARs</th><th>Overdue</th><th>Score</th><th>Rating</th></tr></thead>
+    <tbody>
+        @foreach (var card in _scorecards)
+        {
+            <tr>
+                <td>@card.SupplierCode @card.SupplierName</td>
+                <td>@card.LotsDecided</td>
+                <td>@card.LotsAccepted</td>
+                <td>@card.LotsAcceptedWithDeviation</td>
+                <td>@card.LotsRejected</td>
+                <td>@card.AcceptanceRatePercent.ToString("0.#") %</td>
+                <td>@card.Nonconformances</td>
+                <td>@card.OpenCorrectiveActions</td>
+                <td>@card.OverdueCorrectiveActions</td>
+                <td>@card.Score.ToString("0.#")</td>
+                <td><MudChip T="string" Size="Size.Small" Color="@RatingColor(card.Rating)">@card.Rating</MudChip></td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_scorecards.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No suppliers.</MudText>
+}
+
+<MudText Typo="Typo.h6" Class="mt-6">Corrective action requests</MudText>
+@if (CanManage)
+{
+    <MudStack Row="true" Spacing="2" Class="mb-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudTextField @bind-Value="_supplierCode" Label="Supplier code" Style="max-width:160px" />
+        <MudTextField @bind-Value="_title" Label="Problem" Style="max-width:300px" />
+        <MudNumericField T="int" @bind-Value="_dueInDays" Label="Response due in days" Style="max-width:180px" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">Send SCAR</MudButton>
+    </MudStack>
+}
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>SCAR</th><th>Supplier</th><th>Problem</th><th>Status</th><th>Due</th><th>Root cause</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var scar in _scars)
+        {
+            <tr>
+                <td>@scar.Number</td>
+                <td>@scar.SupplierCode</td>
+                <td>@scar.Title</td>
+                <td>@scar.Status@(scar.IsOverdue ? " (overdue)" : "")</td>
+                <td>@scar.DueAtUtc.ToString("yyyy-MM-dd")</td>
+                <td>@scar.RootCause</td>
+                <td>
+                    @if (CanManage)
+                    {
+                        @if (scar.Status is SupplierCorrectiveActionStatus.Open or SupplierCorrectiveActionStatus.ResponseReceived)
+                        {
+                            <MudButton Size="Size.Small" OnClick="@(() => RespondAsync(scar))">Record response</MudButton>
+                        }
+                        @if (scar.Status == SupplierCorrectiveActionStatus.ResponseReceived)
+                        {
+                            <MudButton Size="Size.Small" Color="Color.Success" OnClick="@(() => CloseAsync(scar, true))">Close, effective</MudButton>
+                            <MudButton Size="Size.Small" OnClick="@(() => CloseAsync(scar, false))">Close, not effective</MudButton>
+                        }
+                        @if (scar.Status is SupplierCorrectiveActionStatus.Open or SupplierCorrectiveActionStatus.ResponseReceived)
+                        {
+                            <MudButton Size="Size.Small" Color="Color.Error" OnClick="@(() => CancelAsync(scar))">Cancel</MudButton>
+                        }
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_scars.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No corrective action requests.</MudText>
+}
+@if (CanManage)
+{
+    <MudStack Row="true" Spacing="2" Class="mt-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudTextField @bind-Value="_rootCause" Label="Root cause (for Record response)" Style="max-width:300px" />
+        <MudTextField @bind-Value="_supplierAction" Label="Supplier action (for Record response)" Style="max-width:300px" />
+        <MudTextField @bind-Value="_comment" Label="Comment (needed for not effective or cancel)" Style="max-width:320px" />
+    </MudStack>
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<SupplierScorecardDto> _scorecards = [];
+    private IReadOnlyList<ScarDto> _scars = [];
+    private string? _supplierCode, _title, _rootCause, _supplierAction, _comment;
+    private int _dueInDays = 14;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.SupplierQuality.Manage);
+
+    private static Color RatingColor(string rating) => rating switch
+    {
+        "A" => Color.Success,
+        "B" => Color.Info,
+        "C" => Color.Warning,
+        _ => Color.Error,
+    };
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var (cardsLoaded, cards) = await Backend.TryAsync<ISupplierQualityService, IReadOnlyList<SupplierScorecardDto>>(service => service.ScorecardsAsync(null, null));
+        _scorecards = cardsLoaded && cards is not null ? cards : [];
+        var (scarsLoaded, page) = await Backend.TryAsync<ISupplierQualityService, MES.Shared.Paging.PagedResult<ScarDto>>(
+            service => service.ListScarsAsync(new MES.Shared.Paging.PageRequest(1, 100), new ScarFilter(null, null, null)));
+        _scars = scarsLoaded && page is not null ? page.Items : [];
+    }
+
+    private async Task Run(Func<ISupplierQualityService, Task<ScarDto>> call, string message)
+    {
+        if ((await Backend.TryAsync<ISupplierQualityService, ScarDto>(call, message)).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private Task CreateAsync()
+        => Run(service => service.CreateScarAsync(new CreateScarRequest(_supplierCode ?? "", null, _title ?? "", null, DateTimeOffset.UtcNow.AddDays(_dueInDays))), "SCAR sent.");
+
+    private Task RespondAsync(ScarDto scar)
+        => Run(service => service.RecordResponseAsync(scar.Id, new RecordScarResponseRequest(_rootCause ?? "", _supplierAction ?? "")), "Response recorded.");
+
+    private Task CloseAsync(ScarDto scar, bool effective)
+        => Run(service => service.CloseScarAsync(scar.Id, new CloseScarRequest(effective, _comment)), "SCAR closed.");
+
+    private Task CancelAsync(ScarDto scar)
+        => Run(service => service.CancelScarAsync(scar.Id, new CancelScarRequest(_comment ?? "")), "SCAR cancelled.");
+}

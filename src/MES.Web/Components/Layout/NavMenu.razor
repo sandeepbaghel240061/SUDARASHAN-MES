@@ -81,6 +81,7 @@
             <MudNavLink Href="/production/dispatch">Dispatching</MudNavLink>
             <MudNavLink Href="/production/terminal">Operator terminal</MudNavLink>
             <MudNavLink Href="/production/schedule">Scheduling</MudNavLink>
+            <MudNavLink Href="/production/capacity">Capacity load</MudNavLink>
             <MudNavLink Href="/production/wip">Work in process</MudNavLink>
             <MudNavLink Href="/production/history">Production history</MudNavLink>
             @if (Permissions.Has(MES.Shared.Security.Permissions.Engineering.Read))
@@ -90,6 +91,7 @@
             @if (Permissions.Has(MES.Shared.Security.Permissions.Serialization.Read))
             {
                 <MudNavLink Href="/serial-schemes">Serial number schemes</MudNavLink>
+                <MudNavLink Href="/defect-levels">Defect level rules</MudNavLink>
             }
         </MudNavGroup>
     }
@@ -207,6 +209,32 @@
     @if (Permissions.Has(MES.Shared.Security.Permissions.Rework.Read))
     {
         <MudNavLink Href="/rework" Icon="@Icons.Material.Filled.Build">Rework and repair</MudNavLink>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Shipping.Read))
+    {
+        <MudNavLink Href="/shipping" Icon="@Icons.Material.Filled.LocalShipping">Packaging and shipping</MudNavLink>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Recipes.Read))
+    {
+        <MudNavLink Href="/recipes" Icon="@Icons.Material.Filled.Science">Recipes</MudNavLink>
+        <MudNavLink Href="/batches" Icon="@Icons.Material.Filled.Assignment">Batch records</MudNavLink>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Energy.Read))
+    {
+        <MudNavLink Href="/energy" Icon="@Icons.Material.Filled.Bolt">Energy and sustainability</MudNavLink>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.SupplierQuality.Read))
+    {
+        <MudNavLink Href="/supplier-quality" Icon="@Icons.Material.Filled.Handshake">Supplier quality</MudNavLink>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Documents.Read))
+    {
+        <MudNavLink Href="/documents" Icon="@Icons.Material.Filled.Description">Document control</MudNavLink>
     }
 
     @if (Permissions.Has(MES.Shared.Security.Permissions.ModelDefects.Read))

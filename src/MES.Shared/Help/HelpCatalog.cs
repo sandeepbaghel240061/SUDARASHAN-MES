@@ -65,6 +65,7 @@ public static class HelpCatalog
         topics.AddRange(ReworkTopics.Create());
         topics.AddRange(ProductProjectTopics.Create());
         topics.AddRange(KittingTopics.Create());
+        topics.AddRange(ManufacturingGapTopics.Create());
         topics.AddRange(ReasonCodeTopics.Create());
         topics.AddRange(DeploymentTopics.Create());
         topics.AddRange(ProcessBuilderTopics.Create());

@@ -1,0 +1,180 @@
+@page "/recipes"
+@inject Backend Backend
+
+<PageTitle>Recipes · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Recipes" Subtitle="Master recipes for batch and process manufacturing: ingredients, phases and process parameters. A released recipe is frozen; changes go into a new revision." />
+
+<MudStack Row="true" Spacing="2" Class="mb-2" AlignItems="AlignItems.Center">
+    <MudSelect T="RecipeStatus?" Value="_statusFilter" ValueChanged="StatusChanged" Label="Status" Dense="true" Clearable="true" Style="max-width:200px">
+        @foreach (var status in Enum.GetValues<RecipeStatus>())
+        {
+            <MudSelectItem T="RecipeStatus?" Value="status">@status</MudSelectItem>
+        }
+    </MudSelect>
+</MudStack>
+@if (CanManage)
+{
+    <MudStack Row="true" Spacing="2" Class="mb-3" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudTextField @bind-Value="_code" Label="Code" Style="max-width:150px" />
+        <MudTextField @bind-Value="_revision" Label="Revision" Style="max-width:100px" />
+        <MudTextField @bind-Value="_name" Label="Name" Style="max-width:240px" />
+        <MudTextField @bind-Value="_productCode" Label="Product material code" Style="max-width:200px" />
+        <MudNumericField T="decimal" @bind-Value="_batchSize" Label="Batch size" Style="max-width:140px" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">Create draft recipe</MudButton>
+    </MudStack>
+}
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Code</th><th>Revision</th><th>Name</th><th>Product</th><th>Batch size</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var recipe in _recipes)
+        {
+            <tr>
+                <td>@recipe.Code</td>
+                <td>@recipe.Revision</td>
+                <td>@recipe.Name</td>
+                <td>@recipe.ProductMaterialCode</td>
+                <td>@recipe.BatchSize.ToString("0.###") @recipe.UomCode</td>
+                <td>@recipe.Status</td>
+                <td>
+                    <MudButton Size="Size.Small" OnClick="@(() => _selected = recipe)">Open</MudButton>
+                    @if (CanRelease && recipe.Status == RecipeStatus.Draft)
+                    {
+                        <MudButton Size="Size.Small" Color="Color.Success" OnClick="@(() => ReleaseAsync(recipe))">Release</MudButton>
+                    }
+                    @if (CanRelease && recipe.Status == RecipeStatus.Released)
+                    {
+                        <MudButton Size="Size.Small" OnClick="@(() => ObsoleteAsync(recipe))">Make obsolete</MudButton>
+                    }
+                    @if (CanManage && recipe.Status != RecipeStatus.Draft)
+                    {
+                        <MudButton Size="Size.Small" OnClick="@(() => NewRevisionAsync(recipe))">New revision</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_recipes.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No recipes.</MudText>
+}
+
+@if (_selected is { } selected)
+{
+    <MudText Typo="Typo.h6" Class="mt-4">@selected.Code revision @selected.Revision: @selected.Name</MudText>
+    <MudText Typo="Typo.subtitle2" Class="mt-2">Ingredients per batch</MudText>
+    <MudSimpleTable Dense="true" Elevation="0">
+        <thead><tr><th>Material</th><th>Quantity per batch</th><th>Tolerance</th></tr></thead>
+        <tbody>
+            @foreach (var ingredient in selected.Ingredients)
+            {
+                <tr><td>@ingredient.MaterialCode</td><td>@ingredient.QuantityPerBatch.ToString("0.###")</td><td>± @ingredient.TolerancePercent.ToString("0.#") %</td></tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <MudText Typo="Typo.subtitle2" Class="mt-2">Phases and parameters</MudText>
+    @foreach (var phase in selected.Phases)
+    {
+        <MudText Typo="Typo.body2" Class="mt-1"><b>@phase.Sequence. @phase.Name</b> @phase.Instruction</MudText>
+        @foreach (var parameter in phase.Parameters)
+        {
+            <MudText Typo="Typo.caption" Class="ml-4">
+                @parameter.Name: target @(parameter.Target?.ToString("0.###") ?? "-") @parameter.Unit, limits @(parameter.Minimum?.ToString("0.###") ?? "-") to @(parameter.Maximum?.ToString("0.###") ?? "-")@(parameter.IsCritical ? " (critical)" : "")
+            </MudText>
+        }
+    }
+    @if (CanManage && selected.Status == RecipeStatus.Draft)
+    {
+        <MudStack Row="true" Spacing="2" Class="mt-3" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudTextField @bind-Value="_ingredientCode" Label="Ingredient material code" Style="max-width:200px" />
+            <MudNumericField T="decimal" @bind-Value="_ingredientQuantity" Label="Quantity per batch" Style="max-width:160px" />
+            <MudNumericField T="decimal" @bind-Value="_ingredientTolerance" Label="Tolerance %" Style="max-width:120px" />
+            <MudButton OnClick="AddIngredientAsync">Add ingredient</MudButton>
+        </MudStack>
+        <MudStack Row="true" Spacing="2" Class="mt-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudTextField @bind-Value="_phaseName" Label="Phase name" Style="max-width:200px" />
+            <MudTextField @bind-Value="_phaseInstruction" Label="Instruction" Style="max-width:300px" />
+            <MudButton OnClick="AddPhaseAsync">Add phase</MudButton>
+        </MudStack>
+        <MudStack Row="true" Spacing="2" Class="mt-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudNumericField T="int" @bind-Value="_parameterPhase" Label="Phase no." Style="max-width:100px" />
+            <MudTextField @bind-Value="_parameterName" Label="Parameter" Style="max-width:180px" />
+            <MudTextField @bind-Value="_parameterUnit" Label="Unit" Style="max-width:80px" />
+            <MudNumericField T="decimal?" @bind-Value="_parameterTarget" Label="Target" Style="max-width:110px" />
+            <MudNumericField T="decimal?" @bind-Value="_parameterMinimum" Label="Minimum" Style="max-width:110px" />
+            <MudNumericField T="decimal?" @bind-Value="_parameterMaximum" Label="Maximum" Style="max-width:110px" />
+            <MudCheckBox T="bool" @bind-Value="_parameterCritical" Label="Critical" />
+            <MudButton OnClick="AddParameterAsync">Add parameter</MudButton>
+        </MudStack>
+    }
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<RecipeDto> _recipes = [];
+    private RecipeDto? _selected;
+    private RecipeStatus? _statusFilter;
+    private string? _code, _revision = "A", _name, _productCode;
+    private decimal _batchSize = 100;
+    private string? _ingredientCode, _phaseName, _phaseInstruction, _parameterName, _parameterUnit;
+    private decimal _ingredientQuantity, _ingredientTolerance = 2;
+    private int _parameterPhase = 1;
+    private decimal? _parameterTarget, _parameterMinimum, _parameterMaximum;
+    private bool _parameterCritical;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Recipes.Manage);
+    private bool CanRelease => Permissions.Has(MES.Shared.Security.Permissions.Recipes.Release);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task StatusChanged(RecipeStatus? status)
+    {
+        _statusFilter = status;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var (listed, page) = await Backend.TryAsync<IRecipeService, MES.Shared.Paging.PagedResult<RecipeDto>>(
+            service => service.ListAsync(new MES.Shared.Paging.PageRequest(1, 100), new RecipeFilter(_statusFilter, null)));
+        _recipes = listed && page is not null ? page.Items : [];
+        if (_selected is { } current)
+        {
+            _selected = _recipes.FirstOrDefault(recipe => recipe.Id == current.Id) ?? _selected;
+        }
+    }
+
+    private async Task Apply(Func<IRecipeService, Task<RecipeDto>> call, string message)
+    {
+        var (succeeded, recipe) = await Backend.TryAsync<IRecipeService, RecipeDto>(call, message);
+        if (succeeded)
+        {
+            _selected = recipe;
+            await LoadAsync();
+        }
+    }
+
+    private Task CreateAsync()
+        => Apply(service => service.CreateAsync(new CreateRecipeRequest(_code ?? "", _revision ?? "", _name ?? "", _productCode ?? "", _batchSize, null)), "Recipe created as draft.");
+
+    private Task ReleaseAsync(RecipeDto recipe) => Apply(service => service.ReleaseAsync(recipe.Id), "Recipe released.");
+
+    private Task ObsoleteAsync(RecipeDto recipe) => Apply(service => service.MakeObsoleteAsync(recipe.Id), "Recipe is obsolete.");
+
+    private Task NewRevisionAsync(RecipeDto recipe)
+    {
+        var next = recipe.Revision.Length == 1 && char.IsLetter(recipe.Revision[0]) ? ((char)(recipe.Revision[0] + 1)).ToString() : recipe.Revision + "-2";
+        return Apply(service => service.NewRevisionAsync(recipe.Id, new NewRevisionRequest(next)), $"Revision {next} created as draft.");
+    }
+
+    private Task AddIngredientAsync()
+        => Apply(service => service.AddIngredientAsync(_selected!.Id, new AddRecipeIngredientRequest(_ingredientCode ?? "", _ingredientQuantity, _ingredientTolerance)), "Ingredient added.");
+
+    private Task AddPhaseAsync()
+        => Apply(service => service.AddPhaseAsync(_selected!.Id, new AddRecipePhaseRequest(_phaseName ?? "", _phaseInstruction)), "Phase added.");
+
+    private Task AddParameterAsync()
+        => Apply(service => service.AddParameterAsync(_selected!.Id, new AddRecipeParameterRequest(_parameterPhase, _parameterName ?? "", _parameterUnit, _parameterTarget, _parameterMinimum, _parameterMaximum, _parameterCritical)), "Parameter added.");
+}

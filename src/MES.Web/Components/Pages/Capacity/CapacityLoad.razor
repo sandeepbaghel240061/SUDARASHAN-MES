@@ -1,0 +1,88 @@
+@page "/production/capacity"
+@inject Backend Backend
+
+<PageTitle>Capacity load · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Capacity load" Subtitle="Work still to be done against the available shift time of each work center, day by day. Run the finite schedule first so the work is placed on days." />
+
+<MudPaper Class="pa-3 mb-3">
+    <div class="d-flex gap-3 flex-wrap align-center">
+        <MudSelect T="Guid" @bind-Value="_plantId" Label="Plant" Style="max-width:260px">
+            @foreach (var plant in _plants)
+            {
+                <MudSelectItem T="Guid" Value="plant.Id">@plant.Code · @plant.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudNumericField T="int" @bind-Value="_days" Label="Days" Min="1" Max="90" Style="max-width:120px" />
+        <MudCheckBox T="bool" @bind-Value="_includeCreated" Label="Include unreleased orders" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="LoadAsync" Disabled="_plantId == Guid.Empty">Show</MudButton>
+    </div>
+</MudPaper>
+
+@if (_load is { } load)
+{
+    @foreach (var warning in load.Warnings)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-1">@warning</MudAlert>
+    }
+    @foreach (var workCenter in load.WorkCenters)
+    {
+        <MudPaper Class="pa-3 mt-3">
+            <MudText Typo="Typo.subtitle1">
+                @workCenter.WorkCenterCode · @workCenter.CapacityUnits unit(s) · @workCenter.UtilizationPercent.ToString("0.#") % of @((workCenter.TotalAvailableMinutes / 60m).ToString("0.#")) h available
+            </MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                Load @((workCenter.TotalLoadMinutes / 60m).ToString("0.#")) h · overloaded days: @workCenter.OverloadedDays
+                @if (workCenter.UnscheduledMinutes > 0)
+                {
+                    <span> · not scheduled yet: @((workCenter.UnscheduledMinutes / 60m).ToString("0.#")) h</span>
+                }
+                @if (workCenter.BeyondHorizonMinutes > 0)
+                {
+                    <span> · beyond these days: @((workCenter.BeyondHorizonMinutes / 60m).ToString("0.#")) h</span>
+                }
+            </MudText>
+            <div class="d-flex flex-wrap mt-2" style="gap:4px">
+                @foreach (var day in workCenter.Days)
+                {
+                    var percent = (double)Math.Min(day.UtilizationPercent, 100m);
+                    <div style="width:64px;text-align:center" title="@day.Date.ToString("ddd yyyy-MM-dd"): load @((day.LoadMinutes / 60m).ToString("0.#")) h of @((day.AvailableMinutes / 60m).ToString("0.#")) h">
+                        <div style="height:80px;background:#eceff1;position:relative;border-radius:3px;overflow:hidden">
+                            <div style="position:absolute;bottom:0;left:0;right:0;height:@(percent.ToString("0", System.Globalization.CultureInfo.InvariantCulture))%;background:@(day.IsOverloaded ? "#d32f2f" : day.UtilizationPercent >= 85 ? "#f9a825" : "#388e3c")"></div>
+                        </div>
+                        <MudText Typo="Typo.caption">@day.Date.ToString("dd.MM")</MudText>
+                        <MudText Typo="Typo.caption" Style="display:block">@day.UtilizationPercent.ToString("0") %</MudText>
+                    </div>
+                }
+            </div>
+        </MudPaper>
+    }
+    @if (load.WorkCenters.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No open operations in this plant.</MudText>
+    }
+}
+
+@code {
+    private IReadOnlyList<LookupDto> _plants = [];
+    private CapacityLoadDto? _load;
+    private Guid _plantId;
+    private int _days = 14;
+    private bool _includeCreated;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _plants = await Backend.QueryAsync<IResourceService, IReadOnlyList<LookupDto>>(service => service.LookupAsync("plants"));
+        if (_plants.Count == 1)
+        {
+            _plantId = _plants[0].Id;
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        var (loaded, result) = await Backend.TryAsync<ICapacityLoadService, CapacityLoadDto>(
+            service => service.GetAsync(_plantId, null, _days, _includeCreated));
+        _load = loaded ? result : null;
+    }
+}
