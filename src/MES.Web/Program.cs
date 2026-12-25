@@ -1,3 +1,4 @@
+using MES.Configuration;
 using Microsoft.AspNetCore.DataProtection;
 using System.Threading.RateLimiting;
 using MES.Application.Security;
@@ -45,6 +46,10 @@ using Microsoft.AspNetCore.Components.Server.Circuits;
 using MudBlazor.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Settings saved by the Configuration Manager (shared settings file); environment variables and the command line still win.
+builder.Configuration.AddMesSharedConfiguration();
+builder.AddMesHosting("Portal");
 
 // Run as a Windows service or a systemd unit when started by one (both calls do nothing otherwise).
 builder.Host.UseWindowsService();
@@ -106,6 +111,8 @@ builder.Services.AddMesEnergy();
 builder.Services.AddMesSupplierQuality();
 builder.Services.AddMesDocumentControl();
 builder.Services.AddMesReporting();
+builder.Services.Configure<MES.Reporting.ReportingOptions>(builder.Configuration.GetSection(MES.Reporting.ReportingOptions.Section));
+builder.Services.Configure<MES.Application.Spreadsheets.SpreadsheetOptions>(builder.Configuration.GetSection(MES.Application.Spreadsheets.SpreadsheetOptions.Section));
 builder.Services.Configure<AnalyticsOptions>(builder.Configuration.GetSection(AnalyticsOptions.Section));
 builder.Services.AddMesAnalytics();
 builder.Services.AddMesIntegrationHousekeeping(
@@ -138,9 +145,13 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         cookieAuthenticationOptions.Cookie.Name = "sudarashan.mes.auth";
         cookieAuthenticationOptions.Cookie.HttpOnly = true;
         cookieAuthenticationOptions.Cookie.SameSite = SameSiteMode.Strict;
-        cookieAuthenticationOptions.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        // Behind a reverse proxy that ends TLS, set Portal:CookieSecure to Always.
+        cookieAuthenticationOptions.Cookie.SecurePolicy = Enum.TryParse<CookieSecurePolicy>(
+            builder.Configuration["Portal:CookieSecure"], ignoreCase: true, out var configuredSecurePolicy)
+            ? configuredSecurePolicy
+            : CookieSecurePolicy.SameAsRequest;
         cookieAuthenticationOptions.SlidingExpiration = true;
-        cookieAuthenticationOptions.ExpireTimeSpan = AccountEndpoints.SessionLifetime;
+        cookieAuthenticationOptions.ExpireTimeSpan = AccountEndpoints.SessionLifetimeOf(builder.Configuration);
         cookieAuthenticationOptions.Events.OnValidatePrincipal = async context =>
         {
             // The cookie is only valid while its server-side session is active.
@@ -171,6 +182,7 @@ builder.Services.AddRateLimiter(rateLimiterOptions =>
 });
 
 var app = builder.Build();
+app.UseMesForwardedHeaders();
 
 if (!app.Environment.IsDevelopment())
 {

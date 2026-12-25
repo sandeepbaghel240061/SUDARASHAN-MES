@@ -15,6 +15,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddMesApplication(this IServiceCollection services)
     {
+        services.AddOptions<SpreadsheetOptions>();
         services.AddScoped<IAccessGuard, AccessGuard>();
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<IConfigurationService, ConfigurationService>();

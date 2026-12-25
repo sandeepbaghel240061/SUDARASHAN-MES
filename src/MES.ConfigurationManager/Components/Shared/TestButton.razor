@@ -1,0 +1,68 @@
+@inject ConfigurationSession Session
+
+@* A test button with its answer. It tests the values on the screen, also the ones that are not saved yet. *@
+
+<MudPaper Outlined="true" Class="pa-3 mb-2">
+    <div class="d-flex align-center flex-wrap gap-2">
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="RunAsync" Disabled="_isRunning"
+                   StartIcon="@Icons.Material.Filled.NetworkCheck">@Test.Label</MudButton>
+        @if (NeedsInput)
+        {
+            <MudTextField T="string" @bind-Value="_input" Dense="true" Variant="Variant.Outlined" Style="min-width:300px"
+                          Label="@InputLabel" Placeholder="@InputPlaceholder" />
+        }
+        @if (_isRunning)
+        {
+            <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+        }
+        <MudText Typo="Typo.caption" Color="Color.Secondary">@Test.Description</MudText>
+    </div>
+    @if (_result is not null)
+    {
+        <MudAlert Severity="@(_result.Succeeded ? Severity.Success : Severity.Error)" Dense="true" Class="mt-2">
+            @_result.Message (@_result.ElapsedMilliseconds ms)
+            @if (_result.Details.Count > 0)
+            {
+                <div class="cm-test-details">@string.Join("\n", _result.Details)</div>
+            }
+        </MudAlert>
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public ConnectionTestDefinition Test { get; set; } = default!;
+
+    private string _input = "";
+    private bool _isRunning;
+    private ConnectionTestResult? _result;
+
+    private bool NeedsInput => Test.Id is "smtp" or "opcua" or "http";
+
+    private string InputLabel => Test.Id switch
+    {
+        "smtp" => "Send a test mail to (optional)",
+        "opcua" => "Machine address (host:port)",
+        _ => "Web address",
+    };
+
+    private string InputPlaceholder => Test.Id switch
+    {
+        "smtp" => "name@example.com",
+        "opcua" => "opc.tcp://plc01:4840",
+        _ => "https://erp.example.com/health",
+    };
+
+    private async Task RunAsync()
+    {
+        _isRunning = true;
+        _result = null;
+        try
+        {
+            _result = await Session.RunTestAsync(Test.Id, _input, CancellationToken.None);
+        }
+        finally
+        {
+            _isRunning = false;
+        }
+    }
+}

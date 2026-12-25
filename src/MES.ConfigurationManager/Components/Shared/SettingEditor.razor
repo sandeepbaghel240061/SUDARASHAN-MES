@@ -1,0 +1,165 @@
+@implements IDisposable
+@inject ConfigurationSession Session
+
+@* One setting: label, input that fits its kind, description, the finished value when a ${Variable} is used, and problems. *@
+
+<div class="cm-setting @(_isChanged ? "cm-changed" : "")">
+    <MudGrid Spacing="2" AlignItems="AlignItems.Start">
+        <MudItem xs="12" md="4">
+            <MudText Typo="Typo.subtitle2">@Definition.Label</MudText>
+            <div class="d-flex flex-wrap gap-1 mt-1">
+                @if (_isChanged) { <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">Changed</MudChip> }
+                @if (Definition.NeedsRestart) { <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Title="The service reads this setting when it starts">Restart needed</MudChip> }
+                @if (Definition.IsSecret) { <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Text" Icon="@Icons.Material.Filled.Lock">Encrypted</MudChip> }
+            </div>
+        </MudItem>
+        <MudItem xs="12" md="8">
+            @switch (Definition.Kind)
+            {
+                case SettingKind.Toggle:
+                    <MudSwitch T="bool" Value="@(CurrentValue == "true")" ValueChanged="OnToggleChanged" Color="Color.Primary" Label="@(CurrentValue == "true" ? "On" : "Off")" />
+                    break;
+                case SettingKind.Choice:
+                    <MudSelect T="string" Value="CurrentValue" ValueChanged="OnTextChanged" Dense="true" Variant="Variant.Outlined" Style="max-width:320px">
+                        @foreach (var choice in Definition.Choices)
+                        {
+                            <MudSelectItem T="string" Value="choice">@choice</MudSelectItem>
+                        }
+                    </MudSelect>
+                    break;
+                case SettingKind.List:
+                    <MudTextField T="string" Value="CurrentValue" ValueChanged="OnTextChanged" Lines="4" Variant="Variant.Outlined" Placeholder="@Definition.Example" Immediate="false" />
+                    break;
+                case SettingKind.Secret:
+                    @if (_isEnteringSecret)
+                    {
+                        <div class="d-flex align-center gap-2">
+                            <MudTextField T="string" @bind-Value="_newSecret" InputType="InputType.Password" Label="New value" Variant="Variant.Outlined" Dense="true" Style="max-width:420px" autocomplete="new-password" />
+                            <MudButton Color="Color.Primary" Variant="Variant.Filled" Size="Size.Small" OnClick="AcceptSecret" Disabled="@string.IsNullOrEmpty(_newSecret)">Use</MudButton>
+                            <MudButton Size="Size.Small" OnClick="CancelSecret">Cancel</MudButton>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="d-flex align-center gap-2">
+                            @if (Session.Working.IsSet(Definition.Key))
+                            {
+                                <MudText Typo="Typo.body2">●●●●●●●●●● Secret is set</MudText>
+                                <MudButton Size="Size.Small" OnClick="StartSecret">Change</MudButton>
+                                <MudButton Size="Size.Small" Color="Color.Error" OnClick="RemoveSecret">Remove</MudButton>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2" Color="Color.Secondary">@(Session.Working.UnreadableSecretKeys.Contains(Definition.Key) ? "A secret is stored but cannot be read here" : "Not set")</MudText>
+                                <MudButton Size="Size.Small" OnClick="StartSecret">Set</MudButton>
+                            }
+                            @if (Definition.Key is "Jwt:SigningKey" or "Seed:AdminPassword")
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.AutoFixHigh" OnClick="GenerateKey">Generate</MudButton>
+                            }
+                        </div>
+                        @if (!string.IsNullOrEmpty(_generatedOnce))
+                        {
+                            <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-1">
+                                Generated value (shown only now, write it down): <code>@_generatedOnce</code>
+                            </MudAlert>
+                        }
+                    }
+                    break;
+                default:
+                    <MudTextField T="string" Value="CurrentValue" ValueChanged="OnTextChanged" Variant="Variant.Outlined" Dense="true"
+                                  Placeholder="@Definition.Example" Immediate="false"
+                                  InputType="@(Definition.Kind == SettingKind.Number ? InputType.Text : InputType.Text)" />
+                    break;
+            }
+            <div class="cm-description">@Definition.Description</div>
+            @if (!string.IsNullOrEmpty(_resolvedPreview))
+            {
+                <div class="cm-resolved">= @_resolvedPreview</div>
+            }
+            @foreach (var issue in Session.IssuesOf(Definition.Key))
+            {
+                <MudText Typo="Typo.caption" Color="@(issue.Severity == IssueSeverity.Error ? Color.Error : Color.Warning)">@issue.Message</MudText>
+            }
+            @if (!Definition.IsSecret && Session.Working.Values.ContainsKey(Definition.Key))
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="ResetToDefault" Class="mt-1">Default@(string.IsNullOrEmpty(Definition.DefaultValue) ? "" : ": " + Definition.DefaultValue)</MudButton>
+            }
+        </MudItem>
+    </MudGrid>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SettingDefinition Definition { get; set; } = default!;
+
+    private bool _isEnteringSecret;
+    private string _newSecret = "";
+    private bool _isChanged;
+    private string _resolvedPreview = "";
+
+    private string CurrentValue => Session.Working.Get(Definition.Key);
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+        Refresh();
+    }
+
+    private void OnSessionChanged()
+    {
+        Refresh();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void Refresh()
+    {
+        _isChanged = Session.IsChanged(Definition.Key);
+        var current = CurrentValue;
+        _resolvedPreview = !Definition.IsSecret && current.Contains("${", StringComparison.Ordinal)
+            && VariableResolver.TryResolve(current, Session.Working.Variables, out var resolved, out _)
+            ? resolved
+            : "";
+    }
+
+    private void OnTextChanged(string value) => Session.SetValue(Definition.Key, value ?? "");
+
+    private void OnToggleChanged(bool value) => Session.SetValue(Definition.Key, value ? "true" : "false");
+
+    private void ResetToDefault() => Session.ResetToDefault(Definition.Key);
+
+    private void StartSecret()
+    {
+        _newSecret = "";
+        _isEnteringSecret = true;
+    }
+
+    private void CancelSecret()
+    {
+        _newSecret = "";
+        _isEnteringSecret = false;
+    }
+
+    private void AcceptSecret()
+    {
+        Session.SetValue(Definition.Key, _newSecret);
+        CancelSecret();
+    }
+
+    private void RemoveSecret() => Session.ClearSecret(Definition.Key);
+
+    private string _generatedOnce = "";
+
+    private void GenerateKey()
+    {
+        var isPassword = Definition.Key == "Seed:AdminPassword";
+        var generated = isPassword ? ConfigurationSession.GeneratePassword() : ConfigurationSession.GenerateSigningKey();
+        Session.SetValue(Definition.Key, generated);
+        // A signing key is never needed by a person; a first administrator password is, so it is shown once.
+        _generatedOnce = isPassword ? generated : "";
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+    }
+}

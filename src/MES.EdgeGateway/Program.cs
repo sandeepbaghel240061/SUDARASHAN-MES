@@ -1,3 +1,4 @@
+using MES.Configuration;
 using MES.EdgeGateway;
 using MES.MachineIntegration;
 
@@ -5,6 +6,9 @@ using MES.MachineIntegration;
 // protocols, buffers everything on disk and forwards it to the MES over HTTPS. Run it as a Windows service
 // or a systemd service.
 var builder = Host.CreateApplicationBuilder(args);
+
+// Settings saved by the Configuration Manager on this computer; environment variables and the command line still win.
+builder.Configuration.AddMesSharedConfiguration();
 
 builder.Services.Configure<EdgeGatewayOptions>(builder.Configuration.GetSection(EdgeGatewayOptions.SectionName));
 builder.Services.AddSingleton(TimeProvider.System);

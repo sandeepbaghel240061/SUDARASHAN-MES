@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <title>SUDARASHAN Configuration Manager</title>
+    <ResourcePreloader />
+    <link href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" rel="stylesheet" />
+    <link href="@Assets["cm.css"]" rel="stylesheet" />
+    <ImportMap />
+    <HeadOutlet @rendermode="_interactive" />
+</head>
+
+<body>
+    <Routes @rendermode="_interactive" />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
+</body>
+
+</html>
+
+@code {
+    private static readonly InteractiveServerRenderMode _interactive = new(prerender: false);
+}

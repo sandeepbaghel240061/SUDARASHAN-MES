@@ -1,0 +1,55 @@
+@inject ConfigurationSession Session
+
+@* One section of the page: its groups with their settings, the named secrets that belong to it, and its test buttons. *@
+
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">@Section.Description</MudText>
+
+@if (Section.Id == "system" && string.IsNullOrWhiteSpace(Filter))
+{
+    <VariablesEditor />
+}
+
+@foreach (var group in Section.Groups)
+{
+    var visibleSettings = group.Settings.Where(setting => SettingFilter.Matches(setting, Filter)).ToList();
+    if (visibleSettings.Count == 0)
+    {
+        continue;
+    }
+    <MudPaper Outlined="true" Class="pa-3 mb-4">
+        <MudText Typo="Typo.subtitle1">@group.Title</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">@group.Description</MudText>
+        @foreach (var setting in visibleSettings)
+        {
+            <SettingEditor Definition="setting" @key="setting.Key" />
+        }
+    </MudPaper>
+}
+
+@if (string.IsNullOrWhiteSpace(Filter))
+{
+    @foreach (var namedGroup in NamedSecretGroupsOfSection)
+    {
+        <NamedSecretsEditor Group="namedGroup" @key="namedGroup.Prefix" />
+    }
+    @if (Section.Tests.Count > 0)
+    {
+        <MudText Typo="Typo.subtitle1" Class="mb-1">Tests</MudText>
+        @foreach (var test in Section.Tests)
+        {
+            <TestButton Test="test" @key="test.Id" />
+        }
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public SettingsSection Section { get; set; } = default!;
+    [Parameter] public string Filter { get; set; } = "";
+
+    private IEnumerable<NamedSecretGroup> NamedSecretGroupsOfSection => Section.Id switch
+    {
+        "deployment" => SettingCatalog.NamedSecretGroups.Where(group => group.Prefix.StartsWith("Deployment:", StringComparison.Ordinal)),
+        "process" => SettingCatalog.NamedSecretGroups.Where(group => group.Prefix.StartsWith("ProcessEngine:", StringComparison.Ordinal)),
+        _ => [],
+    };
+}

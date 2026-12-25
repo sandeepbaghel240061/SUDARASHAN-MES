@@ -47,9 +47,11 @@ param(
     [int] $WebPort = 5100,
     [int] $ProcessBuilderPort = 5102,
     [int] $GlobalProcessManagerPort = 5103,
+    [int] $ConfigurationManagerPort = 5104,
 
     [switch] $SkipProcessBuilder,
     [switch] $SkipGlobalProcessManager,
+    [switch] $SkipConfigurationManager,
     [switch] $SkipFirewall,
 
     # Put the demonstration data (a simulated torque machine TRQ-0001) in the database. Never in production.
@@ -64,6 +66,7 @@ $serviceNames = [ordered]@{
     Web            = 'SudarshanMES-Web'
     ProcessBuilder = 'SudarshanMES-ProcessBuilder'
     GlobalProcessManager = 'SudarshanMES-GlobalProcessManager'
+    ConfigurationManager = 'SudarshanMES-ConfigurationManager'
 }
 
 function Test-Administrator {
@@ -217,6 +220,12 @@ $globalProcessManagerSettings = @{
     'DataProtection__KeysDirectory' = (Join-Path $DataDirectory 'dataprotection-gpm')
 }
 
+# Answers only on this computer (loopback); no firewall rule is made for it.
+$configurationManagerSettings = @{
+    ASPNETCORE_ENVIRONMENT = 'Production'
+    ASPNETCORE_URLS        = "http://localhost:$ConfigurationManagerPort"
+}
+
 $builderSettings = @{
     ASPNETCORE_ENVIRONMENT        = 'Production'
     ASPNETCORE_URLS               = "http://+:$ProcessBuilderPort"
@@ -279,6 +288,22 @@ else {
     Write-Host '[4/4] Global Process Manager skipped'
 }
 
+if (-not $SkipConfigurationManager -and (Test-Path (Join-Path $packageDirectory 'configurationmanager'))) {
+    Write-Host '[5/5] Configuration Manager'
+    $script:SourceDirectory = Join-Path $packageDirectory 'configurationmanager'
+    Install-MesService -ServiceName $serviceNames.ConfigurationManager -DisplayName 'SUDARASHAN-MES Configuration Manager' `
+        -Description 'Views, edits and saves the settings of all SUDARASHAN-MES services (this computer only).' `
+        -ApplicationDirectory (Join-Path $InstallDirectory 'configurationmanager') -ExecutableName 'MES.ConfigurationManager.exe' `
+        -Settings $configurationManagerSettings
+    if ($PSCmdlet.ShouldProcess($serviceNames.ConfigurationManager, 'Start service')) {
+        Start-Service -Name $serviceNames.ConfigurationManager
+        Wait-ForHealth 'Configuration Manager' "http://localhost:$ConfigurationManagerPort/" 120
+    }
+}
+else {
+    Write-Host '[5/5] Configuration Manager skipped'
+}
+
 if (-not $SkipFirewall) {
     foreach ($rule in @(@{ Name = 'SUDARASHAN-MES API'; Port = $ApiPort }, @{ Name = 'SUDARASHAN-MES Portal'; Port = $WebPort }, @{ Name = 'SUDARASHAN-MES Process Builder'; Port = $ProcessBuilderPort }, @{ Name = 'SUDARASHAN-MES Global Process Manager'; Port = $GlobalProcessManagerPort })) {
         if ($PSCmdlet.ShouldProcess($rule.Name, "Allow inbound TCP $($rule.Port)")) {
@@ -294,6 +319,7 @@ Write-Host "  Portal:          http://localhost:$WebPort"
 Write-Host "  API and Swagger: $apiAddress  (Swagger is off in production)"
 Write-Host "  Process Builder: http://localhost:$ProcessBuilderPort"
 Write-Host "  Global Process Manager: http://localhost:$GlobalProcessManagerPort"
+Write-Host "  Configuration Manager: http://localhost:$ConfigurationManagerPort  (only on this computer; settings in $env:ProgramData\Sudarshan\MES\config)"
 Write-Host '  Sign in as admin with the password you gave; you are asked to change it.'
 Write-Host '  Put a TLS-terminating reverse proxy (IIS ARR, nginx, Caddy) in front before users outside this machine connect.'
 Write-Host '  Check the installation: .\validate-installation.ps1'

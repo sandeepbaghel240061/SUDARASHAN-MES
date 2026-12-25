@@ -18,7 +18,7 @@ package_directory="${output_root}/${package_name}"
 rm -rf "${package_directory}"
 mkdir -p "${package_directory}"
 
-for application in API Web ProcessBuilder GlobalProcessManager; do
+for application in API Web ProcessBuilder GlobalProcessManager ConfigurationManager; do
   echo "==> Publishing MES.${application} for ${runtime}"
   dotnet publish "${repository_root}/src/MES.${application}/MES.${application}.csproj" \
     --configuration Release \

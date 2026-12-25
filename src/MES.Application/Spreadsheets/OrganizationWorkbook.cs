@@ -51,7 +51,8 @@ internal static class OrganizationWorkbookKeys
 
 internal sealed class OrganizationWorkbook(
     IEnumerable<IExcelImportDefinition> allDefinitions,
-    IWorkbookCodec workbookCodec) : IOrganizationWorkbook
+    IWorkbookCodec workbookCodec,
+    Microsoft.Extensions.Options.IOptions<SpreadsheetOptions> spreadsheetOptions) : IOrganizationWorkbook
 {
     private const int HeaderSearchRows = 15;
 
@@ -584,10 +585,11 @@ internal sealed class OrganizationWorkbook(
             return new WorkbookParseResult([], notes, "The workbook has no data rows.");
         }
         var totalRows = batches.Sum(batch => batch.Rows.Count);
-        if (totalRows > ExcelImportService.MaximumRowCount)
+        var maximumRowCount = spreadsheetOptions.Value.MaximumImportRows;
+        if (totalRows > maximumRowCount)
         {
             return new WorkbookParseResult(
-                [], notes, $"The workbook has {totalRows} rows. Import at most {ExcelImportService.MaximumRowCount} rows at a time (for example one plant at a time).");
+                [], notes, $"The workbook has {totalRows} rows. Import at most {maximumRowCount} rows at a time (for example one plant at a time).");
         }
         return new WorkbookParseResult(batches, notes, null);
     }
