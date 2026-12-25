@@ -10010,3 +10010,77 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225113955_SupplierQuality'
+)
+BEGIN
+    IF SCHEMA_ID(N'supplierquality') IS NULL EXEC(N'CREATE SCHEMA [supplierquality];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225113955_SupplierQuality'
+)
+BEGIN
+    CREATE TABLE [supplierquality].[SupplierCorrectiveActions] (
+        [Id] uniqueidentifier NOT NULL,
+        [Number] nvarchar(50) NOT NULL,
+        [SupplierId] uniqueidentifier NOT NULL,
+        [SupplierCode] nvarchar(50) NOT NULL,
+        [NonconformanceId] uniqueidentifier NULL,
+        [Title] nvarchar(200) NOT NULL,
+        [Description] nvarchar(2000) NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [RequestedAtUtc] datetimeoffset NOT NULL,
+        [RequestedBy] nvarchar(256) NOT NULL,
+        [DueAtUtc] datetimeoffset NOT NULL,
+        [RootCause] nvarchar(2000) NULL,
+        [SupplierAction] nvarchar(2000) NULL,
+        [ResponseReceivedAtUtc] datetimeoffset NULL,
+        [WasEffective] bit NULL,
+        [ClosingComment] nvarchar(1000) NULL,
+        [ClosedBy] nvarchar(256) NULL,
+        [ClosedAtUtc] datetimeoffset NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_SupplierCorrectiveActions] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225113955_SupplierQuality'
+)
+BEGIN
+    CREATE INDEX [IX_SupplierCorrectiveActions_SupplierId_Status] ON [supplierquality].[SupplierCorrectiveActions] ([SupplierId], [Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225113955_SupplierQuality'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_SupplierCorrectiveActions_TenantId_Number] ON [supplierquality].[SupplierCorrectiveActions] ([TenantId], [Number]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225113955_SupplierQuality'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261225113955_SupplierQuality', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

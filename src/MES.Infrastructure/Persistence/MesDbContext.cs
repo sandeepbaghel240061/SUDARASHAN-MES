@@ -27,6 +27,7 @@ using MES.Domain.Recipes;
 using MES.Domain.Rework;
 using MES.Domain.Serialization;
 using MES.Domain.Shipping;
+using MES.Domain.SupplierQuality;
 using MES.Domain.Models3D;
 using MES.Domain.Pharmaceutical;
 using MES.Domain.Maintenance;
@@ -159,6 +160,7 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<ModelDefect> ModelDefects => Set<ModelDefect>();
     public DbSet<SerialNumberScheme> SerialNumberSchemes => Set<SerialNumberScheme>();
     public DbSet<DefectGranularityRule> DefectGranularityRules => Set<DefectGranularityRule>();
+    public DbSet<SupplierCorrectiveAction> SupplierCorrectiveActions => Set<SupplierCorrectiveAction>();
     public DbSet<EnergyMeter> EnergyMeters => Set<EnergyMeter>();
     public DbSet<EnergyReading> EnergyReadings => Set<EnergyReading>();
     public DbSet<EmissionFactor> EmissionFactors => Set<EmissionFactor>();
