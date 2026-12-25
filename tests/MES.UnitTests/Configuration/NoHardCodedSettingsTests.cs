@@ -25,6 +25,7 @@ public partial class NoHardCodedSettingsTests
         ["Database:SkipInitialization"] = "A per-application switch set by the installer (the portal must not race the API to create tables); in a shared file it would stop the API too.",
         ["Database:InitializeAndExit"] = "A one-off command line switch of the installer (create the database and exit).",
         ["ConfigurationManager:AllowRemoteAccess"] = "Decides who may open the manager itself, so it cannot live inside it.",
+        ["LicenceCreator:AllowRemoteAccess"] = "Decides who may open the Licence Creator itself, so it cannot live inside the manager.",
     };
 
     private static IEnumerable<string> KeysOfOptionsClass(Type optionsType, string section)

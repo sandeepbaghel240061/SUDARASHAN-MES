@@ -145,9 +145,9 @@ public static class LicenceFeatures
         [
             Core(Platform, "Platform", "Sign-in, users, roles, audit trail, configuration and system information. Always available, also when the licence has expired, so that administrators can sign in and load a new licence.",
                 writableWhenReadOnly: true,
-                ["auth", "users", "roles", "permissions", "audit", "system", "configuration", "licence", "edge"],
+                ["auth", "users", "roles", "permissions", "audit", "system", "configuration", "licence", "edge", "working-context"],
                 ["account", "security", "audit", "system", "configuration", "help", "licence"]),
-            Core(Organization, "Organization", "Company, plants, lines, machines and warehouses.", false, ["organization"], ["organization"]),
+            Core(Organization, "Organization", "Company, plants, lines, machines and warehouses.", false, ["organization", "organization-access"], ["organization"]),
             Core(MasterData, "Master data", "Products, materials, units, operations, suppliers, customers and Excel import and export.", false, ["master-data", "excel"], ["master-data"]),
             Core(ReasonCodes, "Reason codes", "The shared catalog of reason codes used by all modules.", false, ["reason-codes"], ["reason-codes"]),
 
