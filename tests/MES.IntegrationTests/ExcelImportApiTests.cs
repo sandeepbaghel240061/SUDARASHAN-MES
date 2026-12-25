@@ -175,7 +175,7 @@ public class ExcelImportApiTests(MesApiFactory factory)
             .Where(entity => entity.GetProperty("canImport").GetBoolean())
             .Select(entity => entity.GetProperty("key").GetString()!)
             .ToList();
-        entities.Count.ShouldBeGreaterThanOrEqualTo(14);
+        entities.Count.ShouldBeGreaterThanOrEqualTo(24);
 
         // Entities depend on each other (a machine needs a work center), so the order is the order of the list
         // and every sample is imported twice: the second time every row is an update and must still pass.

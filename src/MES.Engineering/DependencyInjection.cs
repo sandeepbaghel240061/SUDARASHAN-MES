@@ -9,6 +9,8 @@ public static class DependencyInjection
     {
         services.AddScoped<EngineeringData>();
         services.AddScoped<IBomService, BomService>();
+        services.AddScoped<MES.Application.Spreadsheets.IExcelImportDefinition, BomImportDefinition>();
+        services.AddScoped<MES.Application.Spreadsheets.IExcelImportDefinition, RoutingImportDefinition>();
         services.AddScoped<IRoutingService, RoutingService>();
         services.AddScoped<IChangeOrderService, ChangeOrderService>();
         services.AddScoped<IResourceService, ResourceService>();

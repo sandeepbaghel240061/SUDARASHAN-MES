@@ -34,6 +34,14 @@ public static class DependencyInjection
         services.AddScoped<IExcelImportDefinition, OperatorImportDefinition>();
         services.AddScoped<IExcelImportDefinition, ToolImportDefinition>();
         services.AddScoped<IExcelImportDefinition, OperationImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, CompanyImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, BusinessUnitImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, PlantImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, FactoryImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, DepartmentImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, ProductionAreaImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, ProductionLineImportDefinition>();
+        services.AddScoped<IExcelImportDefinition, WorkstationImportDefinition>();
         services.AddScoped<IExcelImportDefinition, WorkCenterImportDefinition>();
         services.AddScoped<IExcelImportDefinition, MachineImportDefinition>();
         services.AddScoped<IExcelImportDefinition, WarehouseImportDefinition>();
