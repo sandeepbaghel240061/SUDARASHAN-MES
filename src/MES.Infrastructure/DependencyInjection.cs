@@ -1,3 +1,4 @@
+using MES.Application.Organization;
 using MES.Application;
 using MES.Application.Abstractions;
 using MES.Application.Security;
@@ -91,6 +92,8 @@ public static class DependencyInjection
         services.AddScoped<IMesAuthenticationService, AuthenticationService>();
         services.AddScoped<IUserAdministrationService, UserAdministrationService>();
         services.AddScoped<IRoleService, RoleService>();
+        services.AddScoped<IOrganizationScope, OrganizationScopeResolver>();
+        services.AddScoped<IOrganizationAccessService, OrganizationAccessService>();
         services.AddScoped<UserDirectory>();
         services.AddScoped<IUserDirectory>(serviceProvider => serviceProvider.GetRequiredService<UserDirectory>());
         services.AddScoped<MES.Notification.IUserDirectoryEmails>(

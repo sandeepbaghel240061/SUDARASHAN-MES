@@ -82,6 +82,7 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
 
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<Company> Companies => Set<Company>();
+    public DbSet<OrganizationAccessGrant> OrganizationAccessGrants => Set<OrganizationAccessGrant>();
     public DbSet<BusinessUnit> BusinessUnits => Set<BusinessUnit>();
     public DbSet<Plant> Plants => Set<Plant>();
     public DbSet<Factory> Factories => Set<Factory>();
