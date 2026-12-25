@@ -60,9 +60,19 @@ public static class HelpHtmlRenderer
         return WrapPage(topic.Title, RenderFragment(topic));
     }
 
-    public static string RenderIndexPage(IEnumerable<HelpTopic> topics)
+    public static string RenderIndexPage(IEnumerable<HelpTopic> topics, IEnumerable<(string Title, string Address)>? guides = null)
     {
-        var html = new StringBuilder("<h1>SUDARASHAN-MES help</h1><ul>");
+        var html = new StringBuilder("<h1>SUDARASHAN-MES help</h1>");
+        if (guides is not null)
+        {
+            html.Append("<h2>Guides</h2><ul>");
+            foreach (var guide in guides)
+            {
+                html.Append("<li><a href=\"").Append(Encode(guide.Address)).Append("\">").Append(Encode(guide.Title)).Append("</a></li>");
+            }
+            html.Append("</ul><h2>Help for each screen</h2>");
+        }
+        html.Append("<ul>");
         foreach (var topic in topics.OrderBy(topic => topic.Title, StringComparer.OrdinalIgnoreCase))
         {
             var route = topic.Routes[0];
