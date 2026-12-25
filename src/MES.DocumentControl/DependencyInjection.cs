@@ -1,3 +1,5 @@
+using MES.Shared.Security;
+using MES.Application.Spreadsheets;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MES.DocumentControl;
@@ -8,6 +10,8 @@ public static class DependencyInjection
     public static IServiceCollection AddMesDocumentControl(this IServiceCollection services)
     {
         services.AddScoped<IDocumentControlService, DocumentControlService>();
+        services.AddExcelListExport<DocumentDto>("documents", "Controlled documents", "Documents", Permissions.Documents.Read,
+            (serviceProvider, page, cancellationToken) => serviceProvider.GetRequiredService<IDocumentControlService>().ListAsync(page, new DocumentFilter(null, null, true), cancellationToken));
         return services;
     }
 }

@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.AddScoped<IMaterialService, MaterialService>();
         services.AddScoped<IProductService, ProductService>();
         services.AddScoped<IAuditQueryService, AuditQueryService>();
+        services.AddScoped<IOrganizationWorkbook, OrganizationWorkbook>();
         services.AddScoped<IExcelImportService, ExcelImportService>();
         // One definition per list that can be imported and exported with Excel. Modules add their own the same way.
         services.AddScoped<IExcelImportDefinition, UnitOfMeasureImportDefinition>();

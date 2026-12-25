@@ -18,6 +18,12 @@ internal static class ExcelEndpoints
             .WithSummary("The lists the caller may export or import, with their columns.");
 
         group.MapGet(
+                "/{entityKey}/scopes",
+                (string entityKey, IExcelImportService excelImportService, CancellationToken cancellationToken) =>
+                    excelImportService.ListScopesAsync(entityKey, cancellationToken))
+            .WithSummary("For the organization workbook: the organizations (company, business unit, plant) a file can cover.");
+
+        group.MapGet(
                 "/{entityKey}/template",
                 async (
                     string entityKey,
@@ -33,10 +39,11 @@ internal static class ExcelEndpoints
                 "/{entityKey}/sample",
                 async (
                     string entityKey,
+                    string? scope,
                     IExcelImportService excelImportService,
                     CancellationToken cancellationToken) =>
                 {
-                    var workbookBytes = await excelImportService.BuildSampleAsync(entityKey, cancellationToken);
+                    var workbookBytes = await excelImportService.BuildSampleAsync(entityKey, cancellationToken, scope);
                     return TypedResults.File(workbookBytes, WorkbookContentType, $"{entityKey}-sample.xlsx");
                 })
             .WithSummary("A workbook with example rows that can be edited and imported as it is.");
@@ -47,20 +54,30 @@ internal static class ExcelEndpoints
                     string entityKey,
                     string? search,
                     bool? includeInactive,
+                    string? format,
+                    string? scope,
                     IExcelImportService excelImportService,
                     CancellationToken cancellationToken) =>
                 {
+                    if (string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var csvBytes = await excelImportService.ExportCsvAsync(
+                            entityKey, search, includeInactive ?? true, cancellationToken, scope);
+                        return TypedResults.File(
+                            csvBytes, "text/csv", $"{entityKey}-{DateTime.UtcNow:yyyyMMdd-HHmm}.csv");
+                    }
                     var workbookBytes = await excelImportService.ExportAsync(
                         entityKey,
                         search,
                         includeInactive ?? true,
-                        cancellationToken);
+                        cancellationToken,
+                        scope);
                     return TypedResults.File(
                         workbookBytes,
                         WorkbookContentType,
                         $"{entityKey}-{DateTime.UtcNow:yyyyMMdd-HHmm}.xlsx");
                 })
-            .WithSummary("The list as a workbook in the same layout the import reads.");
+            .WithSummary("The list as a workbook (default) or, with format=csv, as a CSV file, in the layout the import reads.");
 
         group.MapPost(
                 "/{entityKey}/import",
@@ -71,7 +88,8 @@ internal static class ExcelEndpoints
                     CancellationToken cancellationToken,
                     bool? dryRun,
                     ExistingRecordMode? existing,
-                    bool? skipInvalidRows) =>
+                    bool? skipInvalidRows,
+                    string? scope) =>
                 {
                     using var workbookStream = new MemoryStream();
                     await request.Body.CopyToAsync(workbookStream, cancellationToken);
@@ -84,7 +102,8 @@ internal static class ExcelEndpoints
                         entityKey,
                         workbookStream,
                         importOptions,
-                        cancellationToken);
+                        cancellationToken,
+                        scope);
                 })
             .Accepts<byte[]>(WorkbookContentType)
             .WithSummary(

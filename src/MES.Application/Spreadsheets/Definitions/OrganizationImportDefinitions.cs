@@ -16,6 +16,13 @@ internal abstract class OrganizationLevelImportDefinition(
     private Dictionary<string, List<Guid>> _parentIdsByParentCode = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, OrganizationUnitDto> _existingUnitsByKey = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<Guid, string> _parentCodesById = [];
+    private Dictionary<string, Guid> _parentIdsByScopedCode = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Optional hidden cell: the code of the parent's own parent. It tells two parents with the same code apart
+    /// (for example plant PUN1 of two companies). The organization workbook fills it.
+    /// </summary>
+    public const string ParentScopeHeader = "Parent scope code";
 
     /// <summary>Null for a company, which is the top of the hierarchy.</summary>
     private OrganizationLevel? ParentLevel => OrganizationLevels.ParentOf(organizationLevel);
@@ -50,9 +57,13 @@ internal abstract class OrganizationLevelImportDefinition(
 
     public override string? KeyOf(ImportRowValues row)
     {
-        return ParentLevel is null
-            ? row.RequiredCode("Code")
-            : $"{row.RequiredCode(ParentColumn)}/{row.RequiredCode("Code")}";
+        if (ParentLevel is null)
+        {
+            return row.RequiredCode("Code");
+        }
+        var plainKey = $"{row.RequiredCode(ParentColumn)}/{row.RequiredCode("Code")}";
+        var parentScope = row.OptionalCode(ParentScopeHeader);
+        return parentScope is null ? plainKey : $"{parentScope}/{plainKey}";
     }
 
     public override async Task<IReadOnlyList<IReadOnlyList<string>>> ExportRowsAsync(
@@ -81,14 +92,52 @@ internal abstract class OrganizationLevelImportDefinition(
         _parentIdsByParentCode = _parentCodesById
             .GroupBy(parent => parent.Value, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.Select(parent => parent.Key).ToList(), StringComparer.OrdinalIgnoreCase);
+        var parentScopeCodesById = await ReadParentScopeCodesAsync(cancellationToken);
+        _parentIdsByScopedCode = [];
+        foreach (var (parentId, parentCode) in _parentCodesById)
+        {
+            if (parentScopeCodesById.TryGetValue(parentId, out var scopeCode))
+            {
+                _parentIdsByScopedCode[$"{scopeCode}/{parentCode}"] = parentId;
+            }
+        }
         var units = await ReadAllPagesAsync(
             null, true, pageRequest => organizationService.ListAsync(organizationLevel, null, pageRequest, cancellationToken));
-        _existingUnitsByKey = units
-            .Where(unit => ParentLevel is null || (unit.ParentId is { } parentId && _parentCodesById.ContainsKey(parentId)))
-            .GroupBy(
-                unit => ParentLevel is null ? unit.Code : $"{_parentCodesById[unit.ParentId!.Value]}/{unit.Code}",
-                StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+        _existingUnitsByKey = new Dictionary<string, OrganizationUnitDto>(StringComparer.OrdinalIgnoreCase);
+        foreach (var unit in units)
+        {
+            if (ParentLevel is null)
+            {
+                _existingUnitsByKey.TryAdd(unit.Code, unit);
+                continue;
+            }
+            if (unit.ParentId is not { } parentId || !_parentCodesById.TryGetValue(parentId, out var parentCode))
+            {
+                continue;
+            }
+            _existingUnitsByKey.TryAdd($"{parentCode}/{unit.Code}", unit);
+            if (parentScopeCodesById.TryGetValue(parentId, out var scopeCode))
+            {
+                _existingUnitsByKey[$"{scopeCode}/{parentCode}/{unit.Code}"] = unit;
+            }
+        }
+    }
+
+    /// <summary>For each parent unit, the code of its own parent (empty for a company's children).</summary>
+    private async Task<Dictionary<Guid, string>> ReadParentScopeCodesAsync(CancellationToken cancellationToken)
+    {
+        if (ParentLevel is not { } parentLevel || OrganizationLevels.ParentOf(parentLevel) is not { } grandparentLevel)
+        {
+            return [];
+        }
+        var grandparents = await ReadAllPagesAsync(
+            null, true, pageRequest => organizationService.ListAsync(grandparentLevel, null, pageRequest, cancellationToken));
+        var grandparentCodesById = grandparents.ToDictionary(unit => unit.Id, unit => unit.Code);
+        var parents = await ReadAllPagesAsync(
+            null, true, pageRequest => organizationService.ListAsync(parentLevel, null, pageRequest, cancellationToken));
+        return parents
+            .Where(parent => parent.ParentId is { } grandparentId && grandparentCodesById.ContainsKey(grandparentId))
+            .ToDictionary(parent => parent.Id, parent => grandparentCodesById[parent.ParentId!.Value]);
     }
 
     protected override Task<IReadOnlyDictionary<string, string>> SampleOverridesAsync(CancellationToken cancellationToken)
@@ -126,20 +175,26 @@ internal abstract class OrganizationLevelImportDefinition(
         if (ParentLevel is { } parentLevel)
         {
             parentCode = row.RequiredCode(ParentColumn);
-            if (!_parentIdsByParentCode.TryGetValue(parentCode, out var parentIds))
+            var parentScope = row.OptionalCode(ParentScopeHeader);
+            if (parentScope is not null && _parentIdsByScopedCode.TryGetValue($"{parentScope}/{parentCode}", out var scopedParentId))
             {
-                throw new DomainException($"Unknown {OrganizationLevels.DisplayName(parentLevel).ToLowerInvariant()} '{parentCode}'.");
+                parentId = scopedParentId;
             }
-            if (parentIds.Count > 1)
+            else
             {
-                throw new DomainException($"{ParentColumn} '{parentCode}' is not unique; it exists more than once.");
+                if (!_parentIdsByParentCode.TryGetValue(parentCode, out var parentIds))
+                {
+                    throw new DomainException($"Unknown {OrganizationLevels.DisplayName(parentLevel).ToLowerInvariant()} '{parentCode}'.");
+                }
+                if (parentIds.Count > 1)
+                {
+                    throw new DomainException($"{ParentColumn} '{parentCode}' is not unique; it exists more than once.");
+                }
+                parentId = parentIds[0];
             }
-            parentId = parentIds[0];
         }
         var code = row.RequiredCode("Code");
-        var existingUnit = recordExists
-            ? _existingUnitsByKey[ParentLevel is null ? code : $"{parentCode}/{code}"]
-            : null;
+        var existingUnit = recordExists ? _existingUnitsByKey[KeyOf(row)!] : null;
         // An update starts from the stored record, so fields that are not in the sheet (such as a plant's business
         // unit or a machine's workstation) are kept.
         var request = existingUnit is null
@@ -330,6 +385,10 @@ internal sealed class BusinessUnitImportDefinition(IOrganizationService organiza
 internal sealed class PlantImportDefinition(IOrganizationService organizationService)
     : OrganizationLevelImportDefinition(OrganizationLevel.Plant, organizationService)
 {
+    private readonly IOrganizationService _organizationService = organizationService;
+    private Dictionary<string, Guid> _businessUnitIdsByCode = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<Guid, string> _businessUnitCodesById = [];
+
     public override string Key => "plants";
     public override string Title => "Plants";
 
@@ -341,7 +400,31 @@ internal sealed class PlantImportDefinition(IOrganizationService organizationSer
         new("Time zone", "Time zone id. Empty = the company's time zone.", false, ""),
         new("Currency code", "Three-letter currency code. Empty = the company's currency.", false, ""),
         new("Industry", "One of: " + string.Join(", ", Enum.GetNames<IndustryType>()) + ".", false, "General"),
+        new("Business unit code", "Code of the business unit that owns the plant. Empty = none.", false, ""),
     ];
+
+    public override async Task<IReadOnlyList<IReadOnlyList<string>>> ExportRowsAsync(
+        string? search, bool includeInactive, CancellationToken cancellationToken)
+    {
+        await LoadBusinessUnitsAsync(cancellationToken);
+        return await base.ExportRowsAsync(search, includeInactive, cancellationToken);
+    }
+
+    public override async Task PrepareAsync(CancellationToken cancellationToken)
+    {
+        await base.PrepareAsync(cancellationToken);
+        await LoadBusinessUnitsAsync(cancellationToken);
+    }
+
+    private async Task LoadBusinessUnitsAsync(CancellationToken cancellationToken)
+    {
+        var businessUnits = await ReadAllPagesAsync(
+            null, true, pageRequest => _organizationService.ListAsync(OrganizationLevel.BusinessUnit, null, pageRequest, cancellationToken));
+        _businessUnitCodesById = businessUnits.ToDictionary(unit => unit.Id, unit => unit.Code);
+        _businessUnitIdsByCode = businessUnits
+            .GroupBy(unit => unit.Code, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First().Id, StringComparer.OrdinalIgnoreCase);
+    }
 
     protected override IEnumerable<string?> LevelCells(OrganizationUnitDto unit)
     {
@@ -351,10 +434,22 @@ internal sealed class PlantImportDefinition(IOrganizationService organizationSer
         yield return unit.TimeZoneId;
         yield return unit.CurrencyCode;
         yield return unit.Industry?.ToString();
+        yield return unit.BusinessUnitId is { } businessUnitId ? _businessUnitCodesById.GetValueOrDefault(businessUnitId) : null;
     }
 
     protected override OrganizationUnitRequest ApplyLevelValues(OrganizationUnitRequest request, ImportRowValues row)
     {
+        var businessUnitCode = row.OptionalText("Business unit code");
+        // An empty cell keeps the business unit the plant has already.
+        var businessUnitId = request.BusinessUnitId;
+        if (businessUnitCode is not null)
+        {
+            if (!_businessUnitIdsByCode.TryGetValue(businessUnitCode, out var foundBusinessUnitId))
+            {
+                throw new DomainException($"Unknown business unit '{businessUnitCode}'.");
+            }
+            businessUnitId = foundBusinessUnitId;
+        }
         return request with
         {
             City = row.OptionalText("City"),
@@ -363,6 +458,7 @@ internal sealed class PlantImportDefinition(IOrganizationService organizationSer
             TimeZoneId = row.OptionalText("Time zone"),
             CurrencyCode = row.OptionalText("Currency code"),
             Industry = row.OptionalEnum<IndustryType>("Industry"),
+            BusinessUnitId = businessUnitId,
         };
     }
 }

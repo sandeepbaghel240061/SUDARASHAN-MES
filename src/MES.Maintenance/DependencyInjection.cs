@@ -1,3 +1,5 @@
+using MES.Shared.Security;
+using MES.Application.Spreadsheets;
 using MES.Application.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,6 +21,14 @@ public static class DependencyInjection
         services.AddScoped<IMaintenanceWorkOrderService, MaintenanceWorkOrderService>();
         services.AddScoped<ICalibrationService, CalibrationService>();
         services.AddScoped<IToolManagementService, ToolManagementService>();
+        services.AddExcelListExport<WorkOrderSummaryDto>("maintenance-work-orders", "Maintenance work orders", "Maintenance", Permissions.Maintenance.Read,
+            (serviceProvider, page, cancellationToken) => serviceProvider.GetRequiredService<IMaintenanceWorkOrderService>().ListAsync(page, new WorkOrderFilter(null, null, null, null, null, false, false), cancellationToken));
+        services.AddExcelListExport<MaintenancePlanSummaryDto>("maintenance-plans", "Maintenance plans", "Maintenance", Permissions.Maintenance.Read,
+            (serviceProvider, page, cancellationToken) => serviceProvider.GetRequiredService<IMaintenancePlanService>().ListAsync(page, new MaintenancePlanFilter(null, null, null, false, true), cancellationToken));
+        services.AddExcelListExport<CalibrationSummaryDto>("calibrations", "Calibration records", "Maintenance", Permissions.Maintenance.Read,
+            (serviceProvider, page, cancellationToken) => serviceProvider.GetRequiredService<ICalibrationService>().ListAsync(page, new CalibrationFilter(null, null, null), cancellationToken));
+        services.AddExcelListExport<ManagedToolDto>("managed-tools", "Tool management", "Maintenance", Permissions.Maintenance.Read,
+            (serviceProvider, page, cancellationToken) => serviceProvider.GetRequiredService<IToolManagementService>().ListAsync(page, new ToolFilter(null, null, false, false, true), cancellationToken));
         services.AddScoped<IEquipmentMaintenanceService, EquipmentMaintenanceService>();
         services.AddScoped<IMaintenanceHousekeeping, MaintenanceHousekeeping>();
         services.AddScoped<MaintenanceProductionIntegration>();

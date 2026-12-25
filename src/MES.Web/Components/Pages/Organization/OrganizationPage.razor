@@ -6,10 +6,7 @@
 <PageTitle>Organization · SUDARASHAN-MES</PageTitle>
 <PageHeader ShowExport="false" Title="Organization hierarchy" Subtitle="Company → plant → factory → area → line → work center → workstation / machine, plus departments, warehouses and storage locations.">
     <Actions>
-        <ExcelMenu EntityKey="work-centers" Label="Excel: work centers" IncludeInactive="_includeInactive" OnImported="LoadTree" />
-        <ExcelMenu EntityKey="machines" Label="Excel: machines" IncludeInactive="_includeInactive" OnImported="LoadTree" />
-        <ExcelMenu EntityKey="warehouses" Label="Excel: warehouses" IncludeInactive="_includeInactive" OnImported="LoadTree" />
-        <ExcelMenu EntityKey="storage-locations" Label="Excel: storage locations" IncludeInactive="_includeInactive" OnImported="LoadTree" />
+        <ExcelMenu EntityKeys="_organizationDataTypes" IncludeInactive="_includeInactive" OnImported="LoadTree" />
         <MudSwitch T="bool" Value="_includeInactive" ValueChanged="ToggleInactive" Label="Show inactive" Color="Color.Primary" />
         @if (CanManage)
         {
@@ -89,6 +86,13 @@
 </FormDialog>
 
 @code {
+    private static readonly IReadOnlyList<string> _organizationDataTypes =
+    [
+        "organization-workbook",
+        "companies", "business-units", "plants", "factories", "departments", "production-areas", "production-lines",
+        "work-centers", "workstations", "machines", "warehouses", "storage-locations"
+    ];
+
     [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
     private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Organization.Manage);
 

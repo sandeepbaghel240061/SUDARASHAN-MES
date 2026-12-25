@@ -171,11 +171,19 @@ public class ExcelImportApiTests(MesApiFactory factory)
     public async Task Every_sample_file_imports_as_it_is_and_again_without_changes()
     {
         var admin = await factory.LoginAsync();
+
+        // A production order sample needs a product that has a released BOM and routing, so one is set up first
+        // (a second run in the same database answers 400 because the product already exists).
+        var projectTemplate = await (await admin.GetAsync("/api/v1/product-projects/template?productCode=XL-PUMP")).JsonAsync();
+        var projectResponse = await admin.PostJsonAsync("/api/v1/product-projects", projectTemplate);
+        var projectText = await projectResponse.Content.ReadAsStringAsync();
+        (projectResponse.IsSuccessStatusCode || projectResponse.StatusCode == HttpStatusCode.BadRequest).ShouldBeTrue(projectText);
+
         var entities = (await (await admin.GetAsync($"{Excel}/entities")).JsonAsync()).EnumerateArray()
             .Where(entity => entity.GetProperty("canImport").GetBoolean())
             .Select(entity => entity.GetProperty("key").GetString()!)
             .ToList();
-        entities.Count.ShouldBeGreaterThanOrEqualTo(24);
+        entities.Count.ShouldBeGreaterThanOrEqualTo(25);
 
         // Entities depend on each other (a machine needs a work center), so the order is the order of the list
         // and every sample is imported twice: the second time every row is an update and must still pass.
@@ -201,6 +209,83 @@ public class ExcelImportApiTests(MesApiFactory factory)
                 report.GetProperty("wasSaved").GetBoolean().ShouldBeTrue($"{entityKey} attempt {attempt}");
             }
         }
+    }
+
+    [Fact]
+    public async Task Every_list_exports_completely_to_excel_and_csv()
+    {
+        var admin = await factory.LoginAsync();
+        var entities = (await (await admin.GetAsync($"{Excel}/entities")).JsonAsync()).EnumerateArray()
+            .Where(entity => entity.GetProperty("canExport").GetBoolean())
+            .Select(entity => entity.GetProperty("key").GetString()!)
+            .ToList();
+        // Master data, organization, engineering, production, inventory, quality, maintenance and the newer modules.
+        foreach (var expectedKey in new[]
+        {
+            "materials", "plants", "boms", "routings", "production-orders", "stock", "material-lots", "nonconformances",
+            "maintenance-work-orders", "rework-orders", "shipments", "recipes", "documents", "equipment",
+        })
+        {
+            entities.ShouldContain(expectedKey);
+        }
+        entities.Count.ShouldBeGreaterThanOrEqualTo(40);
+
+        foreach (var entityKey in entities)
+        {
+            var excelResponse = await admin.GetAsync($"{Excel}/{entityKey}/export");
+            excelResponse.StatusCode.ShouldBe(HttpStatusCode.OK, entityKey);
+            using var workbook = new XLWorkbook(new MemoryStream(await excelResponse.Content.ReadAsByteArrayAsync()));
+            var headerCells = workbook.Worksheet(1).Row(1).CellsUsed().Count();
+            headerCells.ShouldBeGreaterThan(0, entityKey);
+
+            var csvResponse = await admin.GetAsync($"{Excel}/{entityKey}/export?format=csv");
+            csvResponse.StatusCode.ShouldBe(HttpStatusCode.OK, entityKey);
+            csvResponse.Content.Headers.ContentType!.MediaType.ShouldBe("text/csv");
+            var csvBytes = await csvResponse.Content.ReadAsByteArrayAsync();
+            csvBytes.Take(3).ToArray().ShouldBe(new byte[] { 0xEF, 0xBB, 0xBF }, $"{entityKey} CSV has the UTF-8 marker for Excel");
+            var csvText = System.Text.Encoding.UTF8.GetString(csvBytes, 3, csvBytes.Length - 3);
+            csvText.Split("\r\n")[0].Split(',').Length.ShouldBeGreaterThanOrEqualTo(headerCells, entityKey);
+        }
+    }
+
+    [Fact]
+    public async Task Bills_of_material_routings_and_orders_report_bad_references_row_by_row()
+    {
+        var admin = await factory.LoginAsync();
+        var bomSheet = BuildSheet(
+            ["Product code", "BOM usage", "Alternative", "BOM name", "Base unit", "Revision code", "Item number", "Material code", "Quantity"],
+            ["NO-SUCH-PRODUCT", "Engineering", "1", "Bad", "PC", "A", "10", "NO-SUCH-MATERIAL", "1"],
+            ["", "Engineering", "1", "Bad", "PC", "A", "10", "X", "1"],
+            ["P", "Nonsense", "1", "Bad", "PC", "A", "10", "X", "1"]);
+        var bomReport = await Import(admin, "boms", bomSheet, "dryRun=true");
+        bomReport.GetProperty("failedCount").GetInt32().ShouldBe(3);
+        var bomMessages = bomReport.GetProperty("rows").EnumerateArray().Select(row => row.GetProperty("message").GetString()!).ToList();
+        bomMessages.ShouldContain(message => message.Contains("Unknown product") || message.Contains("Unknown material"));
+        bomMessages.ShouldContain(message => message.Contains("required"));
+        bomMessages.ShouldContain(message => message.Contains("not valid"));
+
+        var routingReport = await Import(
+            admin,
+            "routings",
+            BuildSheet(
+                ["Routing code", "Routing name", "Product code", "Revision code", "Operation number", "Operation name"],
+                ["XL-RT-BAD", "Bad", "NO-SUCH-PRODUCT", "A", "10", "Op"]),
+            "dryRun=true");
+        routingReport.GetProperty("rows")[0].GetProperty("message").GetString()!.ShouldContain("Unknown product");
+
+        var orderReport = await Import(
+            admin,
+            "production-orders",
+            BuildSheet(
+                ["External reference", "Product code", "Plant code", "Quantity", "Priority", "Due date"],
+                ["XL-O-1", "NO-SUCH-PRODUCT", "NO-PLANT", "1", "5", ""],
+                ["XL-O-2", "NO-SUCH-PRODUCT", "NO-PLANT", "0", "12", ""],
+                ["XL-O-3", "NO-SUCH-PRODUCT", "NO-PLANT", "1", "5", "not a date"]),
+            "dryRun=true");
+        orderReport.GetProperty("failedCount").GetInt32().ShouldBe(3);
+        var orderMessages = orderReport.GetProperty("rows").EnumerateArray().Select(row => row.GetProperty("message").GetString()!).ToList();
+        orderMessages.ShouldContain(message => message.Contains("Priority must be"));
+        orderMessages.ShouldContain(message => message.Contains("not a date and time"));
     }
 
     private async Task<List<string>> ListUnitCodes(HttpClient client)

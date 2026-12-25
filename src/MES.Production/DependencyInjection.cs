@@ -13,6 +13,7 @@ public static class DependencyInjection
         services.AddScoped<ErpChangeContext>();
         services.AddScoped<IOrderReadinessService, OrderReadinessService>();
         services.AddScoped<IProductionOrderService, ProductionOrderService>();
+        services.AddScoped<MES.Application.Spreadsheets.IExcelImportDefinition, ProductionOrderImportDefinition>();
         services.AddScoped<OrderArchiveService>();
         services.AddScoped<IOrderArchiveService>(serviceProvider => serviceProvider.GetRequiredService<OrderArchiveService>());
         services.AddScoped<IShopFloorService, ShopFloorService>();

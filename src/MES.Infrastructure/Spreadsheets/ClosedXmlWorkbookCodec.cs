@@ -87,6 +87,71 @@ internal sealed class ClosedXmlWorkbookCodec : IWorkbookCodec
         }
     }
 
+    public IReadOnlyList<RawSheet> ReadAllSheets(Stream workbookStream)
+    {
+        try
+        {
+            using var workbook = new XLWorkbook(workbookStream);
+            var sheets = new List<RawSheet>();
+            foreach (var worksheet in workbook.Worksheets)
+            {
+                var usedRange = worksheet.RangeUsed();
+                var rows = new List<IReadOnlyList<string>>();
+                if (usedRange is not null)
+                {
+                    var lastColumn = usedRange.LastColumn().ColumnNumber();
+                    var lastRow = usedRange.LastRow().RowNumber();
+                    for (var rowNumber = 1; rowNumber <= lastRow; rowNumber++)
+                    {
+                        rows.Add(Enumerable.Range(1, lastColumn)
+                            .Select(columnNumber => ReadCellText(worksheet.Cell(rowNumber, columnNumber)))
+                            .ToList());
+                    }
+                }
+                sheets.Add(new RawSheet(worksheet.Name, rows));
+            }
+            return sheets;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            throw new InvalidWorkbookException(
+                "The file could not be read as an Excel workbook. Upload an .xlsx file (not .xls or .csv).");
+        }
+    }
+
+    public byte[] WriteSheets(IReadOnlyList<SheetContent> sheets)
+    {
+        using var workbook = new XLWorkbook();
+        foreach (var sheet in sheets)
+        {
+            var worksheet = workbook.Worksheets.Add(SafeSheetName(sheet.Name));
+            for (var columnIndex = 0; columnIndex < sheet.Columns.Count; columnIndex++)
+            {
+                var headerCell = worksheet.Cell(1, columnIndex + 1);
+                headerCell.Value = sheet.Columns[columnIndex].Header;
+                headerCell.Style.Font.Bold = true;
+                headerCell.Style.Fill.BackgroundColor = sheet.Columns[columnIndex].IsRequired
+                    ? XLColor.FromHtml("#FFF2CC")
+                    : XLColor.FromHtml("#E7EEF7");
+            }
+            for (var rowIndex = 0; rowIndex < sheet.Rows.Count; rowIndex++)
+            {
+                for (var columnIndex = 0; columnIndex < sheet.Columns.Count; columnIndex++)
+                {
+                    var cellText = columnIndex < sheet.Rows[rowIndex].Count ? sheet.Rows[rowIndex][columnIndex] : "";
+                    WriteTextCell(worksheet.Cell(rowIndex + 2, columnIndex + 1), cellText);
+                }
+            }
+            worksheet.SheetView.FreezeRows(1);
+            if (sheet.Columns.Count > 0)
+            {
+                worksheet.Range(1, 1, Math.Max(1, sheet.Rows.Count + 1), sheet.Columns.Count).SetAutoFilter();
+            }
+            worksheet.Columns().AdjustToContents(1, Math.Min(sheet.Rows.Count + 1, 200), 8, 60);
+        }
+        return Save(workbook);
+    }
+
     public byte[] WriteReport(ImportReport report)
     {
         using var workbook = new XLWorkbook();

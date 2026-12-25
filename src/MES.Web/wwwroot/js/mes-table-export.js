@@ -308,6 +308,19 @@
         return sheets.length;
     }
 
+    /** CSV of the tables on the page (one block per table, a blank line between them). Returns how many tables. */
+    function exportPageToCsv(fileName) {
+        const sheets = collectPageSheets();
+        if (sheets.length === 0) {
+            return 0;
+        }
+        const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+        const blocks = sheets.map((sheet) => (sheets.length > 1 ? sheet.name + '\r\n' : '') + rowsToCsv(sheet.rows));
+        downloadBytes((fileName || 'export') + '-' + stamp + '.csv', 'text/csv;charset=utf-8',
+            new TextEncoder().encode('\ufeff' + blocks.join('\r\n\r\n')));
+        return sheets.length;
+    }
+
     /** Saves a file that the server streams to the browser (a DotNetStreamReference), for example a full list export. */
     async function downloadStream(fileName, contentType, streamReference) {
         const buffer = await streamReference.arrayBuffer();
@@ -349,7 +362,7 @@
 
     const api = {
         escapeCsvCell, rowsToCsv, rowsToTabSeparatedText, install,
-        buildWorkbookBytes, exportPageToExcel, downloadStream, crc32, columnLetters, isPlainNumber,
+        buildWorkbookBytes, exportPageToExcel, exportPageToCsv, downloadStream, crc32, columnLetters, isPlainNumber,
     };
     root.mesPortal = Object.assign(root.mesPortal || {}, { tableExport: api });
     if (typeof module !== 'undefined') { module.exports = api; }
