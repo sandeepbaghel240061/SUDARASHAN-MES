@@ -81,6 +81,7 @@
             <MudNavLink Href="/production/dispatch">Dispatching</MudNavLink>
             <MudNavLink Href="/production/terminal">Operator terminal</MudNavLink>
             <MudNavLink Href="/production/schedule">Scheduling</MudNavLink>
+            <MudNavLink Href="/production/capacity">Capacity load</MudNavLink>
             <MudNavLink Href="/production/wip">Work in process</MudNavLink>
             <MudNavLink Href="/production/history">Production history</MudNavLink>
             @if (Permissions.Has(MES.Shared.Security.Permissions.Engineering.Read))
@@ -90,6 +91,7 @@
             @if (Permissions.Has(MES.Shared.Security.Permissions.Serialization.Read))
             {
                 <MudNavLink Href="/serial-schemes">Serial number schemes</MudNavLink>
+                <MudNavLink Href="/defect-levels">Defect level rules</MudNavLink>
             }
         </MudNavGroup>
     }
