@@ -22,6 +22,12 @@ public interface IExcelImportDefinition
 
     IReadOnlyList<SpreadsheetColumn> Columns { get; }
 
+    /// <summary>
+    /// False for lists that can only be exported (for example inventory movements, which are recorded by business
+    /// actions and never loaded from a sheet).
+    /// </summary>
+    bool SupportsImport => true;
+
     /// <summary>The current records as text cells, in the order of <see cref="Columns"/>.</summary>
     Task<IReadOnlyList<IReadOnlyList<string>>> ExportRowsAsync(
         string? search,
@@ -39,4 +45,14 @@ public interface IExcelImportDefinition
 
     /// <summary>Creates or updates the record. Throws a domain exception to reject the row.</summary>
     Task SaveRowAsync(ImportRowValues row, bool recordExists, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Example rows for the sample file. The sample is meant to be imported as it is, so values that point to other
+    /// records (a unit, a plant) are replaced by records that exist. The default is one row of the column examples.
+    /// </summary>
+    Task<IReadOnlyList<IReadOnlyList<string>>> BuildSampleRowsAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<string> exampleRow = Columns.Select(column => column.Example ?? "").ToList();
+        return Task.FromResult<IReadOnlyList<IReadOnlyList<string>>>([exampleRow]);
+    }
 }

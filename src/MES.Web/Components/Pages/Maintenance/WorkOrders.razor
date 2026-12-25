@@ -3,7 +3,7 @@
 @inject NavigationManager Navigation
 
 <PageTitle>Maintenance work orders · SUDARASHAN-MES</PageTitle>
-<PageHeader Title="Maintenance work orders" Subtitle="Breakdowns, corrective repairs and planned preventive, predictive, inspection and calibration work.">
+<PageHeader ExportKey="maintenance-work-orders" Title="Maintenance work orders" Subtitle="Breakdowns, corrective repairs and planned preventive, predictive, inspection and calibration work.">
     <Actions>
         @if (Permissions.Has(MES.Shared.Security.Permissions.Maintenance.Request))
         {

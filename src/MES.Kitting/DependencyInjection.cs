@@ -1,3 +1,5 @@
+using MES.Shared.Security;
+using MES.Application.Spreadsheets;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MES.Kitting;
@@ -8,6 +10,8 @@ public static class DependencyInjection
     public static IServiceCollection AddMesKitting(this IServiceCollection services)
     {
         services.AddScoped<IKitService, KitService>();
+        services.AddExcelListExport<KitDto>("kits", "Kits", "Inventory", Permissions.Kitting.Read,
+            (serviceProvider, page, cancellationToken) => serviceProvider.GetRequiredService<IKitService>().ListAsync(page, new KitFilter(null, null), cancellationToken));
         return services;
     }
 }

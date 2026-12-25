@@ -5,26 +5,73 @@
 @* Excel menu of a master data list: complete export, empty template and the import dialog. *@
 @if (_entity is not null)
 {
-    <MudMenu Label="@Label" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.TableView" EndIcon="@Icons.Material.Filled.ArrowDropDown">
-        @if (_entity.CanExport)
-        {
-            <MudMenuItem OnClick="ExportAll" Icon="@Icons.Material.Filled.Download">Export all (with current search)</MudMenuItem>
-        }
-        @if (_entity.CanImport)
-        {
-            <MudMenuItem OnClick="DownloadTemplate" Icon="@Icons.Material.Filled.FilePresent">Download template</MudMenuItem>
-            <MudMenuItem OnClick="OpenImport" Icon="@Icons.Material.Filled.Upload">Import from Excel...</MudMenuItem>
-        }
-    </MudMenu>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.SwapVert" OnClick="OpenDialog">@Label</MudButton>
 
     <MudDialog @bind-Visible="_importDialog" Options="_dialogOptions">
-        <TitleContent><MudText Typo="Typo.h6">Import @_entity.Title from Excel</MudText></TitleContent>
+        <TitleContent><MudText Typo="Typo.h6">Import / Export</MudText></TitleContent>
         <DialogContent>
             <div style="min-width: min(720px, 92vw)">
-                <MudText Typo="Typo.body2" Class="mb-2">
-                    Use the template: row 1 holds the column headings, one record per row. Columns:
-                    @string.Join(", ", _entity.Columns.Select(column => column.IsRequired ? column.Header + "*" : column.Header)) (* = required).
-                </MudText>
+                @if (_entities.Count > 1)
+                {
+                    <MudSelect T="string" Value="_entity.Key" ValueChanged="SelectEntity" Label="Data type" Dense="true" Class="mb-3">
+                        @foreach (var candidate in _entities)
+                        {
+                            <MudSelectItem T="string" Value="@candidate.Key">@candidate.Title</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+                else
+                {
+                    <MudText Typo="Typo.subtitle1" Class="mb-2">@_entity.Title</MudText>
+                }
+
+                @if (_scopes.Count > 0)
+                {
+                    <MudSelect T="string" @bind-Value="_scope" Label="Which organization" Dense="true" Class="mb-3"
+                               HelperText="Applies to the sample file, the export and the import. Rows outside the choice are rejected.">
+                        @foreach (var scopeOption in _scopes)
+                        {
+                            <MudSelectItem T="string" Value="@scopeOption.Value">@scopeOption.Label</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+
+                <MudText Typo="Typo.subtitle2">Download</MudText>
+                <div class="d-flex gap-2 flex-wrap mb-3 mt-1">
+                    @if (_entity.CanExport)
+                    {
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ExportAll" StartIcon="@Icons.Material.Filled.Download">Export Excel (.xlsx)</MudButton>
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ExportAllCsv" StartIcon="@Icons.Material.Filled.Description">Export CSV (.csv)</MudButton>
+                    }
+                    @if (_entity.CanImport)
+                    {
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="DownloadSample" StartIcon="@Icons.Material.Filled.FileCopy">Sample file (with example rows)</MudButton>
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="DownloadTemplate" StartIcon="@Icons.Material.Filled.FilePresent">Empty template</MudButton>
+                    }
+                </div>
+
+                @if (!_entity.CanImport)
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true">This data can be exported. It is created on its own screen, so there is no import for it.</MudAlert>
+                }
+                else
+                {
+                <MudDivider Class="mb-3" />
+                <MudText Typo="Typo.subtitle2">Import</MudText>
+                @if (_entity.Columns.Count > 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mb-2">
+                        Use the template: row 1 holds the column headings, one record per row. Columns:
+                        @string.Join(", ", _entity.Columns.Select(column => column.IsRequired ? column.Header + "*" : column.Header)) (* = required).
+                    </MudText>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Class="mb-2">
+                        One workbook with a sheet per level (Company, Business Units, Plants, Production Units, Departments, Warehouses,
+                        Production Lines, Work Centers, ...). Download the sample file to see the columns; sheets you do not need can stay empty.
+                    </MudText>
+                }
                 <InputFile OnChange="FileSelected" accept=".xlsx" />
                 @if (_fileName is not null)
                 {
@@ -71,16 +118,20 @@
                         }
                     }
                 }
+                }
             </div>
         </DialogContent>
         <DialogActions>
-            @if (_report is { FileProblem: null })
+            @if (_entity.CanImport && _report is { FileProblem: null })
             {
                 <MudButton OnClick="DownloadReport" StartIcon="@Icons.Material.Filled.Download">Download report</MudButton>
             }
             <MudButton OnClick="CloseImport">Close</MudButton>
-            <MudButton Variant="Variant.Outlined" Disabled="@(!HasFile || _busy)" OnClick="CheckFile">Check file (nothing is saved)</MudButton>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanImportNow || _busy)" OnClick="ImportFile">Import</MudButton>
+            @if (_entity.CanImport)
+            {
+                <MudButton Variant="Variant.Outlined" Disabled="@(!HasFile || _busy)" OnClick="CheckFile">Check file (nothing is saved)</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanImportNow || _busy)" OnClick="ImportFile">Import</MudButton>
+            }
         </DialogActions>
     </MudDialog>
 }
@@ -88,14 +139,17 @@
 @code {
     private const long MaximumFileBytes = 10 * 1024 * 1024;
 
-    /// <summary>The import definition key, for example "materials".</summary>
-    [Parameter, EditorRequired] public string EntityKey { get; set; } = "";
+    /// <summary>The import definition key, for example "materials". Use <see cref="EntityKeys"/> for a screen with several data types.</summary>
+    [Parameter] public string EntityKey { get; set; } = "";
+
+    /// <summary>The data types of this screen; the dialog lets the user select one of them.</summary>
+    [Parameter] public IReadOnlyList<string>? EntityKeys { get; set; }
 
     /// <summary>The current search text of the page; the export honours it.</summary>
     [Parameter] public string? Search { get; set; }
 
     /// <summary>The button text. Pages with several lists give each menu its own label.</summary>
-    [Parameter] public string Label { get; set; } = "Excel";
+    [Parameter] public string Label { get; set; } = "Import / Export";
 
     [Parameter] public bool IncludeInactive { get; set; } = true;
 
@@ -105,6 +159,9 @@
     private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Large, CloseOnEscapeKey = true, BackdropClick = false };
 
     private ImportEntityInfo? _entity;
+    private List<ImportScopeOption> _scopes = [];
+    private string _scope = "";
+    private List<ImportEntityInfo> _entities = [];
     private bool _importDialog;
     private bool _busy;
     private byte[]? _fileBytes;
@@ -122,39 +179,90 @@
 
     private string? _loadedEntityKey;
 
+    private string KeysSignature => EntityKeys is { Count: > 0 } ? string.Join("|", EntityKeys) : EntityKey;
+
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedEntityKey == EntityKey)
+        if (_loadedEntityKey == KeysSignature)
         {
             return;
         }
-        _loadedEntityKey = EntityKey;
-        var entities = await Backend.QueryAsync<IExcelImportService, IReadOnlyList<ImportEntityInfo>>(
+        _loadedEntityKey = KeysSignature;
+        var wantedKeys = EntityKeys is { Count: > 0 } ? EntityKeys : [EntityKey];
+        var allEntities = await Backend.QueryAsync<IExcelImportService, IReadOnlyList<ImportEntityInfo>>(
             excelImportService => excelImportService.ListEntitiesAsync());
-        _entity = entities.FirstOrDefault(entity => entity.Key == EntityKey);
+        _entities = wantedKeys
+            .Select(wantedKey => allEntities.FirstOrDefault(entity => entity.Key == wantedKey))
+            .OfType<ImportEntityInfo>()
+            .ToList();
+        _entity = _entities.FirstOrDefault();
+        await LoadScopesAsync();
+    }
+
+    private async Task LoadScopesAsync()
+    {
+        _scope = "";
+        if (_entity is null)
+        {
+            _scopes = [];
+            return;
+        }
+        var entityKey = _entity.Key;
+        var scopeOptions = await Backend.QueryAsync<IExcelImportService, IReadOnlyList<ImportScopeOption>>(
+            excelImportService => excelImportService.ListScopesAsync(entityKey));
+        _scopes = scopeOptions.ToList();
+    }
+
+    private async Task SelectEntity(string entityKey)
+    {
+        _entity = _entities.FirstOrDefault(entity => entity.Key == entityKey) ?? _entity;
+        _report = null;
+        _fileBytes = null;
+        _fileName = null;
+        await LoadScopesAsync();
     }
 
     private async Task ExportAll()
     {
         var (succeeded, workbookBytes) = await Backend.TryAsync<IExcelImportService, byte[]>(
-            excelImportService => excelImportService.ExportAsync(EntityKey, Search, IncludeInactive));
+            excelImportService => excelImportService.ExportAsync(_entity!.Key, Search, IncludeInactive, default, _scope));
         if (succeeded && workbookBytes is not null)
         {
-            await ExcelDownload.SendAsync(JavaScriptRuntime, $"{EntityKey}-{DateTime.Now:yyyyMMdd-HHmm}.xlsx", workbookBytes);
+            await ExcelDownload.SendAsync(JavaScriptRuntime, $"{_entity!.Key}-{DateTime.Now:yyyyMMdd-HHmm}.xlsx", workbookBytes);
+        }
+    }
+
+    private async Task ExportAllCsv()
+    {
+        var (succeeded, csvBytes) = await Backend.TryAsync<IExcelImportService, byte[]>(
+            excelImportService => excelImportService.ExportCsvAsync(_entity!.Key, Search, IncludeInactive, default, _scope));
+        if (succeeded && csvBytes is not null)
+        {
+            await ExcelDownload.SendCsvAsync(JavaScriptRuntime, $"{_entity!.Key}-{DateTime.Now:yyyyMMdd-HHmm}.csv", csvBytes);
         }
     }
 
     private async Task DownloadTemplate()
     {
         var (succeeded, workbookBytes) = await Backend.TryAsync<IExcelImportService, byte[]>(
-            excelImportService => excelImportService.BuildTemplateAsync(EntityKey));
+            excelImportService => excelImportService.BuildTemplateAsync(_entity!.Key));
         if (succeeded && workbookBytes is not null)
         {
-            await ExcelDownload.SendAsync(JavaScriptRuntime, $"{EntityKey}-template.xlsx", workbookBytes);
+            await ExcelDownload.SendAsync(JavaScriptRuntime, $"{_entity!.Key}-template.xlsx", workbookBytes);
         }
     }
 
-    private void OpenImport()
+    private async Task DownloadSample()
+    {
+        var (succeeded, workbookBytes) = await Backend.TryAsync<IExcelImportService, byte[]>(
+            excelImportService => excelImportService.BuildSampleAsync(_entity!.Key, default, _scope));
+        if (succeeded && workbookBytes is not null)
+        {
+            await ExcelDownload.SendAsync(JavaScriptRuntime, $"{_entity!.Key}-sample.xlsx", workbookBytes);
+        }
+    }
+
+    private void OpenDialog()
     {
         _report = null;
         _fileBytes = null;
@@ -213,7 +321,7 @@
             (_, _report) = await Backend.TryAsync<IExcelImportService, ImportReport>(async excelImportService =>
             {
                 using var workbookStream = new MemoryStream(_fileBytes);
-                return await excelImportService.ImportAsync(EntityKey, workbookStream, importOptions);
+                return await excelImportService.ImportAsync(_entity!.Key, workbookStream, importOptions, default, _scope);
             });
         }
         finally
@@ -232,7 +340,7 @@
             excelImportService => Task.FromResult(excelImportService.BuildReportWorkbook(_report)));
         if (succeeded && reportBytes is not null)
         {
-            await ExcelDownload.SendAsync(JavaScriptRuntime, $"{EntityKey}-import-report.xlsx", reportBytes);
+            await ExcelDownload.SendAsync(JavaScriptRuntime, $"{_entity!.Key}-import-report.xlsx", reportBytes);
         }
     }
 

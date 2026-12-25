@@ -23,7 +23,7 @@ internal sealed class ReasonCodeImportDefinition(IReasonCodeCatalogService catal
 
     public IReadOnlyList<SpreadsheetColumn> Columns { get; } =
     [
-        new("Code", "Reason code, upper case.", true, "SCR-CRACK"),
+        new("Code", "Reason code, upper case.", true, "SMP-CRACK"),
         new("Name", "Name shown in pickers.", true, "Cracked part"),
         new("Description", "Free text.", false, "Crack found after machining"),
         new("Category", "One of: " + string.Join(", ", Enum.GetNames<ReasonCategory>()) + ".", true, "Scrap"),
@@ -59,6 +59,13 @@ internal sealed class ReasonCodeImportDefinition(IReasonCodeCatalogService catal
     {
         var reasonCodes = await ReadAllAsync(true, cancellationToken);
         _reasonCodesByCode = reasonCodes.ToDictionary(reasonCode => reasonCode.Code, StringComparer.OrdinalIgnoreCase);
+    }
+
+    public Task<IReadOnlyList<IReadOnlyList<string>>> BuildSampleRowsAsync(CancellationToken cancellationToken)
+    {
+        // No parent in the sample, so it imports as it is.
+        IReadOnlyList<string> sampleRow = Columns.Select(column => column.Header == "Parent code" ? "" : column.Example ?? "").ToList();
+        return Task.FromResult<IReadOnlyList<IReadOnlyList<string>>>([sampleRow]);
     }
 
     public string? KeyOf(ImportRowValues row)

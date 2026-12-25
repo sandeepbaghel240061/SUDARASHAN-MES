@@ -10,11 +10,16 @@
         }
     </div>
     @Actions
-    @if (ShowExport)
+    @if (!string.IsNullOrEmpty(ExportKey))
     {
-        <MudTooltip Text="Download the tables on this page (as filtered and paged on screen) as an Excel workbook">
-            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.TableView" OnClick="ExportPageToExcel">Excel</MudButton>
-        </MudTooltip>
+        <ExcelMenu EntityKey="@ExportKey" />
+    }
+    else if (ShowExport)
+    {
+        <MudMenu Label="Export" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.TableView" EndIcon="@Icons.Material.Filled.ArrowDropDown">
+            <MudMenuItem OnClick="@(() => ExportPage("excel"))" Icon="@Icons.Material.Filled.Download">Tables on this page to Excel (.xlsx)</MudMenuItem>
+            <MudMenuItem OnClick="@(() => ExportPage("csv"))" Icon="@Icons.Material.Filled.Description">Tables on this page to CSV (.csv)</MudMenuItem>
+        </MudMenu>
     }
 </div>
 
@@ -27,15 +32,21 @@
     /// Every page gets an Excel button that downloads the tables currently shown. Pages that offer a complete
     /// server-side export (the <see cref="ExcelMenu"/>) turn it off.
     /// </summary>
+    /// <summary>
+    /// The key of a list that has a complete Excel export (see the Excel import / export page). When set, the header
+    /// shows the full export instead of the export of the visible page.
+    /// </summary>
+    [Parameter] public string? ExportKey { get; set; }
+
     [Parameter] public bool ShowExport { get; set; } = true;
 
-    private async Task ExportPageToExcel()
+    private async Task ExportPage(string format)
     {
         var fileName = new string(Title.ToLowerInvariant()
             .Select(character => char.IsLetterOrDigit(character) ? character : '-')
             .ToArray()).Trim('-');
         var exportedTableCount = await JavaScriptRuntime.InvokeAsync<int>(
-            "mesPortal.tableExport.exportPageToExcel",
+            format == "csv" ? "mesPortal.tableExport.exportPageToCsv" : "mesPortal.tableExport.exportPageToExcel",
             fileName.Length == 0 ? "export" : fileName);
         if (exportedTableCount == 0)
         {

@@ -73,6 +73,19 @@ public sealed record ImportEntityInfo(
     bool CanImport,
     bool CanExport);
 
+/// <summary>One sheet of a workbook as plain text rows. The first row is row 1 in Excel.</summary>
+public sealed record RawSheet(string Name, IReadOnlyList<IReadOnlyList<string>> Rows);
+
+/// <summary>One sheet to write into a workbook with several sheets.</summary>
+public sealed record SheetContent(
+    string Name,
+    IReadOnlyList<SpreadsheetColumn> Columns,
+    IReadOnlyList<IReadOnlyList<string>> Rows);
+
+/// <summary>A choice of which part of a list an import, export or sample covers (for example one plant).</summary>
+/// <param name="Value">Empty for everything, otherwise "Level:CODE".</param>
+public sealed record ImportScopeOption(string Value, string Label);
+
 /// <summary>Reads and writes .xlsx workbooks. Implemented in the infrastructure layer.</summary>
 public interface IWorkbookCodec
 {
@@ -85,6 +98,12 @@ public interface IWorkbookCodec
 
     /// <summary>Reads the first sheet. Throws <see cref="InvalidWorkbookException"/> when the file is not a workbook.</summary>
     SpreadsheetData Read(Stream workbookStream);
+
+    /// <summary>Every sheet of the workbook as text rows (used for workbooks with several sheets).</summary>
+    IReadOnlyList<RawSheet> ReadAllSheets(Stream workbookStream);
+
+    /// <summary>A workbook with one data sheet for each entry.</summary>
+    byte[] WriteSheets(IReadOnlyList<SheetContent> sheets);
 
     /// <summary>A workbook that lists the row results of an import, for the user to correct and upload again.</summary>
     byte[] WriteReport(ImportReport report);
