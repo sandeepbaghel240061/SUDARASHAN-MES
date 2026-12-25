@@ -1,0 +1,162 @@
+@page "/"
+@implements IDisposable
+@inject ConfigurationSession Session
+@inject ISnackbar Snackbar
+
+<PageTitle>Configuration Manager</PageTitle>
+
+<div class="d-flex align-center flex-wrap gap-2 mb-3">
+    <div class="flex-grow-1">
+        <MudText Typo="Typo.h5" Style="font-weight:500">Configuration Manager</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">Settings file: @Session.SettingsFilePath</MudText>
+    </div>
+    @if (_changedCount > 0)
+    {
+        <MudChip T="string" Color="Color.Warning" Variant="Variant.Outlined">@_changedCount unsaved change@(_changedCount == 1 ? "" : "s")</MudChip>
+    }
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" OnClick="Save" Disabled="@(_changedCount == 0)">Save</MudButton>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="Refresh">Refresh</MudButton>
+</div>
+
+@if (_errorCount > 0)
+{
+    <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">
+        @_errorCount setting@(_errorCount == 1 ? " has" : "s have") an error. Saving is not possible until @(_errorCount == 1 ? "it is" : "they are") corrected.
+    </MudAlert>
+}
+@if (_warningCount > 0)
+{
+    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">@_warningCount warning@(_warningCount == 1 ? "" : "s"): see the marked fields.</MudAlert>
+}
+@if (_saveMessage is not null)
+{
+    <MudAlert Severity="Severity.Success" Dense="true" Class="mb-3" ShowCloseIcon="true" CloseIconClicked="() => _saveMessage = null">@_saveMessage</MudAlert>
+}
+
+@if (Session.IsLoaded)
+{
+    <MudGrid Spacing="3">
+        <MudItem xs="12" md="3" lg="2">
+            <div class="cm-nav">
+                <MudTextField T="string" @bind-Value="_filter" Immediate="true" DebounceInterval="200" Placeholder="Search settings" Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Dense="true" Clearable="true" Class="mb-2" />
+                @foreach (var configurationSection in SettingCatalog.Sections.Where(configurationSection => SettingFilter.SectionHasMatch(configurationSection, _filter)))
+                {
+                    var changedCount = ChangedCountOf(configurationSection);
+                    <a class="cm-nav-link" href="#@AnchorOf(configurationSection)">
+                        <MudIcon Icon="@IconOf(configurationSection)" Size="Size.Small" Class="mr-2" />
+                        <span>@configurationSection.Title</span>
+                        @if (changedCount > 0) { <MudChip T="string" Size="Size.Small" Color="Color.Warning" Class="ml-auto">@changedCount</MudChip> }
+                    </a>
+                }
+            </div>
+        </MudItem>
+        <MudItem xs="12" md="9" lg="10">
+            @foreach (var configurationSection in SettingCatalog.Sections.Where(configurationSection => SettingFilter.SectionHasMatch(configurationSection, _filter)))
+            {
+                <MudPaper Elevation="1" Class="pa-4 mb-5 cm-section" id="@AnchorOf(configurationSection)" @key="configurationSection.Id">
+                    <MudText Typo="Typo.h6" Class="mb-1"><MudIcon Icon="@IconOf(configurationSection)" Class="mr-2" />@configurationSection.Title</MudText>
+                    <SettingsSectionView Section="configurationSection" Filter="@_filter" />
+                </MudPaper>
+            }
+            @if (!string.IsNullOrWhiteSpace(_filter) && !SettingCatalog.Sections.Any(configurationSection => SettingFilter.SectionHasMatch(configurationSection, _filter)))
+            {
+                <MudText Color="Color.Secondary">No setting matches "@_filter".</MudText>
+            }
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    private int _changedCount;
+    private int _errorCount;
+    private int _warningCount;
+    private string? _saveMessage;
+    private string _filter = "";
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+        if (!Session.IsLoaded)
+        {
+            Session.Load();
+        }
+        Recount();
+    }
+
+    private void OnSessionChanged()
+    {
+        Recount();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void Recount()
+    {
+        _changedCount = Session.ChangedKeys().Count;
+        _errorCount = Session.Issues.Count(issue => issue.Severity == IssueSeverity.Error);
+        _warningCount = Session.Issues.Count(issue => issue.Severity == IssueSeverity.Warning);
+    }
+
+    private int ChangedCountOf(SettingsSection configurationSection)
+    {
+        var sectionKeys = configurationSection.Groups.SelectMany(group => group.Settings).Select(setting => setting.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var namedPrefixes = SettingCatalog.NamedSecretGroups
+            .Where(group => (configurationSection.Id == "deployment" && group.Prefix.StartsWith("Deployment:", StringComparison.Ordinal))
+                            || (configurationSection.Id == "process" && group.Prefix.StartsWith("ProcessEngine:", StringComparison.Ordinal)))
+            .Select(group => group.Prefix)
+            .ToList();
+        return Session.ChangedKeys().Count(key => sectionKeys.Contains(key)
+            || namedPrefixes.Any(prefix => key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            || (configurationSection.Id == "system" && key.StartsWith(SettingCatalog.VariablesKeyPrefix, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private static string AnchorOf(SettingsSection configurationSection) => "section-" + configurationSection.Id;
+
+    private static string IconOf(SettingsSection configurationSection) => configurationSection.Id switch
+    {
+        "system" => Icons.Material.Filled.Dns,
+        "database" => Icons.Material.Filled.Storage,
+        "security" => Icons.Material.Filled.Security,
+        "messaging" => Icons.Material.Filled.Mail,
+        "machines" => Icons.Material.Filled.PrecisionManufacturing,
+        "edge" => Icons.Material.Filled.Router,
+        "analytics" => Icons.Material.Filled.Analytics,
+        "integration" => Icons.Material.Filled.SyncAlt,
+        "process" => Icons.Material.Filled.AccountTree,
+        "retention" => Icons.Material.Filled.Archive,
+        "deployment" => Icons.Material.Filled.CloudSync,
+        "storage" => Icons.Material.Filled.Folder,
+        "portal" => Icons.Material.Filled.Web,
+        "monitoring" => Icons.Material.Filled.MonitorHeart,
+        _ => Icons.Material.Filled.Settings,
+    };
+
+    private void Save()
+    {
+        try
+        {
+            var changes = Session.Save();
+            _saveMessage = $"Saved {changes.Count} change{(changes.Count == 1 ? "" : "s")}. Restart the services that read the changed settings.";
+            Snackbar.Add("Settings saved.", Severity.Success);
+        }
+        catch (SettingsConflictException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+        catch (InvalidOperationException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+    }
+
+    private void Refresh()
+    {
+        Session.Load();
+        _saveMessage = null;
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+    }
+}

@@ -39,7 +39,8 @@ internal sealed class ReportService(
     IAccessGuard guard,
     IAuditTrail audit,
     IClock clock,
-    IEnumerable<IReportDataset> datasets) : IReportService
+    IEnumerable<IReportDataset> datasets,
+    Microsoft.Extensions.Options.IOptions<ReportingOptions> reportingOptions) : IReportService
 {
     internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -159,9 +160,9 @@ internal sealed class ReportService(
         {
             ReportEngine.Validate(fieldsByKey, specification);
             var now = clock.UtcNow;
-            var rowLimit = ReportLimits.MaximumRows;
+            var rowLimit = reportingOptions.Value.MaximumRows;
             var loaded = await dataset.LoadAsync(db, now, specification.From, specification.To, rowLimit, cancellationToken);
-            return ReportEngine.Execute(dataset.Fields, loaded.Rows, specification, loaded.IsTruncated, now);
+            return ReportEngine.Execute(dataset.Fields, loaded.Rows, specification, loaded.IsTruncated, now, rowLimit);
         }
         catch (ReportSpecificationException exception)
         {

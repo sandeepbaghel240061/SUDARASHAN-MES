@@ -62,6 +62,16 @@ public partial class HelpCatalogTests
     }
 
     [Fact]
+    public void Every_configuration_manager_page_has_a_help_topic()
+    {
+        var routesWithoutHelp = RoutesOfApplication("MES.ConfigurationManager")
+            .Where(route => HelpCatalog.Find(route, HelpApplication.ConfigurationManager) is null)
+            .ToList();
+
+        routesWithoutHelp.ShouldBeEmpty("These Configuration Manager pages have no help topic: " + string.Join(", ", routesWithoutHelp));
+    }
+
+    [Fact]
     public void The_portal_no_longer_has_deployment_pages()
     {
         RoutesOfApplication("MES.Web")

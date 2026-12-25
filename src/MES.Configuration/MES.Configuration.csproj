@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The shared configuration of the whole MES: the catalog of every setting the product really uses, the settings
+    file that the Configuration Manager writes, protection of secrets (ASP.NET Core Data Protection, part of the
+    framework), ${Variable} substitution, the configuration source that the applications add, and the connection
+    tests. No third-party software.
+  -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+  </ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="MES.UnitTests" /></ItemGroup>
+</Project>

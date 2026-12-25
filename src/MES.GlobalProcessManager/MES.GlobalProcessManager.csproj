@@ -6,6 +6,7 @@
     in to the MES API and uses the deployment contracts over HTTP.
   -->
   <ItemGroup>
+    <ProjectReference Include="..\MES.Configuration\MES.Configuration.csproj" />
     <ProjectReference Include="..\MES.Shared\MES.Shared.csproj" />
     <ProjectReference Include="..\MES.Deployment\MES.Deployment.csproj" />
   </ItemGroup>

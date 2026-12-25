@@ -1,5 +1,6 @@
 @page "/master-data/materials"
 @using MES.Application.MasterData
+@inject Microsoft.Extensions.Options.IOptions<MES.Application.Spreadsheets.SpreadsheetOptions> SpreadsheetSettings
 @using MES.Domain.MasterData
 @inject Backend Backend
 @inject IJSRuntime JS
@@ -322,7 +323,7 @@
     {
         _importResult = null;
         using var reader = new StreamReader(
-            inputFileChangeEventArgs.File.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024));
+            inputFileChangeEventArgs.File.OpenReadStream(maxAllowedSize: SpreadsheetSettings.Value.MaximumFileBytes));
         _csv = await reader.ReadToEndAsync();
     }
 

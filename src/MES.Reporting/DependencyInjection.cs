@@ -8,6 +8,7 @@ public static class DependencyInjection
     /// <summary>Registers the reporting engine with its built-in datasets and the saved report definitions.</summary>
     public static IServiceCollection AddMesReporting(this IServiceCollection services)
     {
+        services.AddOptions<ReportingOptions>();
         services.AddSingleton<IReportDataset, ProductionOrderDataset>();
         services.AddSingleton<IReportDataset, MaterialLotDataset>();
         services.AddSingleton<IReportDataset, NonconformanceDataset>();

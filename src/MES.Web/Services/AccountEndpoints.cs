@@ -12,7 +12,11 @@ namespace MES.Web.Services;
 /// <summary>Form-post endpoints for sign-in and sign-out (cookies cannot be set from an interactive circuit).</summary>
 public static class AccountEndpoints
 {
-    public static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(10);
+    /// <summary>How long a portal sign-in lasts (setting Portal:SessionHours, default 10 hours).</summary>
+    public static TimeSpan SessionLifetimeOf(IConfiguration configuration)
+    {
+        return TimeSpan.FromHours(configuration.GetValue("Portal:SessionHours", 10));
+    }
 
     public static void MapAccountEndpoints(this IEndpointRouteBuilder app)
     {
@@ -26,8 +30,10 @@ public static class AccountEndpoints
                     [FromForm] string? returnUrl,
                     HttpContext httpContext,
                     IAntiforgery antiforgery,
+                    IConfiguration configuration,
                     IMesAuthenticationService authenticationService) =>
         {
+            var sessionLifetime = SessionLifetimeOf(configuration);
             var safeReturn = !string.IsNullOrEmpty(returnUrl)
                 && returnUrl.StartsWith('/')
                 && !returnUrl.StartsWith("//")
@@ -51,7 +57,7 @@ public static class AccountEndpoints
             var outcome = await authenticationService.AuthenticateAsync(
                 new LoginRequest(userName, password, mfaCode),
                 client,
-                SessionLifetime);
+                sessionLifetime);
 
             if (!outcome.Succeeded)
             {
@@ -76,7 +82,7 @@ public static class AccountEndpoints
                 new AuthenticationProperties
                 {
                     IsPersistent = false,
-                    ExpiresUtc = DateTimeOffset.UtcNow.Add(SessionLifetime)
+                    ExpiresUtc = DateTimeOffset.UtcNow.Add(sessionLifetime)
                 });
             return Results.Redirect(outcome.MustChangePassword ? "/account/profile?mustChange=true" : safeReturn);
         })
