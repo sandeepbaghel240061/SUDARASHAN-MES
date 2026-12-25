@@ -9350,3 +9350,73 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225113928_SupplierQuality') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'supplierquality') THEN
+            CREATE SCHEMA supplierquality;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225113928_SupplierQuality') THEN
+    CREATE TABLE supplierquality."SupplierCorrectiveActions" (
+        "Id" uuid NOT NULL,
+        "Number" character varying(50) NOT NULL,
+        "SupplierId" uuid NOT NULL,
+        "SupplierCode" character varying(50) NOT NULL,
+        "NonconformanceId" uuid,
+        "Title" character varying(200) NOT NULL,
+        "Description" character varying(2000),
+        "Status" character varying(50) NOT NULL,
+        "RequestedAtUtc" timestamp with time zone NOT NULL,
+        "RequestedBy" character varying(256) NOT NULL,
+        "DueAtUtc" timestamp with time zone NOT NULL,
+        "RootCause" character varying(2000),
+        "SupplierAction" character varying(2000),
+        "ResponseReceivedAtUtc" timestamp with time zone,
+        "WasEffective" boolean,
+        "ClosingComment" character varying(1000),
+        "ClosedBy" character varying(256),
+        "ClosedAtUtc" timestamp with time zone,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_SupplierCorrectiveActions" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225113928_SupplierQuality') THEN
+    CREATE INDEX "IX_SupplierCorrectiveActions_SupplierId_Status" ON supplierquality."SupplierCorrectiveActions" ("SupplierId", "Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225113928_SupplierQuality') THEN
+    CREATE UNIQUE INDEX "IX_SupplierCorrectiveActions_TenantId_Number" ON supplierquality."SupplierCorrectiveActions" ("TenantId", "Number") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225113928_SupplierQuality') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261225113928_SupplierQuality', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

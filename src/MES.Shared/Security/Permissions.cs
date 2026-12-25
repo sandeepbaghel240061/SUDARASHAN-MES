@@ -263,6 +263,14 @@ public static class Permissions
         public const string Manage = "energy.manage";
     }
 
+    public static class SupplierQuality
+    {
+        /// <summary>See supplier corrective actions and supplier scorecards.</summary>
+        public const string Read = "supplierquality.read";
+        /// <summary>Send, answer, close and cancel supplier corrective action requests.</summary>
+        public const string Manage = "supplierquality.manage";
+    }
+
     public static class Shipping
     {
         /// <summary>See handling units, shipments and the trace of serial numbers.</summary>
@@ -480,6 +488,8 @@ public static class Permissions
         new(Energy.Read, "Energy", "See energy meters, readings, emission factors and the consumption summary"),
         new(Energy.Record, "Energy", "Record energy meter readings"),
         new(Energy.Manage, "Energy", "Create and deactivate energy meters, maintain emission factors"),
+        new(SupplierQuality.Read, "Supplier quality", "See supplier corrective actions and supplier scorecards"),
+        new(SupplierQuality.Manage, "Supplier quality", "Send, answer, close and cancel supplier corrective action requests"),
         new(Shipping.Read, "Shipping", "See handling units, shipments and the trace of serial numbers"),
         new(Shipping.Pack, "Shipping", "Pack serial numbers and quantities into cartons, pallets and containers"),
         new(Shipping.Ship, "Shipping", "Create, ship and cancel shipments"),
