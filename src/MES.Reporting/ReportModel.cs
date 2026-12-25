@@ -80,6 +80,18 @@ public sealed record ReportSpecification(
     }
 }
 
+/// <summary>Row limits of reports (configuration section "Reporting"). The constants are the defaults.</summary>
+public sealed class ReportingOptions
+{
+    public const string Section = "Reporting";
+
+    /// <summary>Rows shown when a report does not say how many it wants.</summary>
+    public int DefaultRows { get; set; } = ReportLimits.DefaultRows;
+
+    /// <summary>The most rows a report can read and return.</summary>
+    public int MaximumRows { get; set; } = ReportLimits.MaximumRows;
+}
+
 public static class ReportLimits
 {
     public const int DefaultRows = 5000;

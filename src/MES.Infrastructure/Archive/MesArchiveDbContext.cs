@@ -1,3 +1,4 @@
+using MES.Infrastructure.Persistence;
 using MES.Application.Abstractions;
 using MES.Domain.ReasonCodes;
 using Microsoft.EntityFrameworkCore;
@@ -504,6 +505,11 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
             entity.HasIndex(record => new { record.TenantId, record.EvaluatedAtUtc });
             entity.HasIndex(record => new { record.TenantId, record.RuleCode, record.EvaluatedAtUtc });
         });
+
+        if (Database.ProviderName?.Contains("Oracle", StringComparison.Ordinal) == true)
+        {
+            OracleModelAdjustments.Apply(modelBuilder);
+        }
     }
 }
 

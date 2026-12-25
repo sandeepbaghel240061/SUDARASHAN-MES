@@ -58,10 +58,10 @@ internal sealed class ExcelImportService(
     IApplicationDbContext dbContext,
     IAccessGuard guard,
     IAuditTrail audit,
-    IOrganizationWorkbook organizationWorkbook) : IExcelImportService
+    IOrganizationWorkbook organizationWorkbook,
+    Microsoft.Extensions.Options.IOptions<SpreadsheetOptions> spreadsheetOptions) : IExcelImportService
 {
-    /// <summary>Largest number of data rows accepted in one upload, to keep one request quick.</summary>
-    public const int MaximumRowCount = 5000;
+    private int MaximumRowCount => spreadsheetOptions.Value.MaximumImportRows;
 
     public async Task<IReadOnlyList<ImportEntityInfo>> ListEntitiesAsync(CancellationToken cancellationToken = default)
     {

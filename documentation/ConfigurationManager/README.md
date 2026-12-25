@@ -16,9 +16,9 @@ In Visual Studio add `MES.ConfigurationManager` to the multiple startup projects
 
 | Section | What is configured |
 |---|---|
-| System settings | Variables `WebAddress` and `AppAddress` (and your own) usable as `${Name}` in every value; address of the MES API and the Global Process Manager; allowed host names. Test: DNS names and API health. |
+| System settings | Where each application listens (address and port), variables `WebAddress` and `AppAddress` (and your own) usable as `${Name}` in every value; address of the MES API and the Global Process Manager; allowed host names. Test: DNS names and API health. |
 | Database connections | Database product, and for the production database (PDS) and the history database (ODS): server, port, database, user, password (secret), Windows sign-in, trust certificate, or a complete connection string (secret). Test per database (opens a connection, shows server version). |
-| Security | Sign-in token issuer, audience, signing key (secret, with Generate), token lifetimes; password length, lockout, login rate limit; encryption keys directory. Test: directory writable. |
+| Security | HTTPS certificate, reverse proxy trust and largest request, password policy, CORS, sign-in token issuer, audience, signing key (secret, with Generate), token lifetimes; password length, lockout, login rate limit; encryption keys directory. Test: directory writable. |
 | Messaging | SMTP host, port, TLS, user, password (secret), sender. Test: connects and reads the greeting; optionally sends a test mail. |
 | Machine integration | Simulated machines, gateway watch, upload sizes, write command lifetime, history retention. Test: network connection to a machine address (host:port). |
 | Analytics configuration | The optional Python analytics service. Test: calls its address. |
@@ -27,8 +27,8 @@ In Visual Studio add `MES.ConfigurationManager` to the multiple startup projects
 | History and archive | When material, orders, quality and maintenance data move from PDS to ODS. |
 | Edge gateway (this computer) | Only on a gateway computer: MES address, gateway key (secret), buffer, timeouts. |
 | Global Process Manager (sites) | Site code and name, health checks, background work, secrets for other installations (named secrets). |
-| Storage | Largest 3D model file. |
-| Portal | Idle sign-out, kiosk mode. |
+| Storage | Largest 3D model file, Excel/CSV import limits (rows, file size), report row limits. |
+| Portal | Idle sign-out, sign-in duration, cookie security, kiosk mode. |
 | Logging and monitoring | Log level, OpenTelemetry collector (test: connection), Swagger. |
 | Start and demo data | First tenant, administrator and its first password (secret), demo data switches. |
 
@@ -58,12 +58,23 @@ What was changed for this:
 | Item | Why |
 |---|---|
 | Where the settings file is (`MES_CONFIG_DIRECTORY`, default `ProgramData\Sudarshan\MES\config`) | The services need it to find the file. |
-| The listening address and port of each service (`ASPNETCORE_URLS`, installer or launchSettings) | The host binds before any settings are read; and each service has its own port while the file is shared. The manager keeps the addresses other services use to reach them. |
+| `ASPNETCORE_URLS` (installer, launch profile) | Optional: it still wins over the manager. The manager holds the normal listening addresses (`Hosting:Urls:*`), read by each application at start, so ports are no longer fixed anywhere else. |
 | `ASPNETCORE_ENVIRONMENT`, `Database:SkipInitialization`, `Database:InitializeAndExit` | Set per process by the installer (the portal must not create tables; a shared value would stop the API too). |
 | `ConfigurationManager:AllowRemoteAccess` | Decides who may open the manager. |
 | Per-category `Logging` levels | A developer tool; the manager sets the default level. |
 | The key ring of the settings file (`config\keys`) | It decrypts the secrets, so it cannot be inside what it protects. |
 | Hard-coded fallbacks such as `http://localhost:5103` for the portal's Global Process Manager link | Only used when nothing is configured; the setting overrides it. |
+
+## SQL Server
+
+Both databases (production PDS and history ODS) can be PostgreSQL or Microsoft SQL Server (one product for both).
+Choose **SqlServer** under Database connections; server may be `host`, `host\instance` or `host,port`; tick *Use Windows
+sign-in* to connect with the service account. Verified in the cloud on SQL Server 2022 (Linux): the migrations of both
+databases, all 100 integration tests, the API started only from the manager's settings file, the portal sign-in, and the
+manager's Test buttons (`SqlServerConnectionTests` run when `MES_TEST_SQLSERVER_*` are set). To run the integration tests
+on SQL Server yourself: `MES_TEST_PROVIDER=SqlServer MES_TEST_CONNECTIONSTRING="Server=localhost;User Id=sa;Password=...;TrustServerCertificate=true"`
+(the tests create and drop their own databases). Not verified: your own SQL Server edition and Windows sign-in; press the
+Test buttons on your laptop first.
 
 ## How the settings reach the services
 

@@ -4,6 +4,7 @@ using System.Net.Mail;
 using System.Net.Sockets;
 using Microsoft.Data.SqlClient;
 using Npgsql;
+using Oracle.ManagedDataAccess.Client;
 
 namespace MES.Configuration;
 
@@ -71,9 +72,25 @@ public sealed class ConnectionTestRunner(IHttpClientFactory httpClientFactory)
             return new ConnectionTestResult(false, "No server is entered for this database.", [], 0);
         }
 
-        var provider = Value(values, "Database:Provider");
+        var provider = ConnectionStringComposer.ProviderOf(values, databaseName);
         var details = new List<string>();
-        if (string.Equals(provider, "SqlServer", StringComparison.OrdinalIgnoreCase))
+        details.Add("Product: " + provider);
+        if (string.Equals(provider, "Oracle", StringComparison.OrdinalIgnoreCase))
+        {
+            var builder = new OracleConnectionStringBuilder(connectionString) { ConnectionTimeout = 8 };
+            await using var connection = new OracleConnection(builder.ConnectionString);
+            await connection.OpenAsync(cancellationToken);
+            details.Add("Server: " + builder.DataSource);
+            details.Add("Service: " + connection.ServiceName);
+            details.Add("Version: " + connection.ServerVersion);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT USER FROM DUAL";
+            details.Add("Signed in as: " + Convert.ToString(await command.ExecuteScalarAsync(cancellationToken)));
+            // The user needs the right to create tables when the MES updates the structure at startup.
+            command.CommandText = "SELECT COUNT(*) FROM USER_TABLES";
+            details.Add("Tables in this schema: " + Convert.ToString(await command.ExecuteScalarAsync(cancellationToken)));
+        }
+        else if (string.Equals(provider, "SqlServer", StringComparison.OrdinalIgnoreCase))
         {
             var builder = new SqlConnectionStringBuilder(connectionString) { ConnectTimeout = 8 };
             await using var connection = new SqlConnection(builder.ConnectionString);

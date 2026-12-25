@@ -5,6 +5,8 @@ using MES.ConfigurationManager.Services;
 using MudBlazor.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddMesSharedConfiguration();
+builder.AddMesHosting("ConfigurationManager");
 
 // Run as a Windows service or a systemd unit when started by one (both calls do nothing otherwise).
 builder.Host.UseWindowsService();
@@ -20,6 +22,7 @@ builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddMudServices();
 
 var app = builder.Build();
+app.UseMesForwardedHeaders();
 
 if (!app.Environment.IsDevelopment())
 {

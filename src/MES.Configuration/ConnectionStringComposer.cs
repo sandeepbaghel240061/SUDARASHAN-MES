@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Npgsql;
+using Oracle.ManagedDataAccess.Client;
 
 namespace MES.Configuration;
 
@@ -36,7 +37,7 @@ public static class ConnectionStringComposer
             return null;
         }
 
-        var provider = effectiveValues.TryGetValue("Database:Provider", out var configuredProvider) ? configuredProvider : "PostgreSql";
+        var provider = ProviderOf(effectiveValues, databaseName);
         var database = Read("Database").Trim();
         var userName = Read("UserName").Trim();
         var password = Read("Password");
@@ -44,9 +45,43 @@ public static class ConnectionStringComposer
         var useWindowsSignIn = string.Equals(Read("IntegratedSecurity"), "true", StringComparison.OrdinalIgnoreCase);
         var port = int.TryParse(Read("Port"), out var parsedPort) ? parsedPort : 0;
 
+        if (string.Equals(provider, "Oracle", StringComparison.OrdinalIgnoreCase))
+        {
+            return ComposeOracle(server, port, database, userName, password);
+        }
         return string.Equals(provider, "SqlServer", StringComparison.OrdinalIgnoreCase)
             ? ComposeSqlServer(server, port, database, userName, password, trustServerCertificate, useWindowsSignIn)
             : ComposePostgreSql(server, port, database, userName, password, trustServerCertificate);
+    }
+
+    /// <summary>
+    /// The database product of one database: the history database may use its own product (Database:ArchiveProvider);
+    /// when that is empty it uses the product of the production database.
+    /// </summary>
+    public static string ProviderOf(IReadOnlyDictionary<string, string> effectiveValues, string databaseName)
+    {
+        var production = effectiveValues.TryGetValue("Database:Provider", out var configuredProvider) && configuredProvider.Length > 0
+            ? configuredProvider
+            : "PostgreSql";
+        if (databaseName == OdsName
+            && effectiveValues.TryGetValue("Database:ArchiveProvider", out var archiveProvider)
+            && !string.IsNullOrWhiteSpace(archiveProvider))
+        {
+            return archiveProvider;
+        }
+        return production;
+    }
+
+    /// <summary>Oracle connects to a service name: Data Source=host:port/service.</summary>
+    private static string ComposeOracle(string server, int port, string serviceName, string userName, string password)
+    {
+        var builder = new OracleConnectionStringBuilder
+        {
+            DataSource = $"{server}:{(port > 0 ? port : 1521)}/{serviceName}",
+            UserID = userName,
+            Password = password,
+        };
+        return builder.ConnectionString;
     }
 
     private static string ComposePostgreSql(string server, int port, string database, string userName, string password, bool trustServerCertificate)

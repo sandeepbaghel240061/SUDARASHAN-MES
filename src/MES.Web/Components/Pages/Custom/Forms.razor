@@ -1,9 +1,10 @@
 @page "/forms"
 @using MES.ProcessEngine.Custom
+@using MES.ProcessEngine.Custom.Projects
 @inject Backend Backend
 
 <PageTitle>Forms · SUDARASHAN-MES</PageTitle>
-<PageHeader Title="Forms" Subtitle="Forms made by developers in the Process Builder (Custom items). Open one to fill it in." />
+<PageHeader Title="Forms" Subtitle="Forms and projects made by developers in the Process Builder (Custom items). Open one to use it." />
 
 <MudPaper Class="pa-3">
     @if (_forms is { Count: 0 })
@@ -20,12 +21,55 @@
     </MudList>
 </MudPaper>
 
+@* The projects (solutions) that developers switched on. They are listed here and not in the main menu, so the original menu stays as designed. *@
+@if (_projects is { Count: > 0 })
+{
+    <MudText Typo="Typo.h6" Class="mt-4 mb-2">Projects</MudText>
+    @foreach (var project in _projects)
+    {
+        <MudPaper Class="pa-3 mb-3">
+            <MudText Typo="Typo.subtitle1"><b>@project.Name</b> <MudText Typo="Typo.caption" Inline="true">@project.Code</MudText></MudText>
+            @foreach (var entryGroup in project.Entries.GroupBy(entry => entry.Group ?? string.Empty))
+            {
+                @if (entryGroup.Key.Length > 0)
+                {
+                    <MudText Typo="Typo.overline">@entryGroup.Key</MudText>
+                }
+                <MudList T="string" Dense="true">
+                    @foreach (var entry in entryGroup)
+                    {
+                        <MudListItem T="string" Href="@EntryAddress(project.Code, entry)">@entry.Title</MudListItem>
+                    }
+                </MudList>
+            }
+        </MudPaper>
+    }
+}
+
 @code {
+    private IReadOnlyList<ProjectMenuDto>? _projects;
+
     private List<CustomFormInfoDto>? _forms;
 
     protected override async Task OnInitializedAsync()
     {
         var (_, forms) = await Backend.TryAsync<ICustomItemService, IReadOnlyList<CustomFormInfoDto>>(itemService => itemService.FormsAsync());
         _forms = forms?.ToList();
+        try
+        {
+            _projects = await Backend.QueryAsync<IProjectService, IReadOnlyList<ProjectMenuDto>>(projectService => projectService.MenuAsync());
+        }
+        catch (Exception)
+        {
+            // The list of projects must never break the page.
+            _projects = [];
+        }
+    }
+
+    private static string EntryAddress(string projectCode, ProjectMenuEntryDto entry)
+    {
+        return entry.Kind == ProjectMenuKind.Link
+            ? entry.Target
+            : $"/projects/{Uri.EscapeDataString(projectCode)}/{Uri.EscapeDataString(entry.Key)}";
     }
 }

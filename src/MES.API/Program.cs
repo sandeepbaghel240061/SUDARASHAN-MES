@@ -54,6 +54,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Settings saved by the Configuration Manager (shared settings file); environment variables and the command line still win.
 builder.Configuration.AddMesSharedConfiguration();
+builder.AddMesHosting("Api");
 
 // Run as a Windows service or a systemd unit when started by one (both calls do nothing otherwise).
 builder.Host.UseWindowsService();
@@ -109,6 +110,8 @@ builder.Services.AddMesEnergy();
 builder.Services.AddMesSupplierQuality();
 builder.Services.AddMesDocumentControl();
 builder.Services.AddMesReporting();
+builder.Services.Configure<MES.Reporting.ReportingOptions>(builder.Configuration.GetSection(MES.Reporting.ReportingOptions.Section));
+builder.Services.Configure<MES.Application.Spreadsheets.SpreadsheetOptions>(builder.Configuration.GetSection(MES.Application.Spreadsheets.SpreadsheetOptions.Section));
 builder.Services.Configure<AnalyticsOptions>(builder.Configuration.GetSection(AnalyticsOptions.Section));
 builder.Services.AddMesAnalytics();
 builder.Services.AddMesIntegrationHousekeeping(
@@ -243,6 +246,7 @@ builder.Services
     });
 
 var app = builder.Build();
+app.UseMesForwardedHeaders();
 
 // ---- pipeline ---------------------------------------------------------------------------------
 // Tell the Global Process Manager hub which version this service is (it reads the header when it checks health).
