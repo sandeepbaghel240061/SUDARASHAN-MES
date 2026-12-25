@@ -12,6 +12,7 @@ public static class DependencyInjection
         services.AddScoped<IRoutingService, RoutingService>();
         services.AddScoped<IChangeOrderService, ChangeOrderService>();
         services.AddScoped<IResourceService, ResourceService>();
+        services.AddScoped<IProjectRevisionReleaser, ProjectRevisionReleaser>();
         return services;
     }
 }

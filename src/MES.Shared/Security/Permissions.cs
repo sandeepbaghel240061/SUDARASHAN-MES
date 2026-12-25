@@ -286,6 +286,16 @@ public static class Permissions
         public const string Manage = "supplierquality.manage";
     }
 
+    public static class Documents
+    {
+        /// <summary>See controlled documents and acknowledge the effective revision.</summary>
+        public const string Read = "documents.read";
+        /// <summary>Create documents and revisions and send them to review.</summary>
+        public const string Author = "documents.author";
+        /// <summary>Approve or reject revisions, make documents obsolete, see who acknowledged.</summary>
+        public const string Approve = "documents.approve";
+    }
+
     public static class Shipping
     {
         /// <summary>See handling units, shipments and the trace of serial numbers.</summary>
@@ -510,6 +520,9 @@ public static class Permissions
         new(Energy.Manage, "Energy", "Create and deactivate energy meters, maintain emission factors"),
         new(SupplierQuality.Read, "Supplier quality", "See supplier corrective actions and supplier scorecards"),
         new(SupplierQuality.Manage, "Supplier quality", "Send, answer, close and cancel supplier corrective action requests"),
+        new(Documents.Read, "Documents", "See controlled documents and acknowledge the effective revision"),
+        new(Documents.Author, "Documents", "Create controlled documents and revisions and send them to review"),
+        new(Documents.Approve, "Documents", "Approve or reject revisions, make documents obsolete, see acknowledgements"),
         new(Shipping.Read, "Shipping", "See handling units, shipments and the trace of serial numbers"),
         new(Shipping.Pack, "Shipping", "Pack serial numbers and quantities into cartons, pallets and containers"),
         new(Shipping.Ship, "Shipping", "Create, ship and cancel shipments"),

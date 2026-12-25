@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\MES.Application\MES.Application.csproj" />
+    <ProjectReference Include="..\MES.Engineering\MES.Engineering.csproj" />
+    <ProjectReference Include="..\MES.Production\MES.Production.csproj" />
+    <ProjectReference Include="..\MES.Serialization\MES.Serialization.csproj" />
+    <ProjectReference Include="..\MES.Warehouse\MES.Warehouse.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+  </ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="MES.UnitTests" /></ItemGroup>
+</Project>
