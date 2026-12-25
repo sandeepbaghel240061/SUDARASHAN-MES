@@ -9,7 +9,7 @@
 #     --admin-password-file /root/mes-admin-password.txt
 #
 # Options:
-#   --provider SqlServer|PostgreSql   database provider (default PostgreSql)
+#   --provider SqlServer|PostgreSql|Oracle   database provider (default PostgreSql)
 #   --connection TEXT                 live database connection string (required)
 #   --archive-connection TEXT         history database connection string (optional)
 #   --admin-password-file FILE        file holding the first administrator password (required)
@@ -76,7 +76,7 @@ run() {
 
 fail() { echo "Error: $*" >&2; exit 1; }
 
-[[ "${provider}" == "SqlServer" || "${provider}" == "PostgreSql" ]] || fail "--provider must be SqlServer or PostgreSql"
+[[ "${provider}" == "SqlServer" || "${provider}" == "PostgreSql" || "${provider}" == "Oracle" ]] || fail "--provider must be SqlServer, PostgreSql or Oracle"
 [[ -n "${connection}" ]] || fail "--connection is required"
 [[ -n "${admin_password_file}" && -r "${admin_password_file}" ]] || fail "--admin-password-file is required and must be readable"
 if [[ "${dry_run}" != "true" && "${EUID}" -ne 0 ]]; then fail "run as root (or use --dry-run)"; fi
