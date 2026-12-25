@@ -111,3 +111,32 @@ test('keypad keys build a valid number', () => {
     assert.equal(keypad.applyKeypadKey('123', 'Backspace', options), '12');
     assert.equal(keypad.applyKeypadKey('123', 'Clear', options), '');
 });
+
+test('excel export: a workbook is a valid zip with one worksheet per table and numbers kept numeric', () => {
+    const workbookBytes = tableExport.buildWorkbookBytes([
+        { name: 'Units', rows: [['Code', 'Qty'], ['KG', '12.5'], ['=SUM(A1)', 'x & y']] },
+        { name: 'Units', rows: [['Only heading']] },
+    ]);
+    const view = new DataView(workbookBytes.buffer, workbookBytes.byteOffset, workbookBytes.byteLength);
+    assert.equal(view.getUint32(0, true), 0x04034b50, 'starts with a zip local header');
+    const endRecordOffset = workbookBytes.length - 22;
+    assert.equal(view.getUint32(endRecordOffset, true), 0x06054b50, 'ends with the zip end record');
+    const entryCount = view.getUint16(endRecordOffset + 10, true);
+    assert.equal(entryCount, 7, 'content types, rels, workbook, workbook rels, styles and two sheets');
+
+    const text = Buffer.from(workbookBytes).toString('utf8');
+    assert.match(text, /<sheet name="Units" sheetId="1"/);
+    assert.match(text, /<sheet name="Units \(2\)" sheetId="2"/, 'duplicate sheet names are made unique');
+    assert.match(text, /<c r="B2"><v>12.5<\/v><\/c>/, 'plain numbers are numeric cells');
+    assert.match(text, /t="inlineStr"><is><t xml:space="preserve">=SUM\(A1\)<\/t>/, 'a formula-looking cell stays text');
+    assert.match(text, /x &amp; y/, 'text is escaped');
+});
+
+test('excel export: crc32 and column letters', () => {
+    assert.equal(tableExport.crc32(new TextEncoder().encode('123456789')), 0xCBF43926);
+    assert.equal(tableExport.columnLetters(0), 'A');
+    assert.equal(tableExport.columnLetters(25), 'Z');
+    assert.equal(tableExport.columnLetters(26), 'AA');
+    assert.equal(tableExport.isPlainNumber('-3.25'), true);
+    assert.equal(tableExport.isPlainNumber('007x'), false);
+});

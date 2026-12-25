@@ -1,3 +1,6 @@
+@inject IJSRuntime JavaScriptRuntime
+@inject ISnackbar Snackbar
+
 <div class="d-flex align-center flex-wrap gap-2 mb-4">
     <div class="flex-grow-1">
         <MudText Typo="Typo.h5" Style="font-weight:500">@Title</MudText>
@@ -7,10 +10,36 @@
         }
     </div>
     @Actions
+    @if (ShowExport)
+    {
+        <MudTooltip Text="Download the tables on this page (as filtered and paged on screen) as an Excel workbook">
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.TableView" OnClick="ExportPageToExcel">Excel</MudButton>
+        </MudTooltip>
+    }
 </div>
 
 @code {
     [Parameter] public string Title { get; set; } = "";
     [Parameter] public string? Subtitle { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>
+    /// Every page gets an Excel button that downloads the tables currently shown. Pages that offer a complete
+    /// server-side export (the <see cref="ExcelMenu"/>) turn it off.
+    /// </summary>
+    [Parameter] public bool ShowExport { get; set; } = true;
+
+    private async Task ExportPageToExcel()
+    {
+        var fileName = new string(Title.ToLowerInvariant()
+            .Select(character => char.IsLetterOrDigit(character) ? character : '-')
+            .ToArray()).Trim('-');
+        var exportedTableCount = await JavaScriptRuntime.InvokeAsync<int>(
+            "mesPortal.tableExport.exportPageToExcel",
+            fileName.Length == 0 ? "export" : fileName);
+        if (exportedTableCount == 0)
+        {
+            Snackbar.Add("There is no table with data on this page to export.", Severity.Info);
+        }
+    }
 }
