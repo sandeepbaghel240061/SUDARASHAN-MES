@@ -9672,3 +9672,65 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225145630_OrganizationAccessAndWorkingContext') THEN
+    CREATE TABLE security."OrganizationAccessGrants" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "SubjectKind" character varying(50) NOT NULL,
+        "SubjectId" uuid NOT NULL,
+        "Level" character varying(50) NOT NULL,
+        "UnitId" uuid NOT NULL,
+        CONSTRAINT "PK_OrganizationAccessGrants" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225145630_OrganizationAccessAndWorkingContext') THEN
+    CREATE TABLE security."UserWorkingContexts" (
+        "Id" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        "UserId" uuid NOT NULL,
+        "CompanyId" uuid,
+        "PlantId" uuid,
+        "FactoryId" uuid,
+        CONSTRAINT "PK_UserWorkingContexts" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225145630_OrganizationAccessAndWorkingContext') THEN
+    CREATE UNIQUE INDEX "IX_OrganizationAccessGrants_SubjectKind_SubjectId_UnitId" ON security."OrganizationAccessGrants" ("SubjectKind", "SubjectId", "UnitId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225145630_OrganizationAccessAndWorkingContext') THEN
+    CREATE INDEX "IX_OrganizationAccessGrants_TenantId_SubjectKind_SubjectId" ON security."OrganizationAccessGrants" ("TenantId", "SubjectKind", "SubjectId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225145630_OrganizationAccessAndWorkingContext') THEN
+    CREATE UNIQUE INDEX "IX_UserWorkingContexts_TenantId_UserId" ON security."UserWorkingContexts" ("TenantId", "UserId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225145630_OrganizationAccessAndWorkingContext') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261225145630_OrganizationAccessAndWorkingContext', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

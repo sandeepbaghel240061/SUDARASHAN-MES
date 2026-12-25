@@ -278,6 +278,10 @@
             {
                 <MudNavLink Href="/security/roles">Roles and permissions</MudNavLink>
             }
+            @if (Permissions.Has(MES.Shared.Security.Permissions.Organization.ManageAccess))
+            {
+                <MudNavLink Href="/security/organization-access">Organization access</MudNavLink>
+            }
             @if (Permissions.Has(MES.Shared.Security.Permissions.Users.ManageSessions))
             {
                 <MudNavLink Href="/security/sessions">Active sessions</MudNavLink>

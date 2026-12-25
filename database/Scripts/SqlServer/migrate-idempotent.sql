@@ -10352,3 +10352,72 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225145640_OrganizationAccessAndWorkingContext'
+)
+BEGIN
+    CREATE TABLE [security].[OrganizationAccessGrants] (
+        [Id] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        [SubjectKind] nvarchar(50) NOT NULL,
+        [SubjectId] uniqueidentifier NOT NULL,
+        [Level] nvarchar(50) NOT NULL,
+        [UnitId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_OrganizationAccessGrants] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225145640_OrganizationAccessAndWorkingContext'
+)
+BEGIN
+    CREATE TABLE [security].[UserWorkingContexts] (
+        [Id] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        [UserId] uniqueidentifier NOT NULL,
+        [CompanyId] uniqueidentifier NULL,
+        [PlantId] uniqueidentifier NULL,
+        [FactoryId] uniqueidentifier NULL,
+        CONSTRAINT [PK_UserWorkingContexts] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225145640_OrganizationAccessAndWorkingContext'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_OrganizationAccessGrants_SubjectKind_SubjectId_UnitId] ON [security].[OrganizationAccessGrants] ([SubjectKind], [SubjectId], [UnitId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225145640_OrganizationAccessAndWorkingContext'
+)
+BEGIN
+    CREATE INDEX [IX_OrganizationAccessGrants_TenantId_SubjectKind_SubjectId] ON [security].[OrganizationAccessGrants] ([TenantId], [SubjectKind], [SubjectId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225145640_OrganizationAccessAndWorkingContext'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_UserWorkingContexts_TenantId_UserId] ON [security].[UserWorkingContexts] ([TenantId], [UserId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225145640_OrganizationAccessAndWorkingContext'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261225145640_OrganizationAccessAndWorkingContext', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

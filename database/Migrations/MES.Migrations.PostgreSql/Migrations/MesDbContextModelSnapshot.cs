@@ -9050,6 +9050,40 @@ namespace MES.Migrations.PostgreSql.Migrations
                     b.ToTable("Machines", "organization");
                 });
 
+            modelBuilder.Entity("MES.Domain.Organization.OrganizationAccessGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SubjectKind")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubjectKind", "SubjectId", "UnitId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "SubjectKind", "SubjectId");
+
+                    b.ToTable("OrganizationAccessGrants", "security");
+                });
+
             modelBuilder.Entity("MES.Domain.Organization.Plant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -9424,6 +9458,34 @@ namespace MES.Migrations.PostgreSql.Migrations
                         .IsUnique();
 
                     b.ToTable("Tenants", "organization");
+                });
+
+            modelBuilder.Entity("MES.Domain.Organization.UserWorkingContext", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("FactoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PlantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("UserWorkingContexts", "security");
                 });
 
             modelBuilder.Entity("MES.Domain.Organization.Warehouse", b =>

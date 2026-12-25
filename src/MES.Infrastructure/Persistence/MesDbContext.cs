@@ -1,3 +1,4 @@
+using MES.Application.Organization;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Text.Json;
@@ -92,6 +93,10 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
 
     /// <summary>Evaluated per query by the organization filter: the units whose data is visible.</summary>
     public List<Guid?> OrganizationFilterUnitIds => OrganizationFilter.UnitIds;
+
+    /// <summary>Every organization unit of the tenant, whatever the user picked in the header.</summary>
+    public List<OrganizationUnitRow> AllOrganizationUnits(Guid tenantId) =>
+        OrganizationFilterResolver.HierarchyFor(_options, tenantId);
 
     /// <summary>Forget the cached organization filter, e.g. after the user picked another company, plant or factory.</summary>
     public void ResetOrganizationFilter()
@@ -333,7 +338,8 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
         if (unitFilter is not null)
         {
             var parameter = filter.Parameters[0];
-            var combined = Expression.AndAlso(filter.Body, Expression.Invoke(unitFilter, parameter));
+            var unitBody = new ParameterReplacer(unitFilter.Parameters[0], parameter).Visit(unitFilter.Body)!;
+            var combined = Expression.AndAlso(filter.Body, unitBody);
             filter = Expression.Lambda<Func<T, bool>>(combined, parameter);
         }
         builder.Entity<T>().HasQueryFilter(filter);
@@ -688,4 +694,10 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
 public interface ICorrelationIdAccessor
 {
     string? CorrelationId { get; }
+}
+
+/// <summary>Puts one lambda parameter in place of another so two filter bodies can be joined (EF cannot translate Invoke).</summary>
+internal sealed class ParameterReplacer(ParameterExpression from, ParameterExpression to) : ExpressionVisitor
+{
+    protected override Expression VisitParameter(ParameterExpression node) => node == from ? to : base.VisitParameter(node);
 }

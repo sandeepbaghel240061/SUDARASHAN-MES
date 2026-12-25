@@ -14,49 +14,11 @@ namespace MES.Infrastructure.Security;
 /// grants (their own or through a role) and do not hold the view-all permission. Background work with no
 /// signed-in user is never restricted.
 /// </summary>
-internal sealed class OrganizationScopeResolver(
-    MesDbContext dbContext,
-    ICurrentUser currentUser,
-    IPermissionService permissionService) : IOrganizationScope
+internal sealed class OrganizationScopeResolver(MesDbContext dbContext) : IOrganizationScope
 {
-    private Task<OrganizationScope>? _cached;
-
     public Task<OrganizationScope> GetAsync(CancellationToken cancellationToken = default)
     {
-        return _cached ??= ResolveAsync(cancellationToken);
-    }
-
-    private async Task<OrganizationScope> ResolveAsync(CancellationToken cancellationToken)
-    {
-        if (currentUser.UserId is not { } userId || currentUser.TenantId is not { } tenantId)
-        {
-            return OrganizationScope.Unrestricted;
-        }
-        var permissions = await permissionService.GetPermissionsAsync(userId, cancellationToken);
-        if (permissions.Contains(Permissions.Organization.ViewAll))
-        {
-            return OrganizationScope.Unrestricted;
-        }
-
-        var roleIds = await dbContext.UserRoles
-            .AsNoTracking()
-            .Where(userRole => userRole.UserId == userId)
-            .Select(userRole => userRole.RoleId)
-            .ToListAsync(cancellationToken);
-        var grantedUnitIds = await dbContext.OrganizationAccessGrants
-            .AsNoTracking()
-            .Where(grant => grant.TenantId == tenantId
-                && ((grant.SubjectKind == OrganizationAccessSubjectKind.User && grant.SubjectId == userId)
-                    || (grant.SubjectKind == OrganizationAccessSubjectKind.Role && roleIds.Contains(grant.SubjectId))))
-            .Select(grant => grant.UnitId)
-            .ToListAsync(cancellationToken);
-        if (grantedUnitIds.Count == 0)
-        {
-            return OrganizationScope.Unrestricted;
-        }
-
-        var rows = await OrganizationHierarchyReader.ReadAllAsync(dbContext, cancellationToken);
-        return OrganizationHierarchyReader.BuildScope(rows, grantedUnitIds);
+        return Task.FromResult(dbContext.OrganizationFilter.RoleScope);
     }
 }
 
@@ -88,7 +50,7 @@ internal sealed class OrganizationAccessService(
         await guard.DemandAsync(Permissions.Organization.ManageAccess, cancellationToken);
         await EnsureSubjectExistsAsync(subjectKind, subjectId, cancellationToken);
 
-        var rows = await OrganizationHierarchyReader.ReadAllAsync(dbContext, cancellationToken);
+        var rows = dbContext.AllOrganizationUnits(Tenant);
         var rowsById = rows.ToDictionary(row => row.Id);
         var wanted = new Dictionary<Guid, OrganizationLevel>();
         foreach (var unitRef in request.Units)
@@ -123,6 +85,17 @@ internal sealed class OrganizationAccessService(
         return await ReadUnitsAsync(subjectKind, subjectId, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<OrganizationAccessUnitDto>> ListAllUnitsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        await guard.DemandAsync(Permissions.Organization.ManageAccess, cancellationToken);
+        return dbContext.AllOrganizationUnits(Tenant)
+            .Where(row => row.IsActive)
+            .OrderBy(row => row.Level).ThenBy(row => row.Code)
+            .Select(row => new OrganizationAccessUnitDto(row.Level, row.Id, row.Code, row.Name))
+            .ToList();
+    }
+
     public async Task<MyOrganizationAccessDto> GetMineAsync(CancellationToken cancellationToken = default)
     {
         var scope = await organizationScope.GetAsync(cancellationToken);
@@ -142,7 +115,7 @@ internal sealed class OrganizationAccessService(
                     || (grant.SubjectKind == OrganizationAccessSubjectKind.Role && roleIds.Contains(grant.SubjectId))))
             .Select(grant => grant.UnitId)
             .ToListAsync(cancellationToken);
-        var rows = await OrganizationHierarchyReader.ReadAllAsync(dbContext, cancellationToken);
+        var rows = dbContext.AllOrganizationUnits(Tenant);
         var granted = rows
             .Where(row => grantedUnitIds.Contains(row.Id))
             .OrderBy(row => row.Level).ThenBy(row => row.Code)
@@ -161,7 +134,7 @@ internal sealed class OrganizationAccessService(
             .Where(grant => grant.TenantId == Tenant && grant.SubjectKind == subjectKind && grant.SubjectId == subjectId)
             .Select(grant => grant.UnitId)
             .ToListAsync(cancellationToken);
-        var rows = await OrganizationHierarchyReader.ReadAllAsync(dbContext, cancellationToken);
+        var rows = dbContext.AllOrganizationUnits(Tenant);
         return rows
             .Where(row => unitIds.Contains(row.Id))
             .OrderBy(row => row.Level).ThenBy(row => row.Code)

@@ -94,6 +94,7 @@ public static class DependencyInjection
         services.AddScoped<IRoleService, RoleService>();
         services.AddScoped<IOrganizationScope, OrganizationScopeResolver>();
         services.AddScoped<IOrganizationAccessService, OrganizationAccessService>();
+        services.AddScoped<IWorkingContextService, WorkingContextService>();
         services.AddScoped<UserDirectory>();
         services.AddScoped<IUserDirectory>(serviceProvider => serviceProvider.GetRequiredService<UserDirectory>());
         services.AddScoped<MES.Notification.IUserDirectoryEmails>(

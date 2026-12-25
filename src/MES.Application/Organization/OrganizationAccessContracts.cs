@@ -25,5 +25,8 @@ public interface IOrganizationAccessService
         SetOrganizationAccessRequest request,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Every organization unit, to choose from when giving access.</summary>
+    Task<IReadOnlyList<OrganizationAccessUnitDto>> ListAllUnitsAsync(CancellationToken cancellationToken = default);
+
     Task<MyOrganizationAccessDto> GetMineAsync(CancellationToken cancellationToken = default);
 }

@@ -33,6 +33,13 @@ public sealed class OrganizationFilterState
 /// </summary>
 internal static class OrganizationFilterResolver
 {
+    /// <summary>Every organization unit of the tenant, ignoring the header selection and role restriction.</summary>
+    public static List<OrganizationUnitRow> HierarchyFor(DbContextOptions<MesDbContext> options, Guid tenantId)
+    {
+        using var reader = new MesDbContext(options);
+        return LoadHierarchy(reader, tenantId);
+    }
+
     private static readonly TimeSpan HierarchyLifetime = TimeSpan.FromSeconds(15);
     private static readonly ConcurrentDictionary<Guid, (DateTimeOffset LoadedAt, List<OrganizationUnitRow> Rows)> HierarchyCache = new();
 

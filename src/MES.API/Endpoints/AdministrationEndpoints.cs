@@ -17,12 +17,28 @@ internal static class AdministrationEndpoints
         var group = api.MapGroup("/organization").WithTags("Organization");
 
         // Role-based visibility of the organization: which units each role or user can see.
+        var workingContext = api.MapGroup("/working-context").WithTags("Organization access");
+        workingContext.MapGet(
+            "/",
+            (IWorkingContextService contextService, CancellationToken cancellationToken)
+                => contextService.GetAsync(cancellationToken))
+            .WithSummary("The company, plant and factory the signed-in user picked, and what they may pick from.");
+        workingContext.MapPut(
+            "/",
+            (SetWorkingContextRequest request, IWorkingContextService contextService, CancellationToken cancellationToken)
+                => contextService.SetAsync(request, cancellationToken))
+            .WithSummary("Pick the company, plant and factory. Every screen then shows and saves data only for them.");
         var access = api.MapGroup("/organization-access").WithTags("Organization access");
         access.MapGet(
             "/mine",
             (IOrganizationAccessService accessService, CancellationToken cancellationToken)
                 => accessService.GetMineAsync(cancellationToken))
             .WithSummary("Whether the signed-in user sees only part of the organization, and which units they were given.");
+        access.MapGet(
+            "/units",
+            (IOrganizationAccessService accessService, CancellationToken cancellationToken)
+                => accessService.ListAllUnitsAsync(cancellationToken))
+            .WithSummary("Every organization unit, to choose from when giving access.");
         access.MapGet(
             "/roles/{roleId:guid}",
             (Guid roleId, IOrganizationAccessService accessService, CancellationToken cancellationToken)
