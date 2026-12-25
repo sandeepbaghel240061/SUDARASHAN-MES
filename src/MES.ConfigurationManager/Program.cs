@@ -1,4 +1,5 @@
 using MES.Configuration;
+using MES.Licensing;
 using MES.ConfigurationManager.Components;
 using MES.ConfigurationManager.Services;
 using MudBlazor.Services;
@@ -12,6 +13,8 @@ builder.Host.UseSystemd();
 var locations = ConfigurationLocations.FromEnvironment();
 builder.Services.AddMesConfigurationManagement(locations);
 builder.Services.AddScoped<ConfigurationSession>();
+// Licences are loaded here; the services read them from the licence folder next to the settings file.
+builder.Services.AddMesLicensing(locations.RootDirectory, builder.Environment.IsDevelopment());
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddMudServices();

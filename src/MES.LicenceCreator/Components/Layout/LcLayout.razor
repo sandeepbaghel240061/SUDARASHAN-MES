@@ -1,0 +1,38 @@
+@inherits LayoutComponentBase
+
+<MudThemeProvider Theme="_theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1" Dense="true" Color="Color.Primary">
+        <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Class="mr-2" />
+        <MudText Typo="Typo.h6">SUDARASHAN · Licence Creator</MudText>
+        <MudSpacer />
+        <MudButton Href="/" Color="Color.Inherit" Size="Size.Small">Start</MudButton>
+        <MudButton Href="/authority" Color="Color.Inherit" Size="Size.Small">Authority key</MudButton>
+        <MudButton Href="/customers" Color="Color.Inherit" Size="Size.Small">Customers</MudButton>
+        <MudButton Href="/new" Color="Color.Inherit" Size="Size.Small">New licence</MudButton>
+        <MudButton Href="/issued" Color="Color.Inherit" Size="Size.Small">Issued licences</MudButton>
+        <HelpButton />
+    </MudAppBar>
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="pa-4">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private readonly MudTheme _theme = new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#1e5aa8",
+            Secondary = "#5b6b7f",
+            AppbarBackground = "#1e3a5f",
+            Background = "#f5f7fa",
+        },
+    };
+}

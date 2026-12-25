@@ -17,6 +17,7 @@ public enum HelpApplication
     ProcessBuilder,
     GlobalProcessManager,
     ConfigurationManager,
+    LicenceCreator,
 }
 
 public sealed record HelpTopic(

@@ -85,6 +85,9 @@ public sealed class Backend(
             case DomainException or ConflictException or NotFoundException:
                 snackbar.Add(exception.Message, Severity.Warning);
                 break;
+            case MES.Application.Licensing.LicenceLimitException:
+                snackbar.Add(exception.Message, Severity.Warning);
+                break;
             case ForbiddenException or UnauthenticatedException:
                 snackbar.Add(exception.Message, Severity.Error);
                 break;

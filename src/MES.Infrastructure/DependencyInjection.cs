@@ -41,10 +41,16 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString(ConnectionStringName)
             ?? throw new InvalidOperationException($"Connection string '{ConnectionStringName}' is not configured.");
 
-        services.AddDbContext<MesDbContext>(options => ConfigureProvider(
-            options,
-            dbOptions.Provider,
-            connectionString));
+        services.AddDbContext<MesDbContext>((serviceProvider, options) =>
+        {
+            ConfigureProvider(options, dbOptions.Provider, connectionString);
+            // With an ended licence, people cannot change data in the portal either (see AddMesLicenceLimitGate).
+            var licenceWriteGuard = serviceProvider.GetService<MES.Infrastructure.Licensing.LicenceWriteInterceptor>();
+            if (licenceWriteGuard is not null)
+            {
+                options.AddInterceptors(licenceWriteGuard);
+            }
+        });
         services.AddScoped<IApplicationDbContext>(
             serviceProvider => serviceProvider.GetRequiredService<MesDbContext>());
 

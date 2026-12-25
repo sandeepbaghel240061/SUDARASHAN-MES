@@ -30,5 +30,18 @@ internal static class ConfigurationTopics
             .Example("After a wrong database password was saved, open History, press Restore on the version before it and restart the API.")
             .InApplication(HelpApplication.ConfigurationManager)
             .Build();
+
+        yield return HelpTopicBuilder.For("/licence", "Licence", "Loads the licence that your supplier issued and shows what it allows: the modules, the number of users, plants and machines, and the end date. The services pick up a new licence within seconds; no restart is needed.")
+            .Operation("Trust the licence authority (once)", "Your supplier gives you a public key file (licence-authority.pem) together with the first licence.", "Paste its text into Trusted licence authority and press Trust this authority.", "Compare the fingerprint with the one the supplier tells you. After this, the key cannot be changed from the screen.")
+            .Operation("Load a licence", "Press Choose file and pick the .meslicence file, or paste its text.", "Press Check and load licence. The signature, the installation and the dates are checked first; a message tells you why a licence is refused and nothing is changed in that case.", "The new licence takes effect at once. The old one stays in Licences loaded before.")
+            .Operation("Tie a licence to this installation", "Copy the Installation id and send it to your supplier. The licence they return only works on this installation.")
+            .Field("Mode Full", "Everything in the licence works.")
+            .Field("Mode Grace", "The licence has ended; everything still works for the grace days, with a warning.")
+            .Field("Mode ReadOnly", "The licence has ended and the grace period is over: data can be read and exported but not changed. Nothing is deleted or hidden, and you can still sign in and load a licence.")
+            .Field("Trial", "Without a licence the product runs as a trial for 60 days with every module and a limited size.")
+            .Field("Not licensed", "The module is not part of the licence; its screens and API calls are refused with a clear message.")
+            .Example("The licence ended last month and the grace period is over: the portal shows a red banner and saving is refused. Load the renewed licence here and work continues at once.")
+            .InApplication(HelpApplication.ConfigurationManager)
+            .Build();
     }
 }

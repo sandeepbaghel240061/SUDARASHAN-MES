@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="..\MES.Shared\MES.Shared.csproj" />
     <ProjectReference Include="..\MES.Configuration\MES.Configuration.csproj" />
+    <ProjectReference Include="..\MES.Licensing\MES.Licensing.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="MudBlazor" />

@@ -50,6 +50,7 @@ public static class HelpCatalog
     {
         var topics = new List<HelpTopic>();
         topics.AddRange(PlatformTopics.Create());
+        topics.AddRange(LicenceCreatorTopics.Create());
         topics.AddRange(MasterDataTopics.Create());
         topics.AddRange(EngineeringTopics.Create());
         topics.AddRange(ProductionTopics.Create());

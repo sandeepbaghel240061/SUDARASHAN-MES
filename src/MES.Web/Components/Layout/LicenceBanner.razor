@@ -1,0 +1,23 @@
+@inject MES.Licensing.ILicenceProvider LicenceProvider
+
+@* Shown above every screen when the licence needs attention (ending soon, grace period, read only, trial, development). *@
+@if (_status.NeedsAttention)
+{
+    <MudAlert Severity="_severity" Dense="true" Square="true" Class="licence-banner">
+        <strong>@_status.Title.</strong> @_status.Message
+        <MudLink Href="/system/licence" Class="ml-2">Licence details</MudLink>
+    </MudAlert>
+}
+
+@code {
+    private MES.Licensing.LicenceStatus _status = default!;
+    private Severity _severity = Severity.Info;
+
+    protected override void OnInitialized()
+    {
+        _status = LicenceProvider.Current;
+        _severity = _status.Mode == MES.Licensing.LicenceMode.ReadOnly ? Severity.Error
+            : _status.State is MES.Licensing.LicenceState.Grace or MES.Licensing.LicenceState.LicensedExpiresSoon ? Severity.Warning
+            : Severity.Info;
+    }
+}

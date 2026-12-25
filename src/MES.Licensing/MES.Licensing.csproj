@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Licensing shared by the MES applications and by the Licence Creator: the catalog of licensable modules, the
+    licence file format, the check of the signature with the public key, and the rules that turn a licence (or its
+    absence) into "what is allowed now". It holds no private key and no signing code: licences are signed only by
+    the Licence Creator. Uses only the .NET class library (ECDSA); no third-party software.
+  -->
+  <ItemGroup>
+    <!-- Optional: place the public key of your licence authority in Authority\licence-authority.pem before building a release. -->
+    <EmbeddedResource Include="Authority\*.pem" LogicalName="Authority.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup><PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="MES.UnitTests" /></ItemGroup>
+</Project>

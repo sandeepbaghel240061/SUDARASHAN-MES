@@ -1,0 +1,164 @@
+@page "/licence"
+@inject LicenceManager Licences
+@inject ISnackbar Snackbar
+
+<PageTitle>Licence</PageTitle>
+
+<MudText Typo="Typo.h5" Style="font-weight:500" Class="mb-3">Licence</MudText>
+
+<MudAlert Severity="@StatusSeverity()" Class="mb-4">
+    <MudText Typo="Typo.subtitle1">@_status.Title</MudText>
+    <MudText>@_status.Message</MudText>
+</MudAlert>
+
+<MudGrid>
+    <MudItem xs="12" md="6">
+        <MudPaper Class="pa-4" Elevation="1">
+            <MudText Typo="Typo.h6" Class="mb-2">This licence</MudText>
+            <MudSimpleTable Dense="true" Elevation="0">
+                <tbody>
+                    <tr><td>Licensed to</td><td>@(_status.CustomerName.Length == 0 ? "(no licence loaded)" : _status.CustomerName)</td></tr>
+                    <tr><td>Licence number</td><td>@(_status.LicenceId.Length == 0 ? "-" : _status.LicenceId)</td></tr>
+                    <tr><td>Type</td><td>@(_status.LicenceType?.ToString() ?? "-")</td></tr>
+                    <tr><td>Valid from</td><td>@(_status.ValidFromUtc is null ? "-" : _status.ValidFromUtc.Value.ToString("yyyy-MM-dd"))</td></tr>
+                    <tr><td>Valid until</td><td>@(_status.ValidUntilUtc is null ? "no end date" : _status.ValidUntilUtc.Value.ToString("yyyy-MM-dd"))</td></tr>
+                    <tr><td>Mode</td><td>@_status.Mode</td></tr>
+                    <tr><td>Active users</td><td>@Limit(_status.Limits.MaxActiveUsers)</td></tr>
+                    <tr><td>Plants</td><td>@Limit(_status.Limits.MaxPlants)</td></tr>
+                    <tr><td>Machines</td><td>@Limit(_status.Limits.MaxMachines)</td></tr>
+                </tbody>
+            </MudSimpleTable>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="6">
+        <MudPaper Class="pa-4" Elevation="1">
+            <MudText Typo="Typo.h6" Class="mb-2">This installation</MudText>
+            <MudText Typo="Typo.body2" Class="mb-1">Installation id (send it to your supplier if the licence must be tied to this installation):</MudText>
+            <MudText Class="mes-mono mb-3"><b>@_installationId</b></MudText>
+            <MudText Typo="Typo.body2" Class="mb-1">Trusted licence authority:</MudText>
+            @if (_authorityKey.Length == 0)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">No authority is trusted yet, so a licence cannot be checked. Paste the public key you received from the licence creator and press Trust this authority. This can be done once.</MudAlert>
+                <MudTextField T="string" @bind-Value="_authorityText" Lines="6" Variant="Variant.Outlined" Label="Public key (-----BEGIN PUBLIC KEY-----)" Class="mb-2" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="TrustAuthority" Disabled="@(string.IsNullOrWhiteSpace(_authorityText))">Trust this authority</MudButton>
+            }
+            else
+            {
+                <MudText>Fingerprint <b class="mes-mono">@_status.AuthorityFingerprint</b> @(_authorityIsBuiltIn ? "(built into this program)" : "(set on this server)")</MudText>
+                <MudText Typo="Typo.caption">Compare the fingerprint with the one shown in the licence creator.</MudText>
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+<MudPaper Class="pa-4 mt-4" Elevation="1">
+    <MudText Typo="Typo.h6" Class="mb-2">Load a licence</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">Choose the licence file (.meslicence) you received, or paste its text. The signature is checked before anything is changed; the licence that is loaded now stays in the history.</MudText>
+    <InputFile OnChange="OnFileChosen" accept=".meslicence,.json,.txt" class="mb-2" />
+    <MudTextField T="string" @bind-Value="_licenceText" Lines="6" Variant="Variant.Outlined" Label="Licence file text" Class="mb-2" />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="LoadLicence" Disabled="@(string.IsNullOrWhiteSpace(_licenceText))">Check and load licence</MudButton>
+    @if (_message.Length > 0)
+    {
+        <MudAlert Severity="@(_messageIsError ? Severity.Error : Severity.Success)" Class="mt-3">@_message</MudAlert>
+    }
+</MudPaper>
+
+<MudPaper Class="pa-4 mt-4" Elevation="1">
+    <MudText Typo="Typo.h6" Class="mb-2">Modules</MudText>
+    <MudSimpleTable Dense="true" Elevation="0">
+        <thead><tr><th>Module</th><th>Group</th><th>Status</th></tr></thead>
+        <tbody>
+            @foreach (var feature in LicenceFeatures.All)
+            {
+                var isLicensed = _status.IsLicensedFor(feature);
+                <tr>
+                    <td><b>@feature.Name</b><br /><span class="mud-typography-caption">@feature.Description</span></td>
+                    <td>@feature.Group</td>
+                    <td><MudChip T="string" Size="Size.Small" Color="@(isLicensed ? Color.Success : Color.Default)">@(feature.IsCore ? "Always included" : isLicensed ? "Licensed" : "Not licensed")</MudChip></td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+</MudPaper>
+
+<MudPaper Class="pa-4 mt-4" Elevation="1">
+    <MudText Typo="Typo.h6" Class="mb-2">Licences loaded before</MudText>
+    <MudTable Items="_history" Dense="true" Hover="true" Elevation="0">
+        <HeaderContent><MudTh>Loaded (UTC)</MudTh><MudTh>Licensed to</MudTh><MudTh>Licence number</MudTh><MudTh>Valid until</MudTh></HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.SavedUtc.ToString("yyyy-MM-dd HH:mm")</MudTd>
+            <MudTd>@context.CustomerName</MudTd>
+            <MudTd>@context.LicenceId</MudTd>
+            <MudTd>@(context.ValidUntilUtc is null ? "no end date" : context.ValidUntilUtc.Value.ToString("yyyy-MM-dd"))</MudTd>
+        </RowTemplate>
+        <NoRecordsContent><MudText Class="pa-3" Color="Color.Secondary">No licence has been loaded yet.</MudText></NoRecordsContent>
+    </MudTable>
+</MudPaper>
+
+@code {
+    private LicenceStatus _status = default!;
+    private string _installationId = "";
+    private string _authorityKey = "";
+    private bool _authorityIsBuiltIn;
+    private string _authorityText = "";
+    private string _licenceText = "";
+    private string _message = "";
+    private bool _messageIsError;
+    private IReadOnlyList<InstalledLicenceRecord> _history = [];
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        _status = Licences.Status;
+        _installationId = Licences.InstallationId;
+        _authorityKey = Licences.AuthorityKey(out _authorityIsBuiltIn);
+        _history = Licences.History();
+    }
+
+    private Severity StatusSeverity()
+    {
+        return _status.Mode == LicenceMode.ReadOnly ? Severity.Error
+            : _status.State is LicenceState.Grace or LicenceState.LicensedExpiresSoon ? Severity.Warning
+            : _status.State == LicenceState.Licensed ? Severity.Success
+            : Severity.Info;
+    }
+
+    private static string Limit(int? limit) => limit is null ? "unlimited" : limit.Value.ToString();
+
+    private async Task OnFileChosen(InputFileChangeEventArgs eventArgs)
+    {
+        const long maximumBytes = 256 * 1024;
+        await using var stream = eventArgs.File.OpenReadStream(maximumBytes);
+        using var reader = new StreamReader(stream);
+        _licenceText = await reader.ReadToEndAsync();
+    }
+
+    private void TrustAuthority()
+    {
+        var result = Licences.InstallAuthority(_authorityText);
+        _message = result.Message;
+        _messageIsError = !result.Succeeded;
+        if (result.Succeeded)
+        {
+            _authorityText = "";
+        }
+        Refresh();
+    }
+
+    private void LoadLicence()
+    {
+        var result = Licences.InstallLicence(_licenceText);
+        _message = result.Message;
+        _messageIsError = !result.Succeeded;
+        if (result.Succeeded)
+        {
+            _licenceText = "";
+            Snackbar.Add("Licence loaded. The services use it within a few seconds; no restart is needed.", Severity.Success);
+        }
+        Refresh();
+    }
+}

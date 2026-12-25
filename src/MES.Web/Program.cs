@@ -1,4 +1,6 @@
 using MES.Configuration;
+using MES.Licensing;
+using MES.Infrastructure.Licensing;
 using Microsoft.AspNetCore.DataProtection;
 using System.Threading.RateLimiting;
 using MES.Application.Security;
@@ -69,6 +71,9 @@ builder.Services.AddMudServices();
 builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddMesInfrastructure(builder.Configuration);
+// Licence: the portal reads the same licence files as the API (shared configuration directory).
+builder.Services.AddMesLicensing(ConfigurationLocations.FromEnvironment().RootDirectory, builder.Environment.IsDevelopment());
+builder.Services.AddMesLicenceLimitGate();
 builder.Services.AddMesEngineering();
 builder.Services.Configure<ProductionOptions>(builder.Configuration.GetSection(ProductionOptions.Section));
 builder.Services.AddMesProduction();

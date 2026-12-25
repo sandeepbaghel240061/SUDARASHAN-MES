@@ -1,0 +1,53 @@
+@page "/system/licence"
+@using MES.Licensing
+@inject ILicenceProvider LicenceProvider
+
+<PageTitle>Licence · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Licence" Subtitle="Which modules and how much of the MES your licence covers. Licences are loaded in the Configuration Manager." />
+
+<MudPaper Class="pa-4 mb-4">
+    <MudText Typo="Typo.h6">@_status.Title</MudText>
+    <MudText Class="mb-2">@_status.Message</MudText>
+    <MudSimpleTable Dense="true" Elevation="0">
+        <tbody>
+            <tr><td>Licensed to</td><td>@(_status.CustomerName.Length == 0 ? "(no licence loaded)" : _status.CustomerName)</td></tr>
+            <tr><td>Licence number</td><td>@(_status.LicenceId.Length == 0 ? "-" : _status.LicenceId)</td></tr>
+            <tr><td>Type</td><td>@(_status.LicenceType?.ToString() ?? "-")</td></tr>
+            <tr><td>Valid until</td><td>@(_status.ValidUntilUtc is null ? "no end date" : _status.ValidUntilUtc.Value.ToString("yyyy-MM-dd"))</td></tr>
+            <tr><td>Mode</td><td>@_status.Mode</td></tr>
+            <tr><td>Installation id</td><td class="mes-mono">@_status.InstallationId</td></tr>
+            <tr><td>Active users allowed</td><td>@Limit(_status.Limits.MaxActiveUsers)</td></tr>
+            <tr><td>Plants allowed</td><td>@Limit(_status.Limits.MaxPlants)</td></tr>
+            <tr><td>Machines allowed</td><td>@Limit(_status.Limits.MaxMachines)</td></tr>
+        </tbody>
+    </MudSimpleTable>
+</MudPaper>
+
+<MudPaper Class="pa-4">
+    <MudText Typo="Typo.h6" Class="mb-2">Modules</MudText>
+    <MudSimpleTable Dense="true" Elevation="0">
+        <thead><tr><th>Module</th><th>Group</th><th>Licensed</th></tr></thead>
+        <tbody>
+            @foreach (var feature in LicenceFeatures.All)
+            {
+                var isLicensed = _status.IsLicensedFor(feature);
+                <tr>
+                    <td><b>@feature.Name</b><br /><span class="mud-typography-caption">@feature.Description</span></td>
+                    <td>@feature.Group</td>
+                    <td><MudChip T="string" Size="Size.Small" Color="@(isLicensed ? Color.Success : Color.Default)">@(feature.IsCore ? "Always included" : isLicensed ? "Licensed" : "Not licensed")</MudChip></td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+</MudPaper>
+
+@code {
+    private LicenceStatus _status = default!;
+
+    protected override void OnInitialized()
+    {
+        _status = LicenceProvider.Current;
+    }
+
+    private static string Limit(int? limit) => limit is null ? "unlimited" : limit.Value.ToString();
+}
