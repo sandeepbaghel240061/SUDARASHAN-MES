@@ -14,6 +14,7 @@ public static class DependencyInjection
     public static IServiceCollection AddMesReasonCodes(this IServiceCollection services)
     {
         services.AddScoped<IReasonCodeCatalogService, ReasonCodeCatalogService>();
+        services.AddScoped<MES.Application.Spreadsheets.IExcelImportDefinition, ReasonCodeImportDefinition>();
         services.AddScoped<IReasonAnalysisService, ReasonAnalysisService>();
         services.AddScoped<IDowntimeReasonService, DowntimeReasonService>();
         services.AddScoped<ILegacyReasonImporter, LegacyReasonImporter>();

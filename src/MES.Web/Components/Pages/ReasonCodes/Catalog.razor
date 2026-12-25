@@ -3,8 +3,9 @@
 @inject NavigationManager Navigation
 
 <PageTitle>Reason codes · SUDARASHAN-MES</PageTitle>
-<PageHeader Title="Reason codes" Subtitle="One catalog of reasons for every module: scrap, rework, holds, machine stops, rejected material, maintenance and nonconformances. Quality reads it to raise cases and to rank causes across the plant.">
+<PageHeader ShowExport="false" Title="Reason codes" Subtitle="One catalog of reasons for every module: scrap, rework, holds, machine stops, rejected material, maintenance and nonconformances. Quality reads it to raise cases and to rank causes across the plant.">
     <Actions>
+        <ExcelMenu EntityKey="reason-codes" OnImported="Load" />
         @if (CanManage)
         {
             <MudButton Variant="Variant.Outlined" OnClick="LoadDefaults">Load starter catalog</MudButton>

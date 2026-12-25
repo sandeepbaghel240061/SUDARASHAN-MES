@@ -276,6 +276,7 @@ api.MapAuthEndpoints();
 api.MapOrganizationEndpoints();
 api.MapConfigurationEndpoints();
 api.MapMasterDataEndpoints();
+api.MapExcelEndpoints();
 api.MapSecurityEndpoints();
 api.MapEngineeringEndpoints();
 api.MapProductionEndpoints();

@@ -4,8 +4,12 @@
 @inject Backend Backend
 
 <PageTitle>Organization · SUDARASHAN-MES</PageTitle>
-<PageHeader Title="Organization hierarchy" Subtitle="Company → plant → factory → area → line → work center → workstation / machine, plus departments, warehouses and storage locations.">
+<PageHeader ShowExport="false" Title="Organization hierarchy" Subtitle="Company → plant → factory → area → line → work center → workstation / machine, plus departments, warehouses and storage locations.">
     <Actions>
+        <ExcelMenu EntityKey="work-centers" Label="Excel: work centers" IncludeInactive="_includeInactive" OnImported="LoadTree" />
+        <ExcelMenu EntityKey="machines" Label="Excel: machines" IncludeInactive="_includeInactive" OnImported="LoadTree" />
+        <ExcelMenu EntityKey="warehouses" Label="Excel: warehouses" IncludeInactive="_includeInactive" OnImported="LoadTree" />
+        <ExcelMenu EntityKey="storage-locations" Label="Excel: storage locations" IncludeInactive="_includeInactive" OnImported="LoadTree" />
         <MudSwitch T="bool" Value="_includeInactive" ValueChanged="ToggleInactive" Label="Show inactive" Color="Color.Primary" />
         @if (CanManage)
         {
