@@ -50,7 +50,9 @@ public interface IOrganizationService
 internal sealed class OrganizationService(
     IApplicationDbContext dbContext,
     IAccessGuard guard,
+    IOrganizationScope organizationScope,
     MES.Application.Licensing.ILicenceLimitGate licenceLimitGate) : IOrganizationService
+
 {
     public async Task<IReadOnlyList<OrganizationNode>> GetTreeAsync(
         bool includeInactive,
@@ -58,150 +60,17 @@ internal sealed class OrganizationService(
     {
         await guard.DemandAsync(Permissions.Organization.Read, cancellationToken);
 
-        var rows = new List<(Guid Id, OrganizationLevel Level, Guid? Parent, string Code, string Name, bool Active)>();
-
-        // Explicit projections keep each query a simple single-table select.
-        rows.AddRange((await dbContext.Companies
-            .AsNoTracking()
-            .Select(company => new { company.Id, company.Code, company.Name, company.IsActive })
-            .ToListAsync(cancellationToken)).Select(
-                company =>
-                    (company.Id, OrganizationLevel.Company, (Guid?)null, company.Code, company.Name, company.IsActive)));
-        rows.AddRange((await dbContext.BusinessUnits
-            .AsNoTracking()
-            .Select(businessUnit => new
-            {
-                businessUnit.Id,
-                P = businessUnit.CompanyId,
-                businessUnit.Code,
-                businessUnit.Name,
-                businessUnit.IsActive
-            })
-            .ToListAsync(cancellationToken)).Select(
-                businessUnit =>
-                    (businessUnit.Id, OrganizationLevel.BusinessUnit, (Guid?)businessUnit.P, businessUnit.Code, businessUnit.Name, businessUnit.IsActive)));
-        rows.AddRange((await dbContext.Plants
-            .AsNoTracking()
-            .Select(plant => new { plant.Id, P = plant.CompanyId, plant.Code, plant.Name, plant.IsActive })
-            .ToListAsync(cancellationToken)).Select(
-                plant => (plant.Id, OrganizationLevel.Plant, (Guid?)plant.P, plant.Code, plant.Name, plant.IsActive)));
-        rows.AddRange((await dbContext.Factories
-            .AsNoTracking()
-            .Select(factory => new { factory.Id, P = factory.PlantId, factory.Code, factory.Name, factory.IsActive })
-            .ToListAsync(cancellationToken)).Select(
-                factory =>
-                    (factory.Id, OrganizationLevel.Factory, (Guid?)factory.P, factory.Code, factory.Name, factory.IsActive)));
-        rows.AddRange((await dbContext.Departments
-            .AsNoTracking()
-            .Select(department => new
-            {
-                department.Id,
-                P = department.PlantId,
-                department.Code,
-                department.Name,
-                department.IsActive
-            })
-            .ToListAsync(cancellationToken)).Select(
-                department =>
-                    (department.Id, OrganizationLevel.Department, (Guid?)department.P, department.Code, department.Name, department.IsActive)));
-        rows.AddRange((await dbContext.Warehouses
-            .AsNoTracking()
-            .Select(warehouse => new
-            {
-                warehouse.Id,
-                P = warehouse.PlantId,
-                warehouse.Code,
-                warehouse.Name,
-                warehouse.IsActive
-            })
-            .ToListAsync(cancellationToken)).Select(
-                warehouse =>
-                    (warehouse.Id, OrganizationLevel.Warehouse, (Guid?)warehouse.P, warehouse.Code, warehouse.Name, warehouse.IsActive)));
-        rows.AddRange((await dbContext.ProductionAreas
-            .AsNoTracking()
-            .Select(productionArea => new
-            {
-                productionArea.Id,
-                P = productionArea.FactoryId,
-                productionArea.Code,
-                productionArea.Name,
-                productionArea.IsActive
-            })
-            .ToListAsync(cancellationToken)).Select(
-                productionArea =>
-                    (productionArea.Id, OrganizationLevel.ProductionArea, (Guid?)productionArea.P, productionArea.Code, productionArea.Name, productionArea.IsActive)));
-        rows.AddRange((await dbContext.ProductionLines
-            .AsNoTracking()
-            .Select(productionLine => new
-            {
-                productionLine.Id,
-                P = productionLine.ProductionAreaId,
-                productionLine.Code,
-                productionLine.Name,
-                productionLine.IsActive
-            })
-            .ToListAsync(cancellationToken)).Select(
-                productionLine =>
-                    (productionLine.Id, OrganizationLevel.ProductionLine, (Guid?)productionLine.P, productionLine.Code, productionLine.Name, productionLine.IsActive)));
-        rows.AddRange((await dbContext.WorkCenters
-            .AsNoTracking()
-            .Select(workCenter => new
-            {
-                workCenter.Id,
-                P = workCenter.ProductionLineId,
-                workCenter.Code,
-                workCenter.Name,
-                workCenter.IsActive
-            })
-            .ToListAsync(cancellationToken)).Select(
-                workCenter =>
-                    (workCenter.Id, OrganizationLevel.WorkCenter, (Guid?)workCenter.P, workCenter.Code, workCenter.Name, workCenter.IsActive)));
-        rows.AddRange((await dbContext.Workstations
-            .AsNoTracking()
-            .Select(workstation => new
-            {
-                workstation.Id,
-                P = workstation.WorkCenterId,
-                workstation.Code,
-                workstation.Name,
-                workstation.IsActive
-            })
-            .ToListAsync(cancellationToken)).Select(
-                workstation =>
-                    (workstation.Id, OrganizationLevel.Workstation, (Guid?)workstation.P, workstation.Code, workstation.Name, workstation.IsActive)));
-        rows.AddRange((await dbContext.Machines
-            .AsNoTracking()
-            .Select(machine => new
-            {
-                machine.Id,
-                P = machine.WorkCenterId,
-                machine.Code,
-                machine.Name,
-                machine.IsActive
-            })
-            .ToListAsync(cancellationToken)).Select(
-                machine =>
-                    (machine.Id, OrganizationLevel.Machine, (Guid?)machine.P, machine.Code, machine.Name, machine.IsActive)));
-        // Storage locations nest under their parent location when they have one, otherwise under the warehouse.
-        rows.AddRange((await dbContext.StorageLocations
-            .AsNoTracking()
-            .Select(storageLocation => new
-            {
-                storageLocation.Id,
-                P = storageLocation.ParentLocationId ?? storageLocation.WarehouseId,
-                storageLocation.Code,
-                storageLocation.Name,
-                storageLocation.IsActive
-            })
-            .ToListAsync(cancellationToken)).Select(
-                storageLocation =>
-                    (storageLocation.Id, OrganizationLevel.StorageLocation, (Guid?)storageLocation.P, storageLocation.Code, storageLocation.Name, storageLocation.IsActive)));
+        var scope = await organizationScope.GetAsync(cancellationToken);
+        var rows = (await OrganizationHierarchyReader.ReadAllAsync(dbContext, cancellationToken))
+            .Where(row => scope.CanSee(row.Id))
+            .Select(row => (row.Id, row.Level, row.ParentId, row.Code, row.Name, row.IsActive))
+            .ToList();
 
         if (!includeInactive)
         {
-            rows = rows.Where(row => row.Active).ToList();
+            rows = rows.Where(row => row.IsActive).ToList();
         }
-        var byParent = rows.Where(row => row.Parent is not null).ToLookup(row => row.Parent!.Value);
+        var byParent = rows.Where(row => row.ParentId is not null).ToLookup(row => row.ParentId!.Value);
 
         OrganizationNode Build((Guid Id, OrganizationLevel Level, Guid? Parent, string Code, string Name, bool Active) unitRow)
         {
@@ -228,6 +97,12 @@ internal sealed class OrganizationService(
     {
         await guard.DemandAsync(Permissions.Organization.Read, cancellationToken);
         var query = Units(level).AsNoTracking();
+        var scope = await organizationScope.GetAsync(cancellationToken);
+        if (scope.IsRestricted)
+        {
+            var visibleIds = scope.VisibleUnitIds.ToList();
+            query = query.Where(organizationUnit => visibleIds.Contains(organizationUnit.Id));
+        }
         if (parentId is { } parentIdValue)
         {
             query = query.Where(ParentFilter(level, parentIdValue));
@@ -261,6 +136,12 @@ internal sealed class OrganizationService(
         CancellationToken cancellationToken = default)
     {
         await guard.DemandAsync(Permissions.Organization.Read, cancellationToken);
+        var scope = await organizationScope.GetAsync(cancellationToken);
+        if (!scope.CanSee(id))
+        {
+            // A unit outside the user's scope is reported as missing, so its existence is not revealed.
+            throw new NotFoundException(OrganizationLevels.DisplayName(level), id);
+        }
         return ToDto(await FindAsync(level, id, cancellationToken));
     }
 
@@ -272,6 +153,11 @@ internal sealed class OrganizationService(
         await EnsureLicenceAllowsAddingAsync(request.Level, cancellationToken);
 
         var parentLevel = OrganizationLevels.ParentOf(request.Level);
+        var scope = await organizationScope.GetAsync(cancellationToken);
+        if (scope.IsRestricted && (request.ParentId is not { } requestedParentId || !scope.CanManage(requestedParentId)))
+        {
+            throw new ForbiddenException("organization access to this unit");
+        }
         Guid parentId = Guid.Empty;
         if (parentLevel is { } parentLevelValue)
         {
@@ -379,6 +265,7 @@ internal sealed class OrganizationService(
         CancellationToken cancellationToken = default)
     {
         await guard.DemandAsync(Permissions.Organization.Manage, cancellationToken);
+        await DemandUnitAccessAsync(level, id, cancellationToken);
         var unit = await FindAsync(level, id, cancellationToken, track: true);
         if (request.Version is { } version)
         {
@@ -476,6 +363,7 @@ internal sealed class OrganizationService(
         CancellationToken cancellationToken = default)
     {
         await guard.DemandAsync(Permissions.Organization.Manage, cancellationToken);
+        await DemandUnitAccessAsync(level, id, cancellationToken);
         var unit = await FindAsync(level, id, cancellationToken, track: true);
         if (active)
         {
@@ -511,6 +399,7 @@ internal sealed class OrganizationService(
     public async Task DeleteAsync(OrganizationLevel level, Guid id, CancellationToken cancellationToken = default)
     {
         await guard.DemandAsync(Permissions.Organization.Manage, cancellationToken);
+        await DemandUnitAccessAsync(level, id, cancellationToken);
         var unit = await FindAsync(level, id, cancellationToken, track: true);
         var child = await FirstChildAsync(level, id, activeOnly: false, cancellationToken);
         if (child is not null)
@@ -523,6 +412,20 @@ internal sealed class OrganizationService(
     }
 
     // ---- helpers -------------------------------------------------------------------------------
+
+    /// <summary>A restricted user may change only the units granted to them and what lies below.</summary>
+    private async Task DemandUnitAccessAsync(OrganizationLevel level, Guid id, CancellationToken cancellationToken)
+    {
+        var scope = await organizationScope.GetAsync(cancellationToken);
+        if (!scope.CanSee(id))
+        {
+            throw new NotFoundException(OrganizationLevels.DisplayName(level), id);
+        }
+        if (!scope.CanManage(id))
+        {
+            throw new ForbiddenException("organization access to this unit");
+        }
+    }
 
     private IQueryable<OrganizationUnit> Units(OrganizationLevel level)
     {

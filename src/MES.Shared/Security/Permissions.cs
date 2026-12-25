@@ -13,6 +13,10 @@ public static class Permissions
     {
         public const string Read = "organization.read";
         public const string Manage = "organization.manage";
+        /// <summary>See the whole organization, whatever organization access is set for the user's roles.</summary>
+        public const string ViewAll = "organization.viewall";
+        /// <summary>Choose which organization units each role or user can see.</summary>
+        public const string ManageAccess = "organization.access";
     }
 
     public static class MasterData
@@ -392,6 +396,8 @@ public static class Permissions
     [
         new(Organization.Read, "Organization", "View company, plant, line and machine hierarchy"),
         new(Organization.Manage, "Organization", "Create, change, activate and deactivate organization units"),
+        new(Organization.ViewAll, "Organization", "See the whole organization regardless of role-based organization access"),
+        new(Organization.ManageAccess, "Organization", "Choose which organization units each role or user can see"),
         new(MasterData.Read, "Master data", "View master data"),
         new(MasterData.Manage, "Master data", "Create and change master data"),
         new(MasterData.Approve, "Master data", "Approve and release product revisions"),

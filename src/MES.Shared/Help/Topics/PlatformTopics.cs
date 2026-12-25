@@ -74,6 +74,15 @@ internal static class PlatformTopics
             .Example("Create role 'Quality Viewer' with only quality.*.view permissions and give it to an auditor.")
             .Build();
 
+        yield return HelpTopicBuilder.For("/security/organization-access", "Organization access", "Choose which companies, plants, factories and departments a role or a user can see and work with.")
+            .Operation("Limit a role", "Choose A role and pick the role.", "Tick the units it may see, for example one plant.", "Save.")
+            .Operation("Limit one user", "Choose A user, pick the person, tick the units and save. This adds to what their roles allow.")
+            .Operation("Remove the limit", "Press No restriction and save. Someone with nothing ticked sees everything.")
+            .Field("Units", "A ticked unit and everything under it. The path above it is shown so the tree still makes sense.")
+            .Field("See the whole organization", "A permission that ignores these limits. Administrators have it.")
+            .Example("Give the role PlantManager only plant BLR1: its users see only BLR1 and below, and the Company, Plant and Factory picker in the header offers only those.")
+            .Build();
+
         yield return HelpTopicBuilder.For("/security/sessions", "Sessions", "Signed-in web and API sessions.")
             .Operation("End a session", "Find the session and press Revoke. The user is signed out within a minute.")
             .Example("Revoke the session of a lost shared terminal.")

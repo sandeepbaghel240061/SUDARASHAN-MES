@@ -26,6 +26,7 @@ public partial class NoHardCodedSettingsTests
         ["Database:InitializeAndExit"] = "A one-off command line switch of the installer (create the database and exit).",
         ["LicenceCreator:AllowRemoteAccess"] = "Decides who may open the Licence Creator (a supplier application, not part of a customer installation).",
         ["ConfigurationManager:AllowRemoteAccess"] = "Decides who may open the manager itself, so it cannot live inside it.",
+        ["LicenceCreator:AllowRemoteAccess"] = "Decides who may open the Licence Creator itself, so it cannot live inside the manager.",
     };
 
     private static IEnumerable<string> KeysOfOptionsClass(Type optionsType, string section)

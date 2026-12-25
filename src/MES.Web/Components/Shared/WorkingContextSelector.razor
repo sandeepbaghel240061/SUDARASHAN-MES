@@ -1,0 +1,90 @@
+@using MES.Application.Organization
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+@* Company, plant and factory picker in the header. Every screen then shows and saves data only for the pick. *@
+@if (_context is not null && _context.Companies.Count > 0)
+{
+    <div class="d-flex align-center gap-2 mr-3" style="min-width: 0">
+        <MudSelect T="Guid?" Value="_companyId" ValueChanged="CompanyChanged" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
+                   Label="Company" Clearable="true" Style="min-width:150px; max-width:200px; background:#fff; border-radius:4px">
+            @foreach (var company in _context.Companies)
+            {
+                <MudSelectItem T="Guid?" Value="company.Id">@company.Code · @company.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="Guid?" Value="_plantId" ValueChanged="PlantChanged" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
+                   Label="Plant" Clearable="true" Style="min-width:140px; max-width:190px; background:#fff; border-radius:4px">
+            @foreach (var plant in PlantsOfCompany())
+            {
+                <MudSelectItem T="Guid?" Value="plant.Id">@plant.Code · @plant.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="Guid?" Value="_factoryId" ValueChanged="FactoryChanged" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
+                   Label="Factory" Clearable="true" Style="min-width:140px; max-width:190px; background:#fff; border-radius:4px">
+            @foreach (var factory in FactoriesOfPlant())
+            {
+                <MudSelectItem T="Guid?" Value="factory.Id">@factory.Code · @factory.Name</MudSelectItem>
+            }
+        </MudSelect>
+    </div>
+}
+
+@code {
+    private WorkingContextDto? _context;
+    private Guid? _companyId;
+    private Guid? _plantId;
+    private Guid? _factoryId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (_, context) = await Backend.TryAsync<IWorkingContextService, WorkingContextDto>(
+            contextService => contextService.GetAsync());
+        _context = context;
+        _companyId = context?.CompanyId;
+        _plantId = context?.PlantId;
+        _factoryId = context?.FactoryId;
+    }
+
+    private IEnumerable<WorkingContextUnitDto> PlantsOfCompany()
+    {
+        return _context!.Plants.Where(plant => _companyId is null || plant.ParentId == _companyId);
+    }
+
+    private IEnumerable<WorkingContextUnitDto> FactoriesOfPlant()
+    {
+        return _context!.Factories.Where(factory => _plantId is null || factory.ParentId == _plantId);
+    }
+
+    private Task CompanyChanged(Guid? companyId)
+    {
+        _companyId = companyId;
+        _plantId = null;
+        _factoryId = null;
+        return Save();
+    }
+
+    private Task PlantChanged(Guid? plantId)
+    {
+        _plantId = plantId;
+        _factoryId = null;
+        return Save();
+    }
+
+    private Task FactoryChanged(Guid? factoryId)
+    {
+        _factoryId = factoryId;
+        return Save();
+    }
+
+    private async Task Save()
+    {
+        var (saved, _) = await Backend.TryAsync<IWorkingContextService, WorkingContextDto>(
+            contextService => contextService.SetAsync(new SetWorkingContextRequest(_companyId, _plantId, _factoryId)));
+        if (saved)
+        {
+            // Reload so that every open screen shows the data of the new choice.
+            Navigation.Refresh(forceReload: true);
+        }
+    }
+}

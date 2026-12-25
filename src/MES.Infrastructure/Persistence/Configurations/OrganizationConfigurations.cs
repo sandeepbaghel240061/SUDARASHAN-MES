@@ -274,3 +274,24 @@ internal sealed class StorageLocationConfiguration : IEntityTypeConfiguration<St
             .HasFilter(Schemas.NotDeletedFilterToken);
     }
 }
+
+internal sealed class OrganizationAccessGrantConfiguration : IEntityTypeConfiguration<OrganizationAccessGrant>
+{
+    public void Configure(EntityTypeBuilder<OrganizationAccessGrant> builder)
+    {
+        builder.ToTable("OrganizationAccessGrants", Schemas.Security);
+        builder.HasKey(grant => grant.Id);
+        builder.HasIndex(grant => new { grant.TenantId, grant.SubjectKind, grant.SubjectId });
+        builder.HasIndex(grant => new { grant.SubjectKind, grant.SubjectId, grant.UnitId }).IsUnique();
+    }
+}
+
+internal sealed class UserWorkingContextConfiguration : IEntityTypeConfiguration<UserWorkingContext>
+{
+    public void Configure(EntityTypeBuilder<UserWorkingContext> builder)
+    {
+        builder.ToTable("UserWorkingContexts", Schemas.Security);
+        builder.HasKey(context => context.Id);
+        builder.HasIndex(context => new { context.TenantId, context.UserId }).IsUnique();
+    }
+}

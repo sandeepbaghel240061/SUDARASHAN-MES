@@ -1,3 +1,4 @@
+using MES.Application.Organization;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Text.Json;
@@ -58,7 +59,9 @@ namespace MES.Infrastructure.Persistence;
 /// </summary>
 public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicationDbContext
 {
+    private readonly DbContextOptions<MesDbContext> _options;
     private readonly ITenantContext? _tenant;
+    private OrganizationFilterState? _organizationFilter;
     private readonly ICurrentUser? _user;
     private readonly IClock _clock;
     private readonly ICorrelationIdAccessor? _correlation;
@@ -71,6 +74,7 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
         ICorrelationIdAccessor? correlation = null)
         : base(options)
     {
+        _options = options;
         _tenant = tenant;
         _user = user;
         _clock = clock ?? new SystemClock();
@@ -80,8 +84,31 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     /// <summary>Evaluated per query by the tenant filter. Guid.Empty matches nothing.</summary>
     public Guid CurrentTenantId => _tenant?.TenantId ?? Guid.Empty;
 
+    /// <summary>The organization filter of the current user, worked out once per context and after organization changes.</summary>
+    public OrganizationFilterState OrganizationFilter =>
+        _organizationFilter ??= OrganizationFilterResolver.Resolve(_options, _tenant?.TenantId, _user?.UserId);
+
+    /// <summary>Evaluated per query by the organization filter. False means no restriction.</summary>
+    public bool OrganizationFilterActive => OrganizationFilter.Active;
+
+    /// <summary>Evaluated per query by the organization filter: the units whose data is visible.</summary>
+    public List<Guid?> OrganizationFilterUnitIds => OrganizationFilter.UnitIds;
+
+    /// <summary>Every organization unit of the tenant, whatever the user picked in the header.</summary>
+    public List<OrganizationUnitRow> AllOrganizationUnits(Guid tenantId) =>
+        OrganizationFilterResolver.HierarchyFor(_options, tenantId);
+
+    /// <summary>Forget the cached organization filter, e.g. after the user picked another company, plant or factory.</summary>
+    public void ResetOrganizationFilter()
+    {
+        OrganizationFilterResolver.ClearCache();
+        _organizationFilter = null;
+    }
+
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<Company> Companies => Set<Company>();
+    public DbSet<OrganizationAccessGrant> OrganizationAccessGrants => Set<OrganizationAccessGrant>();
+    public DbSet<UserWorkingContext> UserWorkingContexts => Set<UserWorkingContext>();
     public DbSet<BusinessUnit> BusinessUnits => Set<BusinessUnit>();
     public DbSet<Plant> Plants => Set<Plant>();
     public DbSet<Factory> Factories => Set<Factory>();
@@ -286,7 +313,7 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
 
             var tenantScoped = typeof(ITenantScoped).IsAssignableFrom(color);
             var softDelete = typeof(ISoftDeletable).IsAssignableFrom(color);
-            if (tenantScoped || softDelete)
+            if (tenantScoped || softDelete || OrganizationDataColumns(color).Count > 0 || typeof(OrganizationUnit).IsAssignableFrom(color))
             {
                 var method = typeof(MesDbContext).GetMethod(
                     nameof(ApplyFilter),
@@ -309,9 +336,83 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
             (true, true) => entity => !EF.Property<bool>(entity, nameof(ISoftDeletable.IsDeleted))
                 && EF.Property<Guid>(entity, nameof(ITenantScoped.TenantId)) == CurrentTenantId,
             (true, false) => entity => EF.Property<Guid>(entity, nameof(ITenantScoped.TenantId)) == CurrentTenantId,
-            _ => entity => !EF.Property<bool>(entity, nameof(ISoftDeletable.IsDeleted)),
+            (false, true) => entity => !EF.Property<bool>(entity, nameof(ISoftDeletable.IsDeleted)),
+            _ => entity => true,
         };
+
+        // Organization filter: with a role restriction or a header selection only the data of the allowed units shows.
+        var unitFilter = BuildOrganizationFilter<T>();
+        if (unitFilter is not null)
+        {
+            var parameter = filter.Parameters[0];
+            var unitBody = new ParameterReplacer(unitFilter.Parameters[0], parameter).Visit(unitFilter.Body)!;
+            var combined = Expression.AndAlso(filter.Body, unitBody);
+            filter = Expression.Lambda<Func<T, bool>>(combined, parameter);
+        }
         builder.Entity<T>().HasQueryFilter(filter);
+    }
+
+    /// <summary>Organization unit columns that mark a row as belonging to part of the organization.</summary>
+    private static readonly string[] OrganizationColumnNames =
+    [
+        "PlantId", "FactoryId", "ProductionAreaId", "ProductionLineId", "WorkCenterId", "WorkstationId",
+        "MachineId", "WarehouseId", "DepartmentId", "StorageLocationId",
+    ];
+
+    internal static IReadOnlyList<string> OrganizationDataColumns(Type entityType)
+    {
+        if (typeof(OrganizationUnit).IsAssignableFrom(entityType))
+        {
+            return [];
+        }
+        return OrganizationColumnNames
+            .Where(columnName =>
+            {
+                var property = entityType.GetProperty(columnName, BindingFlags.Public | BindingFlags.Instance);
+                return property is not null && (property.PropertyType == typeof(Guid) || property.PropertyType == typeof(Guid?));
+            })
+            .ToList();
+    }
+
+    private Expression<Func<T, bool>>? BuildOrganizationFilter<T>() where T : class
+    {
+        var parameter = Expression.Parameter(typeof(T), "entity");
+        var contextConstant = Expression.Constant(this);
+        var activeProperty = Expression.Property(contextConstant, nameof(OrganizationFilterActive));
+        var unitIdsProperty = Expression.Property(contextConstant, nameof(OrganizationFilterUnitIds));
+        var containsMethod = typeof(List<Guid?>).GetMethod(nameof(List<Guid?>.Contains))!;
+        var nullablePropertyMethod = typeof(EF).GetMethod(nameof(EF.Property))!.MakeGenericMethod(typeof(Guid?));
+        var plainPropertyMethod = typeof(EF).GetMethod(nameof(EF.Property))!.MakeGenericMethod(typeof(Guid));
+
+        Expression? allColumnsAllowed = null;
+        if (typeof(OrganizationUnit).IsAssignableFrom(typeof(T)))
+        {
+            // An organization unit shows when it is one of the allowed units.
+            var idValue = Expression.Convert(Expression.Property(parameter, nameof(Entity.Id)), typeof(Guid?));
+            allColumnsAllowed = Expression.Call(unitIdsProperty, containsMethod, idValue);
+        }
+        else
+        {
+            foreach (var columnName in OrganizationDataColumns(typeof(T)))
+            {
+                var isNullableColumn = typeof(T).GetProperty(columnName)!.PropertyType == typeof(Guid?);
+                Expression columnValue = isNullableColumn
+                    ? Expression.Call(nullablePropertyMethod, parameter, Expression.Constant(columnName))
+                    : Expression.Convert(
+                        Expression.Call(plainPropertyMethod, parameter, Expression.Constant(columnName)),
+                        typeof(Guid?));
+                var columnAllowed = Expression.OrElse(
+                    Expression.Equal(columnValue, Expression.Constant(null, typeof(Guid?))),
+                    Expression.Call(unitIdsProperty, containsMethod, columnValue));
+                allColumnsAllowed = allColumnsAllowed is null ? columnAllowed : Expression.AndAlso(allColumnsAllowed, columnAllowed);
+            }
+        }
+        if (allColumnsAllowed is null)
+        {
+            return null;
+        }
+        var body = Expression.OrElse(Expression.Not(activeProperty), allColumnsAllowed);
+        return Expression.Lambda<Func<T, bool>>(body, parameter);
     }
 
     /// <summary>SQL predicate for filtered unique indexes that ignore soft-deleted rows.</summary>
@@ -351,11 +452,20 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
         ChangeTracker.DetectChanges();
         var now = _clock.UtcNow;
         var actor = _user?.UserName ?? "system";
+        var organizationChanged = ChangeTracker.Entries().Any(entry =>
+            entry.State != EntityState.Unchanged && entry.State != EntityState.Detached
+            && (entry.Entity is OrganizationUnit || entry.Entity is UserWorkingContext || entry.Entity is OrganizationAccessGrant));
+        EnforceOrganizationFilter();
         ApplyStamps(now, actor);
         WriteAudit(now, actor);
         try
         {
-            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            if (organizationChanged)
+            {
+                ResetOrganizationFilter();
+            }
+            return saved;
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -364,6 +474,43 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
         catch (DbUpdateException exception) when (IsUniqueViolation(exception))
         {
             throw new ConflictException("A record with the same code already exists.");
+        }
+    }
+
+    /// <summary>
+    /// With a role restriction or a header selection, data may only be saved for the allowed part of the
+    /// organization. New data without a plant gets the picked plant.
+    /// </summary>
+    private void EnforceOrganizationFilter()
+    {
+        var filter = OrganizationFilter;
+        if (!filter.Active)
+        {
+            return;
+        }
+        var allowedUnitIds = filter.UnitIds.ToHashSet();
+        foreach (var entry in ChangeTracker.Entries().Where(candidate =>
+            candidate.State is EntityState.Added or EntityState.Modified))
+        {
+            foreach (var columnName in OrganizationDataColumns(entry.Entity.GetType()))
+            {
+                var property = entry.Property(columnName);
+                if (entry.State == EntityState.Modified && !property.IsModified)
+                {
+                    continue;
+                }
+                var value = property.CurrentValue as Guid?;
+                if (value is null && entry.State == EntityState.Added && columnName == "PlantId"
+                    && filter.SelectedPlantId is { } selectedPlantId && property.Metadata.IsNullable)
+                {
+                    property.CurrentValue = selectedPlantId;
+                    continue;
+                }
+                if (value is { } unitId && unitId != Guid.Empty && !allowedUnitIds.Contains(unitId))
+                {
+                    throw new ForbiddenException("organization access to the selected company, plant or factory");
+                }
+            }
         }
     }
 
@@ -557,4 +704,10 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
 public interface ICorrelationIdAccessor
 {
     string? CorrelationId { get; }
+}
+
+/// <summary>Puts one lambda parameter in place of another so two filter bodies can be joined (EF cannot translate Invoke).</summary>
+internal sealed class ParameterReplacer(ParameterExpression from, ParameterExpression to) : ExpressionVisitor
+{
+    protected override Expression VisitParameter(ParameterExpression node) => node == from ? to : base.VisitParameter(node);
 }

@@ -1,0 +1,128 @@
+@page "/security/organization-access"
+@using MES.Application.Organization
+@using MES.Application.Security
+@using MES.Domain.Organization
+@inject Backend Backend
+
+<PageTitle>Organization access · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Organization access"
+            Subtitle="Choose which companies, plants, factories, departments and so on a role or a user can see and work with. Nothing chosen means no restriction." />
+
+<MudPaper Class="pa-4" Style="max-width:900px">
+    <div class="d-flex gap-3 flex-wrap mb-3">
+        <MudSelect T="OrganizationAccessSubjectKind" Value="_kind" ValueChanged="KindChanged" Label="Give access to" Style="max-width:200px">
+            <MudSelectItem T="OrganizationAccessSubjectKind" Value="OrganizationAccessSubjectKind.Role">A role</MudSelectItem>
+            <MudSelectItem T="OrganizationAccessSubjectKind" Value="OrganizationAccessSubjectKind.User">A user</MudSelectItem>
+        </MudSelect>
+        <MudSelect T="Guid?" Value="_subjectId" ValueChanged="SubjectChanged" Label="@(_kind == OrganizationAccessSubjectKind.Role ? "Role" : "User")" Style="max-width:320px">
+            @foreach (var subject in _subjects)
+            {
+                <MudSelectItem T="Guid?" Value="subject.Id">@subject.Name</MudSelectItem>
+            }
+        </MudSelect>
+    </div>
+
+    @if (_subjectId is not null)
+    {
+        <MudText Typo="Typo.body2" Class="mb-2">
+            They see, and can change, only the units ticked below and everything under them (the path above is shown so the tree makes sense).
+            Administrators and anyone holding the "see the whole organization" permission always see everything.
+        </MudText>
+        <div style="max-height:420px; overflow:auto; border:1px solid #dde2ea; border-radius:4px" class="pa-2">
+            @foreach (var unit in _units)
+            {
+                <div>
+                    <MudCheckBox T="bool" Value="_chosen.Contains(unit.UnitId)" ValueChanged="(bool on) => Toggle(unit, on)" Dense="true"
+                                 Label="@($"{OrganizationLevels.DisplayName(unit.Level)} · {unit.Code} · {unit.Name}")" />
+                </div>
+            }
+        </div>
+        <div class="mt-3 d-flex gap-2 align-center">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save">Save</MudButton>
+            <MudButton Variant="Variant.Text" OnClick="ClearAll">No restriction</MudButton>
+            <MudText Typo="Typo.caption">@(_chosen.Count == 0 ? "No restriction" : $"{_chosen.Count} unit(s) chosen")</MudText>
+        </div>
+    }
+</MudPaper>
+
+@code {
+    private sealed record Subject(Guid Id, string Name);
+
+    private OrganizationAccessSubjectKind _kind = OrganizationAccessSubjectKind.Role;
+    private Guid? _subjectId;
+    private List<Subject> _subjects = [];
+    private IReadOnlyList<OrganizationAccessUnitDto> _units = [];
+    private HashSet<Guid> _chosen = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (_, units) = await Backend.TryAsync<IOrganizationAccessService, IReadOnlyList<OrganizationAccessUnitDto>>(
+            accessService => accessService.ListAllUnitsAsync());
+        _units = units ?? [];
+        await LoadSubjects();
+    }
+
+    private async Task KindChanged(OrganizationAccessSubjectKind kind)
+    {
+        _kind = kind;
+        _subjectId = null;
+        _chosen = [];
+        await LoadSubjects();
+    }
+
+    private async Task LoadSubjects()
+    {
+        if (_kind == OrganizationAccessSubjectKind.Role)
+        {
+            var (_, roles) = await Backend.TryAsync<IRoleService, IReadOnlyList<RoleDto>>(roleService => roleService.ListAsync());
+            _subjects = (roles ?? []).Select(role => new Subject(role.Id, role.Name)).ToList();
+        }
+        else
+        {
+            var (_, users) = await Backend.TryAsync<IUserAdministrationService, MES.Shared.Paging.PagedResult<UserDto>>(
+                userService => userService.ListAsync(new MES.Shared.Paging.PageRequest(1, 200, null, true)));
+            _subjects = (users?.Items ?? []).Select(user => new Subject(user.Id, $"{user.DisplayName} ({user.UserName})")).ToList();
+        }
+    }
+
+    private async Task SubjectChanged(Guid? subjectId)
+    {
+        _subjectId = subjectId;
+        _chosen = [];
+        if (subjectId is { } id)
+        {
+            var (_, granted) = await Backend.TryAsync<IOrganizationAccessService, IReadOnlyList<OrganizationAccessUnitDto>>(
+                accessService => accessService.ListAsync(_kind, id));
+            _chosen = (granted ?? []).Select(unit => unit.UnitId).ToHashSet();
+        }
+    }
+
+    private void Toggle(OrganizationAccessUnitDto unit, bool on)
+    {
+        if (on)
+        {
+            _chosen.Add(unit.UnitId);
+        }
+        else
+        {
+            _chosen.Remove(unit.UnitId);
+        }
+    }
+
+    private void ClearAll() => _chosen = [];
+
+    private async Task Save()
+    {
+        if (_subjectId is not { } id)
+        {
+            return;
+        }
+        var request = new SetOrganizationAccessRequest(
+            _units.Where(unit => _chosen.Contains(unit.UnitId))
+                .Select(unit => new OrganizationAccessUnitRef(unit.Level, unit.UnitId))
+                .ToList());
+        await Backend.TryAsync<IOrganizationAccessService, IReadOnlyList<OrganizationAccessUnitDto>>(
+            accessService => accessService.SetAsync(_kind, id, request),
+            "Organization access saved.");
+    }
+}

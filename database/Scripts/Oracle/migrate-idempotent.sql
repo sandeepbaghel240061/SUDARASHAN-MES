@@ -1,4 +1,4 @@
-DECLARE
+﻿DECLARE
 V_COUNT INTEGER;
 BEGIN
 SELECT COUNT(TABLE_NAME) INTO V_COUNT from USER_TABLES where TABLE_NAME = '__EFMigrationsHistory';
@@ -13583,6 +13583,109 @@ IF v_Count = 0 THEN
     EXECUTE IMMEDIATE 
     'INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
     VALUES (N''20261225143507_InitialSchema'', N''10.0.16'')'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261225150756_OrganizationAccessAndWorkingContext';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "security_OrganizationAccessGrants" (
+        "Id" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        "SubjectKind" NVARCHAR2(50) NOT NULL,
+        "SubjectId" RAW(16) NOT NULL,
+        "Level" NVARCHAR2(50) NOT NULL,
+        "UnitId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_security_OrganizationAccessGrants" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261225150756_OrganizationAccessAndWorkingContext';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "security_UserWorkingContexts" (
+        "Id" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        "UserId" RAW(16) NOT NULL,
+        "CompanyId" RAW(16),
+        "PlantId" RAW(16),
+        "FactoryId" RAW(16),
+        CONSTRAINT "PK_security_UserWorkingContexts" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261225150756_OrganizationAccessAndWorkingContext';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE UNIQUE INDEX "IX_security_OrganizationAccessGrants_SubjectKind_SubjectId_UnitId" ON "security_OrganizationAccessGrants" ("SubjectKind", "SubjectId", "UnitId")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261225150756_OrganizationAccessAndWorkingContext';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_security_OrganizationAccessGrants_TenantId_SubjectKind_SubjectId" ON "security_OrganizationAccessGrants" ("TenantId", "SubjectKind", "SubjectId")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261225150756_OrganizationAccessAndWorkingContext';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE UNIQUE INDEX "IX_security_UserWorkingContexts_TenantId_UserId" ON "security_UserWorkingContexts" ("TenantId", "UserId")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261225150756_OrganizationAccessAndWorkingContext';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES (N''20261225150756_OrganizationAccessAndWorkingContext'', N''10.0.16'')'
     ;
  END IF;
 END;
