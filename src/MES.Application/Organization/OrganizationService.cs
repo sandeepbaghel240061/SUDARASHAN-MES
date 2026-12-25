@@ -66,9 +66,9 @@ internal sealed class OrganizationService(
 
         if (!includeInactive)
         {
-            rows = rows.Where(row => row.Active).ToList();
+            rows = rows.Where(row => row.IsActive).ToList();
         }
-        var byParent = rows.Where(row => row.Parent is not null).ToLookup(row => row.Parent!.Value);
+        var byParent = rows.Where(row => row.ParentId is not null).ToLookup(row => row.ParentId!.Value);
 
         OrganizationNode Build((Guid Id, OrganizationLevel Level, Guid? Parent, string Code, string Name, bool Active) unitRow)
         {

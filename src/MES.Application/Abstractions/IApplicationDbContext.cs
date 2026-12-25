@@ -44,6 +44,7 @@ public interface IApplicationDbContext
     DbSet<Tenant> Tenants { get; }
     DbSet<Company> Companies { get; }
     DbSet<OrganizationAccessGrant> OrganizationAccessGrants { get; }
+    DbSet<UserWorkingContext> UserWorkingContexts { get; }
     DbSet<BusinessUnit> BusinessUnits { get; }
     DbSet<Plant> Plants { get; }
     DbSet<Factory> Factories { get; }

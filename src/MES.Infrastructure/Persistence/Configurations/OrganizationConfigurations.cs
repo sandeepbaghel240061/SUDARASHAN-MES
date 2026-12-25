@@ -285,3 +285,13 @@ internal sealed class OrganizationAccessGrantConfiguration : IEntityTypeConfigur
         builder.HasIndex(grant => new { grant.SubjectKind, grant.SubjectId, grant.UnitId }).IsUnique();
     }
 }
+
+internal sealed class UserWorkingContextConfiguration : IEntityTypeConfiguration<UserWorkingContext>
+{
+    public void Configure(EntityTypeBuilder<UserWorkingContext> builder)
+    {
+        builder.ToTable("UserWorkingContexts", Schemas.Security);
+        builder.HasKey(context => context.Id);
+        builder.HasIndex(context => new { context.TenantId, context.UserId }).IsUnique();
+    }
+}

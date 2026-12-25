@@ -38,3 +38,32 @@ public class OrganizationAccessGrant : Entity
     public OrganizationLevel Level { get; private set; }
     public Guid UnitId { get; private set; }
 }
+
+/// <summary>
+/// The company, plant or factory a user has picked in the header selector. Every screen then shows and saves
+/// data only for that part of the organization (within what the user's roles allow). Nothing picked means all
+/// the user is allowed to see.
+/// </summary>
+public class UserWorkingContext : Entity
+{
+    private UserWorkingContext() { }
+
+    public UserWorkingContext(Guid tenantId, Guid userId)
+    {
+        TenantId = tenantId;
+        UserId = userId;
+    }
+
+    public Guid TenantId { get; private set; }
+    public Guid UserId { get; private set; }
+    public Guid? CompanyId { get; private set; }
+    public Guid? PlantId { get; private set; }
+    public Guid? FactoryId { get; private set; }
+
+    public void Select(Guid? companyId, Guid? plantId, Guid? factoryId)
+    {
+        CompanyId = companyId;
+        PlantId = plantId;
+        FactoryId = factoryId;
+    }
+}
