@@ -30,6 +30,8 @@ public static class SystemRoles
                 .ToArray()),
             [PlantManager] = ("Manages plant organization and configuration",
             [
+                Permissions.Documents.Read,
+                Permissions.Documents.Approve,
                 Permissions.SupplierQuality.Read,
                 Permissions.Energy.Read,
                 Permissions.Recipes.Read,
@@ -90,6 +92,8 @@ public static class SystemRoles
             ]),
             [Engineer] = ("Maintains master data, BOMs, routings and engineering changes",
             [
+                Permissions.Documents.Read,
+                Permissions.Documents.Author,
                 Permissions.SupplierQuality.Read,
                 Permissions.Energy.Read,
                 Permissions.Energy.Manage,
@@ -124,6 +128,9 @@ public static class SystemRoles
             ]),
             [QualityManager] = ("Approves revisions and changes; owns inspection plans, usage decisions, nonconformances and CAPA",
             [
+                Permissions.Documents.Read,
+                Permissions.Documents.Author,
+                Permissions.Documents.Approve,
                 Permissions.SupplierQuality.Read,
                 Permissions.SupplierQuality.Manage,
                 Permissions.Recipes.Read,
@@ -219,6 +226,7 @@ public static class SystemRoles
             ]),
             [Auditor] = ("Read-only access including the audit trail",
             [
+                Permissions.Documents.Read,
                 Permissions.SupplierQuality.Read,
                 Permissions.Energy.Read,
                 Permissions.Recipes.Read,
@@ -252,6 +260,7 @@ public static class SystemRoles
             ]),
             [Operator] = ("Shop-floor operator",
             [
+                Permissions.Documents.Read,
                 Permissions.Energy.Read,
                 Permissions.Energy.Record,
                 Permissions.Recipes.Read,
@@ -280,6 +289,7 @@ public static class SystemRoles
             ]),
             [ProductionPlanner] = ("Plans, schedules and dispatches production orders",
             [
+                Permissions.Documents.Read,
                 Permissions.Recipes.Read,
                 Permissions.Shipping.Read,
                 Permissions.Serialization.Read,
@@ -301,6 +311,7 @@ public static class SystemRoles
             ]),
             [ProductionSupervisor] = ("Runs the shift: dispatching, execution, holds, reversals, rework and order completion",
             [
+                Permissions.Documents.Read,
                 Permissions.Energy.Read,
                 Permissions.Energy.Record,
                 Permissions.Recipes.Read,
@@ -356,6 +367,7 @@ public static class SystemRoles
             ]),
             [TeamLeader] = ("First responder on the line: answers Andon calls and supports operators",
             [
+                Permissions.Documents.Read,
                 Permissions.Energy.Read,
                 Permissions.Energy.Record,
                 Permissions.Recipes.Read,
@@ -446,6 +458,7 @@ public static class SystemRoles
             ]),
             [QualityInspector] = ("Inspects incoming, in-process and final material and reports nonconformances",
             [
+                Permissions.Documents.Read,
                 Permissions.SupplierQuality.Read,
                 Permissions.Recipes.Read,
                 Permissions.Serialization.Read,
@@ -513,6 +526,8 @@ public static class SystemRoles
             ]),
             [ProcessEngineer] = ("Designs processes and business rules; releases processes designed by others",
             [
+                Permissions.Documents.Read,
+                Permissions.Documents.Author,
                 Permissions.Energy.Read,
                 Permissions.Recipes.Read,
                 Permissions.Recipes.Manage,

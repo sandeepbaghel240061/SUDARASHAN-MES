@@ -9420,3 +9420,131 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114721_DocumentControl') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'documents') THEN
+            CREATE SCHEMA documents;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114721_DocumentControl') THEN
+    CREATE TABLE documents."ControlledDocuments" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Title" character varying(200) NOT NULL,
+        "Category" character varying(50) NOT NULL,
+        "OwnerName" character varying(256) NOT NULL,
+        "RequiresAcknowledgement" boolean NOT NULL,
+        "ReviewIntervalMonths" integer,
+        "IsObsolete" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_ControlledDocuments" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114721_DocumentControl') THEN
+    CREATE TABLE documents."DocumentAcknowledgements" (
+        "Id" uuid NOT NULL,
+        "DocumentId" uuid NOT NULL,
+        "RevisionId" uuid NOT NULL,
+        "RevisionNumber" integer NOT NULL,
+        "UserName" character varying(256) NOT NULL,
+        "AcknowledgedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_DocumentAcknowledgements" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114721_DocumentControl') THEN
+    CREATE TABLE documents."DocumentRevisions" (
+        "Id" uuid NOT NULL,
+        "DocumentId" uuid NOT NULL,
+        "Number" integer NOT NULL,
+        "ContentReference" character varying(500) NOT NULL,
+        "ChangeSummary" character varying(1000) NOT NULL,
+        "Author" character varying(256) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "ApprovedBy" character varying(256),
+        "EffectiveFromUtc" timestamp with time zone,
+        "RejectionReason" character varying(1000),
+        "ObsoleteReason" character varying(500),
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_DocumentRevisions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_DocumentRevisions_ControlledDocuments_DocumentId" FOREIGN KEY ("DocumentId") REFERENCES documents."ControlledDocuments" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114721_DocumentControl') THEN
+    CREATE UNIQUE INDEX "IX_ControlledDocuments_TenantId_Code" ON documents."ControlledDocuments" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114721_DocumentControl') THEN
+    CREATE INDEX "IX_DocumentAcknowledgements_DocumentId" ON documents."DocumentAcknowledgements" ("DocumentId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114721_DocumentControl') THEN
+    CREATE UNIQUE INDEX "IX_DocumentAcknowledgements_RevisionId_UserName" ON documents."DocumentAcknowledgements" ("RevisionId", "UserName") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114721_DocumentControl') THEN
+    CREATE UNIQUE INDEX "IX_DocumentRevisions_DocumentId_Number" ON documents."DocumentRevisions" ("DocumentId", "Number") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114721_DocumentControl') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261225114721_DocumentControl', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

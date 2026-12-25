@@ -190,6 +190,12 @@ public static class ModuleCatalog
             ModuleStatus.Partial,
             "In development, not production-ready: report a defective unit (serial number) or quantity with production order, material, lot and reason from the shared reason-code catalog; decision rework, repair, use as it is (needs a justification), scrap (needs a note) or return to supplier; numbered rework steps done in order; re-inspection; a failed re-inspection starts the next attempt and after the allowed attempts the product can only be scrapped; summary with counts, scrapped quantity and top reasons. Not yet: automatic stock posting of scrap, new routing operations created from rework steps, rework cost, archiving finished orders to the historical database (ODS), screens on the production terminal."),
         new(
+            "MES.DocumentControl",
+            "Document control",
+            10,
+            ModuleStatus.Partial,
+            "In development, not production-ready: controlled documents (procedures, work instructions, specifications, drawings, policies, forms) with numbered revisions through draft, review and effective; the author cannot approve their own revision; one effective revision at a time (the older one becomes superseded); rejection back to draft with a reason; obsolete with a reason; optional periodic review date with an overdue list; optional read-and-understood acknowledgement per user and revision with a list of what is pending for the signed-in user. Not yet: file storage and viewer (revisions point to a file path or link), links to work instructions and routings, electronic signature, training matrix, screens."),
+        new(
             "MES.SupplierQuality",
             "Supplier quality",
             10,
