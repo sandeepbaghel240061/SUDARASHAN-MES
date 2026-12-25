@@ -9,6 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Settings saved by the Configuration Manager (shared settings file); environment variables and the command line still win.
 builder.Configuration.AddMesSharedConfiguration();
+builder.AddMesHosting("GlobalProcessManager");
 
 // Run as a Windows service or a systemd unit when started by one (both calls do nothing otherwise).
 builder.Host.UseWindowsService();
@@ -52,6 +53,7 @@ builder.Services.AddHttpClient(
     });
 
 var app = builder.Build();
+app.UseMesForwardedHeaders();
 
 if (!app.Environment.IsDevelopment())
 {

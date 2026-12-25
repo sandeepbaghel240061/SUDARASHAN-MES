@@ -129,6 +129,12 @@ public static class SettingCatalog
                 Url("GlobalProcessManager:Url", "Global Process Manager address",
                     "Shown as a link in the portal menu.", "http://localhost:5103", SettingConsumers.Portal, false, true,
                     "http://${WebAddress}:5103")),
+            Group("Where each application listens", "The address and port each application binds to. Read at start by every application; an installer's ASPNETCORE_URLS or a launch profile still wins. Empty = the application's own default. Use http://+:5101 for all network cards, http://localhost:5101 for this computer only.",
+                Text("Hosting:Urls:Api", "MES API", "Addresses the API listens on, separated by semicolons.", "", SettingConsumers.Api, false, true, "http://+:5101"),
+                Text("Hosting:Urls:Portal", "Portal", "Addresses the portal listens on.", "", SettingConsumers.Portal, false, true, "http://+:5100"),
+                Text("Hosting:Urls:ProcessBuilder", "Process Builder", "Addresses the Process Builder listens on.", "", SettingConsumers.ProcessBuilder, false, true, "http://+:5102"),
+                Text("Hosting:Urls:GlobalProcessManager", "Global Process Manager", "Addresses the Global Process Manager listens on.", "", SettingConsumers.GlobalProcessManager, false, true, "http://+:5103"),
+                Text("Hosting:Urls:ConfigurationManager", "Configuration Manager", "Addresses this manager listens on. It still answers only this computer unless remote access is allowed.", "", SettingConsumers.None, false, true, "http://localhost:5104")),
             Group("Application server address",
                 "The DNS name of the computer that runs the MES API and its background services.",
                 Text("AllowedHosts", "Allowed host names",
@@ -189,6 +195,19 @@ public static class SettingCatalog
                 Number("Security:Lockout:MaxFailedAttempts", "Failed sign-ins before lockout", "After this many wrong passwords the user is locked.", 5, 1, 20),
                 Number("Security:Lockout:Minutes", "Lockout time (minutes)", "How long a locked user must wait.", 15, 1, 1440),
                 Number("Security:LoginRateLimitPerMinute", "Sign-in attempts per minute and address", "Protects against password guessing from one computer.", 20, 1, 1000)),
+            Group("Password policy", "More rules for passwords of users (the minimum length is above).",
+                Toggle("Security:Password:RequireDigit", "Require a digit", "A password must contain 0-9.", true),
+                Toggle("Security:Password:RequireUppercase", "Require an upper case letter", "A password must contain A-Z.", true),
+                Toggle("Security:Password:RequireLowercase", "Require a lower case letter", "A password must contain a-z.", true),
+                Toggle("Security:Password:RequireNonAlphanumeric", "Require a symbol", "A password must contain a character that is not a letter or digit.", true)),
+            Group("Encrypted connections (HTTPS)", "The certificate that applications use for https addresses (an address that starts with https:// under Where each application listens). Leave empty to terminate TLS in a reverse proxy.",
+                Text("Kestrel:Certificates:Default:Path", "Certificate file", "Path of the .pfx (or .pem) certificate file.", "", SettingConsumers.All, false, true, "C:\\Certificates\\mes.pfx"),
+                Text("Kestrel:Certificates:Default:KeyPath", "Private key file (.pem only)", "Only for a .pem certificate.", "", SettingConsumers.All, false, true),
+                Secret("Kestrel:Certificates:Default:Password", "Certificate password", "Password of the .pfx file.", SettingConsumers.All)),
+            Group("Reverse proxy and request size", "When IIS, nginx or another proxy sits in front of the applications.",
+                Toggle("Hosting:TrustForwardedHeaders", "Trust the proxy headers", "Take the real client address and https from X-Forwarded-* headers. Needed so that sign-in limits and audit show the user's address, not the proxy's.", false, SettingConsumers.All),
+                List("Hosting:KnownProxies", "Proxy addresses", "IP addresses of the proxies to trust (one per line). Empty = only a proxy on the same computer.", SettingConsumers.All, "10.0.0.5"),
+                Number("Hosting:MaxRequestBodyMegabytes", "Largest request (MB)", "Biggest upload the applications accept. 0 = the default of the web server (about 30 MB). Raise it when 3D models or import files are bigger.", 0, 0, 4096, SettingConsumers.All)),
             Group("Browser access (CORS)", "Web addresses of other sites whose browser pages may call the API. Empty = only the same site.",
                 List("Cors:AllowedOrigins", "Allowed origins", "One address per line, for example https://portal.example.com.", SettingConsumers.Api, "https://portal.example.com")),
             Group("Encryption keys", "Applications keep their cookie and anti-forgery keys here so that a restart or a second copy of the application keeps working.",
@@ -360,6 +379,12 @@ public static class SettingCatalog
         "storage", "Storage",
         "Files the MES stores: 3D models and the encryption key store.",
         [
+            Group("Excel and CSV import", "Limits of file import in every list screen and in the organization workbook.",
+                Number("Spreadsheets:MaximumImportRows", "Most rows in one import", "A bigger file is refused (import it in parts).", 5000, 1, 1000000, SettingConsumers.Api | SettingConsumers.Portal),
+                Number("Spreadsheets:MaximumFileMegabytes", "Largest import file (MB)", "A bigger file is refused.", 10, 1, 500, SettingConsumers.Api | SettingConsumers.Portal)),
+            Group("Reports", "Row limits of the report builder.",
+                Number("Reporting:DefaultRows", "Rows shown by default", "Number of rows a new report asks for.", 5000, 1, 1000000, SettingConsumers.Api | SettingConsumers.Portal),
+                Number("Reporting:MaximumRows", "Most rows a report can read", "A report stops reading at this number and says that it was cut.", 20000, 100, 10000000, SettingConsumers.Api | SettingConsumers.Portal)),
             Group("3D models", "Uploaded model files for 3D work instructions and defect marking.",
                 Number("Models3D:MaxFileMegabytes", "Largest model file (MB)", "Bigger files are refused.", 50, 1, 2000))
         ]);
@@ -370,6 +395,8 @@ public static class SettingCatalog
         [
             Group("Sessions", "Automatic sign-out and shop-floor mode.",
                 Number("Portal:IdleTimeoutMinutes", "Sign out idle users after (minutes)", "0 = never. The user is warned before the sign-out.", 0, 0, 1440, SettingConsumers.Portal),
+                Number("Portal:SessionHours", "Sign-in lasts (hours)", "How long a portal sign-in stays valid, even if the user keeps working.", 10, 1, 720, SettingConsumers.Portal),
+                Choice("Portal:CookieSecure", "Sign-in cookie security", "SameAsRequest sends the cookie over http or https as the page was opened. Always demands https; use it when a reverse proxy ends TLS.", "SameAsRequest", ["SameAsRequest", "Always", "None"], SettingConsumers.Portal),
                 Toggle("Portal:KioskMode", "Kiosk mode", "Blocks accidental browser navigation on shop-floor terminals.", false, SettingConsumers.Portal))
         ]);
 

@@ -1,0 +1,64 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using System.Net;
+
+namespace MES.Configuration;
+
+/// <summary>
+/// Hosting settings that every web application of the MES reads from the shared settings file: the address it
+/// listens on, the largest request, and trust in a reverse proxy. An environment variable (ASPNETCORE_URLS) or a
+/// command line value still wins, so installers and launch profiles keep working.
+/// </summary>
+public static class HostingExtensions
+{
+    public const string UrlsKeyPrefix = "Hosting:Urls:";
+
+    /// <summary>Call right after creating the builder and adding the shared settings file. applicationKey: Api, Portal, ProcessBuilder, GlobalProcessManager or ConfigurationManager.</summary>
+    public static WebApplicationBuilder AddMesHosting(this WebApplicationBuilder builder, string applicationKey)
+    {
+        var configuredUrls = builder.Configuration[UrlsKeyPrefix + applicationKey];
+        var urlsAlreadySet = !string.IsNullOrWhiteSpace(builder.Configuration["urls"]);
+        if (!string.IsNullOrWhiteSpace(configuredUrls) && !urlsAlreadySet)
+        {
+            builder.WebHost.UseUrls(configuredUrls.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        }
+
+        var maximumRequestMegabytes = builder.Configuration.GetValue("Hosting:MaxRequestBodyMegabytes", 0);
+        if (maximumRequestMegabytes > 0)
+        {
+            builder.WebHost.ConfigureKestrel(kestrelOptions =>
+                kestrelOptions.Limits.MaxRequestBodySize = maximumRequestMegabytes * 1024L * 1024L);
+        }
+
+        if (builder.Configuration.GetValue("Hosting:TrustForwardedHeaders", false))
+        {
+            var knownProxies = builder.Configuration.GetSection("Hosting:KnownProxies").Get<string[]>() ?? [];
+            builder.Services.Configure<ForwardedHeadersOptions>(forwardedHeadersOptions =>
+            {
+                forwardedHeadersOptions.ForwardedHeaders =
+                    ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+                foreach (var proxy in knownProxies)
+                {
+                    if (IPAddress.TryParse(proxy, out var proxyAddress))
+                    {
+                        forwardedHeadersOptions.KnownProxies.Add(proxyAddress);
+                    }
+                }
+            });
+        }
+        return builder;
+    }
+
+    /// <summary>Call first in the request pipeline: behind a trusted reverse proxy the real client address and the https scheme are taken from its headers.</summary>
+    public static WebApplication UseMesForwardedHeaders(this WebApplication app)
+    {
+        if (app.Configuration.GetValue("Hosting:TrustForwardedHeaders", false))
+        {
+            app.UseForwardedHeaders();
+        }
+        return app;
+    }
+}

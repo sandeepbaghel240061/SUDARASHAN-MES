@@ -1,4 +1,5 @@
 @using MES.Application.Spreadsheets
+@inject Microsoft.Extensions.Options.IOptions<SpreadsheetOptions> SpreadsheetSettings
 @inject Backend Backend
 @inject IJSRuntime JavaScriptRuntime
 
@@ -137,7 +138,7 @@
 }
 
 @code {
-    private const long MaximumFileBytes = 10 * 1024 * 1024;
+    private long MaximumFileBytes => SpreadsheetSettings.Value.MaximumFileBytes;
 
     /// <summary>The import definition key, for example "materials". Use <see cref="EntityKeys"/> for a screen with several data types.</summary>
     [Parameter] public string EntityKey { get; set; } = "";

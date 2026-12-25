@@ -1,6 +1,7 @@
 @page "/reporting"
 @using MES.Reporting
 @inject Backend Backend
+@inject Microsoft.Extensions.Options.IOptions<ReportingOptions> ReportingSettings
 @inject IJSRuntime JS
 
 <PageTitle>Reports · SUDARASHAN-MES</PageTitle>
@@ -171,7 +172,7 @@
     private readonly List<AggregateRow> _aggregates = [];
     private string? _sortField;
     private bool _sortDescending;
-    private int _maximumRows = ReportLimits.DefaultRows;
+    private int _maximumRows;
     private ReportResult? _result;
     private bool _busy;
 
@@ -183,6 +184,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _maximumRows = ReportingSettings.Value.DefaultRows;
         var (_, datasets) = await Backend.TryAsync<IReportService, IReadOnlyList<ReportDatasetInfo>>(reportService => reportService.ListDatasetsAsync());
         _datasets = datasets ?? [];
         await LoadSaved();

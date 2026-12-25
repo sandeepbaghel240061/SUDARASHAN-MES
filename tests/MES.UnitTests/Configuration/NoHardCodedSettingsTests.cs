@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 using MES.Configuration;
 using Shouldly;
@@ -10,8 +11,11 @@ namespace MES.UnitTests.Configuration;
 /// files of the applications, must be a setting of the Configuration Manager (or be listed here with the reason why
 /// it stays outside).
 /// </summary>
-public class NoHardCodedSettingsTests
+public partial class NoHardCodedSettingsTests
 {
+    [GeneratedRegex("(?:GetValue(?:<[A-Za-z?]+>)?\\(|[Cc]onfiguration\\[|GetSection\\(|GetConnectionString\\()\\s*\"(?<key>[A-Za-z][A-Za-z0-9]*(?::[A-Za-z0-9]+)+)\"")]
+    private static partial Regex ConfigurationKeyPattern();
+
     /// <summary>Settings that are deliberately not in the manager, with the reason.</summary>
     private static readonly Dictionary<string, string> StaysOutside = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -110,6 +114,32 @@ public class NoHardCodedSettingsTests
         text.ShouldNotContain("Password=", Case.Insensitive);
         text.ShouldNotContain("SigningKey", Case.Insensitive);
         text.ShouldNotContain("AdminPassword", Case.Insensitive);
+    }
+
+    [Fact]
+    public void Every_configuration_key_written_in_the_code_is_a_setting_of_the_manager()
+    {
+        var sourceRoot = Path.Combine(TemporaryConfigurationDirectory.FindRepositoryRoot(), "src");
+        var foundKeys = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        var files = Directory.EnumerateFiles(sourceRoot, "*.*", SearchOption.AllDirectories)
+            .Where(path => (path.EndsWith(".cs") || path.EndsWith(".razor"))
+                           && !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
+                           && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")
+                           && !path.Contains("MES.Configuration"));
+        foreach (var file in files)
+        {
+            foreach (Match match in ConfigurationKeyPattern().Matches(File.ReadAllText(file)))
+            {
+                foundKeys.Add(match.Groups["key"].Value);
+            }
+        }
+
+        // A key may name a whole section (GetSection("Security:Password")): it counts when settings exist below it.
+        var missing = KeysMissingFromCatalog(foundKeys.Where(key =>
+                !SettingCatalog.AllSettings.Any(setting => setting.Key.StartsWith(key + ":", StringComparison.OrdinalIgnoreCase))))
+            .ToArray();
+
+        missing.ShouldBeEmpty("These keys are read in code but are not settings of the manager: " + string.Join(", ", missing));
     }
 
     [Fact]
