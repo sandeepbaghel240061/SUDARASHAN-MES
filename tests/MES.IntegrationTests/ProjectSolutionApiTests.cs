@@ -32,7 +32,7 @@ public class ProjectSolutionApiTests(MesApiFactory factory)
         var viewer = await factory.LoginAsync("proj.viewer", TestUsers.Password);
 
         var templates = await Ok(designer.GetAsync($"{Custom}/projects/templates"));
-        templates.GetArrayLength().ShouldBe(5);
+        templates.GetArrayLength().ShouldBe(6);
 
         // An unknown template and a bad code are refused.
         (await designer.PostJsonAsync($"{Custom}/projects", new { templateCode = "NOPE", projectCode = "PX1", name = "x" })).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
@@ -313,12 +313,12 @@ public class OrderManagementProjectApiTests(MesApiFactory factory)
         var admin = await factory.LoginAsync();
         await TestUsers.CreateAsync(admin, "om.designer", "ProcessEngineer");
         await TestUsers.CreateAsync(admin, "om.publisher", "ProcessEngineer");
-        await TestUsers.CreateAsync(admin, "om.planner", "ProductionPlanner");
-        await TestUsers.CreateAsync(admin, "om.planner2", "ProductionPlanner");
+        await TestUsers.CreateAsync(admin, "om.sales", "ProductionPlanner");
+        await TestUsers.CreateAsync(admin, "om.sales2", "ProductionPlanner");
         var designer = await factory.LoginAsync("om.designer", TestUsers.Password);
         var publisher = await factory.LoginAsync("om.publisher", TestUsers.Password);
-        var planner = await factory.LoginAsync("om.planner", TestUsers.Password);
-        var secondPlanner = await factory.LoginAsync("om.planner2", TestUsers.Password);
+        var planner = await factory.LoginAsync("om.sales", TestUsers.Password);
+        var secondPlanner = await factory.LoginAsync("om.sales2", TestUsers.Password);
 
         await Ok(designer.PostJsonAsync($"{Custom}/projects", new { templateCode = "ORDER-MANAGEMENT", projectCode = "OM1", name = "Orders" }));
         var explorer = await Ok(designer.GetAsync($"{Custom}/projects/OM1/explorer"));
