@@ -131,6 +131,9 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
 
     public DbSet<ProcessDefinition> ProcessDefinitions => Set<ProcessDefinition>();
     public DbSet<ProcessTrigger> ProcessTriggers => Set<ProcessTrigger>();
+    public DbSet<MES.Domain.Custom.CustomDefinition> CustomDefinitions => Set<MES.Domain.Custom.CustomDefinition>();
+    public DbSet<MES.Domain.Custom.CustomTableRow> CustomTableRows => Set<MES.Domain.Custom.CustomTableRow>();
+    public DbSet<MES.Domain.Custom.CustomProjectEnablement> CustomProjectEnablements => Set<MES.Domain.Custom.CustomProjectEnablement>();
     public DbSet<ProcessInstance> ProcessInstances => Set<ProcessInstance>();
     public DbSet<ProcessStepRecord> ProcessStepRecords => Set<ProcessStepRecord>();
     public DbSet<ProcessTask> ProcessTasks => Set<ProcessTask>();

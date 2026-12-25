@@ -1,4 +1,5 @@
 @inject IConfiguration Configuration
+@inject Backend Backend
 <MudNavMenu Class="pt-2">
     <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">Dashboard</MudNavLink>
 
@@ -41,6 +42,28 @@
             <MudNavLink Href="/engineering/equipment">Equipment</MudNavLink>
             <MudNavLink Href="/engineering/resources">Resources</MudNavLink>
         </MudNavGroup>
+    }
+
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Custom.Submit))
+    {
+        <MudNavLink Href="/forms" Icon="@Icons.Material.Filled.DynamicForm">Forms</MudNavLink>
+        @* The menus of the projects (solutions) that developers made in the Process Builder and switched on. *@
+        @foreach (var project in _projectMenus)
+        {
+            <MudNavGroup Title="@project.Name" Icon="@Icons.Material.Filled.Apps" Expanded="false">
+                @foreach (var entryGroup in project.Entries.GroupBy(entry => entry.Group ?? string.Empty))
+                {
+                    @if (entryGroup.Key.Length > 0)
+                    {
+                        <MudText Typo="Typo.overline" Class="px-4 pt-2">@entryGroup.Key</MudText>
+                    }
+                    @foreach (var entry in entryGroup)
+                    {
+                        <MudNavLink Href="@EntryAddress(project.Code, entry)">@entry.Title</MudNavLink>
+                    }
+                }
+            </MudNavGroup>
+        }
     }
 
     @if (Permissions.Has(MES.Shared.Security.Permissions.Production.Read))
@@ -263,6 +286,33 @@
 
 @code {
     [Parameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<MES.ProcessEngine.Custom.Projects.ProjectMenuDto> _projectMenus = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Permissions.Has(MES.Shared.Security.Permissions.Custom.Submit))
+        {
+            return;
+        }
+        try
+        {
+            _projectMenus = await Backend.QueryAsync<MES.ProcessEngine.Custom.Projects.IProjectService, IReadOnlyList<MES.ProcessEngine.Custom.Projects.ProjectMenuDto>>(
+                projectService => projectService.MenuAsync());
+        }
+        catch (Exception)
+        {
+            // The menu of the navigation must never break the page; the projects simply do not show.
+            _projectMenus = [];
+        }
+    }
+
+    private static string EntryAddress(string projectCode, MES.ProcessEngine.Custom.Projects.ProjectMenuEntryDto entry)
+    {
+        return entry.Kind == MES.ProcessEngine.Custom.Projects.ProjectMenuKind.Link
+            ? entry.Target
+            : $"/projects/{Uri.EscapeDataString(projectCode)}/{Uri.EscapeDataString(entry.Key)}";
+    }
 
     // Where the separate Global Process Manager application runs (set GlobalProcessManager:Url to change it).
     private string GlobalProcessManagerUrl => Configuration["GlobalProcessManager:Url"] ?? "http://localhost:5103";

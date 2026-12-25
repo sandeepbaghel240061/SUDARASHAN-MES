@@ -316,6 +316,40 @@ public sealed class GraphEditor
         Graph.Variables.Add(new ProcessVariableDefinition { Name = $"variable{number}" });
     }
 
+    /// <summary>Declares a variable that a step already uses by name (a local text value); nothing happens when it exists.</summary>
+    public void DeclareVariable(string name, ProcessVariableType type = ProcessVariableType.Text)
+    {
+        var trimmedName = (name ?? string.Empty).Trim();
+        if (trimmedName.Length == 0 || Graph.Variables.Any(variable => variable.Name.Equals(trimmedName, StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+        BeginChange();
+        Graph.Variables.Add(new ProcessVariableDefinition { Name = trimmedName, Type = type, Direction = ProcessVariableDirection.Local });
+    }
+
+    /// <summary>The names used in a step that look like variables but are not declared (a hint: they may also be system values such as process.instance).</summary>
+    public IReadOnlyList<string> UndeclaredNames(string? expression)
+    {
+        if (string.IsNullOrWhiteSpace(expression))
+        {
+            return [];
+        }
+        var declared = new HashSet<string>(Graph.Variables.Select(variable => variable.Name), StringComparer.OrdinalIgnoreCase);
+        var keywords = new HashSet<string>(["and", "or", "not", "true", "false", "null"], StringComparer.OrdinalIgnoreCase);
+        var withoutText = System.Text.RegularExpressions.Regex.Replace(expression, "\"[^\"]*\"|'[^']*'", " ");
+        var names = new List<string>();
+        foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(withoutText, @"(?<![\w.])([A-Za-z_][A-Za-z0-9_]*)(?![\w.(])"))
+        {
+            var name = match.Groups[1].Value;
+            if (!declared.Contains(name) && !keywords.Contains(name) && !names.Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                names.Add(name);
+            }
+        }
+        return names;
+    }
+
     public void RemoveVariable(ProcessVariableDefinition variable)
     {
         BeginChange();

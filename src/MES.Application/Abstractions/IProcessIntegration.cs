@@ -229,3 +229,32 @@ public interface IProcessHistoryArchive
         int maximumRows,
         CancellationToken cancellationToken = default);
 }
+
+/// <summary>A row of a custom table moved to the historical database.</summary>
+public sealed record ArchivedCustomRow(
+    Guid Id,
+    Guid TenantId,
+    Guid CustomTableId,
+    string TableCode,
+    string DataJson,
+    DateTimeOffset CreatedAtUtc,
+    string? CreatedBy);
+
+/// <summary>
+/// Old rows of custom tables in the historical database (ODS). The live database (PDS) keeps the working rows; a
+/// developer archives rows that are no longer needed for daily work and reads them back for history and reports.
+/// </summary>
+public interface ICustomDataArchive
+{
+    bool IsConfigured { get; }
+
+    /// <summary>Writes the rows; ones already archived (same id) are skipped, so a retry is safe.</summary>
+    Task ArchiveRowsAsync(IReadOnlyList<ArchivedCustomRow> rows, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ArchivedCustomRow>> RowsAsync(
+        Guid tenantId,
+        string tableCode,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+}

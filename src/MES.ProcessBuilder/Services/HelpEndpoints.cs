@@ -8,7 +8,9 @@ public static class HelpEndpoints
     public static IEndpointRouteBuilder MapHelpPages(this IEndpointRouteBuilder endpoints, HelpApplication application)
     {
         endpoints.MapGet("/help", () => Results.Content(
-            HelpHtmlRenderer.RenderIndexPage(HelpCatalog.Topics.Where(topic => topic.Application == application)),
+            HelpHtmlRenderer.RenderIndexPage(
+                HelpCatalog.Topics.Where(topic => topic.Application == application),
+                [("Process Builder developer guide (every concept, with screenshots)", "/guide/index.html")]),
             "text/html"))
             .AllowAnonymous();
 

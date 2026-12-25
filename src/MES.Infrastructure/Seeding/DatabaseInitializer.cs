@@ -1,3 +1,4 @@
+using MES.Application.Abstractions;
 using System.Text.Json;
 using MES.Domain.Configuration;
 using MES.Infrastructure.Archive;
@@ -106,6 +107,19 @@ public sealed class DatabaseInitializer(IServiceProvider services, ILogger<Datab
                     await demoDataSeeder.ResetAsync(dbContext, cancellationToken);
                 }
                 await demoDataSeeder.SeedAsync(dbContext, cancellationToken);
+                // Modules that bring their own sample records (for example the sample project of the Process Builder).
+                var contributors = serviceProvider.GetServices<IDemoDataContributor>().ToList();
+                if (seed.ResetDemoData)
+                {
+                    foreach (var contributor in contributors)
+                    {
+                        await contributor.ResetAsync(dbContext, cancellationToken);
+                    }
+                }
+                foreach (var contributor in contributors)
+                {
+                    await contributor.SeedAsync(dbContext, cancellationToken);
+                }
             }
         }
     }

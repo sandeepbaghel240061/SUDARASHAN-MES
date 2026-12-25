@@ -102,6 +102,9 @@ public interface IApplicationDbContext
 
     DbSet<ProcessDefinition> ProcessDefinitions { get; }
     DbSet<ProcessTrigger> ProcessTriggers { get; }
+    DbSet<MES.Domain.Custom.CustomDefinition> CustomDefinitions { get; }
+    DbSet<MES.Domain.Custom.CustomTableRow> CustomTableRows { get; }
+    DbSet<MES.Domain.Custom.CustomProjectEnablement> CustomProjectEnablements { get; }
     DbSet<ProcessInstance> ProcessInstances { get; }
     DbSet<ProcessStepRecord> ProcessStepRecords { get; }
     DbSet<ProcessTask> ProcessTasks { get; }

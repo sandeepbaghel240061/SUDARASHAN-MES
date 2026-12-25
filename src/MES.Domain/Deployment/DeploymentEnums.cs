@@ -15,6 +15,8 @@ public enum DeploymentItemKind
     ProcessDefinition = 1,
     /// <summary>A business rule (see the rule engine).</summary>
     BusinessRule = 2,
+    /// <summary>A custom table, function, operation, form or a whole project made in the Process Builder. The code is KIND/CODE, for example TABLE/ASM-BUILDS.</summary>
+    CustomItem = 3,
 }
 
 /// <summary>Whether a project item is taken into packages.</summary>

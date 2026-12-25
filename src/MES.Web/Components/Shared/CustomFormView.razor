@@ -1,0 +1,90 @@
+@using MES.ProcessEngine.Custom
+@inject Backend Backend
+
+@* Shows a published custom form and submits it. Used by /forms/{Code} and by the screens of projects. *@
+@if (Form is not null)
+{
+    <MudPaper Class="pa-4" Style="max-width:560px">
+        @foreach (var field in Form.Body.Fields)
+        {
+            var fieldName = field.Name;
+            switch (field.Kind)
+            {
+                case "Boolean":
+                    <MudCheckBox T="bool" Label="@(field.Label ?? field.Name)" Value="@(_values.GetValueOrDefault(fieldName) == "true")"
+                                 ValueChanged="@(isChecked => _values[fieldName] = isChecked ? "true" : "false")" />
+                    break;
+                case "Choice":
+                case "ReasonCode":
+                    <MudSelect T="string" Label="@LabelOf(field)" Value="@_values.GetValueOrDefault(fieldName)" ValueChanged="@(chosen => _values[fieldName] = chosen)"
+                               HelperText="@field.Help" Class="mb-2">
+                        @foreach (var choice in field.Choices)
+                        {
+                            <MudSelectItem T="string" Value="@choice">@ChoiceText(field, choice)</MudSelectItem>
+                        }
+                    </MudSelect>
+                    break;
+                case "Number":
+                    <MudTextField T="string" Label="@LabelOf(field)" InputType="InputType.Number" Value="@_values.GetValueOrDefault(fieldName)"
+                                  ValueChanged="@(text => _values[fieldName] = text)" HelperText="@field.Help" Class="mb-2" />
+                    break;
+                case "DateTime":
+                    <MudTextField T="string" Label="@LabelOf(field)" InputType="InputType.DateTimeLocal" Value="@_values.GetValueOrDefault(fieldName)"
+                                  ValueChanged="@(text => _values[fieldName] = text)" HelperText="@field.Help" Class="mb-2" />
+                    break;
+                default:
+                    <MudTextField T="string" Label="@LabelOf(field)" Lines="@(field.Kind == "MultilineText" ? 4 : 1)" Value="@_values.GetValueOrDefault(fieldName)"
+                                  ValueChanged="@(text => _values[fieldName] = text)" HelperText="@field.Help" Class="mb-2" />
+                    break;
+            }
+        }
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SubmitAsync">Submit</MudButton>
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public CustomFormInfoDto? Form { get; set; }
+
+    private readonly Dictionary<string, string?> _values = new(StringComparer.OrdinalIgnoreCase);
+    private string? _loadedFormCode;
+    private bool _busy;
+
+    protected override void OnParametersSet()
+    {
+        if (Form is null || _loadedFormCode == Form.Code)
+        {
+            return;
+        }
+        _loadedFormCode = Form.Code;
+        ResetValues();
+    }
+
+    private void ResetValues()
+    {
+        _values.Clear();
+        foreach (var field in Form?.Body.Fields ?? [])
+        {
+            _values[field.Name] = field.DefaultValue;
+        }
+    }
+
+    private static string LabelOf(CustomFormField field) => (field.Label ?? field.Name) + (field.IsRequired ? " *" : "");
+
+    private static string ChoiceText(CustomFormField field, string choice)
+    {
+        return field.Labels is not null && field.Labels.TryGetValue(choice, out var name) ? $"{choice} - {name}" : choice;
+    }
+
+    private async Task SubmitAsync()
+    {
+        _busy = true;
+        var (succeeded, result) = await Backend.TryAsync<ICustomItemService, SubmitFormResultDto>(
+            itemService => itemService.SubmitFormAsync(Form!.Code, new SubmitFormRequest(new Dictionary<string, string?>(_values))));
+        if (succeeded && result is not null)
+        {
+            Backend.Inform(result.Message + (result.ProcessInstanceNumber is null ? "" : $" Process {result.ProcessInstanceNumber} started."));
+            ResetValues();
+        }
+        _busy = false;
+    }
+}

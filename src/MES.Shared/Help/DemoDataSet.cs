@@ -56,6 +56,13 @@ public static class DemoDataSet
     public const string ProcessBuilderServiceCode = "DEMO-PROCESS-BUILDER";
     public const string PlantBApiServiceCode = "DEMO-PLANT-B-API";
 
+    /// <summary>The sample project of the Process Builder (Quality defect); its items and process start with this code.</summary>
+    public const string QualityDefectProjectCode = "DEMO-QD";
+    public const string QualityDefectProjectName = "Quality defect (sample project)";
+    /// <summary>The sample project Order management; its items and processes start with this code.</summary>
+    public const string OrderManagementProjectCode = "DEMO-OM";
+    public const string OrderManagementProjectName = "Order management (sample project)";
+
     public const string FirstOperatorNumber = "DEMO-OP-01";
     public const string SecondOperatorNumber = "DEMO-OP-02";
 

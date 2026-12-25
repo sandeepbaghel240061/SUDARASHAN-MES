@@ -3,6 +3,10 @@
 <div class="pb-section">
     <h3>Process variables</h3>
     <div class="pb-muted" style="margin-bottom:6px">Use them in conditions and settings by name, for example: quantity &gt; 100</div>
+    <div class="pb-help" style="margin-bottom:6px">
+        <b>Input</b>: the value is given when the process starts (for example from a form). <b>Output</b>: the value is returned when it ends.
+        <b>Local</b>: a working value only the steps use. Add a short description so the next developer knows what the variable means.
+    </div>
     @foreach (var variable in Editor.Graph.Variables.ToList())
     {
         <div class="pb-section" style="padding:6px 0">
@@ -27,6 +31,11 @@
                     }
                 </select>
             </div>
+            <div class="pb-help">@DirectionHelp(variable.Direction)</div>
+            <div class="pb-row" style="margin-top:4px">
+                <input value="@variable.Description" disabled="@ReadOnly" placeholder="what it means (description)"
+                       @onchange="changeEvent => Change(() => variable.Description = changeEvent.Value?.ToString())" />
+            </div>
             <div class="pb-row" style="margin-top:4px">
                 <input value="@variable.DefaultValue" disabled="@ReadOnly" placeholder="starting value"
                        @onchange="changeEvent => Change(() => variable.DefaultValue = changeEvent.Value?.ToString())" />
@@ -42,6 +51,13 @@
     [Parameter, EditorRequired] public GraphEditor Editor { get; set; } = default!;
     [Parameter] public bool ReadOnly { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
+
+    private static string DirectionHelp(ProcessVariableDirection direction) => direction switch
+    {
+        ProcessVariableDirection.Input => "Input: given at start. Tick required when the process cannot run without it.",
+        ProcessVariableDirection.Output => "Output: returned when the process ends. Set it in a Set variables step.",
+        _ => "Local: a working value inside the process.",
+    };
 
     private async Task Change(Action change)
     {
