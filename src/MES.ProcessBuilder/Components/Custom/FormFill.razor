@@ -1,0 +1,77 @@
+@using MES.ProcessEngine.Custom
+
+@* Renders a custom form and sends the values to OnSubmit; used for the preview and for real use. *@
+
+@if (_error is not null) { <div class="pb-error">@_error</div> }
+@if (_message is not null) { <div class="pb-ok">@_message</div> }
+@foreach (var field in Body.Fields)
+{
+    <div class="pb-field">
+        <label>@(field.Label ?? field.Name)@(field.IsRequired ? " *" : "")</label>
+        @switch (field.Kind)
+        {
+            case "Boolean":
+                <input type="checkbox" checked="@(Value(field) == "true")" @onchange="changeEvent => _values[field.Name] = (changeEvent.Value is true).ToString().ToLowerInvariant()" />
+                break;
+            case "Choice":
+                <select value="@Value(field)" @onchange="changeEvent => _values[field.Name] = changeEvent.Value?.ToString()">
+                    <option value=""></option>
+                    @foreach (var choice in field.Choices) { <option value="@choice" selected="@(choice == Value(field))">@choice</option> }
+                </select>
+                break;
+            case "MultilineText":
+                <textarea rows="3" value="@Value(field)" @onchange="changeEvent => _values[field.Name] = changeEvent.Value?.ToString()"></textarea>
+                break;
+            case "Number":
+                <input type="number" step="any" value="@Value(field)" @onchange="changeEvent => _values[field.Name] = changeEvent.Value?.ToString()" />
+                break;
+            case "DateTime":
+                <input type="datetime-local" value="@Value(field)" @onchange="changeEvent => _values[field.Name] = changeEvent.Value?.ToString()" />
+                break;
+            default:
+                <input value="@Value(field)" @onchange="changeEvent => _values[field.Name] = changeEvent.Value?.ToString()" />
+                break;
+        }
+        @if (!string.IsNullOrWhiteSpace(field.Help)) { <span class="pb-help">@field.Help</span> }
+    </div>
+}
+<button class="pb-button pb-primary" disabled="@(_busy || OnSubmit is null)" @onclick="SubmitAsync">@SubmitText</button>
+
+@code {
+    private readonly Dictionary<string, string?> _values = new(StringComparer.OrdinalIgnoreCase);
+    private string? _error;
+    private string? _message;
+    private bool _busy;
+
+    [Parameter, EditorRequired] public CustomFormBody Body { get; set; } = default!;
+    [Parameter] public string SubmitText { get; set; } = "Submit";
+    /// <summary>Null: a preview that cannot submit.</summary>
+    [Parameter] public Func<Dictionary<string, string?>, Task<SubmitFormResultDto>>? OnSubmit { get; set; }
+
+    private string Value(CustomFormField field)
+    {
+        return _values.TryGetValue(field.Name, out var text) ? text ?? string.Empty : field.DefaultValue ?? string.Empty;
+    }
+
+    private async Task SubmitAsync()
+    {
+        _busy = true;
+        _error = null;
+        _message = null;
+        try
+        {
+            var values = Body.Fields.ToDictionary(field => field.Name, field => (string?)Value(field), StringComparer.OrdinalIgnoreCase);
+            var result = await OnSubmit!(values);
+            _message = result.Message + (result.ProcessInstanceNumber is null ? "" : $" Process {result.ProcessInstanceNumber} started.");
+            _values.Clear();
+        }
+        catch (MesApiException exception)
+        {
+            _error = exception.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

@@ -205,6 +205,21 @@ public static class Permissions
         public const string Manage = "emr.manage";
     }
 
+    /// <summary>Developer-made items of the Process Builder: custom tables, functions, operations and forms.</summary>
+    public static class Custom
+    {
+        /// <summary>See custom items and their published definitions.</summary>
+        public const string Read = "custom.read";
+        /// <summary>Create and change drafts of custom tables, functions, operations and forms.</summary>
+        public const string Design = "custom.design";
+        /// <summary>Publish a draft (not the person who last changed it).</summary>
+        public const string Publish = "custom.publish";
+        /// <summary>Read, add, change, delete and archive rows of custom tables.</summary>
+        public const string Data = "custom.data";
+        /// <summary>Open published custom forms and submit them.</summary>
+        public const string Submit = "custom.submit";
+    }
+
     public static class Deployment
     {
         /// <summary>View deployment projects, packages, environments and the global deployment view.</summary>
@@ -470,6 +485,11 @@ public static class Permissions
         new(ElectronicRecords.Record, "Electronic records", "Open reports, save records, annotate and request signatures"),
         new(ElectronicRecords.Sign, "Electronic records", "Sign records with the roles the user holds"),
         new(ElectronicRecords.Manage, "Electronic records", "Correct values, cancel records and signatures, change report status"),
+        new(Custom.Read, "Custom items", "See custom tables, functions, operations and forms"),
+        new(Custom.Design, "Custom items", "Create and change drafts of custom tables, functions, operations and forms"),
+        new(Custom.Publish, "Custom items", "Publish custom items drafted by someone else"),
+        new(Custom.Data, "Custom items", "Read, change, delete and archive rows of custom tables"),
+        new(Custom.Submit, "Custom items", "Open published custom forms and submit them"),
         new(Deployment.Read, "Global Process Manager", "View deployment projects, packages, environments and the global deployment view"),
         new(Deployment.Design, "Global Process Manager", "Make and change deployment projects"),
         new(Deployment.Generate, "Global Process Manager", "Generate, load and download packages"),

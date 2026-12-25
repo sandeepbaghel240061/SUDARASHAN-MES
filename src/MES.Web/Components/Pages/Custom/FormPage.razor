@@ -1,0 +1,23 @@
+@page "/forms/{Code}"
+@using MES.ProcessEngine.Custom
+@inject Backend Backend
+
+<PageTitle>@(_form?.Name ?? "Form") · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="@(_form?.Name ?? "Form")" Subtitle="@_form?.Description">
+    <Actions>
+        <MudButton Variant="Variant.Text" Href="/forms" StartIcon="@Icons.Material.Filled.ArrowBack">Forms</MudButton>
+    </Actions>
+</PageHeader>
+
+<CustomFormView Form="_form" />
+
+@code {
+    [Parameter] public string Code { get; set; } = string.Empty;
+
+    private CustomFormInfoDto? _form;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        (_, _form) = await Backend.TryAsync<ICustomItemService, CustomFormInfoDto>(itemService => itemService.FormAsync(Code));
+    }
+}

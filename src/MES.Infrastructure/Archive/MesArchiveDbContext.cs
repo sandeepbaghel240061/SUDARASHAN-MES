@@ -160,6 +160,18 @@ public class ToolUsageHistoryRecord
     public DateTimeOffset ArchivedAtUtc { get; set; }
 }
 
+public class CustomRowHistoryRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid CustomTableId { get; set; }
+    public string TableCode { get; set; } = "";
+    public string DataJson { get; set; } = "";
+    public DateTimeOffset CreatedAtUtc { get; set; }
+    public string? CreatedBy { get; set; }
+    public DateTimeOffset ArchivedAtUtc { get; set; }
+}
+
 public class ProcessStepHistoryRecord
 {
     public Guid Id { get; set; }
@@ -283,6 +295,7 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
     public DbSet<ReasonUsageRecord> ReasonUsages => Set<ReasonUsageRecord>();
     public DbSet<ToolUsageHistoryRecord> ToolUsage => Set<ToolUsageHistoryRecord>();
     public DbSet<ProcessStepHistoryRecord> ProcessSteps => Set<ProcessStepHistoryRecord>();
+    public DbSet<CustomRowHistoryRecord> CustomRows => Set<CustomRowHistoryRecord>();
     public DbSet<RuleEvaluationHistoryRecord> RuleEvaluations => Set<RuleEvaluationHistoryRecord>();
     public DbSet<IntegrationMessageHistoryRecord> IntegrationMessages => Set<IntegrationMessageHistoryRecord>();
     public DbSet<ActionExecutionHistoryRecord> ActionExecutions => Set<ActionExecutionHistoryRecord>();
@@ -395,6 +408,16 @@ public class MesArchiveDbContext(DbContextOptions<MesArchiveDbContext> options) 
             entity.Property(record => record.RecordedBy).HasMaxLength(256).IsRequired();
             entity.HasIndex(record => new { record.TenantId, record.ToolId, record.RecordedAtUtc });
             entity.HasIndex(record => record.ProductionOrderId);
+        });
+
+        modelBuilder.Entity<CustomRowHistoryRecord>(entity =>
+        {
+            entity.ToTable("CustomRows");
+            entity.Property(record => record.Id).ValueGeneratedNever();
+            entity.Property(record => record.TableCode).HasMaxLength(50).IsRequired();
+            entity.Property(record => record.DataJson).IsRequired();
+            entity.Property(record => record.CreatedBy).HasMaxLength(256);
+            entity.HasIndex(record => new { record.TenantId, record.TableCode, record.CreatedAtUtc });
         });
 
         modelBuilder.Entity<ProcessStepHistoryRecord>(entity =>
@@ -1770,5 +1793,84 @@ internal sealed class NoProductionOrderArchive : IProductionOrderArchive
         CancellationToken cancellationToken = default)
     {
         return Task.FromResult(new ArchivedProductionOrderPage([], 0));
+    }
+}
+
+/// <summary>Old rows of custom tables in the historical database (ODS).</summary>
+internal sealed class CustomDataArchive(MesArchiveDbContext archiveDbContext) : ICustomDataArchive
+{
+    public bool IsConfigured => true;
+
+    public async Task ArchiveRowsAsync(IReadOnlyList<ArchivedCustomRow> rows, CancellationToken cancellationToken = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var rowIds = rows.Select(row => row.Id).ToList();
+        var alreadyArchivedIds = (await archiveDbContext.CustomRows
+            .Where(record => rowIds.Contains(record.Id))
+            .Select(record => record.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        foreach (var row in rows.Where(row => !alreadyArchivedIds.Contains(row.Id)))
+        {
+            archiveDbContext.CustomRows.Add(new CustomRowHistoryRecord
+            {
+                Id = row.Id,
+                TenantId = row.TenantId,
+                CustomTableId = row.CustomTableId,
+                TableCode = row.TableCode,
+                DataJson = row.DataJson,
+                CreatedAtUtc = row.CreatedAtUtc,
+                CreatedBy = row.CreatedBy,
+                ArchivedAtUtc = now,
+            });
+        }
+        await archiveDbContext.SaveChangesAsync(cancellationToken);
+        archiveDbContext.ChangeTracker.Clear();
+    }
+
+    public async Task<IReadOnlyList<ArchivedCustomRow>> RowsAsync(
+        Guid tenantId,
+        string tableCode,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        var records = await archiveDbContext.CustomRows
+            .AsNoTracking()
+            .Where(record => record.TenantId == tenantId && record.TableCode == tableCode)
+            .OrderByDescending(record => record.CreatedAtUtc)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+        return records
+            .Select(record => new ArchivedCustomRow(
+                record.Id,
+                record.TenantId,
+                record.CustomTableId,
+                record.TableCode,
+                record.DataJson,
+                record.CreatedAtUtc,
+                record.CreatedBy))
+            .ToList();
+    }
+}
+
+/// <summary>Used when no historical database is configured: custom table rows cannot be archived.</summary>
+internal sealed class NoCustomDataArchive : ICustomDataArchive
+{
+    public bool IsConfigured => false;
+
+    public Task ArchiveRowsAsync(IReadOnlyList<ArchivedCustomRow> rows, CancellationToken cancellationToken = default)
+    {
+        throw new InvalidOperationException("No historical database is configured (connection string MesArchive).");
+    }
+
+    public Task<IReadOnlyList<ArchivedCustomRow>> RowsAsync(
+        Guid tenantId,
+        string tableCode,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<IReadOnlyList<ArchivedCustomRow>>([]);
     }
 }

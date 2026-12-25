@@ -1,0 +1,122 @@
+@page "/projects/{ProjectCode}/{EntryKey}"
+@using MES.ProcessEngine.Custom
+@using MES.ProcessEngine.Custom.Projects
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>@(_screen?.Title ?? "Project") · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="@(_screen?.Title ?? "Project")" Subtitle="@_screen?.ProjectName" />
+
+@if (_screen is not null)
+{
+    switch (_screen.Kind)
+    {
+        case ProjectMenuKind.Form:
+            <CustomFormView Form="_screen.Form" />
+            break;
+        case ProjectMenuKind.Table:
+            <MudPaper Class="pa-2">
+                <MudSimpleTable Dense="true" Hover="true" Striped="true">
+                    <thead>
+                        <tr>
+                            @foreach (var column in _screen.Columns ?? [])
+                            {
+                                <th>@(column.Label ?? column.Name)</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in _screen.Rows ?? [])
+                        {
+                            <tr>
+                                @foreach (var column in _screen.Columns ?? [])
+                                {
+                                    <td>@(row.Values.TryGetValue(column.Name, out var cell) ? cell : null)</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @if ((_screen.Rows?.Count ?? 0) == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="pa-2">No rows yet.</MudText>
+                }
+                else
+                {
+                    <MudText Typo="Typo.caption" Class="pa-2">The newest 200 rows are shown.</MudText>
+                }
+            </MudPaper>
+            break;
+        case ProjectMenuKind.Dashboard:
+            <MudGrid>
+                @foreach (var tile in _screen.Tiles ?? [])
+                {
+                    <MudItem xs="12" sm="@(tile.Pareto is null ? 4 : 12)" md="@(tile.Pareto is null ? 3 : 6)">
+                        <MudPaper Class="pa-3">
+                            <MudText Typo="Typo.caption">@tile.Title</MudText>
+                            <MudText Typo="@(tile.Pareto is null ? Typo.h4 : Typo.h6)">@tile.Text</MudText>
+                            @if (tile.IsPartial)
+                            {
+                                <MudText Typo="Typo.caption" Color="Color.Warning">Based on the first 5000 rows only.</MudText>
+                            }
+                            @if (tile.Pareto is { Count: > 0 })
+                            {
+                                <MudSimpleTable Dense="true">
+                                    <thead><tr><th>Item</th><th>Value</th><th>Share %</th><th>Cumulative %</th><th style="width:40%"></th></tr></thead>
+                                    <tbody>
+                                        @foreach (var item in tile.Pareto)
+                                        {
+                                            <tr>
+                                                <td>@item.Label</td>
+                                                <td>@item.Value</td>
+                                                <td>@item.SharePercent</td>
+                                                <td>@item.CumulativePercent</td>
+                                                <td><MudProgressLinear Value="@((double)item.SharePercent)" Color="Color.Primary" /></td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </MudSimpleTable>
+                            }
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+            break;
+        case ProjectMenuKind.Process:
+            <MudPaper Class="pa-4" Style="max-width:560px">
+                <MudText>Start the process <b>@_screen.ProcessCode</b>.</MudText>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-2" Disabled="_busy" OnClick="StartAsync">Start</MudButton>
+            </MudPaper>
+            break;
+        default:
+            <MudPaper Class="pa-4">
+                <MudLink Href="@_screen.LinkTarget">Open @_screen.LinkTarget</MudLink>
+            </MudPaper>
+            break;
+    }
+}
+
+@code {
+    [Parameter] public string ProjectCode { get; set; } = string.Empty;
+    [Parameter] public string EntryKey { get; set; } = string.Empty;
+
+    private ProjectScreenDto? _screen;
+    private bool _busy;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        (_, _screen) = await Backend.TryAsync<IProjectService, ProjectScreenDto>(projectService => projectService.ScreenAsync(ProjectCode, EntryKey));
+    }
+
+    private async Task StartAsync()
+    {
+        _busy = true;
+        var (succeeded, result) = await Backend.TryAsync<IProjectService, StartProjectProcessResultDto>(
+            projectService => projectService.StartProcessAsync(ProjectCode, EntryKey));
+        if (succeeded && result is not null)
+        {
+            Backend.Inform($"Process {result.InstanceNumber} started.");
+        }
+        _busy = false;
+    }
+}

@@ -1,0 +1,348 @@
+@page "/projects"
+@using MES.Domain.Custom
+@using MES.ProcessEngine.Custom
+@using MES.ProcessEngine.Custom.Projects
+@inject MesApiClient Api
+
+@* Projects (solutions): developers build a whole MES solution (assembly, quality, WMS, reporting ...) from processes, rules and custom items, with a portal menu and dashboards. *@
+
+<div class="pb-columns" style="padding:12px;overflow:auto;width:100%;align-items:flex-start">
+    <div style="flex:1;min-width:260px;max-width:340px">
+        <h3 class="pb-muted">Projects</h3>
+        <table class="pb-table">
+            <tbody>
+                @foreach (var project in _projects)
+                {
+                    <tr class="pb-clickable @(_explorer?.Code == project.Code ? "pb-selected" : "")" @onclick="() => OpenAsync(project.Code)">
+                        <td>@project.Code<div class="pb-muted">@project.Name</div></td>
+                        <td>
+                            <span class="pb-tag @(project.Status == CustomStatus.Published ? "pb-released" : "pb-draft")">@(project.Status == CustomStatus.Published ? "released" : "draft")</span>
+                            @if (project.HasUnpublishedChanges && project.Status == CustomStatus.Published) { <span class="pb-tag pb-draft">changed</span> }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <div class="pb-section" style="margin-top:8px">
+            <h3>New project from a template</h3>
+            <div class="pb-field">
+                <label>Template</label>
+                <select @bind="_templateCode">
+                    @foreach (var template in _templates)
+                    {
+                        <option value="@template.Code">@template.Name</option>
+                    }
+                </select>
+            </div>
+            @if (_templates.FirstOrDefault(template => template.Code == _templateCode) is { } chosenTemplate)
+            {
+                <div class="pb-muted">@chosenTemplate.Description</div>
+                <ul class="pb-muted" style="margin:4px 0 4px 16px;padding:0">
+                    @foreach (var content in chosenTemplate.Contents)
+                    {
+                        <li>@content</li>
+                    }
+                </ul>
+            }
+            <div class="pb-field"><label>Project code (starts the code of every item)</label><input @bind="_newCode" @bind:event="oninput" placeholder="QD1" maxlength="20" /></div>
+            <div class="pb-field"><label>Name</label><input @bind="_newName" @bind:event="oninput" /></div>
+            <button class="pb-button pb-primary" disabled="@(string.IsNullOrWhiteSpace(_newCode) || string.IsNullOrWhiteSpace(_newName))" @onclick="CreateAsync">Create project</button>
+        </div>
+        <div class="pb-section" style="margin-top:8px">
+            <h3>Import a package</h3>
+            <div class="pb-field"><textarea rows="4" @bind="_importText" @bind:event="oninput" placeholder="Paste a project package (JSON)"></textarea></div>
+            <button class="pb-button" disabled="@string.IsNullOrWhiteSpace(_importText)" @onclick="ImportAsync">Import as drafts</button>
+        </div>
+    </div>
+
+    <div style="flex:3;min-width:520px">
+        @if (_error is not null)
+        {
+            <div class="pb-error">@_error</div>
+        }
+        @if (_message is not null)
+        {
+            <div class="pb-muted">@_message</div>
+        }
+        @if (_explorer is null)
+        {
+            <div class="pb-muted">Choose a project or start one from a template. A project groups processes, rules, tables, functions, operations and forms with the portal menu and dashboards, and is released as one. Items are released by a second person; a released project is switched on for the tenant or a plant, and then its menu shows in the portal.</div>
+        }
+        else
+        {
+            <div class="pb-toolbar" style="background:none;padding:0 0 6px 0">
+                <strong>@_explorer.Code</strong>
+                <span class="pb-muted">@_explorer.Name · draft @_explorer.DraftRevision@(_explorer.PublishedRevision > 0 ? $" · released revision {_explorer.PublishedRevision}" : " · never released")@(_explorer.Template is null ? "" : $" · from template {_explorer.Template}")</span>
+                <span class="pb-spacer"></span>
+                <button class="pb-button pb-primary" disabled="@(!_dirty)" @onclick="SaveAsync">Save draft</button>
+                <button class="pb-button" disabled="@(_dirty || !_explorer.HasUnpublishedChanges)" title="A second person releases the project" @onclick="PublishAsync">Release</button>
+                <button class="pb-button" disabled="@(_explorer.Status != CustomStatus.Published)" @onclick="ExportAsync">Export package</button>
+            </div>
+            <div class="pb-row" style="margin-bottom:6px">
+                <span class="pb-muted">Make your own from this project:</span>
+                <input style="width:140px" @bind="_copyCode" @bind:event="oninput" placeholder="New code" maxlength="20" />
+                <input style="width:220px" @bind="_copyName" @bind:event="oninput" placeholder="New name" />
+                <button class="pb-button" disabled="@(string.IsNullOrWhiteSpace(_copyCode) || string.IsNullOrWhiteSpace(_copyName))" @onclick="CopyAsync">Copy project</button>
+            </div>
+
+            <div class="pb-section">
+                <h3>Parts</h3>
+                <table class="pb-table">
+                    <thead><tr><th>Kind</th><th>Code</th><th>Name</th><th>State</th></tr></thead>
+                    <tbody>
+                        @foreach (var part in _explorer.Parts)
+                        {
+                            <tr>
+                                <td>@part.Kind</td>
+                                <td>@part.Code</td>
+                                <td>@part.Name</td>
+                                <td><span class="pb-tag @(part.State is "Published" ? "pb-released" : "pb-draft")">@part.State</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <div class="pb-muted">Items are released on the <a href="custom">Custom</a> page and processes in the designer (a second person each). Rules are managed in the rule list.</div>
+            </div>
+
+            @if (_explorer.Problems.Count > 0)
+            {
+                <div class="pb-section">
+                    <h3>Before the project can be released</h3>
+                    <ul>
+                        @foreach (var problem in _explorer.Problems)
+                        {
+                            <li class="pb-error">@problem</li>
+                        }
+                    </ul>
+                </div>
+            }
+
+            <div class="pb-section">
+                <h3>Switched on</h3>
+                @if (_explorer.Enablements.Count == 0)
+                {
+                    <div class="pb-muted">Not switched on: the portal shows nothing of this project.</div>
+                }
+                @foreach (var enablement in _explorer.Enablements)
+                {
+                    <div class="pb-row">
+                        <span>@(enablement.PlantId is null ? "Whole tenant" : $"Plant {enablement.PlantName}")</span>
+                        <span class="pb-muted">by @enablement.EnabledBy</span>
+                        <button class="pb-button" @onclick="() => SwitchAsync(enablement.PlantId, false)">Switch off</button>
+                    </div>
+                }
+                <div class="pb-row" style="margin-top:6px">
+                    <button class="pb-button" disabled="@(_explorer.Status != CustomStatus.Published || _explorer.HasUnpublishedChanges)" @onclick="() => SwitchAsync(null, true)">Switch on for the whole tenant</button>
+                    <input style="width:300px" @bind="_plantId" @bind:event="oninput" placeholder="Plant id (optional)" />
+                    <button class="pb-button" disabled="@(_explorer.Status != CustomStatus.Published || !Guid.TryParse(_plantId, out _))" @onclick="() => SwitchAsync(Guid.Parse(_plantId), true)">Switch on for the plant</button>
+                </div>
+            </div>
+
+            <div class="pb-section">
+                <h3>Definition (@_explorer.MenuEntries menu entries, @_explorer.Dashboards dashboards, @_explorer.Settings settings)</h3>
+                <div class="pb-muted">Items, processes, rules, menu, dashboards (tiles; set groupByColumn for a Pareto) and settings. Saved as a draft, then released by a second person.</div>
+                <textarea style="width:100%;font-family:monospace" rows="18" @bind="_bodyText" @bind:after="MarkDirty"></textarea>
+            </div>
+
+            @if (_packageText is not null)
+            {
+                <div class="pb-section">
+                    <h3>Package (copy it to the system where the project should go)</h3>
+                    <textarea style="width:100%;font-family:monospace" rows="8" readonly>@_packageText</textarea>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private List<CustomItemSummaryDto> _projects = [];
+    private List<ProjectTemplateDto> _templates = [];
+    private ProjectExplorerDto? _explorer;
+    private string _templateCode = "QUALITY-DEFECT";
+    private string _newCode = string.Empty;
+    private string _newName = string.Empty;
+    private string _importText = string.Empty;
+    private string _bodyText = string.Empty;
+    private string _plantId = string.Empty;
+    private string? _packageText;
+    private string _copyCode = string.Empty;
+    private string _copyName = string.Empty;
+    private string? _error;
+    private string? _message;
+    private bool _dirty;
+    private string? _name;
+    private string? _description;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _templates = await Api.ProjectTemplatesAsync();
+            if (_templates.Count > 0 && !_templates.Any(template => template.Code == _templateCode))
+            {
+                _templateCode = _templates[0].Code;
+            }
+        }
+        catch (MesApiException exception)
+        {
+            _error = exception.Message;
+        }
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            _projects = await Api.CustomItemsAsync(CustomKind.Project);
+        }
+        catch (MesApiException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private async Task OpenAsync(string code)
+    {
+        _error = null;
+        _message = null;
+        _packageText = null;
+        try
+        {
+            _explorer = await Api.ProjectExplorerAsync(code);
+            var item = await Api.CustomItemAsync(CustomKind.Project, code);
+            _name = item.Summary.Name;
+            _description = item.Summary.Description;
+            _bodyText = PrettyJson(item.DraftJson);
+            _dirty = false;
+        }
+        catch (MesApiException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private static string PrettyJson(string json)
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(json);
+        return System.Text.Json.JsonSerializer.Serialize(document.RootElement, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+    }
+
+    private void MarkDirty() => _dirty = true;
+
+    private async Task CreateAsync()
+    {
+        _error = null;
+        _message = null;
+        try
+        {
+            var created = await Api.CreateProjectAsync(new CreateProjectRequest(_templateCode, _newCode.Trim(), _newName.Trim(), null));
+            _newCode = string.Empty;
+            _newName = string.Empty;
+            await ReloadAsync();
+            await OpenAsync(created.Summary.Code);
+            _message = "Project created with its items as drafts. Release the items and processes (a second person), then release the project and switch it on.";
+        }
+        catch (MesApiException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        try
+        {
+            await Api.SaveCustomItemAsync(CustomKind.Project, _explorer!.Code, new SaveCustomItemRequest(_name ?? _explorer.Name, _description, _bodyText));
+            await ReloadAsync();
+            await OpenAsync(_explorer.Code);
+            _message = "Draft saved.";
+        }
+        catch (MesApiException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private async Task PublishAsync()
+    {
+        _error = null;
+        try
+        {
+            await Api.PublishCustomItemAsync(CustomKind.Project, _explorer!.Code);
+            await ReloadAsync();
+            await OpenAsync(_explorer.Code);
+            _message = "Project released.";
+        }
+        catch (MesApiException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private async Task SwitchAsync(Guid? plantId, bool enabled)
+    {
+        _error = null;
+        try
+        {
+            await Api.SetProjectEnabledAsync(_explorer!.Code, plantId, enabled);
+            await OpenAsync(_explorer.Code);
+            _message = enabled ? "Switched on." : "Switched off.";
+        }
+        catch (MesApiException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private async Task CopyAsync()
+    {
+        _error = null;
+        try
+        {
+            var copy = await Api.CopyProjectAsync(_explorer!.Code, new CopyProjectRequest(_copyCode.Trim(), _copyName.Trim()));
+            _copyCode = string.Empty;
+            _copyName = string.Empty;
+            await ReloadAsync();
+            await OpenAsync(copy.Summary.Code);
+            _message = "Copied as drafts under the new code. Change what you need, release the items and processes (a second person), release the project and switch it on.";
+        }
+        catch (MesApiException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private async Task ExportAsync()
+    {
+        _error = null;
+        try
+        {
+            _packageText = await Api.ExportProjectAsync(_explorer!.Code);
+        }
+        catch (MesApiException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private async Task ImportAsync()
+    {
+        _error = null;
+        try
+        {
+            var result = await Api.ImportProjectAsync(_importText);
+            await ReloadAsync();
+            await OpenAsync(result.ProjectCode);
+            _importText = string.Empty;
+            _message = $"Imported as drafts: {result.ImportedItems.Count} items, {result.ImportedProcesses.Count} processes."
+                + (result.MissingRules.Count > 0 ? $" Rules missing here: {string.Join(", ", result.MissingRules)} (deploy them with the Global Process Manager)." : "");
+        }
+        catch (Exception exception) when (exception is MesApiException or System.Text.Json.JsonException)
+        {
+            _error = exception.Message;
+        }
+    }
+}

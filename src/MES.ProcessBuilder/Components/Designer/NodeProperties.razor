@@ -31,11 +31,11 @@
     }
 </div>
 
-@if (Descriptor is { Settings.Count: > 0 })
+@if (EffectiveDescriptor is { Settings.Count: > 0 })
 {
     <div class="pb-section">
         <h3>Settings</h3>
-        @foreach (var setting in Descriptor.Settings)
+        @foreach (var setting in EffectiveDescriptor.Settings)
         {
             var currentValue = Node.Settings.TryGetValue(setting.Name, out var stored) ? stored : string.Empty;
             <div class="pb-field">
@@ -110,8 +110,9 @@
     [Parameter] public bool ReadOnly { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
+        await LoadCustomOperationsAsync();
         if (_lastNodeId != Node.Id)
         {
             _lastNodeId = Node.Id;
@@ -120,6 +121,64 @@
     }
 
     private string? _lastNodeId;
+    private List<MES.ProcessEngine.Custom.CustomOperationInfoDto>? _customOperations;
+    private string? _customOperationsError;
+
+    /// <summary>
+    /// The descriptor the settings are drawn from. For a custom operation step it is made from the published
+    /// operations: a choice of operation, then the operation's own settings (stored on the step as arg.name).
+    /// </summary>
+    private ActivityDescriptorDto? EffectiveDescriptor
+    {
+        get
+        {
+            if (Descriptor is null || Node.Type != ActivityTypes.CustomOperation)
+            {
+                return Descriptor;
+            }
+            var operationCodes = (_customOperations ?? []).Select(operation => operation.Code).ToList();
+            var settings = new List<ActivitySettingDto>
+            {
+                new("operationCode", "Operation", "Choice", true, _customOperationsError ?? "Published custom operations (Custom items).", operationCodes, null),
+            };
+            var chosen = _customOperations?.FirstOrDefault(operation =>
+                string.Equals(operation.Code, Node.Setting("operationCode"), StringComparison.OrdinalIgnoreCase));
+            if (chosen is not null)
+            {
+                settings.AddRange(chosen.Settings.Select(setting => new ActivitySettingDto(
+                    MES.ProcessEngine.Custom.CustomValidation.OperationArgumentPrefix + setting.Name,
+                    setting.Label ?? setting.Name,
+                    setting.Kind,
+                    setting.IsRequired,
+                    setting.Help,
+                    setting.Choices,
+                    setting.DefaultValue)));
+            }
+            return Descriptor with { Settings = settings, Outcomes = chosen?.Outcomes ?? [], Description = chosen?.Description ?? Descriptor.Description };
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCustomOperationsAsync();
+    }
+
+    private async Task LoadCustomOperationsAsync()
+    {
+        if (Node.Type != ActivityTypes.CustomOperation || _customOperations is not null)
+        {
+            return;
+        }
+        try
+        {
+            _customOperations = await Api.CustomOperationsAsync();
+        }
+        catch (MesApiException exception)
+        {
+            _customOperations = [];
+            _customOperationsError = exception.Message;
+        }
+    }
 
     private static bool IsTrue(string value)
     {

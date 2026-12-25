@@ -1,0 +1,171 @@
+@using MES.ProcessEngine.Custom
+
+@* A custom operation: the step type developers add to the palette. Its settings, outcomes and safe actions. *@
+
+<div class="pb-section">
+    <h3>Settings of the step</h3>
+    <table class="pb-table">
+        <thead><tr><th>Name</th><th>Label</th><th>Kind</th><th>Required</th><th>Default</th><th>Choices (comma separated)</th><th>Help</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var setting in Body.Settings)
+            {
+                <tr>
+                    <td><input @bind="setting.Name" @bind:after="OnChanged" style="width:100px" /></td>
+                    <td><input @bind="setting.Label" @bind:after="OnChanged" style="width:110px" /></td>
+                    <td>
+                        <select @bind="setting.Kind" @bind:after="OnChanged">
+                            @foreach (var kind in SettingKinds) { <option value="@kind">@kind</option> }
+                        </select>
+                    </td>
+                    <td><input type="checkbox" @bind="setting.IsRequired" @bind:after="OnChanged" /></td>
+                    <td><input @bind="setting.DefaultValue" @bind:after="OnChanged" style="width:80px" /></td>
+                    <td><input value="@string.Join(", ", setting.Choices)" style="width:120px" disabled="@(setting.Kind != "Choice")"
+                               @onchange="changeEvent => ChangeChoices(setting, changeEvent.Value?.ToString())" /></td>
+                    <td><input @bind="setting.Help" @bind:after="OnChanged" style="width:140px" /></td>
+                    <td><button class="pb-button" @onclick="() => RemoveSetting(setting)">✕</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <button class="pb-button" @onclick="AddSetting">+ Setting</button>
+    <div class="pb-help">Inside the actions a setting is read as setting.name (an Expression setting is evaluated first).</div>
+</div>
+
+<div class="pb-section">
+    <h3>Outcomes</h3>
+    <div class="pb-row">
+        <div class="pb-field" style="flex:1">
+            <label>Outcomes (comma separated; connections of the step can be bound to them)</label>
+            <input value="@string.Join(", ", Body.Outcomes)" @onchange="ChangeOutcomes" />
+        </div>
+        <div class="pb-field" style="flex:2">
+            <label>Outcome expression (optional; its text picks the outcome, empty: the first outcome)</label>
+            <input @bind="Body.OutcomeExpression" @bind:after="OnChanged" placeholder="if(result > 3, 'ok', 'nok')" />
+        </div>
+        <div class="pb-field" style="flex:1">
+            <label>Palette category (optional)</label>
+            <input @bind="Body.Category" @bind:after="OnChanged" />
+        </div>
+    </div>
+</div>
+
+<div class="pb-section">
+    <h3>Actions (run in this order)</h3>
+    @foreach (var action in Body.Actions)
+    {
+        <div class="pb-section" style="margin-bottom:6px">
+            <div class="pb-row">
+                <select @bind="action.Type" @bind:after="OnChanged">
+                    @foreach (var type in Enum.GetValues<CustomActionType>()) { <option value="@type">@Describe(type)</option> }
+                </select>
+                <input placeholder="only when (expression)" style="flex:1" @bind="action.Condition" @bind:after="OnChanged" />
+                <button class="pb-button" @onclick="() => MoveUp(action)">↑</button>
+                <button class="pb-button" @onclick="() => RemoveAction(action)">✕</button>
+            </div>
+            <div class="pb-row">
+                @if (action.Type is CustomActionType.TableInsert or CustomActionType.TableUpdate or CustomActionType.TableFind)
+                {
+                    <div class="pb-field"><label>Table code</label><input @bind="action.Target" @bind:after="OnChanged" /></div>
+                }
+                @if (action.Type == CustomActionType.CallFunction)
+                {
+                    <div class="pb-field"><label>Function code</label><input @bind="action.Target" @bind:after="OnChanged" /></div>
+                }
+                @if (action.Type is CustomActionType.TableFind or CustomActionType.CallFunction)
+                {
+                    <div class="pb-field"><label>@(action.Type == CustomActionType.TableFind ? "Variable for the number of matches" : "Variable for the result")</label><input @bind="action.ResultVariable" @bind:after="OnChanged" /></div>
+                }
+            </div>
+            <div class="pb-columns">
+                @if (action.Type is CustomActionType.TableUpdate or CustomActionType.TableFind)
+                {
+                    <div class="pb-field"><label>Where (column = expression per line)</label><textarea rows="2" @bind="action.Where" @bind:after="OnChanged"></textarea></div>
+                }
+                @if (action.Type != CustomActionType.Fail)
+                {
+                    <div class="pb-field"><label>@AssignmentLabel(action.Type)</label><textarea rows="3" @bind="action.Assignments" @bind:after="OnChanged"></textarea></div>
+                }
+                else
+                {
+                    <div class="pb-field"><label>Message (fails the step; use "only when")</label><input @bind="action.Message" @bind:after="OnChanged" /></div>
+                }
+            </div>
+        </div>
+    }
+    <button class="pb-button" @onclick="AddAction">+ Action</button>
+    <div class="pb-help">No code runs here: actions use the safe expression language. In a test run, actions that would change a table only describe what they would do.</div>
+</div>
+
+@code {
+    private static readonly string[] SettingKinds = ["Text", "Template", "Expression", "Number", "Boolean", "Choice", "Variable", "MultilineText"];
+
+    [Parameter, EditorRequired] public CustomOperationBody Body { get; set; } = default!;
+    [Parameter] public Action OnChanged { get; set; } = () => { };
+
+    private static string Describe(CustomActionType type) => type switch
+    {
+        CustomActionType.SetVariables => "Set variables",
+        CustomActionType.TableInsert => "Add a row to a table",
+        CustomActionType.TableUpdate => "Change rows of a table",
+        CustomActionType.TableFind => "Find rows in a table",
+        CustomActionType.CallFunction => "Call a function",
+        _ => "Fail the step",
+    };
+
+    private static string AssignmentLabel(CustomActionType type) => type switch
+    {
+        CustomActionType.SetVariables => "variable = expression (one per line)",
+        CustomActionType.TableInsert or CustomActionType.TableUpdate => "column = expression (one per line)",
+        CustomActionType.TableFind => "variable = column (one per line; copied from the first match)",
+        _ => "parameter = expression (one per line)",
+    };
+
+    private void AddSetting()
+    {
+        Body.Settings.Add(new CustomSetting { Name = $"setting{Body.Settings.Count + 1}" });
+        OnChanged();
+    }
+
+    private void RemoveSetting(CustomSetting setting)
+    {
+        Body.Settings.Remove(setting);
+        OnChanged();
+    }
+
+    private void ChangeChoices(CustomSetting setting, string? text)
+    {
+        setting.Choices = (text ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        OnChanged();
+    }
+
+    private void ChangeOutcomes(ChangeEventArgs changeEvent)
+    {
+        Body.Outcomes = (changeEvent.Value?.ToString() ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+        OnChanged();
+    }
+
+    private void AddAction()
+    {
+        Body.Actions.Add(new CustomAction());
+        OnChanged();
+    }
+
+    private void RemoveAction(CustomAction action)
+    {
+        Body.Actions.Remove(action);
+        OnChanged();
+    }
+
+    private void MoveUp(CustomAction action)
+    {
+        var index = Body.Actions.IndexOf(action);
+        if (index > 0)
+        {
+            Body.Actions.RemoveAt(index);
+            Body.Actions.Insert(index - 1, action);
+            OnChanged();
+        }
+    }
+}

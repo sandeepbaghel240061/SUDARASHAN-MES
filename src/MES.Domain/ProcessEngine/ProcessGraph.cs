@@ -49,6 +49,8 @@ public static class ActivityTypes
     public const string WaitForEvent = "wait-for-event";
     public const string Loop = "loop";
     public const string UserInput = "user-input";
+    /// <summary>A step type made by a developer (see MES.Domain.Custom): setting operationCode names it, settings arg.* give its values.</summary>
+    public const string CustomOperation = "custom-operation";
 }
 
 /// <summary>A step on the process canvas.</summary>

@@ -9420,3 +9420,127 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114745_CustomItemsAndProjects') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'custom') THEN
+            CREATE SCHEMA custom;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114745_CustomItemsAndProjects') THEN
+    CREATE TABLE custom."CustomDefinitions" (
+        "Id" uuid NOT NULL,
+        "Kind" character varying(50) NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Description" character varying(2000),
+        "Status" character varying(50) NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "DraftJson" text NOT NULL,
+        "PublishedJson" text,
+        "DraftRevision" integer NOT NULL,
+        "PublishedRevision" integer NOT NULL,
+        "LastEditedBy" character varying(256) NOT NULL,
+        "PublishedBy" character varying(256),
+        "PublishedAtUtc" timestamp with time zone,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_CustomDefinitions" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114745_CustomItemsAndProjects') THEN
+    CREATE TABLE custom."CustomProjectEnablements" (
+        "Id" uuid NOT NULL,
+        "ProjectCode" character varying(50) NOT NULL,
+        "PlantId" uuid,
+        "EnabledBy" character varying(256) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_CustomProjectEnablements" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114745_CustomItemsAndProjects') THEN
+    CREATE TABLE custom."CustomTableRows" (
+        "Id" uuid NOT NULL,
+        "CustomTableId" uuid NOT NULL,
+        "DataJson" text NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_CustomTableRows" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_CustomTableRows_CustomDefinitions_CustomTableId" FOREIGN KEY ("CustomTableId") REFERENCES custom."CustomDefinitions" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114745_CustomItemsAndProjects') THEN
+    CREATE UNIQUE INDEX "IX_CustomDefinitions_TenantId_Kind_Code" ON custom."CustomDefinitions" ("TenantId", "Kind", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114745_CustomItemsAndProjects') THEN
+    CREATE INDEX "IX_CustomProjectEnablements_TenantId_ProjectCode_PlantId" ON custom."CustomProjectEnablements" ("TenantId", "ProjectCode", "PlantId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114745_CustomItemsAndProjects') THEN
+    CREATE INDEX "IX_CustomTableRows_CustomTableId" ON custom."CustomTableRows" ("CustomTableId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114745_CustomItemsAndProjects') THEN
+    CREATE INDEX "IX_CustomTableRows_TenantId_CustomTableId_CreatedAtUtc" ON custom."CustomTableRows" ("TenantId", "CustomTableId", "CreatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261225114745_CustomItemsAndProjects') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261225114745_CustomItemsAndProjects', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

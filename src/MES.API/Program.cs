@@ -283,6 +283,7 @@ api.MapReasonCodeEndpoints();
 api.MapMaintenanceEndpoints();
 api.MapWorkforceEndpoints();
 api.MapProcessEndpoints();
+api.MapCustomEndpoints();
 api.MapIntegrationEndpoints();
 api.MapIndustryEndpoints();
 api.MapElectronicRecordEndpoints();
