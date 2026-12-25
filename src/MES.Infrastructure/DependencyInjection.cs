@@ -9,8 +9,10 @@ using MES.Infrastructure.Seeding;
 using MES.Shared.Time;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Oracle.EntityFrameworkCore.Infrastructure;
 
 namespace MES.Infrastructure;
 
@@ -41,10 +43,16 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString(ConnectionStringName)
             ?? throw new InvalidOperationException($"Connection string '{ConnectionStringName}' is not configured.");
 
-        services.AddDbContext<MesDbContext>(options => ConfigureProvider(
-            options,
-            dbOptions.Provider,
-            connectionString));
+        services.AddDbContext<MesDbContext>((serviceProvider, options) =>
+        {
+            ConfigureProvider(options, dbOptions.Provider, connectionString);
+            // With an ended licence, people cannot change data in the portal either (see AddMesLicenceLimitGate).
+            var licenceWriteGuard = serviceProvider.GetService<MES.Infrastructure.Licensing.LicenceWriteInterceptor>();
+            if (licenceWriteGuard is not null)
+            {
+                options.AddInterceptors(licenceWriteGuard);
+            }
+        });
         services.AddScoped<IApplicationDbContext>(
             serviceProvider => serviceProvider.GetRequiredService<MesDbContext>());
 
@@ -67,7 +75,7 @@ public static class DependencyInjection
         {
             services.AddDbContext<MesArchiveDbContext>(options => ConfigureArchiveProvider(
                 options,
-                dbOptions.Provider,
+                dbOptions.EffectiveArchiveProvider,
                 archiveConnectionString));
             services.AddScoped<IMachineHistoryArchive, MachineHistoryArchive>();
             services.AddScoped<IInventoryHistoryArchive, InventoryHistoryArchive>();
@@ -140,6 +148,17 @@ public static class DependencyInjection
                         .MigrationsAssembly("MES.Migrations.SqlServer")
                         .MigrationsHistoryTable("__EFMigrationsHistory", MesArchiveDbContext.Schema));
                 break;
+            case DatabaseProvider.Oracle:
+                // Oracle has no schemas inside a database user, so the table names carry the schema as a prefix
+                // (see OracleModelAdjustments) and the history table gets its own name.
+                options.UseOracle(
+                    connectionString,
+                    oracleOptions => oracleOptions
+                        .UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19)
+                        .MigrationsAssembly("MES.Migrations.Oracle")
+                        .MigrationsHistoryTable("__EFMigrationsHistory_Archive"));
+                options.ReplaceService<IMigrationsSqlGenerator, OracleMigrationsSqlGeneratorWithFilteredIndexes>();
+                break;
             default:
                 options.UseNpgsql(
                     connectionString,
@@ -163,6 +182,15 @@ public static class DependencyInjection
                     sql => sql
                         .MigrationsAssembly("MES.Migrations.SqlServer")
                         .MigrationsHistoryTable("__EFMigrationsHistory", Schemas.Configuration));
+                break;
+            case DatabaseProvider.Oracle:
+                options.UseOracle(
+                    connectionString,
+                    oracleOptions => oracleOptions
+                        .UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19)
+                        .MigrationsAssembly("MES.Migrations.Oracle")
+                        .MigrationsHistoryTable("__EFMigrationsHistory"));
+                options.ReplaceService<IMigrationsSqlGenerator, OracleMigrationsSqlGeneratorWithFilteredIndexes>();
                 break;
             default:
                 options.UseNpgsql(

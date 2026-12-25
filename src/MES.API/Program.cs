@@ -1,4 +1,5 @@
 using MES.Configuration;
+using MES.Licensing;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
@@ -38,6 +39,7 @@ using MES.Workforce;
 using MES.Traceability;
 using MES.Warehouse;
 using MES.Infrastructure;
+using MES.Infrastructure.Licensing;
 using MES.Infrastructure.Persistence;
 using MES.Infrastructure.Security;
 using MES.Infrastructure.Seeding;
@@ -61,6 +63,9 @@ builder.Host.UseSystemd();
 // ---- services ---------------------------------------------------------------------------------
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMesInfrastructure(builder.Configuration);
+// Licence: read from the licence folder of the shared configuration directory; limits are checked inside the services.
+builder.Services.AddMesLicensing(ConfigurationLocations.FromEnvironment().RootDirectory, builder.Environment.IsDevelopment());
+builder.Services.AddMesLicenceLimitGate();
 builder.Services.AddMesEngineering();
 builder.Services.Configure<ProductionOptions>(builder.Configuration.GetSection(ProductionOptions.Section));
 builder.Services.AddMesProduction();
@@ -263,6 +268,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 app.UseCors("configured");
+app.UseMiddleware<LicenceEnforcementMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
@@ -281,6 +287,7 @@ app.MapHealthChecks("/health").AllowAnonymous();
 
 var api = app.MapGroup("/api/v1").RequireAuthorization();
 api.MapAuthEndpoints();
+api.MapLicenceEndpoints();
 api.MapOrganizationEndpoints();
 api.MapConfigurationEndpoints();
 api.MapMasterDataEndpoints();

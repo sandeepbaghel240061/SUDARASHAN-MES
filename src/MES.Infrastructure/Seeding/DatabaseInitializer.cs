@@ -38,13 +38,19 @@ public sealed class DatabaseOptions
 {
     public const string Section = "Database";
     public DatabaseProvider Provider { get; set; } = DatabaseProvider.PostgreSql;
+    /// <summary>Database product of the history database (ODS). Empty = the same product as the production database.</summary>
+    public DatabaseProvider? ArchiveProvider { get; set; }
     public bool ApplyMigrationsOnStartup { get; set; } = true;
+
+    /// <summary>The product that the history database uses.</summary>
+    public DatabaseProvider EffectiveArchiveProvider => ArchiveProvider ?? Provider;
 }
 
 public enum DatabaseProvider
 {
     PostgreSql,
     SqlServer,
+    Oracle,
 }
 
 /// <summary>
@@ -70,7 +76,7 @@ public sealed class DatabaseInitializer(IServiceProvider services, ILogger<Datab
             var archiveDbContext = serviceProvider.GetService<MesArchiveDbContext>();
             if (archiveDbContext is not null)
             {
-                logger.LogInformation("Applying {Provider} migrations to the historical database", dbOptions.Provider);
+                logger.LogInformation("Applying {Provider} migrations to the historical database", dbOptions.EffectiveArchiveProvider);
                 await archiveDbContext.Database.MigrateAsync(cancellationToken);
             }
         }

@@ -24,6 +24,7 @@ public partial class NoHardCodedSettingsTests
         ["ConnectionStrings:MesArchive"] = "Built by the manager from the database fields (DatabaseConnections:Ods:*).",
         ["Database:SkipInitialization"] = "A per-application switch set by the installer (the portal must not race the API to create tables); in a shared file it would stop the API too.",
         ["Database:InitializeAndExit"] = "A one-off command line switch of the installer (create the database and exit).",
+        ["LicenceCreator:AllowRemoteAccess"] = "Decides who may open the Licence Creator (a supplier application, not part of a customer installation).",
         ["ConfigurationManager:AllowRemoteAccess"] = "Decides who may open the manager itself, so it cannot live inside it.",
     };
 

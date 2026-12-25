@@ -1,7 +1,10 @@
 # Database
 
-Supported providers: **PostgreSQL** (primary, tested) and **SQL Server** (migrations generated; not yet run against a server).
-Select one with `Database:Provider` (`PostgreSql` or `SqlServer`) and `ConnectionStrings:Mes`.
+Supported providers: **PostgreSQL** (primary, tested), **SQL Server** (migrations generated; not yet run against a server)
+and **Oracle** (19c or newer; tested against Oracle Database 23ai Free, see [Oracle.md](Oracle.md)).
+Select one with `Database:Provider` (`PostgreSql`, `SqlServer` or `Oracle`) and `ConnectionStrings:Mes`. The history database
+(ODS) may use another product: set `Database:ArchiveProvider` (empty = same as production). Both can be set in the
+Configuration Manager on the "Database connections" section, each with a Test button.
 
 ## Schemas
 
@@ -48,7 +51,11 @@ dotnet tool install --global dotnet-ef
 # Add a migration for both providers
 dotnet ef migrations add <Name> --project database/Migrations/MES.Migrations.PostgreSql --startup-project database/Migrations/MES.Migrations.PostgreSql
 dotnet ef migrations add <Name> --project database/Migrations/MES.Migrations.SqlServer  --startup-project database/Migrations/MES.Migrations.SqlServer
+dotnet ef migrations add <Name> --project database/Migrations/MES.Migrations.Oracle     --startup-project database/Migrations/MES.Migrations.Oracle --context MesDbContext --output-dir Migrations
+# history database (ODS): add --context MesArchiveDbContext and --output-dir ArchiveMigrations in each project
 ```
+
+Every schema change needs a migration in all three provider projects.
 
 The design-time factories read `MES_DESIGN_CONNECTION` if set. The application applies pending migrations at start-up
 when `Database:ApplyMigrationsOnStartup` is `true`. For controlled releases use the idempotent scripts in

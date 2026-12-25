@@ -1,5 +1,18 @@
+@inject MES.Licensing.ILicenceProvider LicenceProvider
+@inject NavigationManager Navigation
 <Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
+        @if (NotLicensedFeature(out var notLicensedName))
+        {
+            <LayoutView Layout="typeof(Layout.MainLayout)">
+                <MudAlert Severity="Severity.Warning" Class="ma-4">
+                    <MudText Typo="Typo.subtitle1">This module is not part of your licence</MudText>
+                    <MudText>The module "@notLicensedName" is not licensed for this installation. Ask your supplier to add it, then load the new licence in the Configuration Manager. Your data is not affected. <MudLink Href="/system/licence">See the licence</MudLink>.</MudText>
+                </MudAlert>
+            </LayoutView>
+        }
+        else
+        {
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
             <NotAuthorized>
                 @if (context.User.Identity?.IsAuthenticated == true)
@@ -12,6 +25,23 @@
                 }
             </NotAuthorized>
         </AuthorizeRouteView>
+        }
         <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
 </Router>
+
+@code {
+    /// <summary>The portal enforces the licence per screen: a module that is not licensed shows this notice instead of the screen.</summary>
+    private bool NotLicensedFeature(out string featureName)
+    {
+        featureName = "";
+        var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
+        var match = MES.Licensing.LicenceFeatures.ResolvePortalRoute(path);
+        if (match.Feature is null || LicenceProvider.Current.IsLicensedFor(match.Feature))
+        {
+            return false;
+        }
+        featureName = match.Feature.Name;
+        return true;
+    }
+}

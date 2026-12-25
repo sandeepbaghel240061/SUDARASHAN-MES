@@ -147,8 +147,9 @@ public static class SettingCatalog
         "database", "Database connections",
         "Two databases: the production database (PDS) holds the live data; the history database (ODS) receives completed and old data for history and reports. Passwords are stored encrypted and are never shown.",
         [
-            Group("Database system", "Which database product the MES uses. Both databases use the same product.",
-                Choice("Database:Provider", "Database product", "PostgreSql or SqlServer.", "PostgreSql", ["PostgreSql", "SqlServer"]),
+            Group("Database system", "Which database product each database uses. Each product has its own migrations; the connection fields below are interpreted for the product you choose.",
+                Choice("Database:Provider", "Database product of the production database", "PostgreSql, SqlServer or Oracle (Oracle 19c or newer).", "PostgreSql", ["PostgreSql", "SqlServer", "Oracle"]),
+                OptionalChoice("Database:ArchiveProvider", "Database product of the history database", "Leave empty to use the same product as the production database. A different product is possible, for example Oracle for production and PostgreSQL for history.", ["", "PostgreSql", "SqlServer", "Oracle"]),
                 Toggle("Database:ApplyMigrationsOnStartup", "Update the database structure on start",
                     "When on, the API creates and updates the tables of the production database at startup.", true)),
             ..BuildConnectionGroups(),
@@ -169,11 +170,11 @@ public static class SettingCatalog
     {
         var prefix = $"{ConnectionStringComposer.SectionName}:{name}:";
         return Group(title, description,
-            Text(prefix + "Server", "Server", "Host name, or host name\\instance for SQL Server.", "", SettingConsumers.Api | SettingConsumers.Portal, false, true, "${AppAddress}"),
-            Number(prefix + "Port", "Port", "Leave 0 for the product default (5432 for PostgreSQL, 1433 for SQL Server).", 0, 0, 65535, SettingConsumers.Api | SettingConsumers.Portal),
-            Text(prefix + "Database", "Database name", "The name of the database.", defaultDatabase, SettingConsumers.Api | SettingConsumers.Portal),
+            Text(prefix + "Server", "Server", "Host name (SQL Server: host name\\instance; Oracle: host name of the listener).", "", SettingConsumers.Api | SettingConsumers.Portal, false, true, "${AppAddress}"),
+            Number(prefix + "Port", "Port", "Leave 0 for the product default (5432 for PostgreSQL, 1433 for SQL Server, 1521 for Oracle).", 0, 0, 65535, SettingConsumers.Api | SettingConsumers.Portal),
+            Text(prefix + "Database", "Database name", "The name of the database. For Oracle: the service name (for example FREEPDB1 or ORCLPDB1).", defaultDatabase, SettingConsumers.Api | SettingConsumers.Portal),
             Toggle(prefix + "IntegratedSecurity", "Use Windows sign-in (SQL Server only)", "Connect with the account that runs the service instead of a user name and password.", false, SettingConsumers.Api | SettingConsumers.Portal),
-            Text(prefix + "UserName", "User name", "Database user. Not used with Windows sign-in.", "", SettingConsumers.Api | SettingConsumers.Portal),
+            Text(prefix + "UserName", "User name", "Database user. For Oracle this is the schema owner that holds the tables. Not used with Windows sign-in.", "", SettingConsumers.Api | SettingConsumers.Portal),
             Secret(prefix + "Password", "Password", "The password of the database user.", SettingConsumers.Api | SettingConsumers.Portal),
             Toggle(prefix + "TrustServerCertificate", "Trust the server certificate", "Accept the certificate of the database server without checking the chain (test systems only).", false, SettingConsumers.Api | SettingConsumers.Portal),
             Secret(prefix + "ConnectionStringOverride", "Complete connection string (optional)", "If you fill this in, it is used as it is and the fields above are ignored.", SettingConsumers.Api | SettingConsumers.Portal));

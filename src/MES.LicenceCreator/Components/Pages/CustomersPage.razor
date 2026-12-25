@@ -1,0 +1,63 @@
+@page "/customers"
+@inject CustomerRegistry Customers
+
+<PageTitle>Customers</PageTitle>
+<MudText Typo="Typo.h5" Style="font-weight:500" Class="mb-3">Customers</MudText>
+
+<MudPaper Class="pa-4 mb-4" Elevation="1">
+    <MudGrid>
+        <MudItem xs="12" md="3"><MudTextField T="string" @bind-Value="_customer.CustomerId" Label="Customer code" Variant="Variant.Outlined" Helper="Short, for example ACME" /></MudItem>
+        <MudItem xs="12" md="3"><MudTextField T="string" @bind-Value="_customer.Name" Label="Customer name" Variant="Variant.Outlined" /></MudItem>
+        <MudItem xs="12" md="3"><MudTextField T="string" @bind-Value="_customer.ContactName" Label="Contact person" Variant="Variant.Outlined" /></MudItem>
+        <MudItem xs="12" md="3"><MudTextField T="string" @bind-Value="_customer.ContactEmail" Label="Contact e-mail" Variant="Variant.Outlined" /></MudItem>
+    </MudGrid>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-2" OnClick="Save">Save customer</MudButton>
+    @if (_message.Length > 0)
+    {
+        <MudAlert Severity="@(_isError ? Severity.Error : Severity.Success)" Dense="true" Class="mt-2">@_message</MudAlert>
+    }
+</MudPaper>
+
+<MudTable Items="_customers" Dense="true" Hover="true" Elevation="1">
+    <HeaderContent><MudTh>Code</MudTh><MudTh>Name</MudTh><MudTh>Contact</MudTh><MudTh>E-mail</MudTh><MudTh></MudTh></HeaderContent>
+    <RowTemplate>
+        <MudTd>@context.CustomerId</MudTd><MudTd>@context.Name</MudTd><MudTd>@context.ContactName</MudTd><MudTd>@context.ContactEmail</MudTd>
+        <MudTd>
+            <MudButton Size="Size.Small" OnClick="() => Edit(context)">Edit</MudButton>
+            <MudButton Size="Size.Small" Href="@("/new?customer=" + Uri.EscapeDataString(context.CustomerId))">New licence</MudButton>
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent><MudText Class="pa-3" Color="Color.Secondary">No customer yet.</MudText></NoRecordsContent>
+</MudTable>
+
+@code {
+    private LicenceCustomer _customer = new();
+    private IReadOnlyList<LicenceCustomer> _customers = [];
+    private string _message = "";
+    private bool _isError;
+
+    protected override void OnInitialized() => _customers = Customers.List();
+
+    private void Edit(LicenceCustomer customer)
+    {
+        _customer = new LicenceCustomer
+        {
+            CustomerId = customer.CustomerId,
+            Name = customer.Name,
+            ContactName = customer.ContactName,
+            ContactEmail = customer.ContactEmail,
+        };
+    }
+
+    private void Save()
+    {
+        var (succeeded, message) = Customers.Save(_customer);
+        _message = message;
+        _isError = !succeeded;
+        if (succeeded)
+        {
+            _customer = new LicenceCustomer();
+            _customers = Customers.List();
+        }
+    }
+}

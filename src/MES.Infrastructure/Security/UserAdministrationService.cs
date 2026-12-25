@@ -26,7 +26,8 @@ internal sealed class UserAdministrationService(
     IPermissionService permissions,
     IAuditTrail audit,
     IMemoryCache cache,
-    IClock clock) : IUserAdministrationService
+    IClock clock,
+    MES.Application.Licensing.ILicenceLimitGate licenceLimitGate) : IUserAdministrationService
 {
     private Guid Tenant => currentUser.TenantId ?? throw new UnauthenticatedException();
 
@@ -72,6 +73,7 @@ internal sealed class UserAdministrationService(
     public async Task<UserDto> CreateAsync(CreateUserRequest request, CancellationToken cancellationToken = default)
     {
         await guard.DemandAsync(Permissions.Users.Manage, cancellationToken);
+        await licenceLimitGate.EnsureCanAddAsync(MES.Application.Licensing.LicensedLimit.ActiveUsers, cancellationToken);
         var roleIds = await ResolveRolesAsync(request.Roles, cancellationToken);
         var user = new MesUser
         {
@@ -124,6 +126,10 @@ internal sealed class UserAdministrationService(
         if (!active && user.Id == currentUser.UserId)
         {
             throw new ConflictException("You cannot deactivate your own account.");
+        }
+        if (active && !user.IsActive)
+        {
+            await licenceLimitGate.EnsureCanAddAsync(MES.Application.Licensing.LicensedLimit.ActiveUsers, cancellationToken);
         }
         if (!active)
         {

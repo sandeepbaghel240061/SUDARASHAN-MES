@@ -1,0 +1,55 @@
+@page "/authority"
+@inject AuthorityKeyService Authority
+@inject CreatorStorage Storage
+
+<PageTitle>Authority key</PageTitle>
+<MudText Typo="Typo.h5" Style="font-weight:500" Class="mb-3">Authority key</MudText>
+
+@if (Authority.HasKeyPair)
+{
+    <MudPaper Class="pa-4 mb-3" Elevation="1">
+        <MudText Typo="Typo.h6" Class="mb-1">Public key</MudText>
+        <MudText Class="mb-2">Fingerprint <b class="mes-mono">@Authority.Fingerprint</b>. Give this public key to the administrator of each customer once; they paste it into the Configuration Manager (Licence page). It is not secret.</MudText>
+        <MudTextField T="string" Value="@Authority.PublicKeyPem" ReadOnly="true" Lines="5" Variant="Variant.Outlined" Class="mb-2" />
+        <MudButton Href="/download/authority" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Download">Download licence-authority.pem</MudButton>
+    </MudPaper>
+    <MudAlert Severity="Severity.Warning">
+        The private key is in <b class="mes-mono">@Storage.PrivateKeyPath</b>, encrypted with your passphrase. Make a backup copy of that file and keep it away from the MES servers. Without the file and the passphrase no further licence can be issued, and the key pair is never replaced from this screen.
+    </MudAlert>
+}
+else
+{
+    <MudPaper Class="pa-4" Elevation="1" Style="max-width:560px">
+        <MudText Typo="Typo.h6" Class="mb-1">Create the key pair</MudText>
+        <MudText Class="mb-2">Done once. The private key is encrypted with the passphrase and stays in this computer's folder for the Licence Creator; the public key is for your customers.</MudText>
+        <MudTextField T="string" @bind-Value="_passphrase" InputType="InputType.Password" Label="Passphrase (at least 12 characters)" Variant="Variant.Outlined" Class="mb-2" />
+        <MudTextField T="string" @bind-Value="_repeat" InputType="InputType.Password" Label="Repeat the passphrase" Variant="Variant.Outlined" Class="mb-2" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Create">Create key pair</MudButton>
+    </MudPaper>
+}
+@if (_message.Length > 0)
+{
+    <MudAlert Severity="@(_isError ? Severity.Error : Severity.Success)" Class="mt-3">@_message</MudAlert>
+}
+
+@code {
+    private string _passphrase = "";
+    private string _repeat = "";
+    private string _message = "";
+    private bool _isError;
+
+    private void Create()
+    {
+        if (_passphrase != _repeat)
+        {
+            _message = "The two passphrases are not the same.";
+            _isError = true;
+            return;
+        }
+        var (succeeded, message) = Authority.Generate(_passphrase);
+        _message = message;
+        _isError = !succeeded;
+        _passphrase = "";
+        _repeat = "";
+    }
+}

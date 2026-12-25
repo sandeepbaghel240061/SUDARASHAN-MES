@@ -16,6 +16,8 @@
     <ProjectReference Include="..\..\src\MES.Deployment\MES.Deployment.csproj" />
     <ProjectReference Include="..\..\src\MES.GlobalProcessManager\MES.GlobalProcessManager.csproj" />
     <ProjectReference Include="..\..\src\MES.Configuration\MES.Configuration.csproj" />
+    <ProjectReference Include="..\..\src\MES.Licensing\MES.Licensing.csproj" />
+    <ProjectReference Include="..\..\src\MES.LicenceCreator\MES.LicenceCreator.csproj" />
     <ProjectReference Include="..\..\src\MES.ConfigurationManager\MES.ConfigurationManager.csproj" />
     <ProjectReference Include="..\..\src\MES.Models3D\MES.Models3D.csproj" />
     <ProjectReference Include="..\..\src\MES.Integration\MES.Integration.csproj" />

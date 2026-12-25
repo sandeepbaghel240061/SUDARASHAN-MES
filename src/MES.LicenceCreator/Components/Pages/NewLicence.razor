@@ -1,0 +1,139 @@
+@page "/new"
+@inject CustomerRegistry Customers
+@inject LicenceIssuer Issuer
+@inject AuthorityKeyService Authority
+@inject NavigationManager Navigation
+
+<PageTitle>New licence</PageTitle>
+<MudText Typo="Typo.h5" Style="font-weight:500" Class="mb-3">New licence</MudText>
+
+@if (!Authority.HasKeyPair)
+{
+    <MudAlert Severity="Severity.Warning">Create the <MudLink Href="/authority">authority key pair</MudLink> first.</MudAlert>
+    return;
+}
+
+<MudPaper Class="pa-4 mb-4" Elevation="1">
+    <MudGrid>
+        <MudItem xs="12" md="4">
+            <MudSelect T="string" @bind-Value="_request.CustomerId" Label="Customer" Variant="Variant.Outlined">
+                @foreach (var customer in _customers)
+                {
+                    <MudSelectItem Value="@customer.CustomerId">@customer.Name (@customer.CustomerId)</MudSelectItem>
+                }
+            </MudSelect>
+            @if (_customers.Count == 0)
+            {
+                <MudText Typo="Typo.caption">Add a customer first (<MudLink Href="/customers">Customers</MudLink>).</MudText>
+            }
+        </MudItem>
+        <MudItem xs="12" md="2">
+            <MudSelect T="LicenceType" @bind-Value="_request.Type" Label="Type" Variant="Variant.Outlined">
+                @foreach (var type in Enum.GetValues<LicenceType>())
+                {
+                    <MudSelectItem Value="@type">@type</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="2"><MudDatePicker T="DateTime?" Date="_validFrom" DateChanged="date => _validFrom = date" Label="Valid from" Variant="Variant.Outlined" /></MudItem>
+        <MudItem xs="12" md="2"><MudDatePicker T="DateTime?" Date="_validUntil" DateChanged="date => _validUntil = date" Label="Valid until" Variant="Variant.Outlined" Helper="Empty = no end date" Clearable="true" /></MudItem>
+        <MudItem xs="12" md="2"><MudNumericField T="int" @bind-Value="_request.GraceDays" Label="Grace days" Variant="Variant.Outlined" Min="0" Max="365" Helper="Everything keeps working after the end date" /></MudItem>
+        <MudItem xs="12" md="4"><MudNumericField T="int?" @bind-Value="_request.MaxActiveUsers" Label="Active users (empty = unlimited)" Variant="Variant.Outlined" Min="1" /></MudItem>
+        <MudItem xs="12" md="4"><MudNumericField T="int?" @bind-Value="_request.MaxPlants" Label="Plants (empty = unlimited)" Variant="Variant.Outlined" Min="1" /></MudItem>
+        <MudItem xs="12" md="4"><MudNumericField T="int?" @bind-Value="_request.MaxMachines" Label="Machines (empty = unlimited)" Variant="Variant.Outlined" Min="1" /></MudItem>
+        <MudItem xs="12" md="6"><MudTextField T="string" @bind-Value="_request.InstallationId" Label="Installation id (optional)" Variant="Variant.Outlined" Helper="Tie the licence to one installation. The customer reads it in the Configuration Manager." /></MudItem>
+        <MudItem xs="12" md="6"><MudTextField T="string" @bind-Value="_request.Notes" Label="Notes (kept in the licence)" Variant="Variant.Outlined" /></MudItem>
+    </MudGrid>
+</MudPaper>
+
+<MudPaper Class="pa-4 mb-4" Elevation="1">
+    <div class="d-flex align-center mb-2">
+        <MudText Typo="Typo.h6">Modules</MudText>
+        <MudSpacer />
+        <MudButton Size="Size.Small" OnClick="SelectAll">Select all</MudButton>
+        <MudButton Size="Size.Small" OnClick="SelectNone">Clear</MudButton>
+    </div>
+    <MudText Typo="Typo.caption" Class="mb-2">Platform, organization, master data and reason codes are always included and are not listed.</MudText>
+    @foreach (var group in LicenceFeatures.Licensable.GroupBy(feature => feature.Group))
+    {
+        <MudText Typo="Typo.subtitle2" Class="mt-2">@group.Key</MudText>
+        <MudGrid>
+            @foreach (var feature in group)
+            {
+                <MudItem xs="12" sm="6" md="4">
+                    <MudCheckBox T="bool" Value="@_request.Features.Contains(feature.Code)" ValueChanged="@(isChecked => Toggle(feature.Code, isChecked))" Label="@feature.Name" Dense="true" />
+                </MudItem>
+            }
+        </MudGrid>
+    }
+</MudPaper>
+
+<MudPaper Class="pa-4" Elevation="1" Style="max-width:560px">
+    <MudText Typo="Typo.h6" Class="mb-1">Sign and issue</MudText>
+    <MudTextField T="string" @bind-Value="_passphrase" InputType="InputType.Password" Label="Passphrase of the authority key" Variant="Variant.Outlined" Class="mb-2" />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Issue">Issue licence</MudButton>
+    @if (_message.Length > 0)
+    {
+        <MudAlert Severity="@(_result?.Succeeded == true ? Severity.Success : Severity.Error)" Class="mt-3">
+            @_message
+            @if (_result?.Record is not null)
+            {
+                <div class="mt-1"><MudLink Href="@("/download/licence/" + _result.Record.LicenceId)" Target="_blank">Download @_result.Record.FileName</MudLink></div>
+            }
+        </MudAlert>
+    }
+</MudPaper>
+
+@code {
+    private readonly LicenceIssueRequest _request = new();
+    private IReadOnlyList<LicenceCustomer> _customers = [];
+    private DateTime? _validFrom = DateTime.UtcNow.Date;
+    private DateTime? _validUntil = DateTime.UtcNow.Date.AddYears(1);
+    private string _passphrase = "";
+    private string _message = "";
+    private LicenceIssueResult? _result;
+
+    protected override void OnInitialized()
+    {
+        _customers = Customers.List();
+        _request.GraceDays = 30;
+        var query = new Uri(Navigation.Uri).Query;
+        var parameters = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(query);
+        if (parameters.TryGetValue("customer", out var customerCode))
+        {
+            _request.CustomerId = customerCode.ToString();
+        }
+    }
+
+    private void Toggle(string code, bool isChecked)
+    {
+        if (isChecked)
+        {
+            if (!_request.Features.Contains(code))
+            {
+                _request.Features.Add(code);
+            }
+        }
+        else
+        {
+            _request.Features.Remove(code);
+        }
+    }
+
+    private void SelectAll()
+    {
+        _request.Features.Clear();
+        _request.Features.AddRange(LicenceFeatures.Licensable.Select(feature => feature.Code));
+    }
+
+    private void SelectNone() => _request.Features.Clear();
+
+    private void Issue()
+    {
+        _request.ValidFrom = DateOnly.FromDateTime(_validFrom ?? DateTime.UtcNow.Date);
+        _request.ValidUntil = _validUntil is null ? null : DateOnly.FromDateTime(_validUntil.Value);
+        _result = Issuer.Issue(_request, _passphrase);
+        _message = _result.Message;
+        _passphrase = "";
+    }
+}

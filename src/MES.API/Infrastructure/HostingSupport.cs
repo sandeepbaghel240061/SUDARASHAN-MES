@@ -57,6 +57,7 @@ internal sealed class ProblemExceptionHandler(
             DomainException => (StatusCodes.Status422UnprocessableEntity, "Business rule violated"),
             NotFoundException => (StatusCodes.Status404NotFound, "Not found"),
             ConflictException => (StatusCodes.Status409Conflict, "Conflict"),
+            MES.Application.Licensing.LicenceLimitException => (StatusCodes.Status403Forbidden, "Licence limit reached"),
             ForbiddenException => (StatusCodes.Status403Forbidden, "Forbidden"),
             UnauthenticatedException => (StatusCodes.Status401Unauthorized, "Unauthorized"),
             BadHttpRequestException => (StatusCodes.Status400BadRequest, "Bad request"),
@@ -80,6 +81,10 @@ internal sealed class ProblemExceptionHandler(
         if (exception is ValidationFailedException otherException)
         {
             problem.Extensions["errors"] = otherException.Errors;
+        }
+        if (exception is MES.Application.Licensing.LicenceLimitException licenceException)
+        {
+            problem.Extensions["licenceCode"] = licenceException.Code;
         }
 
         context.Response.StatusCode = status;
