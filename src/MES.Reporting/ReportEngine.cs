@@ -13,12 +13,13 @@ public static class ReportEngine
         IReadOnlyList<IReadOnlyDictionary<string, object?>> rows,
         ReportSpecification specification,
         bool sourceWasTruncated,
-        DateTimeOffset generatedAtUtc)
+        DateTimeOffset generatedAtUtc,
+        int maximumRowsAllowed = ReportLimits.MaximumRows)
     {
         var fieldsByKey = fields.ToDictionary(field => field.Key, StringComparer.OrdinalIgnoreCase);
         Validate(fieldsByKey, specification);
 
-        var maximumRows = Math.Clamp(specification.MaximumRows, 1, ReportLimits.MaximumRows);
+        var maximumRows = Math.Clamp(specification.MaximumRows, 1, maximumRowsAllowed);
         var matchingRows = rows.Where(row => RowMatchesAllFilters(row, fieldsByKey, specification.Filters)).ToList();
 
         List<ReportColumn> outputColumns;
