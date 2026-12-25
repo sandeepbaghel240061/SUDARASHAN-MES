@@ -1,0 +1,77 @@
+# Configuration Manager
+
+**Status: IN DEVELOPMENT. Not production-ready; not yet walked through on a Windows server.**
+
+The Configuration Manager (`src/MES.ConfigurationManager`, http://localhost:5104) is a **separate application**, like the
+Process Builder and the Global Process Manager. It is the one place where everything the MES needs configured is viewed,
+edited, tested and saved. It lists **only settings that this product really reads**; the list is the catalog in
+`src/MES.Configuration/SettingCatalog.cs`, and a unit test compares its defaults with `src/MES.API/appsettings.json`.
+
+```bash
+dotnet run --project src/MES.ConfigurationManager     # http://localhost:5104
+```
+In Visual Studio add `MES.ConfigurationManager` to the multiple startup projects (API 5101, builder 5102, GPM 5103, manager 5104).
+
+## Tabs
+
+| Tab | What is configured |
+|---|---|
+| System settings | Variables `WebAddress` and `AppAddress` (and your own) usable as `${Name}` in every value; address of the MES API and the Global Process Manager; allowed host names. Test: DNS names and API health. |
+| Database connections | Database product, and for the production database (PDS) and the history database (ODS): server, port, database, user, password (secret), Windows sign-in, trust certificate, or a complete connection string (secret). Test per database (opens a connection, shows server version). |
+| Security | Sign-in token issuer, audience, signing key (secret, with Generate), token lifetimes; password length, lockout, login rate limit; encryption keys directory. Test: directory writable. |
+| Messaging | SMTP host, port, TLS, user, password (secret), sender. Test: connects and reads the greeting; optionally sends a test mail. |
+| Machine integration | Simulated machines, gateway watch, upload sizes, write command lifetime, history retention. Test: network connection to a machine address (host:port). |
+| Analytics configuration | The optional Python analytics service. Test: calls its address. |
+| Integration | Allowed target hosts, plain-http switch, retry and delivery settings. Test: calls a web address. |
+| Processes and rules | Process engine and rule engine background work, allowed hosts, limits. |
+| History and archive | When material, orders, quality and maintenance data move from PDS to ODS. |
+| Storage | Largest 3D model file. |
+| Portal | Idle sign-out, kiosk mode. |
+| Logging and monitoring | Log level, OpenTelemetry collector (test: connection), Swagger. |
+| Start and demo data | First tenant, administrator and its first password (secret), demo data switches. |
+
+The History page lists every save with old and new values and keeps the last 30 versions; **Restore** makes an earlier
+version the current one (as a new version).
+
+## How the settings reach the services
+
+The manager writes one file, `mes-configuration.json`, in the configuration directory:
+
+* Windows: `C:\ProgramData\Sudarshan\MES\config`; Linux installer: `/var/lib/sudarashan-mes/config`;
+  anywhere: set the environment variable `MES_CONFIG_DIRECTORY` (the same value for every service and the manager).
+* The MES API, portal, Process Builder and Global Process Manager add this file to their configuration at start
+  (`builder.Configuration.AddMesSharedConfiguration()`). Order of precedence, lowest to highest:
+  `appsettings.json`, user secrets, **the settings file**, environment variables, command line. So a value saved here replaces
+  `appsettings.json`, and an operator can still force a value with an environment variable.
+* The connection strings are built from the separate database fields and given to the applications as
+  `ConnectionStrings:Mes` and `ConnectionStrings:MesArchive`.
+* Most settings are read at start: restart the services after saving (each field says **Restart needed**).
+* If the directory does not exist the applications ignore the file; create it by saving once in the manager and restart.
+
+## Secrets
+
+* Passwords, keys and tokens (field kind *Secret*) are stored as `enc:v1:` text, encrypted with ASP.NET Core Data
+  Protection (part of .NET, no third-party software). The key ring is in `config/keys`; on Windows it is itself protected
+  with DPAPI for the machine, on Linux the directory is private to its owner.
+* A secret is never shown again, never sent to the browser, never written to the change log (it only says *changed*) and
+  is removed from any error text of a test.
+* If the keys are lost (for example the directory is copied to another computer) the stored secrets cannot be read: the
+  manager says so and you type them again.
+* Back up the `config` directory as a whole (file and keys together), restrict it to administrators and the service accounts.
+
+## Access
+
+The manager changes passwords and addresses of the whole system, so it answers **only requests from the computer it runs
+on** (`ConfigurationManager:AllowRemoteAccess` = false). It has no sign-in of its own: to open it to other computers, set
+that option to true and put it behind your own authentication (for example a reverse proxy with sign-in). Changes are
+logged with the Windows or Linux user name of the process that saved.
+
+## Known gaps
+
+* No sign-in or role check inside the manager (protected by local-only access).
+* Settings still read only from `appsettings.json` or user secrets (nothing here) stay there; the catalog lists only the
+  ones the product reads today. Add a setting to the catalog when a module starts reading a new key.
+* Changes need a restart; no push of new values into running services.
+* No custom (user-defined) database connections or per-site overlays; no export/import of the file between computers
+  (the secrets are tied to the keys of the computer).
+* Not walked through in a browser on Windows; installer additions (`install.ps1`, `install.sh`) untested.

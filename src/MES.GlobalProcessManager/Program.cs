@@ -1,3 +1,4 @@
+using MES.Configuration;
 using Microsoft.AspNetCore.DataProtection;
 using MES.Deployment;
 using MES.GlobalProcessManager.Components;
@@ -5,6 +6,9 @@ using MES.GlobalProcessManager.Services;
 using MudBlazor.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Settings saved by the Configuration Manager (shared settings file); environment variables and the command line still win.
+builder.Configuration.AddMesSharedConfiguration();
 
 // Run as a Windows service or a systemd unit when started by one (both calls do nothing otherwise).
 builder.Host.UseWindowsService();

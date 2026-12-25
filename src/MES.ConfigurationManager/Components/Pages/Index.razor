@@ -1,0 +1,130 @@
+@page "/"
+@implements IDisposable
+@inject ConfigurationSession Session
+@inject ISnackbar Snackbar
+
+<PageTitle>Configuration Manager</PageTitle>
+
+<div class="d-flex align-center flex-wrap gap-2 mb-3">
+    <div class="flex-grow-1">
+        <MudText Typo="Typo.h5" Style="font-weight:500">Configuration Manager</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">Settings file: @Session.SettingsFilePath</MudText>
+    </div>
+    @if (_changedCount > 0)
+    {
+        <MudChip T="string" Color="Color.Warning" Variant="Variant.Outlined">@_changedCount unsaved change@(_changedCount == 1 ? "" : "s")</MudChip>
+    }
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" OnClick="Save" Disabled="@(_changedCount == 0)">Save</MudButton>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="Refresh">Refresh</MudButton>
+</div>
+
+@if (_errorCount > 0)
+{
+    <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">
+        @_errorCount setting@(_errorCount == 1 ? " has" : "s have") an error. Saving is not possible until @(_errorCount == 1 ? "it is" : "they are") corrected.
+    </MudAlert>
+}
+@if (_warningCount > 0)
+{
+    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">@_warningCount warning@(_warningCount == 1 ? "" : "s"): see the marked fields.</MudAlert>
+}
+@if (_saveMessage is not null)
+{
+    <MudAlert Severity="Severity.Success" Dense="true" Class="mb-3" ShowCloseIcon="true" CloseIconClicked="() => _saveMessage = null">@_saveMessage</MudAlert>
+}
+
+@if (Session.IsLoaded)
+{
+    <MudTabs Elevation="1" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pa-4" Class="mb-4">
+        @foreach (var tab in SettingCatalog.Tabs)
+        {
+            <MudTabPanel Text="@tab.Title" Icon="@IconOf(tab)" BadgeData="@BadgeOf(tab)" BadgeColor="Color.Warning" @key="tab.Id">
+                <SettingsTabView Tab="tab" />
+            </MudTabPanel>
+        }
+    </MudTabs>
+}
+
+@code {
+    private int _changedCount;
+    private int _errorCount;
+    private int _warningCount;
+    private string? _saveMessage;
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+        if (!Session.IsLoaded)
+        {
+            Session.Load();
+        }
+        Recount();
+    }
+
+    private void OnSessionChanged()
+    {
+        Recount();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void Recount()
+    {
+        _changedCount = Session.ChangedKeys().Count;
+        _errorCount = Session.Issues.Count(issue => issue.Severity == IssueSeverity.Error);
+        _warningCount = Session.Issues.Count(issue => issue.Severity == IssueSeverity.Warning);
+    }
+
+    private object? BadgeOf(SettingsTab tab)
+    {
+        var tabKeys = tab.Groups.SelectMany(group => group.Settings).Select(setting => setting.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var changed = Session.ChangedKeys().Count(key => tabKeys.Contains(key)
+            || (tab.Id == "system" && key.StartsWith(SettingCatalog.VariablesKeyPrefix, StringComparison.OrdinalIgnoreCase)));
+        return changed > 0 ? changed : null;
+    }
+
+    private static string IconOf(SettingsTab tab) => tab.Id switch
+    {
+        "system" => Icons.Material.Filled.Dns,
+        "database" => Icons.Material.Filled.Storage,
+        "security" => Icons.Material.Filled.Security,
+        "messaging" => Icons.Material.Filled.Mail,
+        "machines" => Icons.Material.Filled.PrecisionManufacturing,
+        "analytics" => Icons.Material.Filled.Analytics,
+        "integration" => Icons.Material.Filled.SyncAlt,
+        "process" => Icons.Material.Filled.AccountTree,
+        "retention" => Icons.Material.Filled.Archive,
+        "storage" => Icons.Material.Filled.Folder,
+        "portal" => Icons.Material.Filled.Web,
+        "monitoring" => Icons.Material.Filled.MonitorHeart,
+        _ => Icons.Material.Filled.Settings,
+    };
+
+    private void Save()
+    {
+        try
+        {
+            var changes = Session.Save();
+            _saveMessage = $"Saved {changes.Count} change{(changes.Count == 1 ? "" : "s")}. Restart the services that read the changed settings.";
+            Snackbar.Add("Settings saved.", Severity.Success);
+        }
+        catch (SettingsConflictException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+        catch (InvalidOperationException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+    }
+
+    private void Refresh()
+    {
+        Session.Load();
+        _saveMessage = null;
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+    }
+}

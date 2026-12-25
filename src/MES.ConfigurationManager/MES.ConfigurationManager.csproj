@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    The Configuration Manager is a separate application (like the Process Builder and the Global Process Manager).
+    It views, edits and saves everything the MES needs configured in one settings file shared by all services, keeps
+    passwords encrypted, offers test buttons and shows the change history. It does not use the MES database or sign in
+    to the API: it runs on the server itself and only answers requests from that computer unless told otherwise.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\MES.Shared\MES.Shared.csproj" />
+    <ProjectReference Include="..\MES.Configuration\MES.Configuration.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MudBlazor" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" />
+  </ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="MES.UnitTests" /></ItemGroup>
+</Project>

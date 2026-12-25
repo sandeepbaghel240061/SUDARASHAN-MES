@@ -1,0 +1,88 @@
+@page "/history"
+@inject ConfigurationSession Session
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Change history</PageTitle>
+
+<MudText Typo="Typo.h5" Style="font-weight:500" Class="mb-3">Change history</MudText>
+
+@if (Session.HasUnsavedChanges)
+{
+    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">You have unsaved changes on the Settings page. Restoring an earlier version discards them.</MudAlert>
+}
+
+<MudText Typo="Typo.h6" Class="mb-1">Earlier versions</MudText>
+<MudTable Items="_backups" Dense="true" Hover="true" Class="mb-4" Elevation="1">
+    <HeaderContent>
+        <MudTh>Version</MudTh><MudTh>Saved (UTC)</MudTh><MudTh>By</MudTh><MudTh></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd>@context.Revision</MudTd>
+        <MudTd>@context.SavedUtc.ToString("yyyy-MM-dd HH:mm:ss")</MudTd>
+        <MudTd>@context.SavedBy</MudTd>
+        <MudTd><MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => RestoreAsync(context)">Restore</MudButton></MudTd>
+    </RowTemplate>
+    <NoRecordsContent><MudText Class="pa-3" Color="Color.Secondary">No earlier versions yet. A version is kept every time you save.</MudText></NoRecordsContent>
+</MudTable>
+
+<MudText Typo="Typo.h6" Class="mb-1">Changes</MudText>
+<MudTable Items="_entries" Dense="true" Hover="true" Elevation="1">
+    <HeaderContent>
+        <MudTh>Version</MudTh><MudTh>Saved (UTC)</MudTh><MudTh>By</MudTh><MudTh>What changed</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd>@context.Revision</MudTd>
+        <MudTd>@context.AtUtc.ToString("yyyy-MM-dd HH:mm:ss")</MudTd>
+        <MudTd>@context.By</MudTd>
+        <MudTd>
+            @foreach (var change in context.Changes)
+            {
+                <div><code>@change.Key</code>: @(change.OldValue.Length == 0 ? "(empty)" : change.OldValue) → @(change.NewValue.Length == 0 ? "(empty)" : change.NewValue)</div>
+            }
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent><MudText Class="pa-3" Color="Color.Secondary">Nothing has been saved yet.</MudText></NoRecordsContent>
+</MudTable>
+
+@code {
+    private IReadOnlyList<ChangeLogEntry> _entries = [];
+    private IReadOnlyList<SettingsBackup> _backups = [];
+
+    protected override void OnInitialized()
+    {
+        if (!Session.IsLoaded)
+        {
+            Session.Load();
+        }
+        Reload();
+    }
+
+    private void Reload()
+    {
+        _entries = Session.ReadChangeLog();
+        _backups = Session.ListBackups();
+    }
+
+    private async Task RestoreAsync(SettingsBackup backup)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Restore an earlier version",
+            $"Make version {backup.Revision} (saved {backup.SavedUtc:yyyy-MM-dd HH:mm} by {backup.SavedBy}) the current settings? The current settings are kept as an earlier version.",
+            yesText: "Restore", cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+        try
+        {
+            var changes = Session.Restore(backup.FileName);
+            Snackbar.Add($"Restored. {changes.Count} setting(s) changed. Restart the services that read them.", Severity.Success);
+        }
+        catch (Exception exception) when (exception is SettingsConflictException or FileNotFoundException)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+        Reload();
+    }
+}

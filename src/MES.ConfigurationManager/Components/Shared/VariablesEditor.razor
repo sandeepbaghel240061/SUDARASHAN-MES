@@ -1,0 +1,68 @@
+@implements IDisposable
+@inject ConfigurationSession Session
+
+@* The variables of the System settings tab: names that can be used as ${Name} in any value of any tab. *@
+
+<MudPaper Outlined="true" Class="pa-3 mb-4">
+    <MudText Typo="Typo.subtitle1">Variables</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+        The addresses defined here can be used in any value on any other tab. Syntax: <code>${WebAddress}</code>.
+        Remember to restart the services after changing an address.
+    </MudText>
+    @foreach (var variable in Session.Working.Variables.OrderBy(entry => entry.Key, StringComparer.OrdinalIgnoreCase).ToList())
+    {
+        var name = variable.Key;
+        var isStandard = name is "WebAddress" or "AppAddress";
+        <MudGrid Spacing="2" AlignItems="AlignItems.Center" Class="mb-1">
+            <MudItem xs="12" md="3">
+                @if (isStandard)
+                {
+                    <MudText Typo="Typo.subtitle2">@name:</MudText>
+                }
+                else
+                {
+                    <MudTextField T="string" Value="name" ValueChanged="newName => Session.RenameVariable(name, newName)" Label="Name" Dense="true" Variant="Variant.Outlined" Immediate="false" />
+                }
+            </MudItem>
+            <MudItem xs="12" md="7">
+                <MudTextField T="string" Value="variable.Value" ValueChanged="newValue => Session.SetVariable(name, newValue)" Dense="true" Variant="Variant.Outlined" Immediate="false"
+                              Placeholder="@(name == "WebAddress" ? "Server name of the portal, e.g. WebServer01 or WebServer01.domain.com" : name == "AppAddress" ? "Server name of the application server, e.g. AppServer01" : "Value")" />
+                @foreach (var issue in Session.IssuesOf(SettingCatalog.VariablesKeyPrefix + name))
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Error">@issue.Message</MudText>
+                }
+            </MudItem>
+            <MudItem xs="12" md="2">
+                @if (!isStandard)
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="() => Session.RemoveVariable(name)" aria-label="Remove variable" />
+                }
+            </MudItem>
+        </MudGrid>
+    }
+    <MudDivider Class="my-2" />
+    <div class="d-flex align-center gap-2">
+        <MudTextField T="string" @bind-Value="_newName" Label="New variable name" Dense="true" Variant="Variant.Outlined" Style="max-width:260px" />
+        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="AddVariable" Disabled="@string.IsNullOrWhiteSpace(_newName)">Add variable</MudButton>
+    </div>
+</MudPaper>
+
+@code {
+    private string _newName = "";
+
+    protected override void OnInitialized() => Session.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private void AddVariable()
+    {
+        var name = _newName.Trim();
+        if (name.Length > 0 && !Session.Working.Variables.ContainsKey(name))
+        {
+            Session.SetVariable(name, "");
+        }
+        _newName = "";
+    }
+
+    public void Dispose() => Session.Changed -= OnChanged;
+}

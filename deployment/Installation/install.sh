@@ -33,8 +33,10 @@ api_port=5101
 web_port=5100
 builder_port=5102
 gpm_port=5103
+cm_port=5104
 skip_builder="false"
 skip_gpm="false"
+skip_cm="false"
 demo_data="false"
 dry_run="false"
 service_user="sudarashan-mes"
@@ -55,6 +57,8 @@ while [[ $# -gt 0 ]]; do
     --gpm-port) gpm_port="$2"; shift 2 ;;
     --skip-global-process-manager) skip_gpm="true"; shift ;;
     --skip-process-builder) skip_builder="true"; shift ;;
+    --cm-port) cm_port="$2"; shift 2 ;;
+    --skip-configuration-manager) skip_cm="true"; shift ;;
     --demo-data) demo_data="true"; shift ;;
     --dry-run) dry_run="true"; shift ;;
     -h|--help) usage 0 ;;
@@ -100,7 +104,7 @@ if ! id "${service_user}" >/dev/null 2>&1; then
   run useradd --system --home-dir "${data_dir}" --shell /usr/sbin/nologin "${service_user}"
 fi
 run install -d -m 0755 "${install_dir}"
-run install -d -m 0750 -o "${service_user}" -g "${service_user}" "${data_dir}" "${data_dir}/dataprotection" "${data_dir}/dataprotection-processbuilder" "${data_dir}/dataprotection-gpm"
+run install -d -m 0750 -o "${service_user}" -g "${service_user}" "${data_dir}" "${data_dir}/dataprotection" "${data_dir}/dataprotection-processbuilder" "${data_dir}/dataprotection-gpm" "${data_dir}/config"
 run install -d -m 0750 -o root -g "${service_user}" "${config_dir}"
 
 if [[ "${new_key:-false}" == "true" && "${dry_run}" != "true" ]]; then
@@ -178,6 +182,7 @@ wait_for_health() {
 
 echo "[1/3] API"
 write_environment_file mes-api "ASPNETCORE_ENVIRONMENT=Production
+MES_CONFIG_DIRECTORY=${data_dir}/config
 ASPNETCORE_URLS=http://+:${api_port}
 Database__Provider=${provider}
 ConnectionStrings__Mes=${connection}
@@ -191,6 +196,7 @@ wait_for_health "API" "http://localhost:${api_port}/health" 300
 
 echo "[2/3] Portal"
 write_environment_file mes-web "ASPNETCORE_ENVIRONMENT=Production
+MES_CONFIG_DIRECTORY=${data_dir}/config
 ASPNETCORE_URLS=http://+:${web_port}
 Database__Provider=${provider}
 ConnectionStrings__Mes=${connection}
@@ -204,6 +210,7 @@ wait_for_health "Portal" "http://localhost:${web_port}/health" 120
 if [[ "${skip_builder}" != "true" && -d "${package_dir}/processbuilder" ]]; then
   echo "[3/3] Process Builder"
   write_environment_file mes-processbuilder "ASPNETCORE_ENVIRONMENT=Production
+MES_CONFIG_DIRECTORY=${data_dir}/config
 ASPNETCORE_URLS=http://+:${builder_port}
 MesApi__BaseUrl=http://localhost:${api_port}
 DataProtection__KeysDirectory=${data_dir}/dataprotection-processbuilder"
@@ -217,6 +224,7 @@ fi
 if [[ "${skip_gpm}" != "true" && -d "${package_dir}/globalprocessmanager" ]]; then
   echo "[4/4] Global Process Manager"
   write_environment_file mes-gpm "ASPNETCORE_ENVIRONMENT=Production
+MES_CONFIG_DIRECTORY=${data_dir}/config
 ASPNETCORE_URLS=http://+:${gpm_port}
 MesApi__BaseUrl=http://localhost:${api_port}
 DataProtection__KeysDirectory=${data_dir}/dataprotection-gpm"
@@ -227,6 +235,18 @@ else
   echo "[4/4] Global Process Manager skipped"
 fi
 
+if [[ "${skip_cm}" != "true" && -d "${package_dir}/configurationmanager" ]]; then
+  echo "[5/5] Configuration Manager (answers only on this computer)"
+  write_environment_file mes-configuration-manager "ASPNETCORE_ENVIRONMENT=Production
+MES_CONFIG_DIRECTORY=${data_dir}/config
+ASPNETCORE_URLS=http://localhost:${cm_port}"
+  install_service mes-configuration-manager configurationmanager MES.ConfigurationManager "SUDARASHAN-MES Configuration Manager"
+  run systemctl start mes-configuration-manager
+  wait_for_health "Configuration Manager" "http://localhost:${cm_port}/" 120
+else
+  echo "[5/5] Configuration Manager skipped"
+fi
+
 cat <<DONE
 
 Installed.
@@ -234,8 +254,9 @@ Installed.
   API:             http://localhost:${api_port}
   Process Builder: http://localhost:${builder_port}
   Global Process Manager: http://localhost:${gpm_port}
+  Configuration Manager: http://localhost:${cm_port}  (only on this computer; settings file ${data_dir}/config)
   Sign in as admin with the password from ${admin_password_file}; you are asked to change it.
   Delete that file now. Put a TLS-terminating reverse proxy in front before users outside this machine connect.
   Check the installation: ./validate-installation.sh
-  Logs: journalctl -u mes-api -u mes-web -u mes-processbuilder -u mes-gpm
+  Logs: journalctl -u mes-api -u mes-web -u mes-processbuilder -u mes-gpm -u mes-configuration-manager
 DONE

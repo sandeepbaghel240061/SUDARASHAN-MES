@@ -20,7 +20,7 @@ if (-not (New-Object Security.Principal.WindowsPrincipal($identity)).IsInRole([S
     throw 'Run this script in an elevated PowerShell (Run as administrator).'
 }
 
-foreach ($serviceName in 'SudarshanMES-GlobalProcessManager', 'SudarshanMES-ProcessBuilder', 'SudarshanMES-Web', 'SudarshanMES-Api') {
+foreach ($serviceName in 'SudarshanMES-ConfigurationManager', 'SudarshanMES-GlobalProcessManager', 'SudarshanMES-ProcessBuilder', 'SudarshanMES-Web', 'SudarshanMES-Api') {
     $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
     if (-not $service) { continue }
     if ($PSCmdlet.ShouldProcess($serviceName, 'Stop and delete service')) {
