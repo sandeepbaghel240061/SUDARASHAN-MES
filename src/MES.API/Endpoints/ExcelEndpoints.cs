@@ -30,6 +30,18 @@ internal static class ExcelEndpoints
             .WithSummary("An empty workbook with the column headings and an Instructions sheet (needs masterdata.import).");
 
         group.MapGet(
+                "/{entityKey}/sample",
+                async (
+                    string entityKey,
+                    IExcelImportService excelImportService,
+                    CancellationToken cancellationToken) =>
+                {
+                    var workbookBytes = await excelImportService.BuildSampleAsync(entityKey, cancellationToken);
+                    return TypedResults.File(workbookBytes, WorkbookContentType, $"{entityKey}-sample.xlsx");
+                })
+            .WithSummary("A workbook with example rows that can be edited and imported as it is.");
+
+        group.MapGet(
                 "/{entityKey}/export",
                 async (
                     string entityKey,

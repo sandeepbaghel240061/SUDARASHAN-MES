@@ -32,8 +32,8 @@ internal abstract class OrganizationLevelImportDefinition(
 
     public override IReadOnlyList<SpreadsheetColumn> Columns =>
     [
-        new(ParentColumn, $"Code of the {OrganizationLevels.DisplayName(ParentLevel).ToLowerInvariant()} this belongs to.", true, "P1"),
-        new("Code", "Code, unique within the parent.", true, "A-01"),
+        new(ParentColumn, $"Code of the {OrganizationLevels.DisplayName(ParentLevel).ToLowerInvariant()} this belongs to.", true, "SMP-PARENT"),
+        new("Code", "Code, unique within the parent.", true, "SMP-01"),
         new("Name", "Name.", true, "Name"),
         new("Description", "Free text.", false, ""),
         .. LevelColumns,
@@ -78,6 +78,14 @@ internal abstract class OrganizationLevelImportDefinition(
             .Where(unit => unit.ParentId is { } parentId && _parentCodesById.ContainsKey(parentId))
             .GroupBy(unit => $"{_parentCodesById[unit.ParentId!.Value]}/{unit.Code}", StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+    }
+
+    protected override Task<IReadOnlyDictionary<string, string>> SampleOverridesAsync(CancellationToken cancellationToken)
+    {
+        // The sample belongs to the first parent that exists, so it can be imported as it is.
+        var firstParentCode = _parentCodesById.Values.OrderBy(parentCode => parentCode).FirstOrDefault() ?? "";
+        return Task.FromResult<IReadOnlyDictionary<string, string>>(
+            new Dictionary<string, string> { [ParentColumn] = firstParentCode });
     }
 
     public override Task<bool> ExistsAsync(string key, CancellationToken cancellationToken)

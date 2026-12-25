@@ -167,6 +167,42 @@ public class ExcelImportApiTests(MesApiFactory factory)
         machineReport.GetProperty("rows")[0].GetProperty("message").GetString()!.ShouldContain("Unknown work center");
     }
 
+    [Fact]
+    public async Task Every_sample_file_imports_as_it_is_and_again_without_changes()
+    {
+        var admin = await factory.LoginAsync();
+        var entities = (await (await admin.GetAsync($"{Excel}/entities")).JsonAsync()).EnumerateArray()
+            .Where(entity => entity.GetProperty("canImport").GetBoolean())
+            .Select(entity => entity.GetProperty("key").GetString()!)
+            .ToList();
+        entities.Count.ShouldBeGreaterThanOrEqualTo(14);
+
+        // Entities depend on each other (a machine needs a work center), so the order is the order of the list
+        // and every sample is imported twice: the second time every row is an update and must still pass.
+        foreach (var entityKey in entities)
+        {
+            var sampleResponse = await admin.GetAsync($"{Excel}/{entityKey}/sample");
+            sampleResponse.StatusCode.ShouldBe(HttpStatusCode.OK, entityKey);
+            var sampleBytes = await sampleResponse.Content.ReadAsByteArrayAsync();
+            using (var sampleWorkbook = new XLWorkbook(new MemoryStream(sampleBytes)))
+            {
+                sampleWorkbook.Worksheet(1).RowsUsed().Count().ShouldBeGreaterThan(1, $"{entityKey} sample has no example row");
+            }
+            for (var attempt = 1; attempt <= 2; attempt++)
+            {
+                var report = await Import(admin, entityKey, sampleBytes, "dryRun=false");
+                var failures = string.Join("; ", report.GetProperty("rows").EnumerateArray()
+                    .Where(row => row.GetProperty("outcome").GetString() == "Failed")
+                    .Select(row => row.GetProperty("message").GetString()));
+                report.TryGetProperty("fileProblem", out var fileProblem);
+                (fileProblem.ValueKind == System.Text.Json.JsonValueKind.Null ? "" : fileProblem.ToString())
+                    .ShouldBe("", $"{entityKey} attempt {attempt}");
+                report.GetProperty("failedCount").GetInt32().ShouldBe(0, $"{entityKey} attempt {attempt}: {failures}");
+                report.GetProperty("wasSaved").GetBoolean().ShouldBeTrue($"{entityKey} attempt {attempt}");
+            }
+        }
+    }
+
     private async Task<List<string>> ListUnitCodes(HttpClient client)
     {
         var page = await (await client.GetAsync("/api/v1/master-data/units?pageSize=200")).JsonAsync();

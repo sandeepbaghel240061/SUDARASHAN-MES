@@ -14,6 +14,9 @@ public interface IExcelImportService
     /// <summary>An empty workbook with the right headings and an Instructions sheet.</summary>
     Task<byte[]> BuildTemplateAsync(string entityKey, CancellationToken cancellationToken = default);
 
+    /// <summary>A workbook with example rows that can be edited and imported as it is.</summary>
+    Task<byte[]> BuildSampleAsync(string entityKey, CancellationToken cancellationToken = default);
+
     /// <summary>The records of the list, in the same layout the import reads.</summary>
     Task<byte[]> ExportAsync(
         string entityKey,
@@ -47,7 +50,7 @@ internal sealed class ExcelImportService(
         var entityInfos = new List<ImportEntityInfo>();
         foreach (var definition in definitions.OrderBy(definition => definition.Section).ThenBy(definition => definition.Title))
         {
-            var canImport = await guard.HasAsync(definition.ImportPermission, cancellationToken);
+            var canImport = definition.SupportsImport && await guard.HasAsync(definition.ImportPermission, cancellationToken);
             var canExport = await guard.HasAsync(definition.ExportPermission, cancellationToken);
             if (canImport || canExport)
             {
@@ -65,9 +68,18 @@ internal sealed class ExcelImportService(
 
     public async Task<byte[]> BuildTemplateAsync(string entityKey, CancellationToken cancellationToken = default)
     {
-        var definition = Find(entityKey);
+        var definition = FindImportable(entityKey);
         await guard.DemandAsync(definition.ImportPermission, cancellationToken);
         return workbookCodec.Write(definition.Title, definition.Columns, [], definition.Columns);
+    }
+
+    public async Task<byte[]> BuildSampleAsync(string entityKey, CancellationToken cancellationToken = default)
+    {
+        var definition = FindImportable(entityKey);
+        await guard.DemandAsync(definition.ImportPermission, cancellationToken);
+        await definition.PrepareAsync(cancellationToken);
+        var sampleRows = await definition.BuildSampleRowsAsync(cancellationToken);
+        return workbookCodec.Write(definition.Title, definition.Columns, sampleRows, definition.Columns);
     }
 
     public async Task<byte[]> ExportAsync(
@@ -100,7 +112,7 @@ internal sealed class ExcelImportService(
         ImportOptions options,
         CancellationToken cancellationToken = default)
     {
-        var definition = Find(entityKey);
+        var definition = FindImportable(entityKey);
         await guard.DemandAsync(definition.ImportPermission, cancellationToken);
 
         SpreadsheetData spreadsheet;
@@ -315,6 +327,14 @@ internal sealed class ExcelImportService(
                 report.FileProblem,
             });
         await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private IExcelImportDefinition FindImportable(string entityKey)
+    {
+        var definition = Find(entityKey);
+        return definition.SupportsImport
+            ? definition
+            : throw new ConflictException($"{definition.Title} can only be exported to Excel, not imported.");
     }
 
     private IExcelImportDefinition Find(string entityKey)

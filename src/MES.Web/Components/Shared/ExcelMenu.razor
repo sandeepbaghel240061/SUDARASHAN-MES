@@ -13,6 +13,7 @@
         @if (_entity.CanImport)
         {
             <MudMenuItem OnClick="DownloadTemplate" Icon="@Icons.Material.Filled.FilePresent">Download template</MudMenuItem>
+            <MudMenuItem OnClick="DownloadSample" Icon="@Icons.Material.Filled.FileCopy">Download sample file (with example rows)</MudMenuItem>
             <MudMenuItem OnClick="OpenImport" Icon="@Icons.Material.Filled.Upload">Import from Excel...</MudMenuItem>
         }
     </MudMenu>
@@ -151,6 +152,16 @@
         if (succeeded && workbookBytes is not null)
         {
             await ExcelDownload.SendAsync(JavaScriptRuntime, $"{EntityKey}-template.xlsx", workbookBytes);
+        }
+    }
+
+    private async Task DownloadSample()
+    {
+        var (succeeded, workbookBytes) = await Backend.TryAsync<IExcelImportService, byte[]>(
+            excelImportService => excelImportService.BuildSampleAsync(EntityKey));
+        if (succeeded && workbookBytes is not null)
+        {
+            await ExcelDownload.SendAsync(JavaScriptRuntime, $"{EntityKey}-sample.xlsx", workbookBytes);
         }
     }
 

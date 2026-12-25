@@ -30,6 +30,22 @@ public abstract class MasterDataImportDefinition : IExcelImportDefinition
         return row.RequiredCode(Columns[0].Header);
     }
 
+    /// <summary>One example row. Columns named in <see cref="SampleOverridesAsync"/> get real values instead.</summary>
+    public virtual async Task<IReadOnlyList<IReadOnlyList<string>>> BuildSampleRowsAsync(CancellationToken cancellationToken)
+    {
+        var overrides = await SampleOverridesAsync(cancellationToken);
+        IReadOnlyList<string> exampleRow = Columns
+            .Select(column => overrides.TryGetValue(column.Header, out var overrideValue) ? overrideValue : column.Example ?? "")
+            .ToList();
+        return [exampleRow];
+    }
+
+    /// <summary>Values for columns that point at other records, so the sample imports without changes.</summary>
+    protected virtual Task<IReadOnlyDictionary<string, string>> SampleOverridesAsync(CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
+    }
+
     public abstract Task<bool> ExistsAsync(string key, CancellationToken cancellationToken);
 
     public abstract Task SaveRowAsync(ImportRowValues row, bool recordExists, CancellationToken cancellationToken);
@@ -53,6 +69,13 @@ public abstract class MasterDataImportDefinition : IExcelImportDefinition
             }
             pageNumber++;
         }
+    }
+
+    /// <summary>The preferred code when it exists, otherwise any existing code (empty when there is none).</summary>
+    protected static string ExistingCodeOrFirst(IEnumerable<string> existingCodes, string preferredCode)
+    {
+        var codes = existingCodes.ToList();
+        return codes.Contains(preferredCode, StringComparer.OrdinalIgnoreCase) ? preferredCode : codes.FirstOrDefault() ?? "";
     }
 
     protected static string YesNo(bool value)

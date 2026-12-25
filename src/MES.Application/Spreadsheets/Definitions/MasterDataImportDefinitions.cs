@@ -16,8 +16,8 @@ internal sealed class UnitOfMeasureImportDefinition(IUomService uomService, IApp
 
     public override IReadOnlyList<SpreadsheetColumn> Columns { get; } =
     [
-        new("Code", "Short unit code, upper case.", true, "KG"),
-        new("Name", "Unit name.", true, "Kilogram"),
+        new("Code", "Short unit code, upper case.", true, "SMP-KG"),
+        new("Name", "Unit name.", true, "Sample kilogram"),
         new("Category", "One of: " + string.Join(", ", Enum.GetNames<UomCategory>()) + ".", true, "Mass"),
         new("Decimal places", "How many decimals quantities in this unit show (0 to 6).", false, "3"),
     ];
@@ -66,8 +66,8 @@ internal sealed class ProductFamilyImportDefinition(IReferenceDataService refere
 
     public override IReadOnlyList<SpreadsheetColumn> Columns { get; } =
     [
-        new("Code", "Family code, upper case.", true, "SHAFTS"),
-        new("Name", "Family name.", true, "Drive shafts"),
+        new("Code", "Family code, upper case.", true, "SMP-SHAFTS"),
+        new("Name", "Family name.", true, "Sample drive shafts"),
         new("Description", "Free text.", false, "All drive shafts"),
         new("Industry", "One of: " + string.Join(", ", Enum.GetNames<IndustryType>()) + ".", false, "Automotive"),
     ];
@@ -113,8 +113,8 @@ internal abstract class PartnerImportDefinition(
 {
     public override IReadOnlyList<SpreadsheetColumn> Columns { get; } =
     [
-        new("Code", "Partner code, upper case.", true, "ACME"),
-        new("Name", "Company name.", true, "Acme Metals Ltd"),
+        new("Code", "Partner code, upper case.", true, "SMP-ACME"),
+        new("Name", "Company name.", true, "Sample Acme Metals Ltd"),
         new("Contact name", "Contact person.", false, "Jane Doe"),
         new("Email", "Contact e-mail address.", false, "jane@acme.example"),
         new("Phone", "Contact phone number.", false, "+49 30 1234567"),
@@ -194,8 +194,8 @@ internal sealed class MaterialImportDefinition(IMaterialService materialService,
 
     public override IReadOnlyList<SpreadsheetColumn> Columns { get; } =
     [
-        new("Code", "Material number, upper case.", true, "STEEL-10"),
-        new("Name", "Material name.", true, "Steel bar 10 mm"),
+        new("Code", "Material number, upper case.", true, "SMP-STEEL-10"),
+        new("Name", "Material name.", true, "Sample steel bar 10 mm"),
         new("Description", "Free text.", false, "Cold drawn"),
         new("Type", "One of: " + string.Join(", ", Enum.GetNames<MaterialType>()) + ".", true, "RawMaterial"),
         new("Base unit", "Code of an existing unit of measure.", true, "KG"),
@@ -234,6 +234,15 @@ internal sealed class MaterialImportDefinition(IMaterialService materialService,
             .ToDictionaryAsync(unit => unit.Code, unit => unit.Id, cancellationToken);
         _familyIdsByCode = await dbContext.ProductFamilies.AsNoTracking()
             .ToDictionaryAsync(family => family.Code, family => family.Id, cancellationToken);
+    }
+
+    protected override Task<IReadOnlyDictionary<string, string>> SampleOverridesAsync(CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>
+        {
+            ["Base unit"] = ExistingCodeOrFirst(_unitIdsByCode.Keys, "KG"),
+            ["Product family"] = "",
+        });
     }
 
     public override Task<bool> ExistsAsync(string key, CancellationToken cancellationToken)
@@ -293,12 +302,12 @@ internal sealed class ProductImportDefinition(IProductService productService, IA
 
     public override IReadOnlyList<SpreadsheetColumn> Columns { get; } =
     [
-        new("Code", "Product code, upper case.", true, "DS-100"),
-        new("Name", "Product name.", true, "Drive shaft 100"),
+        new("Code", "Product code, upper case.", true, "SMP-DS-100"),
+        new("Name", "Product name.", true, "Sample drive shaft 100"),
         new("Description", "Free text.", false, "Standard drive shaft"),
         new("Product family", "Code of an existing product family.", false, "SHAFTS"),
         new("Base unit", "Code of an existing unit of measure.", true, "PC"),
-        new("Material", "Material number that represents this product in inventory.", false, "DS-100"),
+        new("Material", "Material number that represents this product in inventory.", false, "SMP-STEEL-10"),
         new("Industry", "One of: " + string.Join(", ", Enum.GetNames<IndustryType>()) + ".", false, "Automotive"),
     ];
 
@@ -341,6 +350,16 @@ internal sealed class ProductImportDefinition(IProductService productService, IA
             .ToDictionaryAsync(family => family.Code, family => family.Id, cancellationToken);
         _materialIdsByCode = await dbContext.Materials.AsNoTracking()
             .ToDictionaryAsync(material => material.Code, material => material.Id, cancellationToken);
+    }
+
+    protected override Task<IReadOnlyDictionary<string, string>> SampleOverridesAsync(CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>
+        {
+            ["Base unit"] = ExistingCodeOrFirst(_unitIdsByCode.Keys, "PC"),
+            ["Product family"] = "",
+            ["Material"] = "",
+        });
     }
 
     public override Task<bool> ExistsAsync(string key, CancellationToken cancellationToken)
@@ -402,11 +421,11 @@ internal sealed class OperatorImportDefinition(IReferenceDataService referenceDa
 
     public override IReadOnlyList<SpreadsheetColumn> Columns { get; } =
     [
-        new("Employee number", "Unique employee number.", true, "E1001"),
+        new("Employee number", "Unique employee number.", true, "SMP-E1001"),
         new("First name", "First name.", true, "Asha"),
         new("Last name", "Last name.", true, "Rao"),
         new("Plant", "Code of an existing plant.", false, "PLANT1"),
-        new("Badge", "Badge number used to sign in at a terminal.", false, "B-00123"),
+        new("Badge", "Badge number used to sign in at a terminal.", false, "SMP-B-00123"),
     ];
 
     public override async Task<IReadOnlyList<IReadOnlyList<string>>> ExportRowsAsync(
@@ -428,6 +447,14 @@ internal sealed class OperatorImportDefinition(IReferenceDataService referenceDa
     {
         _plantIdsByCode = await dbContext.Plants.AsNoTracking()
             .ToDictionaryAsync(plant => plant.Code, plant => plant.Id, cancellationToken);
+    }
+
+    protected override Task<IReadOnlyDictionary<string, string>> SampleOverridesAsync(CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>
+        {
+            ["Plant"] = "",
+        });
     }
 
     public override Task<bool> ExistsAsync(string key, CancellationToken cancellationToken)
@@ -479,7 +506,7 @@ internal sealed class ToolImportDefinition(IReferenceDataService referenceDataSe
 
     public override IReadOnlyList<SpreadsheetColumn> Columns { get; } =
     [
-        new("Code", "Tool code, upper case.", true, "TQ-01"),
+        new("Code", "Tool code, upper case.", true, "SMP-TQ-01"),
         new("Name", "Tool name.", true, "Torque wrench 50 Nm"),
         new("Tool type", "Free text such as Wrench or Gauge.", false, "Wrench"),
         new("Serial number", "Manufacturer serial number.", false, "SN-77881"),
@@ -507,6 +534,14 @@ internal sealed class ToolImportDefinition(IReferenceDataService referenceDataSe
     {
         _plantIdsByCode = await dbContext.Plants.AsNoTracking()
             .ToDictionaryAsync(plant => plant.Code, plant => plant.Id, cancellationToken);
+    }
+
+    protected override Task<IReadOnlyDictionary<string, string>> SampleOverridesAsync(CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>
+        {
+            ["Plant"] = "",
+        });
     }
 
     public override Task<bool> ExistsAsync(string key, CancellationToken cancellationToken)
@@ -552,7 +587,7 @@ internal sealed class OperationImportDefinition(IReferenceDataService referenceD
 
     public override IReadOnlyList<SpreadsheetColumn> Columns { get; } =
     [
-        new("Code", "Operation code, upper case.", true, "OP-WELD"),
+        new("Code", "Operation code, upper case.", true, "SMP-OP-WELD"),
         new("Name", "Operation name.", true, "Welding"),
         new("Description", "Free text.", false, "MIG welding of the frame"),
         new("Type", "One of: " + string.Join(", ", Enum.GetNames<OperationType>()) + ".", true, "Processing"),
@@ -584,6 +619,14 @@ internal sealed class OperationImportDefinition(IReferenceDataService referenceD
     {
         _workCenterIdsByCode = await dbContext.WorkCenters.AsNoTracking()
             .ToDictionaryAsync(workCenter => workCenter.Code, workCenter => workCenter.Id, cancellationToken);
+    }
+
+    protected override Task<IReadOnlyDictionary<string, string>> SampleOverridesAsync(CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>
+        {
+            ["Default work center"] = "",
+        });
     }
 
     public override Task<bool> ExistsAsync(string key, CancellationToken cancellationToken)
