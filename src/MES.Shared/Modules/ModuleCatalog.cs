@@ -190,6 +190,18 @@ public static class ModuleCatalog
             ModuleStatus.Partial,
             "In development, not production-ready: report a defective unit (serial number) or quantity with production order, material, lot and reason from the shared reason-code catalog; decision rework, repair, use as it is (needs a justification), scrap (needs a note) or return to supplier; numbered rework steps done in order; re-inspection; a failed re-inspection starts the next attempt and after the allowed attempts the product can only be scrapped; summary with counts, scrapped quantity and top reasons. Not yet: automatic stock posting of scrap, new routing operations created from rework steps, rework cost, archiving finished orders to the historical database (ODS), screens on the production terminal."),
         new(
+            "MES.SupplierQuality",
+            "Supplier quality",
+            10,
+            ModuleStatus.Partial,
+            "In development, not production-ready: supplier corrective action requests (SCAR) with due date, supplier response (root cause and action), review and close with effectiveness, link to a nonconformance; supplier scorecard from decided incoming inspection lots (accepted, accepted with deviation, rejected), nonconformances and overdue corrective actions, with score and rating A to D. Not yet: supplier audits and certificates, delivery punctuality, price and cost of poor quality, supplier portal for the response, screens."),
+        new(
+            "MES.Energy",
+            "Energy and sustainability",
+            10,
+            ModuleStatus.Partial,
+            "In development, not production-ready: energy meters for electricity, gas, water, compressed air and steam (optionally tied to equipment or a production line), cumulative readings with the consumption per interval (meter replacement handled), consumption charged to production orders, emission factors (kg CO2e per unit, valid from a date) and a summary of consumption and CO2e per energy type and per order for a period. Not yet: automatic readings from machine data (OPC UA tags), energy per good unit, targets and alerts for peaks, water and waste balances, screens."),
+        new(
             "MES.Recipes",
             "Recipes and batch records",
             10,

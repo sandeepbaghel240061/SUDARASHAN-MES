@@ -34,6 +34,8 @@
     <ProjectReference Include="../../src/MES.ProductProjects/MES.ProductProjects.csproj" />
     <ProjectReference Include="..\..\src\MES.Shipping\MES.Shipping.csproj" />
     <ProjectReference Include="..\..\src\MES.Recipes\MES.Recipes.csproj" />
+    <ProjectReference Include="..\..\src\MES.Energy\MES.Energy.csproj" />
+    <ProjectReference Include="..\..\src\MES.SupplierQuality\MES.SupplierQuality.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
