@@ -1,0 +1,187 @@
+@page "/energy"
+@inject Backend Backend
+
+<PageTitle>Energy · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Energy and sustainability" Subtitle="Meters, cumulative readings, consumption per production order and CO2 equivalent." />
+
+@if (CanManage)
+{
+    <MudStack Row="true" Spacing="2" Class="mb-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudTextField @bind-Value="_code" Label="Meter code" Style="max-width:150px" />
+        <MudTextField @bind-Value="_name" Label="Name" Style="max-width:220px" />
+        <MudSelect T="EnergyType" @bind-Value="_type" Label="Energy" Style="max-width:170px">
+            @foreach (var type in Enum.GetValues<EnergyType>())
+            {
+                <MudSelectItem T="EnergyType" Value="type">@type</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_unit" Label="Unit" Style="max-width:90px" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateMeterAsync">Add meter</MudButton>
+    </MudStack>
+}
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Meter</th><th>Name</th><th>Energy</th><th>Last reading</th><th>At</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var meter in _meters)
+        {
+            <tr>
+                <td>@meter.Code</td>
+                <td>@meter.Name</td>
+                <td>@meter.EnergyType (@meter.UomCode)</td>
+                <td>@meter.LastReadingValue?.ToString("0.###")</td>
+                <td>@meter.LastReadingAtUtc?.ToString("yyyy-MM-dd HH:mm")</td>
+                <td>
+                    @if (meter.IsActive)
+                    {
+                        <MudButton Size="Size.Small" OnClick="@(() => _selected = meter)">Record reading</MudButton>
+                        @if (CanManage)
+                        {
+                            <MudButton Size="Size.Small" Color="Color.Error" OnClick="@(() => DeactivateAsync(meter))">Deactivate</MudButton>
+                        }
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.caption">inactive</MudText>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_meters.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No meters.</MudText>
+}
+@if (_selected is { } selected && CanRecord)
+{
+    <MudStack Row="true" Spacing="2" Class="mt-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudText>@selected.Code:</MudText>
+        <MudNumericField T="decimal" @bind-Value="_readingValue" Label="Meter value" Style="max-width:160px" />
+        <MudTextField @bind-Value="_orderNumber" Label="Production order (optional)" Style="max-width:220px" />
+        <MudCheckBox T="bool" @bind-Value="_replaced" Label="Meter was replaced" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="RecordAsync">Save reading</MudButton>
+    </MudStack>
+}
+
+<MudText Typo="Typo.h6" Class="mt-6">Summary of the last 30 days</MudText>
+@if (_summary is { } summary)
+{
+    <MudText>Total CO2 equivalent: <b>@summary.TotalKilogramsCo2.ToString("0.#") kg</b></MudText>
+    <MudSimpleTable Dense="true" Elevation="0" Class="mt-1">
+        <thead><tr><th>Energy</th><th>Consumption</th><th>kg CO2e</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var row in summary.ByEnergyType)
+            {
+                <tr>
+                    <td>@row.EnergyType</td>
+                    <td>@row.Consumption.ToString("0.###") @row.UomCode</td>
+                    <td>@row.KilogramsCo2.ToString("0.#")</td>
+                    <td>@(row.EmissionFactorMissing ? "no emission factor set" : "")</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (summary.ByProductionOrder.Count > 0)
+    {
+        <MudText Typo="Typo.subtitle2" Class="mt-2">Per production order</MudText>
+        <MudSimpleTable Dense="true" Elevation="0">
+            <thead><tr><th>Order</th><th>Energy</th><th>Consumption</th><th>kg CO2e</th></tr></thead>
+            <tbody>
+                @foreach (var row in summary.ByProductionOrder)
+                {
+                    <tr><td>@row.ProductionOrderNumber</td><td>@row.EnergyType</td><td>@row.Consumption.ToString("0.###") @row.UomCode</td><td>@row.KilogramsCo2.ToString("0.#")</td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+}
+
+<MudText Typo="Typo.h6" Class="mt-6">Emission factors</MudText>
+<MudSimpleTable Dense="true" Elevation="0">
+    <thead><tr><th>Energy</th><th>Unit</th><th>kg CO2e per unit</th><th>Valid from</th><th>Source</th></tr></thead>
+    <tbody>
+        @foreach (var factor in _factors)
+        {
+            <tr><td>@factor.EnergyType</td><td>@factor.UomCode</td><td>@factor.KilogramsCo2PerUnit</td><td>@factor.ValidFromUtc.ToString("yyyy-MM-dd")</td><td>@factor.Source</td></tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (CanManage)
+{
+    <MudStack Row="true" Spacing="2" Class="mt-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudSelect T="EnergyType" @bind-Value="_factorType" Label="Energy" Style="max-width:170px">
+            @foreach (var type in Enum.GetValues<EnergyType>())
+            {
+                <MudSelectItem T="EnergyType" Value="type">@type</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_factorUnit" Label="Unit" Style="max-width:90px" />
+        <MudNumericField T="decimal" @bind-Value="_factorValue" Label="kg CO2e per unit" Style="max-width:160px" />
+        <MudTextField @bind-Value="_factorSource" Label="Source" Style="max-width:220px" />
+        <MudButton OnClick="SetFactorAsync">Set factor</MudButton>
+    </MudStack>
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<EnergyMeterDto> _meters = [];
+    private IReadOnlyList<EmissionFactorDto> _factors = [];
+    private EnergySummaryDto? _summary;
+    private EnergyMeterDto? _selected;
+    private string? _code, _name, _unit = "KWH", _orderNumber, _factorUnit = "KWH", _factorSource;
+    private EnergyType _type = EnergyType.Electricity, _factorType = EnergyType.Electricity;
+    private decimal _readingValue, _factorValue;
+    private bool _replaced;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Energy.Manage);
+    private bool CanRecord => Permissions.Has(MES.Shared.Security.Permissions.Energy.Record);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var (listed, page) = await Backend.TryAsync<IEnergyService, MES.Shared.Paging.PagedResult<EnergyMeterDto>>(
+            service => service.ListMetersAsync(new MES.Shared.Paging.PageRequest(1, 200), new EnergyMeterFilter(null, null)));
+        _meters = listed && page is not null ? page.Items : [];
+        var (factorsListed, factors) = await Backend.TryAsync<IEnergyService, IReadOnlyList<EmissionFactorDto>>(service => service.ListEmissionFactorsAsync());
+        _factors = factorsListed && factors is not null ? factors : [];
+        var (summaryLoaded, summary) = await Backend.TryAsync<IEnergyService, EnergySummaryDto>(service => service.SummaryAsync(null, null));
+        _summary = summaryLoaded ? summary : null;
+    }
+
+    private async Task CreateMeterAsync()
+    {
+        var request = new CreateEnergyMeterRequest(_code ?? "", _name ?? "", _type, _unit ?? "", null, null);
+        if ((await Backend.TryAsync<IEnergyService, EnergyMeterDto>(service => service.CreateMeterAsync(request), "Meter added.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeactivateAsync(EnergyMeterDto meter)
+    {
+        if ((await Backend.TryAsync<IEnergyService, EnergyMeterDto>(service => service.DeactivateMeterAsync(meter.Id), "Meter deactivated.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task RecordAsync()
+    {
+        var request = new RecordEnergyReadingRequest(_readingValue, null, _replaced, _orderNumber);
+        if ((await Backend.TryAsync<IEnergyService, EnergyReadingDto>(service => service.RecordReadingAsync(_selected!.Id, request), "Reading saved.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task SetFactorAsync()
+    {
+        var request = new SetEmissionFactorRequest(_factorType, _factorUnit ?? "", _factorValue, null, _factorSource);
+        if ((await Backend.TryAsync<IEnergyService, EmissionFactorDto>(service => service.SetEmissionFactorAsync(request), "Emission factor set.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+}

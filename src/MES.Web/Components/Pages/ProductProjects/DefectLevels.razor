@@ -1,0 +1,115 @@
+@page "/defect-levels"
+@inject Backend Backend
+
+<PageTitle>Defect level rules · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Defect level rules" Subtitle="Say whether defects are logged against the production order or against single units (serial numbers). The most specific rule wins: product, then production line, then plant." />
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Applies to</th><th>Code</th><th>Defects are logged per</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var rule in _rules)
+        {
+            <tr>
+                <td>@rule.Scope</td>
+                <td>@rule.ScopeCode</td>
+                <td>@(rule.Granularity == MES.Domain.Serialization.DefectGranularity.Unit ? "Unit (serial number required)" : "Production order")</td>
+                <td>
+                    @if (CanManage)
+                    {
+                        <MudButton Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(rule))">Remove</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_rules.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No rule. Without a rule a defect may be logged with or without an order and a serial number.</MudText>
+}
+
+@if (CanManage)
+{
+    <MudText Typo="Typo.h6" Class="mt-4">Add or change a rule</MudText>
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudSelect T="MES.Domain.Serialization.DefectGranularityScope" Value="_scope" ValueChanged="ScopeChanged" Label="Applies to" Style="max-width:200px">
+            @foreach (var scope in Enum.GetValues<MES.Domain.Serialization.DefectGranularityScope>())
+            {
+                <MudSelectItem T="MES.Domain.Serialization.DefectGranularityScope" Value="scope">@scope</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="Guid" @bind-Value="_scopeId" Label="@_scope.ToString()" Style="max-width:320px">
+            @foreach (var item in _choices)
+            {
+                <MudSelectItem T="Guid" Value="item.Id">@item.Code · @item.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="MES.Domain.Serialization.DefectGranularity" @bind-Value="_granularity" Label="Log defects per" Style="max-width:200px">
+            <MudSelectItem T="MES.Domain.Serialization.DefectGranularity" Value="MES.Domain.Serialization.DefectGranularity.Order">Production order</MudSelectItem>
+            <MudSelectItem T="MES.Domain.Serialization.DefectGranularity" Value="MES.Domain.Serialization.DefectGranularity.Unit">Unit (serial number)</MudSelectItem>
+        </MudSelect>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_scopeId == Guid.Empty">Save rule</MudButton>
+    </MudStack>
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<MES.Serialization.DefectGranularityRuleDto> _rules = [];
+    private IReadOnlyList<MES.Engineering.LookupDto> _choices = [];
+    private MES.Domain.Serialization.DefectGranularityScope _scope = MES.Domain.Serialization.DefectGranularityScope.Plant;
+    private MES.Domain.Serialization.DefectGranularity _granularity = MES.Domain.Serialization.DefectGranularity.Unit;
+    private Guid _scopeId;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Serialization.Manage);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        await LoadChoicesAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var (loaded, rules) = await Backend.TryAsync<MES.Serialization.ISerializationService, IReadOnlyList<MES.Serialization.DefectGranularityRuleDto>>(
+            service => service.ListGranularityRulesAsync());
+        _rules = loaded && rules is not null ? rules : [];
+    }
+
+    private async Task LoadChoicesAsync()
+    {
+        var kind = _scope switch
+        {
+            MES.Domain.Serialization.DefectGranularityScope.Plant => "plants",
+            MES.Domain.Serialization.DefectGranularityScope.ProductionLine => "lines",
+            _ => "products",
+        };
+        var (loaded, items) = await Backend.TryAsync<MES.Engineering.IResourceService, IReadOnlyList<MES.Engineering.LookupDto>>(
+            service => service.LookupAsync(kind));
+        _choices = loaded && items is not null ? items : [];
+        _scopeId = Guid.Empty;
+    }
+
+    private async Task ScopeChanged(MES.Domain.Serialization.DefectGranularityScope scope)
+    {
+        _scope = scope;
+        await LoadChoicesAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        var request = new MES.Serialization.SaveDefectGranularityRequest(_scope, _scopeId, _granularity);
+        if ((await Backend.TryAsync<MES.Serialization.ISerializationService, MES.Serialization.DefectGranularityRuleDto>(service => service.SaveGranularityRuleAsync(request), "Rule saved.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync(MES.Serialization.DefectGranularityRuleDto rule)
+    {
+        if (await Backend.TryAsync<MES.Serialization.ISerializationService>(service => service.DeleteGranularityRuleAsync(rule.Id), "Rule removed."))
+        {
+            await LoadAsync();
+        }
+    }
+}
