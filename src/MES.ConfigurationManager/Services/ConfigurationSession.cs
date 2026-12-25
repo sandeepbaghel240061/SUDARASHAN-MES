@@ -129,6 +129,28 @@ public sealed class ConfigurationSession
         return Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
     }
 
+    /// <summary>A strong first password for the administrator (upper, lower, digits and symbols).</summary>
+    public static string GeneratePassword()
+    {
+        const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        const string lower = "abcdefghijkmnopqrstuvwxyz";
+        const string digits = "23456789";
+        const string symbols = "#$%&*+-=?@";
+        var characters = new List<char>
+        {
+            upper[RandomNumberGenerator.GetInt32(upper.Length)],
+            lower[RandomNumberGenerator.GetInt32(lower.Length)],
+            digits[RandomNumberGenerator.GetInt32(digits.Length)],
+            symbols[RandomNumberGenerator.GetInt32(symbols.Length)],
+        };
+        const string all = upper + lower + digits + symbols;
+        while (characters.Count < 16)
+        {
+            characters.Add(all[RandomNumberGenerator.GetInt32(all.Length)]);
+        }
+        return new string(characters.OrderBy(_ => RandomNumberGenerator.GetInt32(int.MaxValue)).ToArray());
+    }
+
     // ----- saving and tests ----------------------------------------------------------------------------------------
 
     /// <summary>Saves the working copy. Returns the changes made, or throws when the settings have errors or are out of date.</summary>

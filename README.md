@@ -153,7 +153,7 @@ have not been run against a SQL Server instance.
 |---|---|
 | Process Builder | A **separate application** (`src/MES.ProcessBuilder`, http://localhost:5102) that signs in to the MES API: drag-and-drop canvas, activity palette, property and variable editors, expression checking, validation, simulation and debugging (breakpoints, step by step, variable inspector), versions, triggers, instance and task monitor, rule editor. |
 | Global Process Manager | A **separate application** (`src/MES.GlobalProcessManager`, http://localhost:5103) that keeps processes and business rules in step across all related sites: node registry, projects, packages, approval, deploy, rollback and the global view. Signs in to the MES API like the Process Builder. |
-| Configuration Manager | A **separate application** (`src/MES.ConfigurationManager`, http://localhost:5104, this computer only) where everything the MES needs configured is viewed, tested and saved in tabs: system addresses with `${Variable}` reuse, PDS and ODS databases, security, e-mail, machines, analytics, integration, archive, monitoring. Passwords are stored encrypted; the services read the shared settings file at start. See `documentation/ConfigurationManager/README.md`. |
+| Configuration Manager | A **separate application** (`src/MES.ConfigurationManager`, http://localhost:5104, this computer only) where everything the MES needs configured is viewed, tested and saved on one page: system addresses with `${Variable}` reuse, PDS and ODS databases, security, e-mail, machines, analytics, integration, archive, monitoring. Passwords are stored encrypted; the services read the shared settings file at start. See `documentation/ConfigurationManager/README.md`. |
 | Workflow engine | Process designs as versioned JSON (draft, released, retired; the last editor cannot release). Token-based runner with decisions, parallel split and join, loops, retries, error paths, exception handler and subprocesses. Approval, input, timer and event tasks with due dates and escalation. Schedule and event triggers. |
 | Activities | 24 built-in activities (operation, machine operation, material consumption and verification, barcode / QR / RFID scan, operator authentication, product and work order validation, quality inspection, PLC communication, machine handshake, API request, condition, decision, delay, timer, notification, approval, subprocess, parallel gateway, exception handler, set variables, rule evaluation, wait for event, loop, user input) and a custom activity SDK (`AddProcessActivity<T>()`). |
 | Expression language | A small safe language (comparisons, and / or / not, arithmetic, text, 29 functions, dotted names) shared by processes and rules. No code is compiled. |
@@ -266,7 +266,7 @@ dotnet run --project src/MES.API
 dotnet run --project src/MES.Web
 ```
 
-Sign in as `admin` with the development password from `Seed:AdminPassword` in `appsettings.Development.json`.
+Sign in as `admin` with the development password from `Seed:AdminPassword` that you set in the Configuration Manager (Start and demo data, Generate).
 You are asked to change it on first sign-in. Development mode also seeds clearly labelled **demo data**
 (company `DEMO`, plant `PUN1`, a simulated torque controller `TRQ-0001`). Demo data is never seeded unless
 `Seed:DemoData` is `true`.

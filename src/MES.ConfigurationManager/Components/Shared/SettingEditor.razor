@@ -53,11 +53,17 @@
                                 <MudText Typo="Typo.body2" Color="Color.Secondary">@(Session.Working.UnreadableSecretKeys.Contains(Definition.Key) ? "A secret is stored but cannot be read here" : "Not set")</MudText>
                                 <MudButton Size="Size.Small" OnClick="StartSecret">Set</MudButton>
                             }
-                            @if (Definition.Key == "Jwt:SigningKey")
+                            @if (Definition.Key is "Jwt:SigningKey" or "Seed:AdminPassword")
                             {
                                 <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.AutoFixHigh" OnClick="GenerateKey">Generate</MudButton>
                             }
                         </div>
+                        @if (!string.IsNullOrEmpty(_generatedOnce))
+                        {
+                            <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-1">
+                                Generated value (shown only now, write it down): <code>@_generatedOnce</code>
+                            </MudAlert>
+                        }
                     }
                     break;
                 default:
@@ -141,7 +147,16 @@
 
     private void RemoveSecret() => Session.ClearSecret(Definition.Key);
 
-    private void GenerateKey() => Session.SetValue(Definition.Key, ConfigurationSession.GenerateSigningKey());
+    private string _generatedOnce = "";
+
+    private void GenerateKey()
+    {
+        var isPassword = Definition.Key == "Seed:AdminPassword";
+        var generated = isPassword ? ConfigurationSession.GeneratePassword() : ConfigurationSession.GenerateSigningKey();
+        Session.SetValue(Definition.Key, generated);
+        // A signing key is never needed by a person; a first administrator password is, so it is shown once.
+        _generatedOnce = isPassword ? generated : "";
+    }
 
     public void Dispose()
     {

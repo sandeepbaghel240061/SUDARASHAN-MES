@@ -108,4 +108,60 @@ public class ConfigurationSessionTests
             session.Working.Variables.ShouldNotContainKey("Erp");
         }
     }
+
+    [Fact]
+    public void Named_secrets_are_stored_encrypted_and_never_in_the_change_log()
+    {
+        var (session, directory) = Create();
+        using (directory)
+        {
+            session.SetValue("Deployment:Secrets:PLANT_B", "token-of-plant-b-12345");
+            session.SetValue("ProcessEngine:ApiSecrets:ERP_TOKEN", "erp-token-98765");
+            session.Save();
+
+            var fileText = File.ReadAllText(directory.Locations.SettingsFilePath);
+            fileText.ShouldNotContain("token-of-plant-b");
+            fileText.ShouldNotContain("erp-token-98765");
+            File.ReadAllText(directory.Locations.ChangeLogPath).ShouldNotContain("erp-token");
+            SettingCatalog.IsSecretKey("Deployment:Secrets:PLANT_B").ShouldBeTrue();
+            SettingCatalog.IsSecretKey("Deployment:SiteCode").ShouldBeFalse();
+        }
+    }
+
+    [Fact]
+    public void Named_secrets_reach_the_applications_as_dictionary_entries()
+    {
+        var (session, directory) = Create();
+        using (directory)
+        {
+            session.SetValue("Deployment:Secrets:PLANT_B", "token-of-plant-b-12345");
+            session.Save();
+
+            var configuration = new Microsoft.Extensions.Configuration.ConfigurationBuilder().AddMesSharedConfiguration(directory.Locations).Build();
+
+            configuration["Deployment:Secrets:PLANT_B"].ShouldBe("token-of-plant-b-12345");
+        }
+    }
+
+    [Fact]
+    public void A_generated_admin_password_has_all_character_kinds()
+    {
+        var password = ConfigurationSession.GeneratePassword();
+
+        password.Length.ShouldBe(16);
+        password.ShouldContain(character => char.IsUpper(character));
+        password.ShouldContain(character => char.IsLower(character));
+        password.ShouldContain(character => char.IsDigit(character));
+        password.ShouldContain(character => !char.IsLetterOrDigit(character));
+    }
+
+    [Fact]
+    public void The_search_finds_settings_by_label_key_or_description_words()
+    {
+        var smtpHost = SettingCatalog.Find("Notification:Smtp:Host")!;
+
+        MES.ConfigurationManager.Services.SettingFilter.Matches(smtpHost, "smtp host").ShouldBeTrue();
+        MES.ConfigurationManager.Services.SettingFilter.Matches(smtpHost, "database").ShouldBeFalse();
+        MES.ConfigurationManager.Services.SettingFilter.Matches(smtpHost, "").ShouldBeTrue();
+    }
 }

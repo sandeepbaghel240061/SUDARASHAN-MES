@@ -12,9 +12,9 @@ dotnet run --project src/MES.ConfigurationManager     # http://localhost:5104
 ```
 In Visual Studio add `MES.ConfigurationManager` to the multiple startup projects (API 5101, builder 5102, GPM 5103, manager 5104).
 
-## Tabs
+## The page (sections, search)
 
-| Tab | What is configured |
+| Section | What is configured |
 |---|---|
 | System settings | Variables `WebAddress` and `AppAddress` (and your own) usable as `${Name}` in every value; address of the MES API and the Global Process Manager; allowed host names. Test: DNS names and API health. |
 | Database connections | Database product, and for the production database (PDS) and the history database (ODS): server, port, database, user, password (secret), Windows sign-in, trust certificate, or a complete connection string (secret). Test per database (opens a connection, shows server version). |
@@ -25,13 +25,45 @@ In Visual Studio add `MES.ConfigurationManager` to the multiple startup projects
 | Integration | Allowed target hosts, plain-http switch, retry and delivery settings. Test: calls a web address. |
 | Processes and rules | Process engine and rule engine background work, allowed hosts, limits. |
 | History and archive | When material, orders, quality and maintenance data move from PDS to ODS. |
+| Edge gateway (this computer) | Only on a gateway computer: MES address, gateway key (secret), buffer, timeouts. |
+| Global Process Manager (sites) | Site code and name, health checks, background work, secrets for other installations (named secrets). |
 | Storage | Largest 3D model file. |
 | Portal | Idle sign-out, kiosk mode. |
 | Logging and monitoring | Log level, OpenTelemetry collector (test: connection), Swagger. |
 | Start and demo data | First tenant, administrator and its first password (secret), demo data switches. |
 
+Everything is on **one page**: a list of sections on the left (with the number of unsaved changes per section), a search
+box that filters the settings by label, key or description, and the sections one below the other. Named secrets
+(`Deployment:Secrets:<name>`, `ProcessEngine:ApiSecrets:<name>`) are added by name in their section.
+
 The History page lists every save with old and new values and keeps the last 30 versions; **Restore** makes an earlier
 version the current one (as a new version).
+
+## Nothing fixed in code
+
+The rule is: a value an administrator may need to change is not in code or in a checked-in file. Guarded by tests
+(`NoHardCodedSettingsTests`): every property of every options class and every value in the `appsettings.json` of
+API, portal, Process Builder, Global Process Manager and edge gateway must be a setting of the manager.
+What was changed for this:
+
+* `appsettings.Development.json` of API and portal no longer hold a database password, a JWT signing key or an
+  administrator password. Use the manager (the Generate buttons make a signing key and a first administrator password).
+* New settings: CORS origins, tenant name, Python service key, Production:RequireProductionLine, Machine Integrator,
+  reason codes, Global Process Manager site settings, edge gateway, named secrets.
+* Safe defaults for a first start stay in the product (the catalog shows them and a test compares them with the API's
+  appsettings); a default is never a password or key.
+
+**What must stay outside the manager, and why**
+
+| Item | Why |
+|---|---|
+| Where the settings file is (`MES_CONFIG_DIRECTORY`, default `ProgramData\Sudarshan\MES\config`) | The services need it to find the file. |
+| The listening address and port of each service (`ASPNETCORE_URLS`, installer or launchSettings) | The host binds before any settings are read; and each service has its own port while the file is shared. The manager keeps the addresses other services use to reach them. |
+| `ASPNETCORE_ENVIRONMENT`, `Database:SkipInitialization`, `Database:InitializeAndExit` | Set per process by the installer (the portal must not create tables; a shared value would stop the API too). |
+| `ConfigurationManager:AllowRemoteAccess` | Decides who may open the manager. |
+| Per-category `Logging` levels | A developer tool; the manager sets the default level. |
+| The key ring of the settings file (`config\keys`) | It decrypts the secrets, so it cannot be inside what it protects. |
+| Hard-coded fallbacks such as `http://localhost:5103` for the portal's Global Process Manager link | Only used when nothing is configured; the setting overrides it. |
 
 ## How the settings reach the services
 
@@ -39,7 +71,7 @@ The manager writes one file, `mes-configuration.json`, in the configuration dire
 
 * Windows: `C:\ProgramData\Sudarshan\MES\config`; Linux installer: `/var/lib/sudarashan-mes/config`;
   anywhere: set the environment variable `MES_CONFIG_DIRECTORY` (the same value for every service and the manager).
-* The MES API, portal, Process Builder and Global Process Manager add this file to their configuration at start
+* The MES API, portal, Process Builder, Global Process Manager and edge gateway add this file to their configuration at start
   (`builder.Configuration.AddMesSharedConfiguration()`). Order of precedence, lowest to highest:
   `appsettings.json`, user secrets, **the settings file**, environment variables, command line. So a value saved here replaces
   `appsettings.json`, and an operator can still force a value with an environment variable.

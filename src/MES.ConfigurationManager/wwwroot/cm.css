@@ -4,3 +4,8 @@
 .cm-resolved { color: #1e5aa8; font-size: 0.8rem; font-family: Consolas, monospace; }
 .cm-changed { border-left: 3px solid #e0a800; padding-left: 10px; }
 .cm-test-details { font-family: Consolas, monospace; font-size: 0.82rem; white-space: pre-wrap; }
+html { scroll-behavior: smooth; }
+.cm-section { scroll-margin-top: 72px; }
+.cm-nav { position: sticky; top: 72px; max-height: calc(100vh - 90px); overflow-y: auto; }
+.cm-nav-link { display: flex; align-items: center; padding: 6px 8px; border-radius: 4px; color: #1f2933; text-decoration: none; font-size: 0.9rem; }
+.cm-nav-link:hover { background: #e4ecf7; }

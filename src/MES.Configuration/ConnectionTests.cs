@@ -55,6 +55,7 @@ public sealed class ConnectionTestRunner(IHttpClientFactory httpClientFactory)
             "opcua" => TestTcpTextAsync(input, 4840, cancellationToken),
             "collector" => TestTcpUrlAsync(Value(values, "OpenTelemetry:OtlpEndpoint"), cancellationToken),
             "analytics" => TestHttpAsync(Value(values, "Analytics:PythonService:BaseUrl"), cancellationToken),
+            "gateway" => TestHttpAsync(Value(values, "EdgeGateway:ServerUrl").TrimEnd('/') + "/health", cancellationToken),
             "http" => TestHttpAsync(input, cancellationToken),
             _ => Task.FromResult(new ConnectionTestResult(false, $"Unknown test '{testId}'.", [], 0)),
         };
@@ -249,11 +250,11 @@ public sealed class ConnectionTestRunner(IHttpClientFactory httpClientFactory)
     internal static string Scrub(string message, IReadOnlyDictionary<string, string> effectiveValues)
     {
         var scrubbed = message;
-        foreach (var setting in SettingCatalog.AllSettings.Where(setting => setting.IsSecret))
+        foreach (var entry in effectiveValues.Where(entry => SettingCatalog.IsSecretKey(entry.Key)))
         {
-            if (effectiveValues.TryGetValue(setting.Key, out var secretValue) && secretValue.Length >= 4)
+            if (entry.Value.Length >= 4)
             {
-                scrubbed = scrubbed.Replace(secretValue, "***", StringComparison.Ordinal);
+                scrubbed = scrubbed.Replace(entry.Value, "***", StringComparison.Ordinal);
             }
         }
         return scrubbed;

@@ -1,19 +1,42 @@
 namespace MES.Configuration;
 
 /// <summary>
-/// Every setting that this MES really reads, in the tabs the Configuration Manager shows. A setting that no part of
+/// Every setting that this MES really reads, in the sections of the Configuration Manager page. A setting that no part of
 /// the product reads is not listed here. The default is what the product uses when nothing is stored.
 /// </summary>
 public static class SettingCatalog
 {
     public const string VariablesKeyPrefix = "Variables:";
 
-    private static readonly Lazy<IReadOnlyList<SettingsTab>> AllTabs = new(BuildTabs);
+    private static readonly Lazy<IReadOnlyList<SettingsSection>> AllSections = new(BuildSections);
 
-    public static IReadOnlyList<SettingsTab> Tabs => AllTabs.Value;
+    public static IReadOnlyList<SettingsSection> Sections => AllSections.Value;
 
     public static IEnumerable<SettingDefinition> AllSettings =>
-        Tabs.SelectMany(tab => tab.Groups).SelectMany(group => group.Settings);
+        Sections.SelectMany(section => section.Groups).SelectMany(group => group.Settings);
+
+    /// <summary>
+    /// Named secrets that the administrator adds one by one (a token for another installation, an API token for a
+    /// process step). Every key that starts with one of these prefixes is a secret.
+    /// </summary>
+    public static readonly IReadOnlyList<NamedSecretGroup> NamedSecretGroups =
+    [
+        new("Deployment:Secrets:", "Secrets for other installations",
+            "Sign-in tokens of other installations, by secret name. Environments of the Global Process Manager refer to a secret by its name; the value is kept only here."),
+        new("ProcessEngine:ApiSecrets:", "Secrets for web calls of processes",
+            "Authorization values that API request steps of a process send, by name (for example ERP_TOKEN). A process step names the secret; the value is kept only here."),
+    ];
+
+    public static bool IsDynamicSecretKey(string key)
+    {
+        return NamedSecretGroups.Any(group => key.StartsWith(group.Prefix, StringComparison.OrdinalIgnoreCase) && key.Length > group.Prefix.Length);
+    }
+
+    /// <summary>True for secrets of the catalog and for named secrets: these are stored encrypted and never shown.</summary>
+    public static bool IsSecretKey(string key)
+    {
+        return Find(key)?.IsSecret == true || IsDynamicSecretKey(key);
+    }
 
     public static SettingDefinition? Find(string key)
     {
@@ -47,6 +70,10 @@ public static class SettingCatalog
         string[] choices, SettingConsumers consumers = SettingConsumers.Api, bool needsRestart = true)
         => new(key, label, description, SettingKind.Choice, defaultValue, consumers, choices, null, null, true, needsRestart, "");
 
+    private static SettingDefinition OptionalChoice(string key, string label, string description, string[] choices,
+        SettingConsumers consumers = SettingConsumers.Api)
+        => new(key, label, description, SettingKind.Choice, choices[0], consumers, choices, null, null, false, true, "");
+
     private static SettingDefinition List(string key, string label, string description,
         SettingConsumers consumers = SettingConsumers.Api, string example = "")
         => new(key, label, description, SettingKind.List, "", consumers, [], null, null, false, true, example);
@@ -58,36 +85,38 @@ public static class SettingCatalog
     private static SettingGroup Group(string title, string description, params SettingDefinition[] settings)
         => new(title, description, settings);
 
-    private static SettingsTab Tab(string id, string title, string description, SettingGroup[] groups,
+    private static SettingsSection Section(string id, string title, string description, SettingGroup[] groups,
         params ConnectionTestDefinition[] tests)
         => new(id, title, description, groups, tests);
 
     private static ConnectionTestDefinition Test(string id, string label, string description)
         => new(id, label, description);
 
-    // ----- the tabs ------------------------------------------------------------------------------------------------
+    // ----- the sections of the one configuration page ------------------------------------------------------------------------------------------------
 
-    private static IReadOnlyList<SettingsTab> BuildTabs()
+    private static IReadOnlyList<SettingsSection> BuildSections()
     {
         return
         [
-            BuildSystemTab(),
-            BuildDatabaseTab(),
-            BuildSecurityTab(),
-            BuildMessagingTab(),
-            BuildMachineTab(),
-            BuildAnalyticsTab(),
-            BuildIntegrationTab(),
-            BuildProcessAndRulesTab(),
-            BuildRetentionTab(),
-            BuildStorageTab(),
-            BuildPortalTab(),
-            BuildMonitoringTab(),
-            BuildStartupTab(),
+            BuildSystemSection(),
+            BuildDatabaseSection(),
+            BuildSecuritySection(),
+            BuildMessagingSection(),
+            BuildMachineSection(),
+            BuildEdgeGatewaySection(),
+            BuildAnalyticsSection(),
+            BuildIntegrationSection(),
+            BuildProcessAndRulesSection(),
+            BuildRetentionSection(),
+            BuildDeploymentSection(),
+            BuildStorageSection(),
+            BuildPortalSection(),
+            BuildMonitoringSection(),
+            BuildStartupSection(),
         ];
     }
 
-    private static SettingsTab BuildSystemTab() => Tab(
+    private static SettingsSection BuildSystemSection() => Section(
         "system", "System settings",
         "Where the parts of the MES run. The addresses you define here can be used in any value on any other tab with the syntax ${Name}, for example http://${AppAddress}:5101.",
         [
@@ -108,7 +137,7 @@ public static class SettingCatalog
         ],
         Test("addresses", "Check the addresses", "Looks up the DNS name of WebAddress and AppAddress and asks the MES API whether it is running."));
 
-    private static SettingsTab BuildDatabaseTab() => Tab(
+    private static SettingsSection BuildDatabaseSection() => Section(
         "database", "Database connections",
         "Two databases: the production database (PDS) holds the live data; the history database (ODS) receives completed and old data for history and reports. Passwords are stored encrypted and are never shown.",
         [
@@ -144,7 +173,7 @@ public static class SettingCatalog
             Secret(prefix + "ConnectionStringOverride", "Complete connection string (optional)", "If you fill this in, it is used as it is and the fields above are ignored.", SettingConsumers.Api | SettingConsumers.Portal));
     }
 
-    private static SettingsTab BuildSecurityTab() => Tab(
+    private static SettingsSection BuildSecuritySection() => Section(
         "security", "Security",
         "Sign-in tokens, password rules, lockout and where the encryption keys of the applications are kept.",
         [
@@ -159,12 +188,14 @@ public static class SettingCatalog
                 Number("Security:Lockout:MaxFailedAttempts", "Failed sign-ins before lockout", "After this many wrong passwords the user is locked.", 5, 1, 20),
                 Number("Security:Lockout:Minutes", "Lockout time (minutes)", "How long a locked user must wait.", 15, 1, 1440),
                 Number("Security:LoginRateLimitPerMinute", "Sign-in attempts per minute and address", "Protects against password guessing from one computer.", 20, 1, 1000)),
+            Group("Browser access (CORS)", "Web addresses of other sites whose browser pages may call the API. Empty = only the same site.",
+                List("Cors:AllowedOrigins", "Allowed origins", "One address per line, for example https://portal.example.com.", SettingConsumers.Api, "https://portal.example.com")),
             Group("Encryption keys", "Applications keep their cookie and anti-forgery keys here so that a restart or a second copy of the application keeps working.",
                 Directory("DataProtection:KeysDirectory", "Keys directory", "An empty directory path means the keys are kept in memory only. Use a protected directory on the server.", SettingConsumers.All, "D:\\MES\\keys"))
         ],
         Test("keys", "Test keys directory", "Checks that the directory exists (or can be created) and that the service account can write in it."));
 
-    private static SettingsTab BuildMessagingTab() => Tab(
+    private static SettingsSection BuildMessagingSection() => Section(
         "messaging", "Messaging",
         "E-mail for notifications and escalations. E-mail is off while the host is empty.",
         [
@@ -179,7 +210,7 @@ public static class SettingCatalog
         ],
         Test("smtp", "Test mail server", "Connects to the server and reads its greeting; with an address entered it also sends a test mail."));
 
-    private static SettingsTab BuildMachineTab() => Tab(
+    private static SettingsSection BuildMachineSection() => Section(
         "machines", "Machine integration",
         "How the MES talks to machines: the API side (history, write commands, gateway watch) and the edge gateways.",
         [
@@ -191,6 +222,16 @@ public static class SettingCatalog
                 Number("MachineIntegration:MaximumSamplesPerUpload", "Largest upload (samples)", "A gateway sends at most this many samples at once.", 5000, 100, 100000),
                 Number("MachineIntegration:ConfigurationCheckSeconds", "Gateway configuration check (seconds)", "How often a gateway asks for new configuration.", 30, 5, 3600),
                 Number("MachineIntegration:WriteCommandLifetimeSeconds", "Write command lifetime (seconds)", "A command to a machine that is not collected in this time is dropped.", 60, 5, 3600)),
+            Group("Machine Integrator (action groups and actions)", "The processor that runs action groups when machine values change.",
+                OptionalChoice("MachineIntegration:Integrator:RunProcessor", "Run the action processor in this host", "Empty = follows the machine background work switch above. Switch on in one API instance only.", ["", "true", "false"]),
+                Number("MachineIntegration:HousekeepingIntervalSeconds", "Machine background work interval (seconds)", "How often gateway watch, Andon escalation and archive run.", 30, 1, 3600),
+                Number("MachineIntegration:Integrator:ProcessorIntervalSeconds", "Processor interval (seconds)", "How often the action queue is looked at.", 1, 1, 3600),
+                Text("MachineIntegration:Integrator:LogDirectory", "Log folder of Log to file actions", "Relative paths start at the folder of the application.", "integrator-logs"),
+                Number("MachineIntegration:Integrator:MaximumTriggerAgeSeconds", "Oldest value that triggers actions (seconds)", "A value replayed after an outage does not trigger action groups.", 60, 1, 86400),
+                Number("MachineIntegration:Integrator:NonPersistentExpirySeconds", "Non-persistent actions expire after (seconds)", "A queued action that waited longer is dropped.", 300, 1, 86400),
+                Number("MachineIntegration:Integrator:MaximumRunsPerRound", "Most action runs per round", "Limits the work of one processor round.", 50, 1, 10000),
+                Number("MachineIntegration:Integrator:LiveExecutionDays", "Finished runs kept live (days)", "Older runs move to the history database.", 7, 1, 3650),
+                Number("MachineIntegration:Integrator:ExecutionRetentionDays", "Finished runs kept without history database (days)", "Without a history database older runs are deleted.", 90, 1, 36500)),
             Group("History", "How long machine data stays in the production database before it moves to the history database.",
                 Number("MachineIntegration:LiveHistoryDays", "Days kept live", "Older machine history moves to the history database.", 7, 1, 3650),
                 Number("MachineIntegration:TagHistoryRetentionDays", "Tag history kept (days)", "Tag values older than this are removed from the history database.", 90, 1, 36500),
@@ -199,18 +240,19 @@ public static class SettingCatalog
         ],
         Test("opcua", "Test machine endpoint", "Opens a network connection to a machine address (host:port, for example the OPC UA server) entered next to the button."));
 
-    private static SettingsTab BuildAnalyticsTab() => Tab(
+    private static SettingsSection BuildAnalyticsSection() => Section(
         "analytics", "Analytics configuration",
         "The optional Python analytics service (forecasts, anomaly detection).",
         [
             Group("Python analytics service", "Off by default; the MES works without it.",
                 Toggle("Analytics:PythonService:Enabled", "Use the Python service", "Switch on when the service is installed.", false),
                 Url("Analytics:PythonService:BaseUrl", "Service address", "Where the Python service listens.", "http://localhost:5200", SettingConsumers.Api, false, true, "http://${AppAddress}:5200"),
+                Secret("Analytics:PythonService:ApiKey", "Service key", "Sent to the Python service with every call. Leave empty if the service does not ask for one."),
                 Number("Analytics:PythonService:TimeoutSeconds", "Timeout (seconds)", "How long the API waits for an answer.", 15, 1, 300))
         ],
         Test("analytics", "Test Python service", "Calls the address of the service and reports the answer."));
 
-    private static SettingsTab BuildIntegrationTab() => Tab(
+    private static SettingsSection BuildIntegrationSection() => Section(
         "integration", "Integration",
         "Messages to and from ERP, PLM and other systems: which hosts may be called and how deliveries are retried.",
         [
@@ -220,13 +262,14 @@ public static class SettingCatalog
                 Toggle("Integration:RunHousekeeping", "Run delivery and archive work", "Switch on in one API instance only.", true),
                 Number("Integration:IntervalSeconds", "Delivery interval (seconds)", "How often the outbox is processed.", 10, 1, 3600),
                 Number("Integration:DeliveryBatchSize", "Deliveries per round", "Messages sent in one round.", 50, 1, 1000),
+                Number("Integration:MaximumPayloadCharacters", "Largest message (characters)", "Bigger messages are refused.", 1000000, 1000, 100000000),
                 Number("Integration:MaximumAttempts", "Attempts per message", "After this many failures a message is marked failed.", 6, 1, 100),
                 Number("Integration:LiveMessageDays", "Days kept live", "Older messages move to the history database.", 30, 1, 3650),
                 Number("Integration:ArchiveBatchSize", "Archive batch size", "Rows moved in one step.", 1000, 100, 100000))
         ],
         Test("http", "Test a web address", "Calls an address entered next to the button (for example the ERP endpoint) and reports the HTTP status."));
 
-    private static SettingsTab BuildProcessAndRulesTab() => Tab(
+    private static SettingsSection BuildProcessAndRulesSection() => Section(
         "process", "Processes and rules",
         "The process engine (workflows of the Process Builder) and the rule engine.",
         [
@@ -236,6 +279,7 @@ public static class SettingCatalog
                 List("ProcessEngine:AllowedApiHosts", "Allowed hosts for web calls", "Process steps may only call these hosts (one per line).", SettingConsumers.Api, "erp.example.com"),
                 Number("ProcessEngine:MaximumStepsPerRun", "Largest number of steps per run", "Stops runaway loops.", 500, 10, 100000),
                 Number("ProcessEngine:LiveHistoryDays", "Days kept live", "Older runs move to the history database.", 30, 1, 3650),
+                Number("ProcessEngine:LiveRuleEvaluationDays", "Rule evaluations kept live (days)", "Older evaluations move to the history database.", 30, 1, 3650),
                 Number("ProcessEngine:ArchiveBatchSize", "Archive batch size", "Rows moved in one step.", 5000, 100, 100000)),
             Group("Rule engine", "Evaluates business rules.",
                 Toggle("RuleEngine:RunHousekeeping", "Run rule engine background work", "Archive of evaluations. Switch on in one API instance only.", true),
@@ -244,7 +288,7 @@ public static class SettingCatalog
                 Number("RuleEngine:ArchiveBatchSize", "Archive batch size", "Rows moved in one step.", 5000, 100, 100000))
         ]);
 
-    private static SettingsTab BuildRetentionTab() => Tab(
+    private static SettingsSection BuildRetentionSection() => Section(
         "retention", "History and archive",
         "When completed and old data moves from the production database (PDS) to the history database (ODS).",
         [
@@ -254,6 +298,7 @@ public static class SettingCatalog
                 Number("Inventory:LiveMovementDays", "Days kept live", "Older movements move to the history database.", 90, 1, 3650),
                 Number("Inventory:ArchiveBatchSize", "Archive batch size", "Rows moved in one step.", 5000, 100, 100000)),
             Group("Production orders", "Completed orders.",
+                Toggle("Production:RequireProductionLine", "Every order must have a production line", "Off for plants that do not work with lines.", true),
                 Toggle("Production:RunHousekeeping", "Run archive work", "Switch on in one API instance only.", true),
                 Number("Production:HousekeepingIntervalSeconds", "Check interval (seconds)", "How often the archive step runs.", 3600, 10, 86400),
                 Number("Production:ArchiveAfterDays", "Archive completed orders after (days)", "Completed orders older than this move to the history database.", 90, 1, 3650),
@@ -263,6 +308,12 @@ public static class SettingCatalog
                 Number("Quality:HousekeepingIntervalSeconds", "Check interval (seconds)", "How often the archive step runs.", 900, 10, 86400),
                 Number("Quality:LiveMeasurementDays", "Days kept live", "Older measurements move to the history database.", 180, 1, 3650),
                 Number("Quality:ArchiveBatchSize", "Archive batch size", "Rows moved in one step.", 5000, 100, 100000)),
+            Group("Reason codes", "Recorded reasons (scrap, downtime, rework and so on).",
+                List("ReasonCodes:RequiredContexts", "Contexts where a reason is required", "One context per line, for example ScrapReport or MachineDowntime. Where a context is not listed the reason stays optional.", SettingConsumers.Api, "ScrapReport"),
+                Toggle("ReasonCodes:RunHousekeeping", "Run archive work", "Switch on in one API instance only.", true),
+                Number("ReasonCodes:HousekeepingIntervalSeconds", "Check interval (seconds)", "How often the archive step runs.", 900, 10, 86400),
+                Number("ReasonCodes:LiveUsageDays", "Days kept live", "Older records move to the history database.", 365, 1, 3650),
+                Number("ReasonCodes:ArchiveBatchSize", "Archive batch size", "Rows moved in one step.", 5000, 100, 100000)),
             Group("Maintenance", "Tool usage and generated work orders.",
                 Toggle("Maintenance:RunHousekeeping", "Run maintenance background work", "Switch on in one API instance only.", true),
                 Toggle("Maintenance:GenerateWorkOrders", "Generate maintenance orders automatically", "Plans create their orders when due.", true),
@@ -271,7 +322,40 @@ public static class SettingCatalog
                 Number("Maintenance:ArchiveBatchSize", "Archive batch size", "Rows moved in one step.", 5000, 100, 100000))
         ]);
 
-    private static SettingsTab BuildStorageTab() => Tab(
+    private static SettingsSection BuildEdgeGatewaySection() => Section(
+        "edge", "Edge gateway (this computer)",
+        "Only for a computer that runs an edge gateway next to machines. Open the Configuration Manager on that computer and fill this section; on the MES server it can stay empty.",
+        [
+            Group("Connection to the MES", "How the gateway reaches the API and proves who it is.",
+                Url("EdgeGateway:ServerUrl", "MES API address", "Base address of the MES API that the gateway uploads to.", "", SettingConsumers.EdgeGateway, false, true, "https://${AppAddress}/"),
+                Secret("EdgeGateway:GatewayKey", "Gateway key", "The key made when the gateway is registered in the MES (shown once there).", SettingConsumers.EdgeGateway),
+                Number("EdgeGateway:HttpTimeoutSeconds", "HTTP timeout (seconds)", "How long the gateway waits for the MES.", 30, 1, 600, SettingConsumers.EdgeGateway),
+                Number("EdgeGateway:RetryDelaySeconds", "Retry delay (seconds)", "Wait between retries when the MES cannot be reached.", 10, 1, 3600, SettingConsumers.EdgeGateway)),
+            Group("Local data", "The offline buffer and simulation.",
+                Directory("EdgeGateway:DataDirectory", "Data folder", "Folder for the offline buffer and the cached configuration.", SettingConsumers.EdgeGateway, "D:\\MES\\edge-data"),
+                Number("EdgeGateway:MaximumBufferedSamples", "Largest buffer (samples)", "While the MES is unreachable the oldest samples are dropped first.", 2000000, 1000, 1000000000, SettingConsumers.EdgeGateway),
+                Number("EdgeGateway:RefreshUnchangedValuesSeconds", "Resend unchanged values every (seconds)", "So that the MES knows a value is current.", 300, 1, 86400, SettingConsumers.EdgeGateway),
+                Toggle("EdgeGateway:AllowSimulation", "Allow simulated machines", "Only on development and test computers; the MES must allow it too.", false, SettingConsumers.EdgeGateway))
+        ],
+        Test("gateway", "Test connection to the MES", "Calls the MES API address entered above."));
+
+    private static SettingsSection BuildDeploymentSection() => Section(
+        "deployment", "Global Process Manager (sites)",
+        "This installation as a site of the Global Process Manager: its name, the health checks of registered services and the secrets for other installations.",
+        [
+            Group("This site", "How this installation presents itself when it sends or receives packages.",
+                Text("Deployment:SiteCode", "Site code", "Code of this installation's own environment; the source site of packages made here.", "MAIN"),
+                Text("Deployment:SiteName", "Site name", "Name shown for this installation.", "This system"),
+                Number("Deployment:MaximumPackageMegabytes", "Largest package (MB)", "Bigger package files are refused.", 20, 1, 1000)),
+            Group("Background work", "Scheduled deployments and service health checks.",
+                Toggle("Deployment:RunHousekeeping", "Run deployment background work", "Scheduled deployments and reports to the primary site. Switch on in one API instance only.", true),
+                Number("Deployment:HousekeepingIntervalSeconds", "Check interval (seconds)", "How often scheduled deployments are looked at.", 30, 1, 3600),
+                Number("Deployment:ServiceCheckIntervalSeconds", "Service health check interval (seconds)", "How often the hub checks each registered service.", 60, 5, 3600),
+                Number("Deployment:ServiceFailuresBeforeDown", "Failed checks before a service counts as down", "Fewer failures count as degraded.", 2, 1, 100),
+                Number("Deployment:NotificationRetentionDays", "Undelivered notifications kept (days)", "Then they are dropped.", 6, 1, 365))
+        ]);
+
+    private static SettingsSection BuildStorageSection() => Section(
         "storage", "Storage",
         "Files the MES stores: 3D models and the encryption key store.",
         [
@@ -279,7 +363,7 @@ public static class SettingCatalog
                 Number("Models3D:MaxFileMegabytes", "Largest model file (MB)", "Bigger files are refused.", 50, 1, 2000))
         ]);
 
-    private static SettingsTab BuildPortalTab() => Tab(
+    private static SettingsSection BuildPortalSection() => Section(
         "portal", "Portal",
         "Behaviour of the browser portal for operators and managers.",
         [
@@ -288,7 +372,7 @@ public static class SettingCatalog
                 Toggle("Portal:KioskMode", "Kiosk mode", "Blocks accidental browser navigation on shop-floor terminals.", false, SettingConsumers.Portal))
         ]);
 
-    private static SettingsTab BuildMonitoringTab() => Tab(
+    private static SettingsSection BuildMonitoringSection() => Section(
         "monitoring", "Logging and monitoring",
         "What the applications write to their logs and where traces are sent.",
         [
@@ -301,12 +385,13 @@ public static class SettingCatalog
         ],
         Test("collector", "Test collector", "Opens a network connection to the collector address."));
 
-    private static SettingsTab BuildStartupTab() => Tab(
+    private static SettingsSection BuildStartupSection() => Section(
         "startup", "Start and demo data",
         "First start of the system: the administrator, the tenant and the demo data.",
         [
             Group("First start", "Used once when the database is empty.",
                 Text("Seed:TenantCode", "Tenant code", "Code of the first tenant.", "DEFAULT"),
+                Text("Seed:TenantName", "Tenant name", "Name of the first tenant.", "Default tenant"),
                 Text("Seed:AdminUserName", "Administrator user name", "The first user.", "admin"),
                 Text("Seed:AdminEmail", "Administrator e-mail", "Address of the first user.", "admin@sudarashan.local"),
                 Secret("Seed:AdminPassword", "Administrator password", "Needed on the very first start: without it no administrator is created. Remove it afterwards.")),

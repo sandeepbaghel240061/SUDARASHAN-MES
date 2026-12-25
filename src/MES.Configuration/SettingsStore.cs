@@ -153,8 +153,7 @@ public sealed class SettingsStore
         foreach (var entry in state.Values)
         {
             var definition = SettingCatalog.Find(entry.Key);
-            var isSecret = definition?.IsSecret ?? false;
-            if (isSecret)
+            if (SettingCatalog.IsSecretKey(entry.Key))
             {
                 if (entry.Value.Length > 0)
                 {
@@ -204,7 +203,7 @@ public sealed class SettingsStore
             {
                 continue;
             }
-            if (definition?.IsSecret == true)
+            if (SettingCatalog.IsSecretKey(key))
             {
                 changes.Add(new SettingChange(key, oldValue.Length > 0 ? SecretMask : "", newValue.Length > 0 ? SecretMask : ""));
             }

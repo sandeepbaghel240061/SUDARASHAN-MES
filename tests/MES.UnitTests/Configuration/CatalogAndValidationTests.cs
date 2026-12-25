@@ -18,10 +18,10 @@ public class CatalogAndValidationTests
     [Fact]
     public void Every_tab_group_and_setting_is_explained()
     {
-        foreach (var tab in SettingCatalog.Tabs)
+        foreach (var section in SettingCatalog.Sections)
         {
-            tab.Description.ShouldNotBeNullOrWhiteSpace(tab.Id);
-            foreach (var group in tab.Groups)
+            section.Description.ShouldNotBeNullOrWhiteSpace(section.Id);
+            foreach (var group in section.Groups)
             {
                 group.Description.ShouldNotBeNullOrWhiteSpace(group.Title);
                 foreach (var setting in group.Settings)

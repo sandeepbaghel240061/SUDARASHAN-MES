@@ -49,8 +49,8 @@ public sealed record SettingDefinition(
 /// <summary>A button that checks a group of settings against the real thing (database, mail server, web service...).</summary>
 public sealed record ConnectionTestDefinition(string Id, string Label, string Description);
 
-/// <summary>One tab of the Configuration Manager: a heading, a text and the settings that belong together.</summary>
-public sealed record SettingsTab(
+/// <summary>One section of the Configuration Manager: a heading, a text and the settings that belong together.</summary>
+public sealed record SettingsSection(
     string Id,
     string Title,
     string Description,
@@ -59,3 +59,6 @@ public sealed record SettingsTab(
 
 /// <summary>A framed block of settings inside a tab, like the "Web Server Address" frame of the old Configuration Manager.</summary>
 public sealed record SettingGroup(string Title, string Description, IReadOnlyList<SettingDefinition> Settings);
+
+/// <summary>A family of secrets that are added by name, for example the sign-in tokens for other installations.</summary>
+public sealed record NamedSecretGroup(string Prefix, string Title, string Description);
