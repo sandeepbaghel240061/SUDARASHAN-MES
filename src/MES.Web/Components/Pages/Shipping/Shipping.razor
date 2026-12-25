@@ -1,0 +1,179 @@
+@page "/shipping"
+@inject Backend Backend
+
+<PageTitle>Packaging and shipping · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Packaging and shipping" Subtitle="Pack serial-numbered units into cartons and pallets, close them and put them on a shipment. A unit with an open defect cannot be packed or shipped." />
+
+<MudText Typo="Typo.h6">Handling units</MudText>
+@if (CanPack)
+{
+    <MudStack Row="true" Spacing="2" Class="mb-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudSelect T="PackUnitKind" @bind-Value="_newKind" Label="Kind" Style="max-width:160px">
+            @foreach (var kind in Enum.GetValues<PackUnitKind>())
+            {
+                <MudSelectItem T="PackUnitKind" Value="kind">@kind</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_newNote" Label="Note" Style="max-width:240px" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateUnitAsync">New handling unit</MudButton>
+    </MudStack>
+}
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Number</th><th>Kind</th><th>Status</th><th>Units inside</th><th>Content</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var unit in _units)
+        {
+            <tr>
+                <td>@unit.Number</td>
+                <td>@unit.Kind</td>
+                <td>@unit.Status</td>
+                <td>@unit.TotalUnits</td>
+                <td>@(unit.SerialNumbers.Count > 0 ? string.Join(", ", unit.SerialNumbers) : unit.MaterialCode)</td>
+                <td>
+                    <MudButton Size="Size.Small" OnClick="@(() => _selectedUnit = unit)">Select</MudButton>
+                    @if (CanPack && unit.Status == PackUnitStatus.Open)
+                    {
+                        <MudButton Size="Size.Small" Color="Color.Success" OnClick="@(() => ApplyUnit(service => service.CloseAsync(unit.Id), "Closed."))">Close</MudButton>
+                    }
+                    @if (CanPack && unit.Status == PackUnitStatus.Closed)
+                    {
+                        <MudButton Size="Size.Small" OnClick="@(() => ApplyUnit(service => service.ReopenAsync(unit.Id), "Reopened."))">Reopen</MudButton>
+                    }
+                    @if (CanPack && unit.Status is PackUnitStatus.Open or PackUnitStatus.Closed)
+                    {
+                        <MudButton Size="Size.Small" Color="Color.Error" OnClick="@(() => ApplyUnit(service => service.CancelPackUnitAsync(unit.Id), "Cancelled."))">Cancel</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_units.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No handling units.</MudText>
+}
+@if (_selectedUnit is { } unitSelected && CanPack && unitSelected.Status == PackUnitStatus.Open)
+{
+    <MudStack Row="true" Spacing="2" Class="mt-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudText>@unitSelected.Number:</MudText>
+        <MudTextField @bind-Value="_serial" Label="Serial number" Style="max-width:220px" />
+        <MudButton OnClick="PackSerialAsync">Pack serial</MudButton>
+        <MudTextField @bind-Value="_materialCode" Label="Material (no serials)" Style="max-width:200px" />
+        <MudNumericField T="decimal" @bind-Value="_quantity" Label="Quantity" Style="max-width:120px" />
+        <MudButton OnClick="PackQuantityAsync">Pack quantity</MudButton>
+    </MudStack>
+}
+
+<MudText Typo="Typo.h6" Class="mt-6">Shipments</MudText>
+@if (CanShip)
+{
+    <MudStack Row="true" Spacing="2" Class="mb-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudTextField @bind-Value="_customer" Label="Customer code" Style="max-width:180px" />
+        <MudTextField @bind-Value="_carrier" Label="Carrier" Style="max-width:180px" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateShipmentAsync">New shipment</MudButton>
+    </MudStack>
+}
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Number</th><th>Customer</th><th>Carrier</th><th>Status</th><th>Units</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var shipment in _shipments)
+        {
+            <tr>
+                <td>@shipment.Number</td>
+                <td>@shipment.CustomerCode</td>
+                <td>@shipment.Carrier</td>
+                <td>@shipment.Status</td>
+                <td>@shipment.TotalUnits (@string.Join(", ", shipment.PackUnits.Select(unit => unit.Number)))</td>
+                <td>
+                    @if (CanShip && shipment.Status == ShipmentStatus.Planned)
+                    {
+                        @if (_selectedUnit is { Status: PackUnitStatus.Closed } closedUnit)
+                        {
+                            <MudButton Size="Size.Small" OnClick="@(() => ApplyShipment(service => service.AddUnitAsync(shipment.Id, new AddShipmentUnitRequest(closedUnit.Id)), "Unit added."))">Add @closedUnit.Number</MudButton>
+                        }
+                        <MudButton Size="Size.Small" Color="Color.Success" OnClick="@(() => ApplyShipment(service => service.ShipAsync(shipment.Id, new ShipRequest(null)), "Shipped."))">Ship</MudButton>
+                        <MudButton Size="Size.Small" Color="Color.Error" OnClick="@(() => ApplyShipment(service => service.CancelShipmentAsync(shipment.Id), "Cancelled."))">Cancel</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_shipments.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No shipments.</MudText>
+}
+
+<MudText Typo="Typo.h6" Class="mt-6">Trace a serial number</MudText>
+<MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+    <MudTextField @bind-Value="_traceSerial" Label="Serial number" Style="max-width:240px" />
+    <MudButton OnClick="TraceAsync">Trace</MudButton>
+</MudStack>
+@if (_trace is { } trace)
+{
+    <MudText Class="mt-2">@System.Text.Json.JsonSerializer.Serialize(trace)</MudText>
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<PackUnitDto> _units = [];
+    private IReadOnlyList<ShipmentDto> _shipments = [];
+    private PackUnitDto? _selectedUnit;
+    private PackUnitKind _newKind = PackUnitKind.Carton;
+    private string? _newNote, _serial, _materialCode, _customer, _carrier, _traceSerial;
+    private decimal _quantity = 1;
+    private SerialTraceDto? _trace;
+
+    private bool CanPack => Permissions.Has(MES.Shared.Security.Permissions.Shipping.Pack);
+    private bool CanShip => Permissions.Has(MES.Shared.Security.Permissions.Shipping.Ship);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var (unitsListed, unitPage) = await Backend.TryAsync<IShippingService, MES.Shared.Paging.PagedResult<PackUnitDto>>(
+            service => service.ListPackUnitsAsync(new MES.Shared.Paging.PageRequest(1, 100), new PackUnitFilter(null, null)));
+        _units = unitsListed && unitPage is not null ? unitPage.Items : [];
+        var (shipmentsListed, shipmentPage) = await Backend.TryAsync<IShippingService, MES.Shared.Paging.PagedResult<ShipmentDto>>(
+            service => service.ListShipmentsAsync(new MES.Shared.Paging.PageRequest(1, 100), new ShipmentFilter(null, null)));
+        _shipments = shipmentsListed && shipmentPage is not null ? shipmentPage.Items : [];
+        if (_selectedUnit is { } current)
+        {
+            _selectedUnit = _units.FirstOrDefault(unit => unit.Id == current.Id);
+        }
+    }
+
+    private async Task ApplyUnit(Func<IShippingService, Task<PackUnitDto>> call, string message)
+    {
+        var (succeeded, unit) = await Backend.TryAsync<IShippingService, PackUnitDto>(call, message);
+        if (succeeded)
+        {
+            _selectedUnit = unit;
+            await LoadAsync();
+        }
+    }
+
+    private async Task ApplyShipment(Func<IShippingService, Task<ShipmentDto>> call, string message)
+    {
+        var (succeeded, _) = await Backend.TryAsync<IShippingService, ShipmentDto>(call, message);
+        if (succeeded)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private Task CreateUnitAsync() => ApplyUnit(service => service.CreatePackUnitAsync(new CreatePackUnitRequest(_newKind, _newNote)), "Handling unit created.");
+
+    private Task PackSerialAsync() => ApplyUnit(service => service.PackSerialAsync(_selectedUnit!.Id, new PackSerialRequest(_serial ?? "")), "Serial packed.");
+
+    private Task PackQuantityAsync() => ApplyUnit(service => service.PackQuantityAsync(_selectedUnit!.Id, new PackQuantityRequest(_materialCode ?? "", _quantity)), "Quantity packed.");
+
+    private Task CreateShipmentAsync() => ApplyShipment(service => service.CreateShipmentAsync(new CreateShipmentRequest(_customer, _carrier, null)), "Shipment created.");
+
+    private async Task TraceAsync()
+    {
+        var (traced, result) = await Backend.TryAsync<IShippingService, SerialTraceDto>(service => service.TraceSerialAsync(_traceSerial ?? ""));
+        _trace = traced ? result : null;
+    }
+}

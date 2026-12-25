@@ -1,0 +1,196 @@
+@page "/batches"
+@inject Backend Backend
+
+<PageTitle>Batch records · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Batch records" Subtitle="Run a batch from a released recipe: weigh the ingredients with their lots, work the phases in order and record the process values. A value outside its limits needs a deviation note." />
+
+<MudStack Row="true" Spacing="2" Class="mb-2" AlignItems="AlignItems.Center">
+    <MudSelect T="BatchStatus?" Value="_statusFilter" ValueChanged="StatusChanged" Label="Status" Dense="true" Clearable="true" Style="max-width:200px">
+        @foreach (var status in Enum.GetValues<BatchStatus>())
+        {
+            <MudSelectItem T="BatchStatus?" Value="status">@status</MudSelectItem>
+        }
+    </MudSelect>
+    @if (CanExecute)
+    {
+        <MudSelect T="Guid?" @bind-Value="_newRecipeId" Label="Released recipe" Style="max-width:320px">
+            @foreach (var recipe in _releasedRecipes)
+            {
+                <MudSelectItem T="Guid?" Value="recipe.Id">@recipe.Code @recipe.Revision - @recipe.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudNumericField T="decimal" @bind-Value="_newQuantity" Label="Planned quantity" Style="max-width:160px" />
+        <MudTextField @bind-Value="_newOrderNumber" Label="Production order (optional)" Style="max-width:220px" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">Create batch</MudButton>
+    }
+</MudStack>
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Batch</th><th>Recipe</th><th>Product</th><th>Planned</th><th>Status</th><th>Deviations</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var batch in _batches)
+        {
+            <tr>
+                <td>@batch.Number</td>
+                <td>@batch.RecipeCode @batch.RecipeRevision</td>
+                <td>@batch.ProductMaterialCode</td>
+                <td>@batch.PlannedQuantity.ToString("0.###") @batch.UomCode</td>
+                <td>@batch.Status</td>
+                <td>@batch.DeviationCount</td>
+                <td>
+                    <MudButton Size="Size.Small" OnClick="@(() => _selected = batch)">Open</MudButton>
+                    @if (CanExecute && batch.Status == BatchStatus.Created)
+                    {
+                        <MudButton Size="Size.Small" Color="Color.Success" OnClick="@(() => Apply(service => service.StartAsync(batch.Id), "Batch started."))">Start</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_batches.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No batches.</MudText>
+}
+
+@if (_selected is { } selected)
+{
+    <MudText Typo="Typo.h6" Class="mt-4">@selected.Number: @selected.ProductMaterialCode (@selected.Status)</MudText>
+    <MudText Typo="Typo.subtitle2" Class="mt-2">Ingredients</MudText>
+    <MudSimpleTable Dense="true" Elevation="0">
+        <thead><tr><th>Material</th><th>Planned</th><th>Limits</th><th>Weighed</th><th>Lot</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var ingredient in selected.Ingredients)
+            {
+                <tr>
+                    <td>@ingredient.MaterialCode</td>
+                    <td>@ingredient.PlannedQuantity.ToString("0.###")</td>
+                    <td>@ingredient.LowerLimit.ToString("0.###") to @ingredient.UpperLimit.ToString("0.###")</td>
+                    <td>@(ingredient.ActualQuantity?.ToString("0.###") ?? "")</td>
+                    <td>@ingredient.LotNumber</td>
+                    <td>
+                        @if (CanExecute && selected.Status == BatchStatus.Running && ingredient.ActualQuantity is null)
+                        {
+                            <MudButton Size="Size.Small" OnClick="@(() => WeighAsync(ingredient))">Weigh</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (CanExecute && selected.Status == BatchStatus.Running)
+    {
+        <MudStack Row="true" Spacing="2" Class="mt-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudNumericField T="decimal" @bind-Value="_weighQuantity" Label="Weighed quantity" Style="max-width:160px" />
+            <MudTextField @bind-Value="_weighLot" Label="Lot number" Style="max-width:180px" />
+            <MudTextField @bind-Value="_note" Label="Deviation note (if outside limits)" Style="max-width:300px" />
+        </MudStack>
+    }
+    <MudText Typo="Typo.subtitle2" Class="mt-3">Phases</MudText>
+    @foreach (var phase in selected.Phases)
+    {
+        <MudText Typo="Typo.body2" Class="mt-1">
+            <b>@phase.Sequence. @phase.Name</b> (@phase.Status) @phase.Instruction
+            @if (CanExecute && selected.Status == BatchStatus.Running)
+            {
+                @if (phase.Status == BatchPhaseStatus.Pending)
+                {
+                    <MudButton Size="Size.Small" OnClick="@(() => Apply(service => service.StartPhaseAsync(selected.Id, phase.Sequence), "Phase started."))">Start phase</MudButton>
+                }
+                else if (phase.Status == BatchPhaseStatus.Running)
+                {
+                    <MudButton Size="Size.Small" Color="Color.Success" OnClick="@(() => Apply(service => service.CompletePhaseAsync(selected.Id, phase.Sequence), "Phase completed."))">Complete phase</MudButton>
+                }
+            }
+        </MudText>
+        @foreach (var value in phase.Values)
+        {
+            <MudText Typo="Typo.caption" Class="ml-4">
+                @value.Name@(value.IsCritical ? " (critical)" : ""): @(value.ActualValue?.ToString("0.###") ?? "not recorded") @value.Unit
+                (limits @(value.Minimum?.ToString("0.###") ?? "-") to @(value.Maximum?.ToString("0.###") ?? "-"))
+                @if (value.InSpecification == false)
+                {
+                    <b> OUT OF LIMITS</b>
+                }
+                @if (CanExecute && selected.Status == BatchStatus.Running && phase.Status == BatchPhaseStatus.Running)
+                {
+                    <MudButton Size="Size.Small" OnClick="@(() => RecordAsync(phase.Sequence, value.Name))">Record value</MudButton>
+                }
+            </MudText>
+        }
+    }
+    @if (CanExecute && selected.Status == BatchStatus.Running)
+    {
+        <MudStack Row="true" Spacing="2" Class="mt-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudNumericField T="decimal" @bind-Value="_processValue" Label="Process value to record" Style="max-width:180px" />
+            <MudNumericField T="decimal" @bind-Value="_finalQuantity" Label="Actual quantity made" Style="max-width:180px" />
+            <MudTextField @bind-Value="_productLot" Label="Product lot number" Style="max-width:200px" />
+            <MudButton Color="Color.Success" OnClick="CompleteAsync">Complete batch</MudButton>
+            <MudButton Color="Color.Error" OnClick="AbortAsync">Abort batch</MudButton>
+        </MudStack>
+    }
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<BatchDto> _batches = [];
+    private IReadOnlyList<RecipeDto> _releasedRecipes = [];
+    private BatchDto? _selected;
+    private BatchStatus? _statusFilter;
+    private Guid? _newRecipeId;
+    private decimal _newQuantity = 100, _weighQuantity, _processValue, _finalQuantity;
+    private string? _newOrderNumber, _weighLot, _note, _productLot;
+
+    private bool CanExecute => Permissions.Has(MES.Shared.Security.Permissions.Recipes.Execute);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (listed, page) = await Backend.TryAsync<IRecipeService, MES.Shared.Paging.PagedResult<RecipeDto>>(
+            service => service.ListAsync(new MES.Shared.Paging.PageRequest(1, 100), new RecipeFilter(RecipeStatus.Released, null)));
+        _releasedRecipes = listed && page is not null ? page.Items : [];
+        await LoadAsync();
+    }
+
+    private async Task StatusChanged(BatchStatus? status)
+    {
+        _statusFilter = status;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var (listed, page) = await Backend.TryAsync<IBatchService, MES.Shared.Paging.PagedResult<BatchDto>>(
+            service => service.ListAsync(new MES.Shared.Paging.PageRequest(1, 100), new BatchFilter(_statusFilter, null)));
+        _batches = listed && page is not null ? page.Items : [];
+        if (_selected is { } current)
+        {
+            _selected = _batches.FirstOrDefault(batch => batch.Id == current.Id) ?? _selected;
+        }
+    }
+
+    private async Task Apply(Func<IBatchService, Task<BatchDto>> call, string message)
+    {
+        var (succeeded, batch) = await Backend.TryAsync<IBatchService, BatchDto>(call, message);
+        if (succeeded)
+        {
+            _selected = batch;
+            await LoadAsync();
+        }
+    }
+
+    private Task CreateAsync()
+        => Apply(service => service.CreateAsync(new CreateBatchRequest(_newRecipeId ?? Guid.Empty, _newQuantity, _newOrderNumber)), "Batch created.");
+
+    private Task WeighAsync(BatchIngredientDto ingredient)
+        => Apply(service => service.WeighIngredientAsync(_selected!.Id, ingredient.Id, new WeighIngredientRequest(_weighQuantity, _weighLot ?? "", _note)), "Weight recorded.");
+
+    private Task RecordAsync(int phaseSequence, string parameterName)
+        => Apply(service => service.RecordValueAsync(_selected!.Id, phaseSequence, new RecordBatchValueRequest(parameterName, _processValue, _note)), "Value recorded.");
+
+    private Task CompleteAsync()
+        => Apply(service => service.CompleteAsync(_selected!.Id, new CompleteBatchRequest(_finalQuantity, _productLot)), "Batch completed.");
+
+    private Task AbortAsync()
+        => Apply(service => service.AbortAsync(_selected!.Id, new AbortBatchRequest(_note ?? "")), "Batch aborted.");
+}

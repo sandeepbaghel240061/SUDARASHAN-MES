@@ -1,0 +1,157 @@
+@page "/documents"
+@inject Backend Backend
+
+<PageTitle>Document control · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Document control" Subtitle="Controlled documents with numbered revisions: draft, review, effective. The author cannot approve their own revision. Documents that need acknowledgement must be read and confirmed." />
+
+@if (_pending.Count > 0)
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-3">
+        You need to read and confirm: @string.Join(", ", _pending.Select(item => $"{item.DocumentCode} revision {item.RevisionNumber}"))
+    </MudAlert>
+}
+
+@if (CanAuthor)
+{
+    <MudStack Row="true" Spacing="2" Class="mb-3" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudTextField @bind-Value="_code" Label="Code" Style="max-width:150px" />
+        <MudTextField @bind-Value="_title" Label="Title" Style="max-width:260px" />
+        <MudSelect T="DocumentCategory" @bind-Value="_category" Label="Category" Style="max-width:240px">
+            @foreach (var category in Enum.GetValues<DocumentCategory>())
+            {
+                <MudSelectItem T="DocumentCategory" Value="category">@category</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_contentReference" Label="File path or link" Style="max-width:300px" />
+        <MudCheckBox T="bool" @bind-Value="_requiresAcknowledgement" Label="Needs acknowledgement" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">Create document</MudButton>
+    </MudStack>
+}
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Code</th><th>Title</th><th>Category</th><th>Effective revision</th><th>Next review</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var document in _documents)
+        {
+            <tr>
+                <td>@document.Code</td>
+                <td>@document.Title</td>
+                <td>@document.Category</td>
+                <td>@(document.EffectiveRevisionNumber?.ToString() ?? "none yet")</td>
+                <td>@(document.NextReviewDueUtc?.ToString("yyyy-MM-dd")) @(document.ReviewOverdue ? "(overdue)" : "")</td>
+                <td>
+                    <MudButton Size="Size.Small" OnClick="@(() => _selected = document)">Open</MudButton>
+                    @if (document.EffectiveRevisionNumber is not null)
+                    {
+                        <MudButton Size="Size.Small" Color="Color.Success" OnClick="@(() => AcknowledgeAsync(document))">I have read this</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_documents.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No documents.</MudText>
+}
+
+@if (_selected is { } selected)
+{
+    <MudText Typo="Typo.h6" Class="mt-4">@selected.Code: @selected.Title</MudText>
+    <MudSimpleTable Dense="true" Elevation="0">
+        <thead><tr><th>Revision</th><th>Status</th><th>Content</th><th>Change</th><th>Author</th><th>Approved by</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var revision in selected.Revisions)
+            {
+                <tr>
+                    <td>@revision.Number</td>
+                    <td>@revision.Status@(revision.RejectionReason is null ? "" : $" (rejected: {revision.RejectionReason})")</td>
+                    <td>@revision.ContentReference</td>
+                    <td>@revision.ChangeSummary</td>
+                    <td>@revision.Author</td>
+                    <td>@revision.ApprovedBy</td>
+                    <td>
+                        @if (CanAuthor && revision.Status == DocumentRevisionStatus.Draft)
+                        {
+                            <MudButton Size="Size.Small" OnClick="@(() => Apply(service => service.SubmitAsync(selected.Id, revision.Number), "Sent to review."))">Send to review</MudButton>
+                        }
+                        @if (CanApprove && revision.Status == DocumentRevisionStatus.InReview)
+                        {
+                            <MudButton Size="Size.Small" Color="Color.Success" OnClick="@(() => Apply(service => service.ApproveAsync(selected.Id, revision.Number), "Revision is effective."))">Approve</MudButton>
+                            <MudButton Size="Size.Small" Color="Color.Error" OnClick="@(() => Apply(service => service.RejectAsync(selected.Id, revision.Number, new RejectRevisionRequest(_reason ?? "")), "Sent back to draft."))">Reject</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <MudStack Row="true" Spacing="2" Class="mt-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        @if (CanAuthor && !selected.IsObsolete)
+        {
+            <MudTextField @bind-Value="_newContentReference" Label="New revision: file path or link" Style="max-width:300px" />
+            <MudTextField @bind-Value="_changeSummary" Label="What changed" Style="max-width:300px" />
+            <MudButton OnClick="NewRevisionAsync">Start new revision</MudButton>
+        }
+        @if (CanApprove)
+        {
+            <MudTextField @bind-Value="_reason" Label="Reason (reject or obsolete)" Style="max-width:300px" />
+            @if (!selected.IsObsolete)
+            {
+                <MudButton Color="Color.Error" OnClick="@(() => Apply(service => service.MakeObsoleteAsync(selected.Id, new ObsoleteDocumentRequest(_reason ?? "")), "Document is obsolete."))">Make obsolete</MudButton>
+            }
+        }
+    </MudStack>
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<DocumentDto> _documents = [];
+    private IReadOnlyList<PendingAcknowledgementDto> _pending = [];
+    private DocumentDto? _selected;
+    private string? _code, _title, _contentReference, _newContentReference, _changeSummary, _reason;
+    private DocumentCategory _category = DocumentCategory.StandardOperatingProcedure;
+    private bool _requiresAcknowledgement;
+
+    private bool CanAuthor => Permissions.Has(MES.Shared.Security.Permissions.Documents.Author);
+    private bool CanApprove => Permissions.Has(MES.Shared.Security.Permissions.Documents.Approve);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var (listed, page) = await Backend.TryAsync<IDocumentControlService, MES.Shared.Paging.PagedResult<DocumentDto>>(
+            service => service.ListAsync(new MES.Shared.Paging.PageRequest(1, 100), new DocumentFilter(null, null, null)));
+        _documents = listed && page is not null ? page.Items : [];
+        var (pendingLoaded, pending) = await Backend.TryAsync<IDocumentControlService, IReadOnlyList<PendingAcknowledgementDto>>(service => service.PendingForMeAsync());
+        _pending = pendingLoaded && pending is not null ? pending : [];
+        if (_selected is { } current)
+        {
+            _selected = _documents.FirstOrDefault(document => document.Id == current.Id) ?? _selected;
+        }
+    }
+
+    private async Task Apply(Func<IDocumentControlService, Task<DocumentDto>> call, string message)
+    {
+        var (succeeded, document) = await Backend.TryAsync<IDocumentControlService, DocumentDto>(call, message);
+        if (succeeded)
+        {
+            _selected = document;
+            await LoadAsync();
+        }
+    }
+
+    private Task CreateAsync()
+        => Apply(service => service.CreateAsync(new CreateDocumentRequest(_code ?? "", _title ?? "", _category, null, _requiresAcknowledgement, null, _contentReference ?? "", "First issue")), "Document created with revision 1 as draft.");
+
+    private Task NewRevisionAsync()
+        => Apply(service => service.NewRevisionAsync(_selected!.Id, new NewDocumentRevisionRequest(_newContentReference ?? "", _changeSummary ?? "")), "New revision started.");
+
+    private async Task AcknowledgeAsync(DocumentDto document)
+    {
+        if ((await Backend.TryAsync<IDocumentControlService, DocumentAcknowledgementDto>(service => service.AcknowledgeAsync(document.Id), "Thank you, your confirmation is recorded.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+}
