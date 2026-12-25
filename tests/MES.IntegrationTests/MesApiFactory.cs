@@ -31,10 +31,10 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
     public static readonly string IntegratorLogDirectory =
         Path.Combine(Path.GetTempPath(), "mes-it-integrator-" + Guid.NewGuid().ToString("N")[..8]);
 
-    private static readonly bool UseSqlServer =
-        string.Equals(Environment.GetEnvironmentVariable("MES_TEST_PROVIDER"), "SqlServer", StringComparison.OrdinalIgnoreCase);
     /// <summary>The licence that the API sees during the tests. Tests that change it must restore it (see LicenceApiTests).</summary>
     public TestLicenceProvider TestLicence { get; } = new();
+    private static readonly bool UseSqlServer =
+        string.Equals(Environment.GetEnvironmentVariable("MES_TEST_PROVIDER"), "SqlServer", StringComparison.OrdinalIgnoreCase);
 
     private PostgreSqlContainer? _container;
     private string _connectionString = "";
