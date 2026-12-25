@@ -17,6 +17,8 @@ public static class DependencyInjection
     {
         services.AddOptions<SpreadsheetOptions>();
         services.AddScoped<IAccessGuard, AccessGuard>();
+        // Hosts that use licensing replace this with the real gate (AddMesLicenceLimitGate); without it nothing is limited.
+        services.TryAddScoped<MES.Application.Licensing.ILicenceLimitGate, MES.Application.Licensing.NoLicenceLimitGate>();
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<IConfigurationService, ConfigurationService>();
         services.AddScoped<IUomService, UomService>();

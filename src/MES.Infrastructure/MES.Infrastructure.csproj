@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\MES.Application\MES.Application.csproj" />
     <ProjectReference Include="..\MES.Notification\MES.Notification.csproj" />
+    <ProjectReference Include="..\MES.Licensing\MES.Licensing.csproj" />
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

@@ -8832,6 +8832,40 @@ namespace MES.Migrations.Oracle.Migrations
                     b.ToTable("organization_Machines", (string)null);
                 });
 
+            modelBuilder.Entity("MES.Domain.Organization.OrganizationAccessGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("NVARCHAR2(50)");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<string>("SubjectKind")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("NVARCHAR2(50)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("RAW(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubjectKind", "SubjectId", "UnitId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "SubjectKind", "SubjectId");
+
+                    b.ToTable("security_OrganizationAccessGrants", (string)null);
+                });
+
             modelBuilder.Entity("MES.Domain.Organization.Plant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -9195,6 +9229,34 @@ namespace MES.Migrations.Oracle.Migrations
                         .HasFilter("\"Code\" IS NOT NULL");
 
                     b.ToTable("organization_Tenants", (string)null);
+                });
+
+            modelBuilder.Entity("MES.Domain.Organization.UserWorkingContext", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<Guid?>("FactoryId")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<Guid?>("PlantId")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("RAW(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("security_UserWorkingContexts", (string)null);
                 });
 
             modelBuilder.Entity("MES.Domain.Organization.Warehouse", b =>

@@ -1,0 +1,57 @@
+@page "/issued"
+@inject LicenceIssuer Issuer
+@inject AuthorityKeyService Authority
+
+<PageTitle>Issued licences</PageTitle>
+<MudText Typo="Typo.h5" Style="font-weight:500" Class="mb-3">Issued licences</MudText>
+
+<MudTable Items="_licences" Dense="true" Hover="true" Elevation="1" Class="mb-4">
+    <HeaderContent><MudTh>Licence</MudTh><MudTh>Customer</MudTh><MudTh>Type</MudTh><MudTh>Issued (UTC)</MudTh><MudTh>Valid until</MudTh><MudTh>Modules</MudTh><MudTh></MudTh></HeaderContent>
+    <RowTemplate>
+        <MudTd>@context.LicenceId</MudTd>
+        <MudTd>@context.CustomerName</MudTd>
+        <MudTd>@context.Type</MudTd>
+        <MudTd>@context.IssuedAtUtc.ToString("yyyy-MM-dd HH:mm")</MudTd>
+        <MudTd>@(context.ValidUntilUtc is null ? "no end date" : context.ValidUntilUtc.Value.ToString("yyyy-MM-dd"))</MudTd>
+        <MudTd>@context.Features.Count</MudTd>
+        <MudTd><MudButton Size="Size.Small" Href="@("/download/licence/" + context.LicenceId)" Target="_blank">Download</MudButton></MudTd>
+    </RowTemplate>
+    <NoRecordsContent><MudText Class="pa-3" Color="Color.Secondary">Nothing issued yet.</MudText></NoRecordsContent>
+</MudTable>
+
+<MudPaper Class="pa-4" Elevation="1">
+    <MudText Typo="Typo.h6" Class="mb-1">Check a licence file</MudText>
+    <MudText Class="mb-2">Paste the text of a licence file to see whether it is genuine (signed by your authority) and what it contains.</MudText>
+    <MudTextField T="string" @bind-Value="_text" Lines="6" Variant="Variant.Outlined" Class="mb-2" />
+    <MudButton Variant="Variant.Outlined" OnClick="Check">Check</MudButton>
+    @if (_checked)
+    {
+        @if (_verification is { IsValid: true, Payload: { } payload })
+        {
+            <MudAlert Severity="Severity.Success" Class="mt-3">
+                Genuine. @payload.Customer.Name · @payload.LicenceId · @payload.Type · valid @payload.ValidFromUtc.ToString("yyyy-MM-dd") to @(payload.ValidUntilUtc is null ? "no end date" : payload.ValidUntilUtc.Value.ToString("yyyy-MM-dd")) · modules: @(string.Join(", ", payload.Features))
+            </MudAlert>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@(_verification?.Message ?? "")</MudAlert>
+        }
+    }
+</MudPaper>
+
+@code {
+    private IReadOnlyList<IssuedLicenceRecord> _licences = [];
+    private string _text = "";
+    private bool _checked;
+    private LicenceVerification? _verification;
+
+    protected override void OnInitialized() => _licences = Issuer.Register();
+
+    private void Check()
+    {
+        _verification = Authority.HasKeyPair
+            ? LicenceVerifier.Verify(_text, Authority.PublicKeyPem)
+            : LicenceVerification.Failed("There is no authority key pair yet.");
+        _checked = true;
+    }
+}

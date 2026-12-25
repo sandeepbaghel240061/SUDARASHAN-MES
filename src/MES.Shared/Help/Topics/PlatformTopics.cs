@@ -119,5 +119,17 @@ internal static class PlatformTopics
             .Operation("Check status", "Read the status column: Implemented, Partial or Planned.")
             .Example("Nothing is declared production-ready until the validation in documentation/Validation has been run on your site.")
             .Build();
+
+        yield return HelpTopicBuilder.For("/system/licence", "Licence", "Shows what your licence covers: who it is for, until when, which modules are licensed and how many users, plants and machines are allowed. Licences are loaded in the Configuration Manager, not here.")
+            .Operation("Check your licence", "Read the status at the top: Licensed, Licence ends soon, Grace period, Read only, Trial or Development mode.", "Check Valid until and the limits for users, plants and machines.", "Look at the module list: a module that is not licensed is shown as Not licensed and its screens and API calls are refused.")
+            .Operation("Load a new or renewed licence", "Open the Configuration Manager on the server, choose Licence, and load the licence file you received from your supplier.", "The change applies within seconds in the API and the portal; no restart is needed.")
+            .Field("Licensed", "Everything in the licence works.")
+            .Field("Licence ends soon", "The end date is within 30 days. Everything works; ask for a renewal.")
+            .Field("Grace period", "The licence has ended but everything still works for the grace days of your licence, with a warning.")
+            .Field("Read only", "The licence has ended and the grace period is over. All data can be read, exported and reported, but cannot be changed. Nothing is deleted or hidden. Sign-in and loading a licence always work.")
+            .Field("Trial", "No licence is loaded. Every module works for 60 days with limited size (25 users, 3 plants, 25 machines).")
+            .Field("Installation id", "The identity of this installation. Send it to your supplier if the licence must be tied to this installation.")
+            .Example("A message 'The module Quality management is not part of your licence' means the licence you hold does not include quality. Ask your supplier to add it.")
+            .Build();
     }
 }

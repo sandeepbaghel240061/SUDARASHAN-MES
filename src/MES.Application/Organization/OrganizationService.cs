@@ -50,7 +50,9 @@ public interface IOrganizationService
 internal sealed class OrganizationService(
     IApplicationDbContext dbContext,
     IAccessGuard guard,
-    IOrganizationScope organizationScope) : IOrganizationService
+    IOrganizationScope organizationScope,
+    MES.Application.Licensing.ILicenceLimitGate licenceLimitGate) : IOrganizationService
+
 {
     public async Task<IReadOnlyList<OrganizationNode>> GetTreeAsync(
         bool includeInactive,
@@ -148,6 +150,7 @@ internal sealed class OrganizationService(
         CancellationToken cancellationToken = default)
     {
         await guard.DemandAsync(Permissions.Organization.Manage, cancellationToken);
+        await EnsureLicenceAllowsAddingAsync(request.Level, cancellationToken);
 
         var parentLevel = OrganizationLevels.ParentOf(request.Level);
         var scope = await organizationScope.GetAsync(cancellationToken);
@@ -342,6 +345,17 @@ internal sealed class OrganizationService(
         return ToDto(unit);
     }
 
+    /// <summary>Plants and machines are counted by the licence: refuse to add or reactivate one beyond the licensed number.</summary>
+    private Task EnsureLicenceAllowsAddingAsync(OrganizationLevel level, CancellationToken cancellationToken)
+    {
+        return level switch
+        {
+            OrganizationLevel.Plant => licenceLimitGate.EnsureCanAddAsync(MES.Application.Licensing.LicensedLimit.Plants, cancellationToken),
+            OrganizationLevel.Machine => licenceLimitGate.EnsureCanAddAsync(MES.Application.Licensing.LicensedLimit.Machines, cancellationToken),
+            _ => Task.CompletedTask,
+        };
+    }
+
     public async Task<OrganizationUnitDto> SetActiveAsync(
         OrganizationLevel level,
         Guid id,
@@ -353,6 +367,10 @@ internal sealed class OrganizationService(
         var unit = await FindAsync(level, id, cancellationToken, track: true);
         if (active)
         {
+            if (!unit.IsActive)
+            {
+                await EnsureLicenceAllowsAddingAsync(level, cancellationToken);
+            }
             if (OrganizationLevels.ParentOf(level) is { } parentLevelValue && unit.ParentId is { } productId)
             {
                 var parent = await FindAsync(parentLevelValue, productId, cancellationToken);

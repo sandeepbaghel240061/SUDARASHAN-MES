@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    The Licence Creator is a separate application for the people who issue licences (the supplier), not for customers.
+    It makes the key pair of the licence authority (the private key stays here, encrypted with a passphrase, and is
+    never part of the repository or of any MES application), keeps the customers, signs licences and keeps a record of
+    every licence issued. The MES applications only hold the public key and check the signature. No third-party software.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\MES.Shared\MES.Shared.csproj" />
+    <ProjectReference Include="..\MES.Licensing\MES.Licensing.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MudBlazor" />
+  </ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="MES.UnitTests" /></ItemGroup>
+</Project>

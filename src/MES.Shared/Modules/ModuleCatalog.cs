@@ -22,6 +22,12 @@ public static class ModuleCatalog
     public static IReadOnlyList<ModuleInfo> Modules { get; } =
     [
         new(
+            "MES.Licensing / MES.LicenceCreator",
+            "Licensing",
+            1,
+            ModuleStatus.Partial,
+            "Signed licences (customer, modules, limits for users, plants and machines, validity, grace period), a separate Licence Creator application for the supplier, loading in the Configuration Manager, enforcement in the API, the portal and the database writes, trial and development modes. An ended licence makes the system read only and never deletes or hides data. Not yet: remote revocation, usage figures on the licence pages, hiding unlicensed modules in the menu."),
+        new(
             "MES.Domain / Application / Infrastructure",
             "Core platform",
             1,

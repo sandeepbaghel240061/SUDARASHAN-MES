@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Npgsql;
@@ -31,6 +33,8 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
 
     private static readonly bool UseSqlServer =
         string.Equals(Environment.GetEnvironmentVariable("MES_TEST_PROVIDER"), "SqlServer", StringComparison.OrdinalIgnoreCase);
+    /// <summary>The licence that the API sees during the tests. Tests that change it must restore it (see LicenceApiTests).</summary>
+    public TestLicenceProvider TestLicence { get; } = new();
 
     private PostgreSqlContainer? _container;
     private string _connectionString = "";
@@ -113,6 +117,12 @@ public sealed class MesApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
         // Tests run the Machine Integrator action processor themselves, one round at a time.
         builder.UseSetting("MachineIntegration:Integrator:RunProcessor", "false");
         builder.UseSetting("MachineIntegration:Integrator:LogDirectory", IntegratorLogDirectory);
+        // The licence is controlled by the tests (a development licence allows everything); see LicenceApiTests.
+        builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<MES.Licensing.ILicenceProvider>();
+            services.AddSingleton<MES.Licensing.ILicenceProvider>(TestLicence);
+        });
     }
 
     public override async ValueTask DisposeAsync()
@@ -206,4 +216,21 @@ public static class HttpExtensions
     {
         return client.PutAsJsonAsync(url, body, MesApiFactory.Json);
     }
+}
+
+/// <summary>A licence provider for tests: allows everything until a test sets another status.</summary>
+public sealed class TestLicenceProvider : MES.Licensing.ILicenceProvider
+{
+    public static MES.Licensing.LicenceStatus Everything { get; } = MES.Licensing.LicenceEvaluator.Evaluate(
+        new MES.Licensing.LicenceEvaluationInput
+        {
+            NowUtc = DateTimeOffset.UtcNow,
+            IsDevelopmentEnvironment = true,
+            InstallationId = "MES-TEST",
+            TrialStartedUtc = DateTimeOffset.UtcNow,
+        });
+
+    public MES.Licensing.LicenceStatus Current { get; set; } = Everything;
+
+    public MES.Licensing.LicenceStatus Reload() => Current;
 }

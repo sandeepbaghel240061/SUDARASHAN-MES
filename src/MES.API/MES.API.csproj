@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\MES.Configuration\MES.Configuration.csproj" />
+    <ProjectReference Include="..\MES.Licensing\MES.Licensing.csproj" />
     <ProjectReference Include="..\MES.Infrastructure\MES.Infrastructure.csproj" />
     <ProjectReference Include="..\MES.Engineering\MES.Engineering.csproj" />
     <ProjectReference Include="..\MES.Production\MES.Production.csproj" />

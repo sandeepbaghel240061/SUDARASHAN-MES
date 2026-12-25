@@ -481,3 +481,10 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 __pycache__/
+
+# Licensing: private keys and issued licences must never be committed
+*.encrypted.pem
+private-key*.pem
+licence-private*
+LicenceCreator/
+*.meslicence
