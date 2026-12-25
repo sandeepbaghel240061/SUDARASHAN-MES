@@ -23,6 +23,7 @@ using MES.Domain.Production;
 using MES.Domain.Quality;
 using MES.Domain.Kitting;
 using MES.Domain.ReasonCodes;
+using MES.Domain.Energy;
 using MES.Domain.Recipes;
 using MES.Domain.Rework;
 using MES.Domain.Serialization;
@@ -130,6 +131,9 @@ public interface IApplicationDbContext
     DbSet<ModelDefect> ModelDefects { get; }
     DbSet<SerialNumberScheme> SerialNumberSchemes { get; }
     DbSet<DefectGranularityRule> DefectGranularityRules { get; }
+    DbSet<EnergyMeter> EnergyMeters { get; }
+    DbSet<EnergyReading> EnergyReadings { get; }
+    DbSet<EmissionFactor> EmissionFactors { get; }
     DbSet<Recipe> Recipes { get; }
     DbSet<RecipePhase> RecipePhases { get; }
     DbSet<RecipeParameter> RecipeParameters { get; }

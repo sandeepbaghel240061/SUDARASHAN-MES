@@ -22,6 +22,7 @@ using MES.Domain.Deployment;
 using MES.Domain.ElectronicRecords;
 using MES.Domain.ModelDefects;
 using MES.Domain.Kitting;
+using MES.Domain.Energy;
 using MES.Domain.Recipes;
 using MES.Domain.Rework;
 using MES.Domain.Serialization;
@@ -158,6 +159,9 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<ModelDefect> ModelDefects => Set<ModelDefect>();
     public DbSet<SerialNumberScheme> SerialNumberSchemes => Set<SerialNumberScheme>();
     public DbSet<DefectGranularityRule> DefectGranularityRules => Set<DefectGranularityRule>();
+    public DbSet<EnergyMeter> EnergyMeters => Set<EnergyMeter>();
+    public DbSet<EnergyReading> EnergyReadings => Set<EnergyReading>();
+    public DbSet<EmissionFactor> EmissionFactors => Set<EmissionFactor>();
     public DbSet<Recipe> Recipes => Set<Recipe>();
     public DbSet<RecipePhase> RecipePhases => Set<RecipePhase>();
     public DbSet<RecipeParameter> RecipeParameters => Set<RecipeParameter>();
