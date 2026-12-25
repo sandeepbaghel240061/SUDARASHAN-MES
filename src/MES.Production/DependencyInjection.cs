@@ -17,6 +17,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderArchiveService>(serviceProvider => serviceProvider.GetRequiredService<OrderArchiveService>());
         services.AddScoped<IShopFloorService, ShopFloorService>();
         services.AddScoped<ISchedulingService, SchedulingService>();
+        services.AddScoped<ICapacityLoadService, CapacityLoadService>();
         services.AddScoped<IProductionMonitoringService, ProductionMonitoringService>();
         return services;
     }

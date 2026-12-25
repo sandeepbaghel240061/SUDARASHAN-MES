@@ -1,0 +1,262 @@
+@page "/product-projects"
+@inject Backend Backend
+
+<PageTitle>Product projects · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Product projects" Subtitle="Set up one product from end to end: material, product, BOM, routing and unit serial numbers. Then run an order through it." />
+
+<MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+    Start with <b>Fill with the sample pump</b>, press <b>Create project</b>, then <b>Run sample order</b>. To make your own product,
+    change the codes, components and operations and create it the same way.
+</MudAlert>
+
+<MudPaper Class="pa-3 mb-4" Elevation="0" Outlined="true">
+    <MudStack Row="true" Spacing="2" Class="mb-2">
+        <MudButton Variant="Variant.Outlined" OnClick="FillSample">Fill with the sample pump</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="Clear">Start empty</MudButton>
+    </MudStack>
+    <MudGrid Spacing="2">
+        <MudItem xs="12" sm="3"><MudTextField @bind-Value="_productCode" Label="Product code" Required="true" /></MudItem>
+        <MudItem xs="12" sm="5"><MudTextField @bind-Value="_productName" Label="Product name" Required="true" /></MudItem>
+        <MudItem xs="6" sm="2"><MudTextField @bind-Value="_unitCode" Label="Unit" /></MudItem>
+        <MudItem xs="6" sm="2"><MudCheckBox T="bool" @bind-Value="_isSerialized" Label="Serialized" /></MudItem>
+        @if (_isSerialized)
+        {
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="_serialPattern" Label="Serial pattern" HelperText="Use {SEQ} for the running number, {YY} for the year, {MATERIAL} for the material code." /></MudItem>
+        }
+        <MudItem xs="6" sm="3"><MudTextField @bind-Value="_plantCode" Label="Plant code" HelperText="Empty = PUN1" /></MudItem>
+        <MudItem xs="6" sm="3"><MudTextField @bind-Value="_workCenterCode" Label="Work center code" HelperText="Empty = WC10" /></MudItem>
+    </MudGrid>
+
+    <MudText Typo="Typo.subtitle1" Class="mt-4">Components (BOM)</MudText>
+    <MudSimpleTable Dense="true" Elevation="0">
+        <thead><tr><th>Material code</th><th>Name</th><th>Qty per unit</th><th>Unit</th><th>Used at operation</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var row in _components)
+            {
+                <tr>
+                    <td><MudTextField @bind-Value="row.MaterialCode" Variant="Variant.Text" /></td>
+                    <td><MudTextField @bind-Value="row.MaterialName" Variant="Variant.Text" /></td>
+                    <td><MudNumericField T="decimal" @bind-Value="row.QuantityPerUnit" Min="0.001m" Variant="Variant.Text" /></td>
+                    <td><MudTextField @bind-Value="row.UnitCode" Variant="Variant.Text" /></td>
+                    <td><MudNumericField T="int?" @bind-Value="row.OperationNumber" Variant="Variant.Text" /></td>
+                    <td><MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => _components.Remove(row))" /></td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <MudButton Size="Size.Small" OnClick="@(() => _components.Add(new ComponentRow()))">Add component</MudButton>
+
+    <MudText Typo="Typo.subtitle1" Class="mt-4">Operations (routing)</MudText>
+    <MudSimpleTable Dense="true" Elevation="0">
+        <thead><tr><th>No.</th><th>Name</th><th>Type</th><th>Setup (s)</th><th>Cycle per unit (s)</th><th>Work instruction</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var row in _operations)
+            {
+                <tr>
+                    <td><MudNumericField T="int" @bind-Value="row.OperationNumber" Min="1" Variant="Variant.Text" /></td>
+                    <td><MudTextField @bind-Value="row.Name" Variant="Variant.Text" /></td>
+                    <td>
+                        <MudSelect T="OperationType" @bind-Value="row.Type" Variant="Variant.Text" Dense="true">
+                            @foreach (var type in Enum.GetValues<OperationType>())
+                            {
+                                <MudSelectItem T="OperationType" Value="type">@type</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </td>
+                    <td><MudNumericField T="decimal" @bind-Value="row.SetupTimeSeconds" Min="0" Variant="Variant.Text" /></td>
+                    <td><MudNumericField T="decimal" @bind-Value="row.CycleTimeSeconds" Min="1" Variant="Variant.Text" /></td>
+                    <td><MudTextField @bind-Value="row.WorkInstructions" Variant="Variant.Text" /></td>
+                    <td><MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => _operations.Remove(row))" /></td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <MudButton Size="Size.Small" OnClick="AddOperation">Add operation</MudButton>
+
+    <div class="mt-4">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="CreateAsync">Create project</MudButton>
+    </div>
+</MudPaper>
+
+@if (_created is not null)
+{
+    <MudAlert Severity="Severity.Success" Class="mb-3">
+        Project <b>@_created.ProductCode</b> is ready.
+        <ul>
+            @foreach (var step in _created.Steps)
+            {
+                <li>@step</li>
+            }
+        </ul>
+    </MudAlert>
+}
+
+<MudText Typo="Typo.h6" Class="mb-1">Products</MudText>
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Product</th><th>Name</th><th>Serialized</th><th>BOM</th><th>Routing</th><th>First unit number</th><th>Run sample order</th></tr></thead>
+    <tbody>
+        @foreach (var project in _projects)
+        {
+            <tr>
+                <td>@project.ProductCode</td>
+                <td>@project.ProductName</td>
+                <td>@(project.IsSerialized ? "Yes" : "No")</td>
+                <td>@(project.HasReleasedBom ? "Released" : "-")</td>
+                <td>@(project.HasReleasedRouting ? "Released" : "-")</td>
+                <td>@project.SerialExample</td>
+                <td>
+                    @if (project.HasReleasedRouting)
+                    {
+                        <MudButton Size="Size.Small" Disabled="_busy" OnClick="@(() => RunAsync(project))">Run @_walkthroughQuantity units</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+<MudNumericField T="int" @bind-Value="_walkthroughQuantity" Min="1" Max="50" Label="Units for the sample order" Style="max-width:220px" Class="mt-2" />
+
+@if (_walkthrough is not null)
+{
+    <MudAlert Severity="Severity.Success" Class="mt-3">
+        Order <MudLink Href="@($"/production/orders/{_walkthrough.OrderId}")">@_walkthrough.OrderNumber</MudLink> is @_walkthrough.FinalStatus.
+        <ul>
+            @foreach (var step in _walkthrough.Steps)
+            {
+                <li>@step</li>
+            }
+        </ul>
+        @if (_walkthrough.SerialNumbers.Count > 0)
+        {
+            <MudText Typo="Typo.caption">Unit numbers: @string.Join(", ", _walkthrough.SerialNumbers)</MudText>
+        }
+    </MudAlert>
+}
+
+@code {
+    private sealed class ComponentRow
+    {
+        public string MaterialCode { get; set; } = "";
+        public string MaterialName { get; set; } = "";
+        public decimal QuantityPerUnit { get; set; } = 1;
+        public string UnitCode { get; set; } = "PC";
+        public int? OperationNumber { get; set; }
+    }
+
+    private sealed class OperationRow
+    {
+        public int OperationNumber { get; set; }
+        public string Name { get; set; } = "";
+        public OperationType Type { get; set; } = OperationType.Assembly;
+        public decimal SetupTimeSeconds { get; set; }
+        public decimal CycleTimeSeconds { get; set; } = 60;
+        public string? WorkInstructions { get; set; }
+    }
+
+    private string _productCode = "";
+    private string _productName = "";
+    private string _unitCode = "PC";
+    private bool _isSerialized = true;
+    private string? _serialPattern = "SN{YY}-{SEQ}";
+    private string? _plantCode;
+    private string? _workCenterCode;
+    private readonly List<ComponentRow> _components = [];
+    private readonly List<OperationRow> _operations = [];
+    private IReadOnlyList<ProductProjectSummaryDto> _projects = [];
+    private ProductProjectDto? _created;
+    private WalkthroughResultDto? _walkthrough;
+    private int _walkthroughQuantity = 3;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        FillSample();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var (succeeded, projects) = await Backend.TryAsync<IProductProjectService, IReadOnlyList<ProductProjectSummaryDto>>(service => service.ListAsync());
+        _projects = succeeded && projects is not null ? projects : [];
+    }
+
+    private void FillSample()
+    {
+        // A new code each time the button is pressed would hide the sample; use the standard code and let the user change it.
+        var template = ProductProjectTemplates.CentrifugalPump();
+        _productCode = template.ProductCode;
+        _productName = template.ProductName;
+        _unitCode = template.UnitCode;
+        _isSerialized = template.IsSerialized;
+        _serialPattern = template.SerialPattern;
+        _components.Clear();
+        _components.AddRange(template.Components.Select(component => new ComponentRow
+        {
+            MaterialCode = component.MaterialCode,
+            MaterialName = component.MaterialName,
+            QuantityPerUnit = component.QuantityPerUnit,
+            UnitCode = component.UnitCode,
+            OperationNumber = component.OperationNumber
+        }));
+        _operations.Clear();
+        _operations.AddRange(template.Operations.Select(operation => new OperationRow
+        {
+            OperationNumber = operation.OperationNumber,
+            Name = operation.Name,
+            Type = operation.Type,
+            SetupTimeSeconds = operation.SetupTimeSeconds,
+            CycleTimeSeconds = operation.CycleTimeSeconds,
+            WorkInstructions = operation.WorkInstructions
+        }));
+    }
+
+    private void Clear()
+    {
+        _productCode = "";
+        _productName = "";
+        _components.Clear();
+        _operations.Clear();
+        _components.Add(new ComponentRow());
+        AddOperation();
+    }
+
+    private void AddOperation()
+    {
+        var nextNumber = _operations.Count == 0 ? 10 : _operations.Max(row => row.OperationNumber) + 10;
+        _operations.Add(new OperationRow { OperationNumber = nextNumber });
+    }
+
+    private async Task CreateAsync()
+    {
+        _busy = true;
+        var request = new ProductProjectRequest(
+            _productCode,
+            _productName,
+            _isSerialized,
+            _components.Select(row => new ProjectComponentRequest(row.MaterialCode, row.MaterialName, row.QuantityPerUnit, row.UnitCode, row.OperationNumber)).ToList(),
+            _operations.Select(row => new ProjectOperationRequest(row.OperationNumber, row.Name, row.Type, row.CycleTimeSeconds, row.SetupTimeSeconds, row.WorkInstructions)).ToList(),
+            _unitCode,
+            _isSerialized ? _serialPattern : null,
+            string.IsNullOrWhiteSpace(_plantCode) ? null : _plantCode,
+            string.IsNullOrWhiteSpace(_workCenterCode) ? null : _workCenterCode);
+        var (succeeded, project) = await Backend.TryAsync<IProductProjectService, ProductProjectDto>(service => service.CreateAsync(request));
+        if (succeeded)
+        {
+            _created = project;
+            await LoadAsync();
+        }
+        _busy = false;
+    }
+
+    private async Task RunAsync(ProductProjectSummaryDto project)
+    {
+        _busy = true;
+        var request = new WalkthroughRequest(project.ProductId, _walkthroughQuantity);
+        var (succeeded, result) = await Backend.TryAsync<IProductProjectService, WalkthroughResultDto>(service => service.RunWalkthroughAsync(request));
+        if (succeeded)
+        {
+            _walkthrough = result;
+        }
+        _busy = false;
+    }
+}

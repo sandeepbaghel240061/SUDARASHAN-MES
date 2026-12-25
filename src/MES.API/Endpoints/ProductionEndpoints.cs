@@ -421,6 +421,23 @@ internal static class ProductionEndpoints
     private static void MapScheduling(RouteGroupBuilder group)
     {
         group
+            .MapGet(
+                "/capacity-load",
+                (
+                    Guid plantId,
+                    DateOnly? fromDate,
+                    int? days,
+                    bool? includeCreated,
+                    ICapacityLoadService capacityLoadService,
+                    CancellationToken cancellationToken) => capacityLoadService.GetAsync(
+                        plantId,
+                        fromDate,
+                        days ?? 14,
+                        includeCreated ?? false,
+                        cancellationToken))
+            .WithSummary(
+                "Capacity planning: work still to be done against available shift time, per work center and day (default 14 days).");
+        group
             .MapPost(
                 "/preview",
                 (
