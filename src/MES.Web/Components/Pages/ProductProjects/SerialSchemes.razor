@@ -1,0 +1,102 @@
+@page "/serial-schemes"
+@inject Backend Backend
+
+<PageTitle>Serial number schemes · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Serial number schemes" Subtitle="How the unit serial numbers of each serialized material are generated. Numbers are unique per material." />
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Material</th><th>Pattern</th><th>Digits</th><th>Starts at</th><th>Reset</th><th>Next number</th><th>Active</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var scheme in _schemes)
+        {
+            <tr>
+                <td>@scheme.MaterialCode · @scheme.MaterialName</td>
+                <td>@scheme.Pattern</td>
+                <td>@scheme.SequenceLength</td>
+                <td>@scheme.StartAt</td>
+                <td>@scheme.ResetPolicy</td>
+                <td>@scheme.Example</td>
+                <td>@(scheme.IsActive ? "Yes" : "No")</td>
+                <td>
+                    @if (CanManage)
+                    {
+                        <MudButton Size="Size.Small" OnClick="@(() => Edit(scheme))">Change</MudButton>
+                        <MudButton Size="Size.Small" OnClick="@(() => PreviewAsync(scheme))">Preview 5</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_schemes.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No scheme yet. A scheme is created with a product project, or press Change on a serialized material.</MudText>
+}
+@if (_preview.Count > 0)
+{
+    <MudAlert Severity="Severity.Info" Class="mt-2">Next numbers (not used yet): @string.Join(", ", _preview)</MudAlert>
+}
+
+<FormDialog Visible="_editVisible" VisibleChanged="value => _editVisible = value" Title="@($"Scheme of {_editMaterialCode}")" OnSave="SaveAsync">
+    <MudTextField @bind-Value="_pattern" Label="Pattern" HelperText="Must contain {SEQ}. Other parts: {YY}, {YYYY}, {MATERIAL}, {LINE}, {PLANT}." />
+    <MudNumericField T="int" @bind-Value="_sequenceLength" Min="1" Max="12" Label="Digits of the running number" />
+    <MudNumericField T="int" @bind-Value="_startAt" Min="0" Label="First number" />
+    <MudSelect T="MES.Domain.Serialization.SerialResetPolicy" @bind-Value="_resetPolicy" Label="Restart numbering">
+        @foreach (var policy in Enum.GetValues<MES.Domain.Serialization.SerialResetPolicy>())
+        {
+            <MudSelectItem T="MES.Domain.Serialization.SerialResetPolicy" Value="policy">@policy</MudSelectItem>
+        }
+    </MudSelect>
+</FormDialog>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<SerialSchemeDto> _schemes = [];
+    private List<string> _preview = [];
+    private bool _editVisible;
+    private Guid _editMaterialId;
+    private string _editMaterialCode = "";
+    private string _pattern = "";
+    private int _sequenceLength = 5;
+    private int _startAt = 1;
+    private MES.Domain.Serialization.SerialResetPolicy _resetPolicy = MES.Domain.Serialization.SerialResetPolicy.Never;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Serialization.Manage);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var (succeeded, schemes) = await Backend.TryAsync<ISerializationService, IReadOnlyList<SerialSchemeDto>>(service => service.ListSchemesAsync());
+        _schemes = succeeded && schemes is not null ? schemes : [];
+    }
+
+    private void Edit(SerialSchemeDto scheme)
+    {
+        _editMaterialId = scheme.MaterialId;
+        _editMaterialCode = scheme.MaterialCode;
+        _pattern = scheme.Pattern;
+        _sequenceLength = scheme.SequenceLength;
+        _startAt = scheme.StartAt;
+        _resetPolicy = scheme.ResetPolicy;
+        _editVisible = true;
+    }
+
+    private async Task PreviewAsync(SerialSchemeDto scheme)
+    {
+        var (succeeded, preview) = await Backend.TryAsync<ISerializationService, SerialPreviewDto>(service => service.PreviewAsync(scheme.MaterialId, 5));
+        _preview = succeeded && preview is not null ? preview.SerialNumbers.ToList() : [];
+    }
+
+    private async Task SaveAsync(FormDialogResult result)
+    {
+        var request = new SaveSerialSchemeRequest(_pattern, _sequenceLength, _startAt, _resetPolicy);
+        var saved = await Backend.TryAsync<ISerializationService>(service => service.SaveSchemeAsync(_editMaterialId, request), "Scheme saved.");
+        result.Saved = saved;
+        if (saved)
+        {
+            await LoadAsync();
+        }
+    }
+}
