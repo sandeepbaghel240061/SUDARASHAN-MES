@@ -265,6 +265,21 @@
                             }
                         }
                     }
+                    <div class="pb-folder" @onclick="() => ToggleFolder(ToolboxKey(LinksGroupName))">
+                        @(_collapsedFolders.Contains(ToolboxKey(LinksGroupName)) ? "▸" : "▾") @LinksGroupName
+                    </div>
+                    @if (!_collapsedFolders.Contains(ToolboxKey(LinksGroupName)))
+                    {
+                        <div class="pb-muted" style="padding:0 10px 4px">Select a step, then double-click a link type to add it to that step.</div>
+                        @foreach (var linkKind in new[] { "Resource", "Document", "Specification", "Characteristic", "Component", "Product", "Skill", "Role" })
+                        {
+                            <div class="pb-item pb-indent pb-tool @(Active is null || !Active.IsDraft || Active.Editor.SelectedNode is null ? "pb-disabled" : "")"
+                                 title="Link the selected step to a @linkKind.ToLowerInvariant()"
+                                 @ondblclick="() => AddLinkToSelectedStep(linkKind)">
+                                <span><Icon Name="plug" Size="13" /> @linkKind</span>
+                            </div>
+                        }
+                    }
                 }
             </div>
         </aside>
@@ -1332,7 +1347,22 @@
                 || activity.Category.Contains(_toolboxFilter, StringComparison.OrdinalIgnoreCase))
             .OrderBy(activity => activity.DisplayName, StringComparer.OrdinalIgnoreCase)
             .GroupBy(activity => activity.Category)
-            .OrderBy(group => group.Key, StringComparer.Ordinal);
+            .OrderBy(group => group.Key.Contains("flow", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(group => group.Key, StringComparer.Ordinal);
+    }
+
+    private const string LinksGroupName = "Links";
+
+    private void AddLinkToSelectedStep(string linkKind)
+    {
+        if (Active is null || !Active.IsDraft || Active.Editor.SelectedNode is not { } selectedStep)
+        {
+            return;
+        }
+        Active.Editor.BeginChange();
+        selectedStep.Links.Add(new ProcessNodeLink { Kind = linkKind });
+        _showRight = true;
+        _rightTab = RightTab.Properties;
     }
 
     private static string ToolboxKey(string category) => "toolbox:" + category;

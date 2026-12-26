@@ -206,11 +206,23 @@ internal sealed class ProcessDesignService(
         dbContext.ExpectVersion(definition, request.DefinitionVersion);
         var draft = definition.Draft
             ?? throw new DomainException($"Process {definition.Code} has no draft; create a draft first.");
+        DemandNotProtectedByOthers(draft);
         draft.ChangeDesign(NormalizeGraph(request.GraphJson), request.ChangeNote, guard.ActorName);
         // Touch the definition so concurrent designers are detected.
         definition.Update(definition.Name, definition.Description, definition.Category, definition.IsTemplate, definition.PlantId);
         await dbContext.SaveChangesAsync(cancellationToken);
         return ToGraphDto(definition, draft);
+    }
+
+    /// <summary>A protected design can be changed or discarded only by the user who protected it.</summary>
+    private void DemandNotProtectedByOthers(ProcessDefinitionVersion draft)
+    {
+        var protectedBy = draft.Graph().ProtectedBy;
+        if (!string.IsNullOrWhiteSpace(protectedBy)
+            && !string.Equals(protectedBy, guard.ActorName, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new DomainException($"This design is protected by {protectedBy}. Only they can change it until they remove the protection.");
+        }
     }
 
     /// <summary>Parses the design and writes it back in the canonical form (so stored designs are always well-formed).</summary>
@@ -300,6 +312,7 @@ internal sealed class ProcessDesignService(
         await guard.DemandAsync(Permissions.Process.Design, cancellationToken);
         var definition = await LoadAsync(processCode, tracking: true, cancellationToken);
         var draft = definition.Draft ?? throw new DomainException($"Process {definition.Code} has no draft.");
+        DemandNotProtectedByOthers(draft);
         definition.DiscardDraft();
         audit.Record(AuditAction.BusinessEvent, nameof(ProcessDefinition), definition.Id.ToString(), $"Process {definition.Code}: draft version {draft.VersionNumber} discarded");
         await dbContext.SaveChangesAsync(cancellationToken);

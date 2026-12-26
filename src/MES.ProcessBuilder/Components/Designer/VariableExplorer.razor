@@ -21,7 +21,7 @@
         {
             var usingSteps = StepsUsing(variable.Name);
             var isExpanded = _expandedName == variable.Name;
-            <div class="pb-varrow" @onclick="() => ToggleVariable(variable.Name)">
+            <div class="pb-varrow" draggable="true" data-variable-name="@variable.Name" title="Click to see the steps that use it. Drag it into a setting field to use it." @onclick="() => ToggleVariable(variable.Name)">
                 <Icon Name="@(variable.Direction == ProcessVariableDirection.Input ? "input" : variable.Direction == ProcessVariableDirection.Output ? "output" : "local")" Size="13" />
                 <span class="pb-varname">@variable.Name</span>
                 <span class="pb-muted">@variable.Type</span>

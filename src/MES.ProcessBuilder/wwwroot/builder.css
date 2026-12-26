@@ -255,3 +255,10 @@ pre.pb-code { background: #1b1b1b; padding: 8px; margin: 0; overflow: auto; font
 .pb-richbar { display: flex; gap: 4px; margin: 4px 0; }
 .pb-richbar button { padding: 2px 8px; cursor: pointer; }
 .pb-richpreview { border: 1px solid rgba(255,255,255,.15); padding: 6px; min-height: 40px; }
+.pb-linkrow { display: flex; gap: 4px; margin: 4px 0; }
+.pb-linkrow input { flex: 1; min-width: 0; }
+.pb-varrow[draggable="true"] { cursor: grab; }
+.pb-subtabs { flex-wrap: wrap; } .pb-subtabs button { padding: 4px 6px; }
+/* toolbox rows share the draggable class with toolbar buttons; keep them full-width rows */
+.pb-item.pb-tool { width: auto; height: auto; justify-content: space-between; border-radius: 0; border: 0; color: inherit; cursor: grab; }
+.pb-item.pb-tool > span { display: inline-flex; align-items: center; gap: 6px; }

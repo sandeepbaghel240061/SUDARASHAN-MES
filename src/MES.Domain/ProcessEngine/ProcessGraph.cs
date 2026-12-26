@@ -53,6 +53,16 @@ public static class ActivityTypes
     public const string CustomOperation = "custom-operation";
 }
 
+/// <summary>A link from a step to something it needs or refers to (a resource, document, specification and so on).</summary>
+public sealed class ProcessNodeLink
+{
+    /// <summary>Resource, Document, Specification, Characteristic, Component, Skill or Role.</summary>
+    public string Kind { get; set; } = "Document";
+    /// <summary>Code or name of the linked item.</summary>
+    public string Code { get; set; } = string.Empty;
+    public string? Note { get; set; }
+}
+
 /// <summary>A step on the process canvas.</summary>
 public sealed class ProcessNode
 {
@@ -68,6 +78,8 @@ public sealed class ProcessNode
     public Dictionary<string, string> Settings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>How often a failed step is tried again before the failure is handled.</summary>
     public int MaximumRetries { get; set; }
+    /// <summary>Links to resources, documents, specifications, skills and roles (information for the designer and the operator).</summary>
+    public List<ProcessNodeLink> Links { get; set; } = [];
     public int RetryDelaySeconds { get; set; } = 30;
 
     public string? Setting(string name)

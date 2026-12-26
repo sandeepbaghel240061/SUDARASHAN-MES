@@ -15,6 +15,7 @@
     <div class="pb-subtabs">
         <button class="@(_tab == "general" ? "pb-current" : "")" @onclick='() => _tab = "general"'>General</button>
         <button class="@(_tab == "instructions" ? "pb-current" : "")" @onclick='() => _tab = "instructions"'>Work instructions</button>
+        <button class="@(_tab == "links" ? "pb-current" : "")" @onclick='() => _tab = "links"'>Links (@Node.Links.Count)</button>
         <button class="@(_tab == "advanced" ? "pb-current" : "")" @onclick='() => _tab = "advanced"'>Advanced</button>
     </div>
     @if (_tab == "general")
@@ -35,6 +36,24 @@
         <textarea rows="7" disabled="@ReadOnly" value="@WorkInstructions" @onchange="ChangeWorkInstructions"></textarea>
         <div class="pb-muted" style="margin-top:6px">Preview</div>
         <div class="pb-richpreview">@((MarkupString)RenderInstructions(WorkInstructions))</div>
+    }
+    @if (_tab == "links")
+    {
+        <div class="pb-muted">Link this step to what it needs: a resource, document, specification, characteristic, component, skill or role.</div>
+        @foreach (var link in Node.Links.ToList())
+        {
+            <div class="pb-row pb-linkrow">
+                <select value="@link.Kind" disabled="@ReadOnly" @onchange="changeEvent => ChangeLink(link, changeEvent.Value?.ToString() ?? link.Kind, link.Code)">
+                    @foreach (var kind in LinkKinds)
+                    {
+                        <option value="@kind" selected="@(kind == link.Kind)">@kind</option>
+                    }
+                </select>
+                <input value="@link.Code" placeholder="code or name" disabled="@ReadOnly" @onchange="changeEvent => ChangeLink(link, link.Kind, changeEvent.Value?.ToString() ?? string.Empty)" />
+                <button class="pb-button" disabled="@ReadOnly" title="Remove the link" @onclick="() => RemoveLink(link)">✕</button>
+            </div>
+        }
+        <button class="pb-button" disabled="@ReadOnly" @onclick="AddLink">＋ Add link</button>
     }
     @if (_tab == "advanced" && Node.Type != ActivityTypes.Start && !ProcessGraph.IsTerminal(Node.Type) && Node.Type != ActivityTypes.GoBack)
     {
@@ -230,6 +249,32 @@
     }
 
     private string _tab = "general";
+    private static readonly string[] LinkKinds = ["Resource", "Document", "Specification", "Characteristic", "Component", "Product", "Skill", "Role"];
+
+    private async Task AddLink()
+    {
+        if (ReadOnly) return;
+        Editor.BeginChange();
+        Node.Links.Add(new ProcessNodeLink());
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task ChangeLink(ProcessNodeLink link, string kind, string code)
+    {
+        if (ReadOnly) return;
+        Editor.BeginChange();
+        link.Kind = kind;
+        link.Code = code.Trim();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task RemoveLink(ProcessNodeLink link)
+    {
+        if (ReadOnly) return;
+        Editor.BeginChange();
+        Node.Links.Remove(link);
+        await OnChanged.InvokeAsync();
+    }
     private const string WorkInstructionsKey = "_workInstructions";
 
     private string WorkInstructions => Node.Settings.TryGetValue(WorkInstructionsKey, out var text) ? text : string.Empty;
