@@ -1,0 +1,176 @@
+@page "/"
+@inject OdsReportService ReportService
+@inject ReportingSession Session
+@inject Microsoft.Extensions.Options.IOptions<ReportingClientOptions> Options
+
+<PageTitle>Reports</PageTitle>
+<h1 class="mud-typography mud-typography-h5 mb-3">Reports from the historical database</h1>
+
+@if (!Session.IsUnlocked)
+{
+    <MudPaper Class="pa-4" Style="max-width:420px">
+        <MudTextField @bind-Value="typedKey" Label="Access key" InputType="InputType.Password" Immediate="true" />
+        <MudButton Class="mt-2" Variant="Variant.Filled" Color="Color.Primary" OnClick="Unlock">Open</MudButton>
+        @if (keyWasWrong)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-2">The key is not correct.</MudAlert>
+        }
+    </MudPaper>
+    return;
+}
+
+<MudPaper Class="pa-3 mb-3">
+    <MudGrid>
+        <MudItem xs="12" md="3">
+            <MudSelect T="string" Label="Report" Value="datasetKey" ValueChanged="OnDatasetChanged">
+                @foreach (var dataset in datasets)
+                {
+                    <MudSelectItem Value="@dataset.Key">@dataset.Title</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" md="2"><MudDatePicker Label="From" @bind-Date="fromDate" /></MudItem>
+        <MudItem xs="6" md="2"><MudDatePicker Label="To" @bind-Date="toDate" /></MudItem>
+        @if (selected?.RequiresMachine == true)
+        {
+            <MudItem xs="12" md="3"><MudTextField @bind-Value="machineText" Label="Machine id" /></MudItem>
+        }
+        <MudItem xs="12" md="2" Class="d-flex align-center">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="LoadFirstPage">Show</MudButton>
+        </MudItem>
+    </MudGrid>
+    @if (selected is not null)
+    {
+        <MudText Typo="Typo.caption">@selected.Description</MudText>
+    }
+</MudPaper>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3">@errorMessage</MudAlert>
+}
+
+@if (summary is not null)
+{
+    <MudPaper Class="pa-3 mb-3">
+        <MudText Typo="Typo.subtitle2">Rows per @summary.GroupedBy.ToLowerInvariant()</MudText>
+        @foreach (var group in summary.Groups)
+        {
+            <MudChip T="string" Size="Size.Small">@group.Name: @group.Count</MudChip>
+        }
+    </MudPaper>
+}
+
+@if (reportPage is not null)
+{
+    <MudSimpleTable Dense="true" Hover="true" Style="overflow-x:auto">
+        <thead><tr>@foreach (var column in reportPage.Columns) { <th>@column.Title</th> }</tr></thead>
+        <tbody>
+            @foreach (var row in reportPage.Rows)
+            {
+                <tr>@foreach (var value in row) { <td>@Show(value)</td> }</tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    <MudStack Row="true" Class="mt-2" AlignItems="AlignItems.Center">
+        <MudButton Disabled="@(previousCursors.Count == 0)" OnClick="LoadPreviousPage">Newer</MudButton>
+        <MudButton Disabled="@(reportPage.NextCursor is null)" OnClick="LoadNextPage">Older</MudButton>
+        <MudText Typo="Typo.caption">@reportPage.Rows.Count rows on this page</MudText>
+        <MudLink Href="@ExportAddress()" Target="_blank">Download all as CSV</MudLink>
+    </MudStack>
+}
+
+@code {
+    private IReadOnlyList<ReportDatasetInfo> datasets = [];
+    private ReportDatasetInfo? selected;
+    private string datasetKey = "";
+    private DateTime? fromDate;
+    private DateTime? toDate;
+    private string machineText = "";
+    private string typedKey = "";
+    private bool keyWasWrong;
+    private string errorMessage = "";
+    private ReportPage? reportPage;
+    private ReportSummary? summary;
+    private string? currentCursor;
+    private readonly Stack<string?> previousCursors = new();
+
+    protected override void OnInitialized()
+    {
+        datasets = ReportService.ListDatasets();
+        selected = datasets.FirstOrDefault();
+        datasetKey = selected?.Key ?? "";
+    }
+
+    private void Unlock()
+    {
+        keyWasWrong = !Session.TryUnlock(typedKey);
+    }
+
+    private void OnDatasetChanged(string newKey)
+    {
+        datasetKey = newKey;
+        selected = datasets.FirstOrDefault(dataset => dataset.Key == newKey);
+        reportPage = null;
+        summary = null;
+    }
+
+    private ReportRequest BuildRequest(string? cursor)
+    {
+        DateTimeOffset? fromUtc = fromDate is { } from ? new DateTimeOffset(DateTime.SpecifyKind(from.Date, DateTimeKind.Utc)) : null;
+        DateTimeOffset? toUtc = toDate is { } to ? new DateTimeOffset(DateTime.SpecifyKind(to.Date.AddDays(1).AddSeconds(-1), DateTimeKind.Utc)) : null;
+        Guid? machineId = Guid.TryParse(machineText, out var parsedMachine) ? parsedMachine : null;
+        return new ReportRequest(fromUtc, toUtc, null, cursor, machineId);
+    }
+
+    private async Task LoadFirstPage()
+    {
+        previousCursors.Clear();
+        await LoadPage(null, withSummary: true);
+    }
+
+    private async Task LoadNextPage()
+    {
+        previousCursors.Push(currentCursor);
+        await LoadPage(reportPage?.NextCursor, withSummary: false);
+    }
+
+    private async Task LoadPreviousPage()
+    {
+        await LoadPage(previousCursors.Pop(), withSummary: false);
+    }
+
+    private async Task LoadPage(string? cursor, bool withSummary)
+    {
+        errorMessage = "";
+        try
+        {
+            var request = BuildRequest(cursor);
+            reportPage = await ReportService.QueryAsync(datasetKey, request, CancellationToken.None);
+            currentCursor = cursor;
+            if (withSummary)
+            {
+                summary = await ReportService.SummarizeAsync(datasetKey, request, CancellationToken.None);
+            }
+        }
+        catch (ReportRequestException exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private string ExportAddress()
+    {
+        var request = BuildRequest(null);
+        var address = $"/api/reports/{datasetKey}/export.csv?from={Uri.EscapeDataString((reportPage?.FromUtc ?? DateTimeOffset.UtcNow).ToString("O"))}&to={Uri.EscapeDataString((reportPage?.ToUtc ?? DateTimeOffset.UtcNow).ToString("O"))}";
+        return request.MachineId is { } machineId ? address + $"&machineId={machineId}" : address;
+    }
+
+    private static string Show(object? value) => value switch
+    {
+        null => "",
+        DateTimeOffset moment => moment.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss"),
+        bool flag => flag ? "yes" : "no",
+        _ => value.ToString() ?? "",
+    };
+}
