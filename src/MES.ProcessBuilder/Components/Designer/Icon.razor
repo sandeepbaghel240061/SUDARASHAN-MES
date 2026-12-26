@@ -1,0 +1,53 @@
+@* The icons of the Process Builder, drawn here as small SVG shapes (no icon font, no external files).
+   Use: <Icon Name="save" />. The colour follows the text colour, so the icons work on every background. *@
+
+<svg class="pb-icon @Class" width="@Size" height="@Size" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">@((MarkupString)Shapes(Name))</svg>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+    [Parameter] public int Size { get; set; } = 16;
+    [Parameter] public string Class { get; set; } = string.Empty;
+
+    private static string Shapes(string name)
+    {
+        return name switch
+        {
+            "save" => "<path d='M5 4h11l3 3v13H5z'/><path d='M8 4v5h7V4'/><path d='M8 20v-6h8v6'/>",
+            "undo" => "<path d='M9 14L4 9l5-5'/><path d='M4 9h10a6 6 0 0 1 0 12h-3'/>",
+            "redo" => "<path d='M15 14l5-5-5-5'/><path d='M20 9H10a6 6 0 0 0 0 12h3'/>",
+            "select" => "<path d='M5 3l14 8-6 2-2 6z'/>",
+            "connect" => "<circle cx='6' cy='7' r='2.5'/><circle cx='18' cy='17' r='2.5'/><path d='M8 8.5l8 7'/>",
+            "delete" => "<path d='M4 7h16'/><path d='M9 7V4h6v3'/><path d='M6 7l1 13h10l1-13'/>",
+            "copy" => "<rect x='9' y='9' width='11' height='11' rx='2'/><path d='M5 15V5a1 1 0 0 1 1-1h10'/>",
+            "paste" => "<rect x='5' y='5' width='14' height='16' rx='2'/><path d='M9 5V3h6v2'/>",
+            "layout" => "<rect x='3' y='4' width='6' height='5' rx='1'/><rect x='15' y='4' width='6' height='5' rx='1'/><rect x='9' y='15' width='6' height='5' rx='1'/><path d='M6 9v3h12V9M12 12v3'/>",
+            "find" => "<circle cx='10.5' cy='10.5' r='6'/><path d='M15 15l6 6'/>",
+            "validate" => "<path d='M4 12l5 5L20 6'/>",
+            "run" => "<path d='M7 4l13 8-13 8z'/>",
+            "debug" => "<path d='M5 4l9 8-9 8z'/><path d='M18 4v16'/>",
+            "breakpoint" => "<circle cx='12' cy='12' r='6' fill='currentColor'/>",
+            "checkout" => "<path d='M4 20l1-4L16 5l3 3L8 19z'/><path d='M14 7l3 3'/>",
+            "deploy" => "<path d='M12 3v13'/><path d='M7 8l5-5 5 5'/><path d='M5 20h14'/>",
+            "zoomin" => "<circle cx='10.5' cy='10.5' r='6'/><path d='M15 15l6 6M10.5 8v5M8 10.5h5'/>",
+            "zoomout" => "<circle cx='10.5' cy='10.5' r='6'/><path d='M15 15l6 6M8 10.5h5'/>",
+            "process" => "<rect x='3' y='9' width='5' height='6' rx='1'/><rect x='16' y='4' width='5' height='6' rx='1'/><rect x='16' y='14' width='5' height='6' rx='1'/><path d='M8 12h4M12 7h4M12 17h4M12 7v10'/>",
+            "step" => "<rect x='4' y='5' width='16' height='14' rx='2'/><path d='M4 10h16'/>",
+            "input" => "<path d='M3 12h11'/><path d='M10 8l4 4-4 4'/><rect x='15' y='5' width='6' height='14' rx='1'/>",
+            "output" => "<rect x='3' y='5' width='6' height='14' rx='1'/><path d='M10 12h11'/><path d='M17 8l4 4-4 4'/>",
+            "local" => "<rect x='5' y='5' width='14' height='14' rx='2'/><circle cx='12' cy='12' r='2.5'/>",
+            "variable" => "<path d='M8 4c-3 0-3 2-3 4s0 3-2 4c2 1 2 2 2 4s0 4 3 4'/><path d='M16 4c3 0 3 2 3 4s0 3 2 4c-2 1-2 2-2 4s0 4-3 4'/>",
+            "folder" => "<path d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/>",
+            "test" => "<path d='M9 3h6'/><path d='M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3'/>",
+            "plug" => "<path d='M9 3v5M15 3v5'/><path d='M6 8h12v3a6 6 0 0 1-12 0z'/><path d='M12 17v4'/>",
+            "shield" => "<path d='M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'/>",
+            "pencil" => "<path d='M4 20l1-4L16 5l3 3L8 19z'/>",
+            "lock" => "<rect x='5' y='11' width='14' height='9' rx='2'/><path d='M8 11V8a4 4 0 0 1 8 0v3'/>",
+            "check" => "<circle cx='12' cy='12' r='9'/><path d='M8 12l3 3 5-6'/>",
+            "warning" => "<path d='M12 4l9 16H3z'/><path d='M12 10v4M12 17v.5'/>",
+            "chevron-right" => "<path d='M9 6l6 6-6 6'/>",
+            "chevron-down" => "<path d='M6 9l6 6 6-6'/>",
+            _ => "<circle cx='12' cy='12' r='8'/>"
+        };
+    }
+}

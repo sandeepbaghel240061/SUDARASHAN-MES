@@ -1,0 +1,166 @@
+@page "/wms/rules"
+@inject Backend Backend
+
+<PageTitle>Putaway and replenishment rules · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Putaway and replenishment rules" Subtitle="Where received goods go, and the minimum and maximum quantity to keep at a location." />
+
+<MudText Typo="Typo.h6">Putaway rules</MudText>
+<MudSimpleTable Dense="true" Elevation="0">
+    <thead><tr><th>Material</th><th>Location</th><th>Priority</th><th>Active</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var rule in _putawayRules)
+        {
+            <tr>
+                <td>@rule.MaterialCode · @rule.MaterialName</td>
+                <td>@rule.LocationCode</td>
+                <td>@rule.Priority</td>
+                <td>@(rule.IsActive ? "Yes" : "No")</td>
+                <td>
+                    @if (CanManage && rule.IsActive)
+                    {
+                        <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => DeactivatePutawayAsync(rule)">Deactivate</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (CanManage)
+{
+    <MudStack Row="true" Spacing="2" Class="mt-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudSelect T="Guid?" @bind-Value="_putawayMaterialId" Label="Material" Style="min-width:300px">
+            @foreach (var material in _materials)
+            {
+                <MudSelectItem T="Guid?" Value="material.Id">@material.Code · @material.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="Guid?" @bind-Value="_putawayLocationId" Label="Location" Style="min-width:240px">
+            @foreach (var location in _locations)
+            {
+                <MudSelectItem T="Guid?" Value="location.Id">@location.PlantCode/@location.WarehouseCode/@location.Code</MudSelectItem>
+            }
+        </MudSelect>
+        <MudNumericField T="int" @bind-Value="_putawayPriority" Label="Priority (low first)" Style="max-width:150px" />
+        <MudButton OnClick="AddPutawayAsync">Add rule</MudButton>
+    </MudStack>
+}
+
+<MudText Typo="Typo.h6" Class="mt-6">Replenishment rules</MudText>
+<MudSimpleTable Dense="true" Elevation="0">
+    <thead><tr><th>Material</th><th>Location</th><th>Minimum</th><th>Maximum</th><th>On hand</th><th>On the way</th><th></th><th></th></tr></thead>
+    <tbody>
+        @foreach (var rule in _replenishmentRules)
+        {
+            <tr>
+                <td>@rule.MaterialCode · @rule.MaterialName</td>
+                <td>@rule.TargetLocationCode</td>
+                <td>@rule.MinimumQuantity.ToString("0.######")</td>
+                <td>@rule.MaximumQuantity.ToString("0.######")</td>
+                <td>@rule.QuantityOnHand.ToString("0.######")</td>
+                <td>@rule.QuantityOnTheWay.ToString("0.######")</td>
+                <td>@(rule.IsBelowMinimum ? "Below minimum" : "")</td>
+                <td>
+                    @if (CanManage && rule.IsActive)
+                    {
+                        <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => DeactivateReplenishmentAsync(rule)">Deactivate</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (CanManage)
+{
+    <MudStack Row="true" Spacing="2" Class="mt-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudSelect T="Guid?" @bind-Value="_replenishMaterialId" Label="Material" Style="min-width:300px">
+            @foreach (var material in _materials)
+            {
+                <MudSelectItem T="Guid?" Value="material.Id">@material.Code · @material.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="Guid?" @bind-Value="_replenishLocationId" Label="Keep stocked at" Style="min-width:240px">
+            @foreach (var location in _locations)
+            {
+                <MudSelectItem T="Guid?" Value="location.Id">@location.PlantCode/@location.WarehouseCode/@location.Code</MudSelectItem>
+            }
+        </MudSelect>
+        <MudNumericField T="decimal" @bind-Value="_minimum" Label="Minimum" Style="max-width:130px" />
+        <MudNumericField T="decimal" @bind-Value="_maximum" Label="Maximum" Style="max-width:130px" />
+        <MudButton OnClick="AddReplenishmentAsync">Add rule</MudButton>
+    </MudStack>
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<PutawayRuleDto> _putawayRules = [];
+    private IReadOnlyList<ReplenishmentRuleDto> _replenishmentRules = [];
+    private IReadOnlyList<LocationOptionDto> _locations = [];
+    private IReadOnlyList<MaterialOptionDto> _materials = [];
+    private Guid? _putawayMaterialId, _putawayLocationId, _replenishMaterialId, _replenishLocationId;
+    private int _putawayPriority = 10;
+    private decimal _minimum, _maximum;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Wms.Manage);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (locationsLoaded, locations) = await Backend.TryAsync<IInventoryService, IReadOnlyList<LocationOptionDto>>(service => service.LocationsAsync(null));
+        _locations = locationsLoaded && locations is not null ? locations : [];
+        var (materialsLoaded, materials) = await Backend.TryAsync<IInventoryService, IReadOnlyList<MaterialOptionDto>>(service => service.MaterialOptionsAsync(null));
+        _materials = materialsLoaded && materials is not null ? materials : [];
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var (putawayLoaded, putaway) = await Backend.TryAsync<IWmsService, IReadOnlyList<PutawayRuleDto>>(service => service.ListPutawayRulesAsync());
+        _putawayRules = putawayLoaded && putaway is not null ? putaway : [];
+        var (replenishmentLoaded, replenishment) = await Backend.TryAsync<IWmsService, IReadOnlyList<ReplenishmentRuleDto>>(service => service.ListReplenishmentRulesAsync());
+        _replenishmentRules = replenishmentLoaded && replenishment is not null ? replenishment : [];
+    }
+
+    private async Task AddPutawayAsync()
+    {
+        if (_putawayMaterialId is not { } materialId || _putawayLocationId is not { } locationId)
+        {
+            Backend.Warn("Choose a material and a location.");
+            return;
+        }
+        var request = new CreatePutawayRuleRequest(materialId, locationId, _putawayPriority);
+        if ((await Backend.TryAsync<IWmsService, PutawayRuleDto>(service => service.CreatePutawayRuleAsync(request), "Rule added.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeactivatePutawayAsync(PutawayRuleDto rule)
+    {
+        if (await Backend.TryAsync<IWmsService>(service => service.DeactivatePutawayRuleAsync(rule.Id), "Rule deactivated."))
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task AddReplenishmentAsync()
+    {
+        if (_replenishMaterialId is not { } materialId || _replenishLocationId is not { } locationId)
+        {
+            Backend.Warn("Choose a material and a location.");
+            return;
+        }
+        var request = new CreateReplenishmentRuleRequest(materialId, locationId, _minimum, _maximum);
+        if ((await Backend.TryAsync<IWmsService, ReplenishmentRuleDto>(service => service.CreateReplenishmentRuleAsync(request), "Rule added.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeactivateReplenishmentAsync(ReplenishmentRuleDto rule)
+    {
+        if (await Backend.TryAsync<IWmsService>(service => service.DeactivateReplenishmentRuleAsync(rule.Id), "Rule deactivated."))
+        {
+            await LoadAsync();
+        }
+    }
+}

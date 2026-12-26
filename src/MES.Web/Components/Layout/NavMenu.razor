@@ -79,6 +79,17 @@
         </MudNavGroup>
     }
 
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Wms.Read))
+    {
+        <MudNavGroup Title="Warehouse management" Icon="@Icons.Material.Filled.LocalShipping" Expanded="false">
+            <MudNavLink Href="/wms">Warehouse tasks</MudNavLink>
+            <MudNavLink Href="/wms/receiving">Receiving</MudNavLink>
+            <MudNavLink Href="/wms/picking">Picking</MudNavLink>
+            <MudNavLink Href="/wms/counting">Cycle counting</MudNavLink>
+            <MudNavLink Href="/wms/rules">Putaway and replenishment rules</MudNavLink>
+        </MudNavGroup>
+    }
+
     @if (Permissions.Has(MES.Shared.Security.Permissions.Inventory.Read))
     {
         <MudNavGroup Title="Inventory" Icon="@Icons.Material.Filled.Warehouse" Expanded="false">

@@ -10424,19 +10424,340 @@ GO
 BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [configuration].[__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261226131420_GatewayIntegratorMode'
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
 )
 BEGIN
-    ALTER TABLE [machine].[EdgeGateways] ADD [IntegratorMode] nvarchar(50) NOT NULL DEFAULT N'Server';
+    IF SCHEMA_ID(N'wms') IS NULL EXEC(N'CREATE SCHEMA [wms];');
 END;
 
 IF NOT EXISTS (
     SELECT * FROM [configuration].[__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261226131420_GatewayIntegratorMode'
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    CREATE TABLE [wms].[CountSessions] (
+        [Id] uniqueidentifier NOT NULL,
+        [SessionNumber] nvarchar(50) NOT NULL,
+        [PlantId] uniqueidentifier NOT NULL,
+        [WarehouseId] uniqueidentifier NULL,
+        [StorageLocationId] uniqueidentifier NULL,
+        [IsBlind] bit NOT NULL,
+        [TolerancePercent] decimal(9,4) NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [PostedAtUtc] datetimeoffset NULL,
+        [PostedBy] nvarchar(256) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_CountSessions] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    CREATE TABLE [wms].[InboundDeliveries] (
+        [Id] uniqueidentifier NOT NULL,
+        [DeliveryNumber] nvarchar(50) NOT NULL,
+        [PlantId] uniqueidentifier NOT NULL,
+        [ReceivingLocationId] uniqueidentifier NOT NULL,
+        [SupplierName] nvarchar(200) NULL,
+        [ReferenceNumber] nvarchar(100) NULL,
+        [ExpectedOnUtc] datetimeoffset NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_InboundDeliveries] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    CREATE TABLE [wms].[PickLists] (
+        [Id] uniqueidentifier NOT NULL,
+        [PickListNumber] nvarchar(50) NOT NULL,
+        [PlantId] uniqueidentifier NOT NULL,
+        [DestinationLocationId] uniqueidentifier NOT NULL,
+        [ProductionOrderId] uniqueidentifier NULL,
+        [OrderNumber] nvarchar(50) NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [ShortQuantity] decimal(18,6) NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_PickLists] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    CREATE TABLE [wms].[PutawayRules] (
+        [Id] uniqueidentifier NOT NULL,
+        [MaterialId] uniqueidentifier NOT NULL,
+        [StorageLocationId] uniqueidentifier NOT NULL,
+        [Priority] int NOT NULL,
+        [IsActive] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_PutawayRules] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    CREATE TABLE [wms].[ReplenishmentRules] (
+        [Id] uniqueidentifier NOT NULL,
+        [MaterialId] uniqueidentifier NOT NULL,
+        [TargetLocationId] uniqueidentifier NOT NULL,
+        [MinimumQuantity] decimal(18,6) NOT NULL,
+        [MaximumQuantity] decimal(18,6) NOT NULL,
+        [IsActive] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_ReplenishmentRules] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    CREATE TABLE [wms].[WarehouseTasks] (
+        [Id] uniqueidentifier NOT NULL,
+        [TaskNumber] nvarchar(50) NOT NULL,
+        [Type] nvarchar(50) NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [MaterialId] uniqueidentifier NOT NULL,
+        [LotId] uniqueidentifier NULL,
+        [Quantity] decimal(18,6) NOT NULL,
+        [FromLocationId] uniqueidentifier NOT NULL,
+        [ToLocationId] uniqueidentifier NOT NULL,
+        [Priority] int NOT NULL,
+        [SourceReference] nvarchar(100) NULL,
+        [PickListId] uniqueidentifier NULL,
+        [InboundDeliveryId] uniqueidentifier NULL,
+        [AssignedTo] nvarchar(256) NULL,
+        [CompletedAtUtc] datetimeoffset NULL,
+        [CompletedBy] nvarchar(256) NULL,
+        [Notes] nvarchar(500) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_WarehouseTasks] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    CREATE TABLE [wms].[CountLines] (
+        [Id] uniqueidentifier NOT NULL,
+        [SessionId] uniqueidentifier NOT NULL,
+        [MaterialId] uniqueidentifier NOT NULL,
+        [LotId] uniqueidentifier NULL,
+        [StorageLocationId] uniqueidentifier NOT NULL,
+        [BookQuantity] decimal(18,6) NOT NULL,
+        [CountedQuantity] decimal(18,6) NULL,
+        [CountedBy] nvarchar(256) NULL,
+        [CountedAtUtc] datetimeoffset NULL,
+        [CountAttempts] int NOT NULL,
+        [IsPosted] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_CountLines] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_CountLines_CountSessions_SessionId] FOREIGN KEY ([SessionId]) REFERENCES [wms].[CountSessions] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    CREATE TABLE [wms].[InboundDeliveryLines] (
+        [Id] uniqueidentifier NOT NULL,
+        [DeliveryId] uniqueidentifier NOT NULL,
+        [LineNumber] int NOT NULL,
+        [MaterialId] uniqueidentifier NOT NULL,
+        [ExpectedQuantity] decimal(18,6) NOT NULL,
+        [ReceivedQuantity] decimal(18,6) NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_InboundDeliveryLines] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_InboundDeliveryLines_InboundDeliveries_DeliveryId] FOREIGN KEY ([DeliveryId]) REFERENCES [wms].[InboundDeliveries] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    CREATE INDEX [IX_CountLines_SessionId] ON [wms].[CountLines] ([SessionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_CountSessions_TenantId_SessionNumber] ON [wms].[CountSessions] ([TenantId], [SessionNumber]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InboundDeliveries_Status] ON [wms].[InboundDeliveries] ([Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_InboundDeliveries_TenantId_DeliveryNumber] ON [wms].[InboundDeliveries] ([TenantId], [DeliveryNumber]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    CREATE INDEX [IX_InboundDeliveryLines_DeliveryId] ON [wms].[InboundDeliveryLines] ([DeliveryId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    CREATE INDEX [IX_PickLists_ProductionOrderId] ON [wms].[PickLists] ([ProductionOrderId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_PickLists_TenantId_PickListNumber] ON [wms].[PickLists] ([TenantId], [PickListNumber]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    CREATE INDEX [IX_PutawayRules_MaterialId_Priority] ON [wms].[PutawayRules] ([MaterialId], [Priority]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    CREATE INDEX [IX_ReplenishmentRules_MaterialId_TargetLocationId] ON [wms].[ReplenishmentRules] ([MaterialId], [TargetLocationId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    CREATE INDEX [IX_WarehouseTasks_PickListId] ON [wms].[WarehouseTasks] ([PickListId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    CREATE INDEX [IX_WarehouseTasks_Status_Type] ON [wms].[WarehouseTasks] ([Status], [Type]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_WarehouseTasks_TenantId_TaskNumber] ON [wms].[WarehouseTasks] ([TenantId], [TaskNumber]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226124519_WarehouseManagement'
 )
 BEGIN
     INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261226131420_GatewayIntegratorMode', N'10.0.16');
+    VALUES (N'20261226124519_WarehouseManagement', N'10.0.16');
 END;
 
 COMMIT;

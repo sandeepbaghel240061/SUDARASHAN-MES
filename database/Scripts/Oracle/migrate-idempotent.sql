@@ -13695,11 +13695,292 @@ END;
 DECLARE
     v_Count INTEGER;
 BEGIN
-SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226131359_GatewayIntegratorMode';
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "wms_CountSessions" (
+        "Id" RAW(16) NOT NULL,
+        "SessionNumber" NVARCHAR2(50),
+        "PlantId" RAW(16) NOT NULL,
+        "WarehouseId" RAW(16),
+        "StorageLocationId" RAW(16),
+        "IsBlind" NUMBER(1) NOT NULL,
+        "TolerancePercent" DECIMAL(9,4) NOT NULL,
+        "Status" NVARCHAR2(50) NOT NULL,
+        "PostedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "PostedBy" NVARCHAR2(256),
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_wms_CountSessions" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "wms_InboundDeliveries" (
+        "Id" RAW(16) NOT NULL,
+        "DeliveryNumber" NVARCHAR2(50),
+        "PlantId" RAW(16) NOT NULL,
+        "ReceivingLocationId" RAW(16) NOT NULL,
+        "SupplierName" NVARCHAR2(200),
+        "ReferenceNumber" NVARCHAR2(100),
+        "ExpectedOnUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "Status" NVARCHAR2(50) NOT NULL,
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_wms_InboundDeliveries" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "wms_PickLists" (
+        "Id" RAW(16) NOT NULL,
+        "PickListNumber" NVARCHAR2(50),
+        "PlantId" RAW(16) NOT NULL,
+        "DestinationLocationId" RAW(16) NOT NULL,
+        "ProductionOrderId" RAW(16),
+        "OrderNumber" NVARCHAR2(50),
+        "Status" NVARCHAR2(50) NOT NULL,
+        "ShortQuantity" DECIMAL(18,6) NOT NULL,
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_wms_PickLists" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "wms_PutawayRules" (
+        "Id" RAW(16) NOT NULL,
+        "MaterialId" RAW(16) NOT NULL,
+        "StorageLocationId" RAW(16) NOT NULL,
+        "Priority" NUMBER(10) NOT NULL,
+        "IsActive" NUMBER(1) NOT NULL,
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_wms_PutawayRules" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "wms_ReplenishmentRules" (
+        "Id" RAW(16) NOT NULL,
+        "MaterialId" RAW(16) NOT NULL,
+        "TargetLocationId" RAW(16) NOT NULL,
+        "MinimumQuantity" DECIMAL(18,6) NOT NULL,
+        "MaximumQuantity" DECIMAL(18,6) NOT NULL,
+        "IsActive" NUMBER(1) NOT NULL,
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_wms_ReplenishmentRules" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "wms_WarehouseTasks" (
+        "Id" RAW(16) NOT NULL,
+        "TaskNumber" NVARCHAR2(50),
+        "Type" NVARCHAR2(50) NOT NULL,
+        "Status" NVARCHAR2(50) NOT NULL,
+        "MaterialId" RAW(16) NOT NULL,
+        "LotId" RAW(16),
+        "Quantity" DECIMAL(18,6) NOT NULL,
+        "FromLocationId" RAW(16) NOT NULL,
+        "ToLocationId" RAW(16) NOT NULL,
+        "Priority" NUMBER(10) NOT NULL,
+        "SourceReference" NVARCHAR2(100),
+        "PickListId" RAW(16),
+        "InboundDeliveryId" RAW(16),
+        "AssignedTo" NVARCHAR2(256),
+        "CompletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "CompletedBy" NVARCHAR2(256),
+        "Notes" NVARCHAR2(500),
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_wms_WarehouseTasks" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "wms_CountLines" (
+        "Id" RAW(16) NOT NULL,
+        "SessionId" RAW(16) NOT NULL,
+        "MaterialId" RAW(16) NOT NULL,
+        "LotId" RAW(16),
+        "StorageLocationId" RAW(16) NOT NULL,
+        "BookQuantity" DECIMAL(18,6) NOT NULL,
+        "CountedQuantity" DECIMAL(18,6),
+        "CountedBy" NVARCHAR2(256),
+        "CountedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "CountAttempts" NUMBER(10) NOT NULL,
+        "IsPosted" NUMBER(1) NOT NULL,
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_wms_CountLines" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_wms_CountLines_wms_CountSessions_SessionId" FOREIGN KEY ("SessionId") REFERENCES "wms_CountSessions" ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "wms_InboundDeliveryLines" (
+        "Id" RAW(16) NOT NULL,
+        "DeliveryId" RAW(16) NOT NULL,
+        "LineNumber" NUMBER(10) NOT NULL,
+        "MaterialId" RAW(16) NOT NULL,
+        "ExpectedQuantity" DECIMAL(18,6) NOT NULL,
+        "ReceivedQuantity" DECIMAL(18,6) NOT NULL,
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_wms_InboundDeliveryLines" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_wms_InboundDeliveryLines_wms_InboundDeliveries_DeliveryId" FOREIGN KEY ("DeliveryId") REFERENCES "wms_InboundDeliveries" ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
 IF v_Count = 0 THEN
 
     EXECUTE IMMEDIATE 
-    'ALTER TABLE "machine_EdgeGateways" ADD "IntegratorMode" NVARCHAR2(50) DEFAULT N''Server'' NOT NULL'
+    'CREATE INDEX "IX_wms_CountLines_SessionId" ON "wms_CountLines" ("SessionId")'
     ;
  END IF;
 END;
@@ -13709,12 +13990,166 @@ END;
 DECLARE
     v_Count INTEGER;
 BEGIN
-SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226131359_GatewayIntegratorMode';
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE UNIQUE INDEX "IX_wms_CountSessions_TenantId_SessionNumber" ON "wms_CountSessions" (CASE WHEN "IsDeleted" = 0 THEN "TenantId" END, CASE WHEN "IsDeleted" = 0 THEN "SessionNumber" END)'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_wms_InboundDeliveries_Status" ON "wms_InboundDeliveries" ("Status")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE UNIQUE INDEX "IX_wms_InboundDeliveries_TenantId_DeliveryNumber" ON "wms_InboundDeliveries" (CASE WHEN "IsDeleted" = 0 THEN "TenantId" END, CASE WHEN "IsDeleted" = 0 THEN "DeliveryNumber" END)'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_wms_InboundDeliveryLines_DeliveryId" ON "wms_InboundDeliveryLines" ("DeliveryId")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_wms_PickLists_ProductionOrderId" ON "wms_PickLists" ("ProductionOrderId")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE UNIQUE INDEX "IX_wms_PickLists_TenantId_PickListNumber" ON "wms_PickLists" (CASE WHEN "IsDeleted" = 0 THEN "TenantId" END, CASE WHEN "IsDeleted" = 0 THEN "PickListNumber" END)'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_wms_PutawayRules_MaterialId_Priority" ON "wms_PutawayRules" ("MaterialId", "Priority")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_wms_ReplenishmentRules_MaterialId_TargetLocationId" ON "wms_ReplenishmentRules" ("MaterialId", "TargetLocationId")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_wms_WarehouseTasks_PickListId" ON "wms_WarehouseTasks" ("PickListId")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_wms_WarehouseTasks_Status_Type" ON "wms_WarehouseTasks" ("Status", "Type")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE UNIQUE INDEX "IX_wms_WarehouseTasks_TenantId_TaskNumber" ON "wms_WarehouseTasks" (CASE WHEN "IsDeleted" = 0 THEN "TenantId" END, CASE WHEN "IsDeleted" = 0 THEN "TaskNumber" END)'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226124456_WarehouseManagement';
 IF v_Count = 0 THEN
 
     EXECUTE IMMEDIATE 
     'INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES (N''20261226131359_GatewayIntegratorMode'', N''10.0.16'')'
+    VALUES (N''20261226124456_WarehouseManagement'', N''10.0.16'')'
     ;
  END IF;
 END;

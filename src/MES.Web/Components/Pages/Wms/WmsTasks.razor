@@ -1,0 +1,188 @@
+@page "/wms"
+@inject Backend Backend
+
+<PageTitle>Warehouse tasks · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Warehouse tasks" Subtitle="Putaway, picking and replenishment work. Completing a task moves the stock.">
+    <Actions>
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Autorenew" OnClick="RunReplenishmentAsync">Run replenishment</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+@if (_overview is { } overview)
+{
+    <MudStack Row="true" Spacing="3" Class="mb-3" Wrap="Wrap.Wrap">
+        <MudPaper Class="pa-3"><MudText Typo="Typo.caption">Open deliveries</MudText><MudText Typo="Typo.h5">@overview.OpenDeliveries</MudText></MudPaper>
+        <MudPaper Class="pa-3"><MudText Typo="Typo.caption">Putaway tasks</MudText><MudText Typo="Typo.h5">@overview.OpenPutawayTasks</MudText></MudPaper>
+        <MudPaper Class="pa-3"><MudText Typo="Typo.caption">Pick tasks</MudText><MudText Typo="Typo.h5">@overview.OpenPickTasks</MudText></MudPaper>
+        <MudPaper Class="pa-3"><MudText Typo="Typo.caption">Replenishment tasks</MudText><MudText Typo="Typo.h5">@overview.OpenReplenishmentTasks</MudText></MudPaper>
+        <MudPaper Class="pa-3"><MudText Typo="Typo.caption">Counts in progress</MudText><MudText Typo="Typo.h5">@overview.CountsInProgress</MudText></MudPaper>
+        <MudPaper Class="pa-3"><MudText Typo="Typo.caption">Locations below minimum</MudText><MudText Typo="Typo.h5">@overview.RulesBelowMinimum</MudText></MudPaper>
+    </MudStack>
+}
+
+<MudStack Row="true" Spacing="2" Class="mb-2" AlignItems="AlignItems.Center">
+    <MudSelect T="WarehouseTaskType?" Value="_type" ValueChanged="TypeChanged" Label="Type" Clearable="true" Style="max-width:200px">
+        @foreach (var type in Enum.GetValues<WarehouseTaskType>())
+        {
+            <MudSelectItem T="WarehouseTaskType?" Value="type">@type</MudSelectItem>
+        }
+    </MudSelect>
+    <MudCheckBox T="bool" Value="_onlyOpen" ValueChanged="OnlyOpenChanged" Label="Open only" />
+    <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" />
+</MudStack>
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Task</th><th>Type</th><th>Material</th><th>Lot</th><th>Quantity</th><th>From</th><th>To</th><th>For</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var task in _tasks)
+        {
+            <tr>
+                <td>@task.TaskNumber</td>
+                <td>@task.Type</td>
+                <td>@task.MaterialCode · @task.MaterialName</td>
+                <td>@task.LotNumber</td>
+                <td>@task.Quantity.ToString("0.######") @task.UomCode</td>
+                <td>@task.FromLocationCode</td>
+                <td>@task.ToLocationCode</td>
+                <td>@task.SourceReference</td>
+                <td>@task.Status @(task.AssignedTo is null ? "" : $"({task.AssignedTo})")</td>
+                <td style="white-space:nowrap">
+                    @if (CanOperate && task.Status is WarehouseTaskStatus.Open or WarehouseTaskStatus.InProgress)
+                    {
+                        @if (task.Status == WarehouseTaskStatus.Open)
+                        {
+                            <MudButton Size="Size.Small" OnClick="() => ClaimAsync(task)">Take</MudButton>
+                        }
+                        <MudButton Size="Size.Small" Color="Color.Success" OnClick="() => StartComplete(task)">Done</MudButton>
+                    }
+                    @if (CanManage && task.Status is WarehouseTaskStatus.Open or WarehouseTaskStatus.InProgress)
+                    {
+                        <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => CancelAsync(task)">Cancel</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_tasks.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No tasks.</MudText>
+}
+
+@if (_completing is { } completing)
+{
+    <MudPaper Class="pa-3 mt-3">
+        <MudText Typo="Typo.subtitle1">Complete @completing.TaskNumber: move @completing.Quantity.ToString("0.######") @completing.UomCode of @completing.MaterialCode from @completing.FromLocationCode to @completing.ToLocationCode</MudText>
+        <MudStack Row="true" Spacing="2" Class="mt-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            @if (completing.Type == WarehouseTaskType.Putaway)
+            {
+                <MudSelect T="Guid?" @bind-Value="_actualLocationId" Label="Put away to (default is the suggestion)" Clearable="true" Style="min-width:280px">
+                    @foreach (var location in _locations.Where(location => !location.IsBlocked))
+                    {
+                        <MudSelectItem T="Guid?" Value="location.Id">@location.WarehouseCode/@location.Code</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            <MudTextField @bind-Value="_notes" Label="Note (optional)" Style="min-width:260px" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CompleteAsync">Confirm</MudButton>
+            <MudButton OnClick="() => _completing = null">Close</MudButton>
+        </MudStack>
+    </MudPaper>
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<WarehouseTaskDto> _tasks = [];
+    private IReadOnlyList<LocationOptionDto> _locations = [];
+    private WmsOverviewDto? _overview;
+    private WarehouseTaskType? _type;
+    private bool _onlyOpen = true;
+    private WarehouseTaskDto? _completing;
+    private Guid? _actualLocationId;
+    private string? _notes;
+
+    private bool CanOperate => Permissions.Has(MES.Shared.Security.Permissions.Wms.Operate);
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Wms.Manage);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (locationsLoaded, locations) = await Backend.TryAsync<IInventoryService, IReadOnlyList<LocationOptionDto>>(service => service.LocationsAsync(null));
+        _locations = locationsLoaded && locations is not null ? locations : [];
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var filter = new WarehouseTaskFilter(_type, null, _onlyOpen);
+        var (loaded, page) = await Backend.TryAsync<IWmsService, MES.Shared.Paging.PagedResult<WarehouseTaskDto>>(
+            service => service.ListTasksAsync(new MES.Shared.Paging.PageRequest(1, 200), filter));
+        _tasks = loaded && page is not null ? page.Items : [];
+        var (overviewLoaded, overview) = await Backend.TryAsync<IWmsService, WmsOverviewDto>(service => service.OverviewAsync());
+        _overview = overviewLoaded ? overview : null;
+    }
+
+    private async Task TypeChanged(WarehouseTaskType? type)
+    {
+        _type = type;
+        await LoadAsync();
+    }
+
+    private async Task OnlyOpenChanged(bool onlyOpen)
+    {
+        _onlyOpen = onlyOpen;
+        await LoadAsync();
+    }
+
+    private async Task ClaimAsync(WarehouseTaskDto task)
+    {
+        if ((await Backend.TryAsync<IWmsService, WarehouseTaskDto>(service => service.ClaimTaskAsync(task.Id), "Task taken.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private void StartComplete(WarehouseTaskDto task)
+    {
+        _completing = task;
+        _actualLocationId = null;
+        _notes = null;
+    }
+
+    private async Task CompleteAsync()
+    {
+        if (_completing is not { } task)
+        {
+            return;
+        }
+        var request = new CompleteTaskRequest(_actualLocationId, _notes);
+        if ((await Backend.TryAsync<IWmsService, WarehouseTaskDto>(service => service.CompleteTaskAsync(task.Id, request), "Task done, stock moved.")).Ok)
+        {
+            _completing = null;
+            await LoadAsync();
+        }
+    }
+
+    private async Task CancelAsync(WarehouseTaskDto task)
+    {
+        if ((await Backend.TryAsync<IWmsService, WarehouseTaskDto>(service => service.CancelTaskAsync(task.Id, new CancelTaskRequest("Cancelled in the portal")), "Task cancelled.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task RunReplenishmentAsync()
+    {
+        var (ok, lines) = await Backend.TryAsync<IWmsService, IReadOnlyList<ReplenishmentRunLineDto>>(service => service.RunReplenishmentAsync());
+        if (ok)
+        {
+            var created = lines?.Sum(line => line.TasksCreated) ?? 0;
+            var linesWithShortage = lines?.Count(line => line.ShortQuantity > 0) ?? 0;
+            Backend.Inform(created == 0 ? "Nothing to replenish." : $"{created} replenishment tasks created" + (linesWithShortage > 0 ? $"; {linesWithShortage} locations could not be filled completely." : "."));
+            await LoadAsync();
+        }
+    }
+}

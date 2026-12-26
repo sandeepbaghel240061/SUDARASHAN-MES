@@ -11,7 +11,7 @@ public sealed class GraphEditor
 {
     private const int MaximumUndoSteps = 100;
     private const int NodeWidth = 168;
-    private const int NodeHeight = 60;
+    private const int NodeHeight = 84;
 
     private readonly Stack<string> undoStack = new();
     private readonly Stack<string> redoStack = new();

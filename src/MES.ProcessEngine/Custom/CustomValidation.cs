@@ -28,7 +28,7 @@ public static partial class CustomValidation
     private static readonly string[] OperationSettingKinds =
         ["Text", "Template", "Expression", "Number", "Boolean", "Choice", "Variable", "MultilineText"];
 
-    private static readonly string[] FormFieldKinds = ["Text", "MultilineText", "Number", "Boolean", "DateTime", "Choice", "ReasonCode"];
+    private static readonly string[] FormFieldKinds = ["Text", "MultilineText", "Number", "Boolean", "DateTime", "Choice", "ReasonCode", "Component"];
 
     public static bool IsValidIdentifier(string? name) => name is not null && NamePattern().IsMatch(name);
 
@@ -391,6 +391,41 @@ public static partial class CustomValidation
 
     // ---- forms ----------------------------------------------------------------------------------
 
+    /// <summary>
+    /// A Component field holds the markup of a web component. A tag or value that cannot work is an error; an
+    /// attribute the component does not know is only a warning and is accepted. Linked outputs must name another
+    /// field of the form that can hold the value.
+    /// </summary>
+    private static void ValidateComponentField(CustomFormField field, CustomFormBody body)
+    {
+        field.IsRequired = false;
+        field.DefaultValue = null;
+        field.Choices = [];
+        field.Labels = null;
+        var check = MES.Shared.WebComponents.WebComponentMarkup.Check(field.ComponentMarkup);
+        if (check.HasErrors)
+        {
+            throw new DomainException($"Field '{field.Name}': {string.Join(" ", check.Errors.Select(issue => issue.Message))}");
+        }
+        field.ComponentMarkup = field.ComponentMarkup!.Trim();
+        foreach (var (output, linkedFieldName) in MES.Shared.WebComponents.WebComponentMarkup.OutputLinks(check))
+        {
+            var linkedField = body.Fields.FirstOrDefault(other => string.Equals(other.Name, linkedFieldName, StringComparison.OrdinalIgnoreCase));
+            if (linkedField is null)
+            {
+                throw new DomainException($"Field '{field.Name}': link-{output} names '{linkedFieldName}', which is not a field of the form.");
+            }
+            var linkedKind = linkedField.Kind;
+            var canHoldValue = linkedKind.Equals("Text", StringComparison.OrdinalIgnoreCase)
+                || linkedKind.Equals("MultilineText", StringComparison.OrdinalIgnoreCase)
+                || (linkedKind.Equals("Number", StringComparison.OrdinalIgnoreCase) && output == "defect-count");
+            if (!canHoldValue)
+            {
+                throw new DomainException($"Field '{field.Name}': link-{output} needs a {(output == "defect-count" ? "Text or Number" : "Text")} field, but '{linkedField.Name}' is {linkedKind}.");
+            }
+        }
+    }
+
     public static void ValidateForm(CustomFormBody body)
     {
         if (body.Fields.Count is 0 or > MaximumFields)
@@ -414,6 +449,14 @@ public static partial class CustomValidation
                 field.ReasonCategory = ReasonCategoryOf(field).ToString();
                 field.Choices = [];
                 field.Labels = null;
+            }
+            if (field.Kind.Equals("Component", StringComparison.OrdinalIgnoreCase))
+            {
+                ValidateComponentField(field, body);
+            }
+            else
+            {
+                field.ComponentMarkup = null;
             }
             if (field.Kind.Equals("Choice", StringComparison.OrdinalIgnoreCase) && field.Choices.Count == 0)
             {

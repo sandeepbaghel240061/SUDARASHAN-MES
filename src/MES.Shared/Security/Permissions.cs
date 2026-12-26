@@ -282,6 +282,18 @@ public static class Permissions
         public const string Manage = "energy.manage";
     }
 
+    public static class Wms
+    {
+        /// <summary>See deliveries, warehouse tasks, pick lists, rules and counts.</summary>
+        public const string Read = "wms.read";
+        /// <summary>Receive deliveries, do putaway, pick and replenishment tasks, enter count results.</summary>
+        public const string Operate = "wms.operate";
+        /// <summary>Announce deliveries, create pick lists and counts, run replenishment, maintain rules, cancel tasks.</summary>
+        public const string Manage = "wms.manage";
+        /// <summary>Review a cycle count, send it back for recount and post its differences (not the person who counted).</summary>
+        public const string ApproveCount = "wms.approve-count";
+    }
+
     public static class SupplierQuality
     {
         /// <summary>See supplier corrective actions and supplier scorecards.</summary>
@@ -524,6 +536,10 @@ public static class Permissions
         new(Energy.Read, "Energy", "See energy meters, readings, emission factors and the consumption summary"),
         new(Energy.Record, "Energy", "Record energy meter readings"),
         new(Energy.Manage, "Energy", "Create and deactivate energy meters, maintain emission factors"),
+        new(Wms.Read, "Warehouse management", "See deliveries, putaway, pick and replenishment tasks, rules and cycle counts"),
+        new(Wms.Operate, "Warehouse management", "Receive deliveries, complete warehouse tasks and enter count results"),
+        new(Wms.Manage, "Warehouse management", "Announce deliveries, create pick lists and counts, run replenishment, maintain putaway and replenishment rules"),
+        new(Wms.ApproveCount, "Warehouse management", "Review and post cycle counts and see book quantities during a blind count"),
         new(SupplierQuality.Read, "Supplier quality", "See supplier corrective actions and supplier scorecards"),
         new(SupplierQuality.Manage, "Supplier quality", "Send, answer, close and cancel supplier corrective action requests"),
         new(Documents.Read, "Documents", "See controlled documents and acknowledge the effective revision"),

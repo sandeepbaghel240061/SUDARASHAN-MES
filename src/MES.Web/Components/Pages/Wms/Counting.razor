@@ -1,0 +1,193 @@
+@page "/wms/counting"
+@inject Backend Backend
+
+<PageTitle>Cycle counting · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Cycle counting" Subtitle="Count stock without seeing the book quantity, review the differences and post them. A second person approves." />
+
+@if (CanManage)
+{
+    <MudStack Row="true" Spacing="2" Class="mb-3" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudSelect T="Guid?" @bind-Value="_warehouseKey" Label="Warehouse" Style="min-width:260px">
+            @foreach (var warehouse in Warehouses)
+            {
+                <MudSelectItem T="Guid?" Value="warehouse.WarehouseId">@warehouse.PlantCode/@warehouse.WarehouseCode</MudSelectItem>
+            }
+        </MudSelect>
+        <MudNumericField T="decimal" @bind-Value="_tolerance" Label="Tolerance %" Style="max-width:130px" />
+        <MudCheckBox T="bool" @bind-Value="_blind" Label="Blind count" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">Start count</MudButton>
+    </MudStack>
+}
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Count</th><th>Status</th><th>Blind</th><th>Counted</th><th>Differences</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var session in _sessions)
+        {
+            <tr>
+                <td>@session.SessionNumber</td>
+                <td>@session.Status</td>
+                <td>@(session.IsBlind ? "Yes" : "No")</td>
+                <td>@session.CountedLineCount of @session.LineCount</td>
+                <td>@session.DifferenceLineCount</td>
+                <td><MudButton Size="Size.Small" OnClick="() => OpenAsync(session)">Open</MudButton></td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_sessions.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No counts.</MudText>
+}
+
+@if (_open is { } open)
+{
+    <MudText Typo="Typo.h6" Class="mt-4">@open.Summary.SessionNumber (@open.Summary.Status)</MudText>
+    <MudStack Row="true" Spacing="2" Class="mb-2">
+        @if (CanOperate && open.Summary.Status == CountSessionStatus.Counting)
+        {
+            <MudButton OnClick="SubmitAsync">Submit for review</MudButton>
+        }
+        @if (CanApprove && open.Summary.Status == CountSessionStatus.Review)
+        {
+            <MudButton OnClick="ReopenAsync">Send back for recount</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="PostAsync">Post differences</MudButton>
+        }
+    </MudStack>
+    <MudSimpleTable Dense="true" Elevation="0">
+        <thead><tr><th>Location</th><th>Material</th><th>Lot</th><th>Book</th><th>Counted</th><th>Difference</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var line in open.Lines)
+            {
+                <tr style="@(line.ExceedsTolerance ? "background:#fff3cd" : "")">
+                    <td>@line.LocationCode</td>
+                    <td>@line.MaterialCode · @line.MaterialName</td>
+                    <td>@line.LotNumber</td>
+                    <td>@(line.BookQuantity?.ToString("0.######") ?? "hidden") @line.UomCode</td>
+                    <td>@line.CountedQuantity?.ToString("0.######")</td>
+                    <td>@line.Difference?.ToString("+0.######;-0.######;0")</td>
+                    <td>
+                        @if (CanOperate && open.Summary.Status == CountSessionStatus.Counting)
+                        {
+                            <MudNumericField T="decimal" @bind-Value="_entered[line.Id]" Style="max-width:120px;display:inline-block" Margin="Margin.Dense" />
+                            <MudButton Size="Size.Small" OnClick="() => CountAsync(line)">Save</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<CountSessionSummaryDto> _sessions = [];
+    private IReadOnlyList<LocationOptionDto> _locations = [];
+    private CountSessionDto? _open;
+    private readonly Dictionary<Guid, decimal> _entered = [];
+    private Guid? _warehouseKey;
+    private decimal _tolerance = 2;
+    private bool _blind = true;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Wms.Manage);
+    private bool CanOperate => Permissions.Has(MES.Shared.Security.Permissions.Wms.Operate);
+    private bool CanApprove => Permissions.Has(MES.Shared.Security.Permissions.Wms.ApproveCount);
+
+    private IEnumerable<LocationOptionDto> Warehouses => _locations.DistinctBy(location => location.WarehouseId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (locationsLoaded, locations) = await Backend.TryAsync<IInventoryService, IReadOnlyList<LocationOptionDto>>(service => service.LocationsAsync(null));
+        _locations = locationsLoaded && locations is not null ? locations : [];
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var (loaded, page) = await Backend.TryAsync<IWarehouseCountService, MES.Shared.Paging.PagedResult<CountSessionSummaryDto>>(
+            service => service.ListAsync(new MES.Shared.Paging.PageRequest(1, 50)));
+        _sessions = loaded && page is not null ? page.Items : [];
+    }
+
+    private async Task CreateAsync()
+    {
+        var warehouse = Warehouses.FirstOrDefault(location => location.WarehouseId == _warehouseKey);
+        if (warehouse is null)
+        {
+            Backend.Warn("Choose a warehouse.");
+            return;
+        }
+        var request = new CreateCountRequest(warehouse.PlantId, warehouse.WarehouseId, null, _blind, _tolerance);
+        var (ok, created) = await Backend.TryAsync<IWarehouseCountService, CountSessionDto>(service => service.CreateAsync(request), "Count started.");
+        if (ok && created is not null)
+        {
+            Show(created);
+            await LoadAsync();
+        }
+    }
+
+    private async Task OpenAsync(CountSessionSummaryDto session)
+    {
+        var (ok, loaded) = await Backend.TryAsync<IWarehouseCountService, CountSessionDto>(service => service.GetAsync(session.Id));
+        if (ok && loaded is not null)
+        {
+            Show(loaded);
+        }
+    }
+
+    private void Show(CountSessionDto session)
+    {
+        _open = session;
+        foreach (var line in session.Lines)
+        {
+            _entered[line.Id] = line.CountedQuantity ?? 0;
+        }
+    }
+
+    private async Task CountAsync(CountLineDto line)
+    {
+        var sessionId = _open!.Summary.Id;
+        var request = new RecordCountRequest(_entered[line.Id]);
+        var (ok, updated) = await Backend.TryAsync<IWarehouseCountService, CountSessionDto>(service => service.RecordCountAsync(sessionId, line.Id, request));
+        if (ok && updated is not null)
+        {
+            Show(updated);
+            await LoadAsync();
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        var sessionId = _open!.Summary.Id;
+        var (ok, updated) = await Backend.TryAsync<IWarehouseCountService, CountSessionDto>(service => service.SubmitAsync(sessionId), "Count submitted for review.");
+        if (ok && updated is not null)
+        {
+            Show(updated);
+            await LoadAsync();
+        }
+    }
+
+    private async Task ReopenAsync()
+    {
+        var sessionId = _open!.Summary.Id;
+        var (ok, updated) = await Backend.TryAsync<IWarehouseCountService, CountSessionDto>(service => service.ReopenAsync(sessionId), "Sent back for recount.");
+        if (ok && updated is not null)
+        {
+            Show(updated);
+            await LoadAsync();
+        }
+    }
+
+    private async Task PostAsync()
+    {
+        var sessionId = _open!.Summary.Id;
+        var (ok, result) = await Backend.TryAsync<IWarehouseCountService, CountPostResultDto>(service => service.PostAsync(sessionId));
+        if (ok && result is not null)
+        {
+            Backend.Inform($"Count posted: {result.AdjustmentsPosted} adjustments.");
+            await OpenAsync(result.Summary);
+            await LoadAsync();
+        }
+    }
+}
