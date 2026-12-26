@@ -106,7 +106,7 @@ public sealed class CustomFormField
 {
     public string Name { get; set; } = string.Empty;
     public string? Label { get; set; }
-    /// <summary>Text, MultilineText, Number, Boolean, DateTime, Choice or ReasonCode (a code of the shared reason catalog).</summary>
+    /// <summary>Text, MultilineText, Number, Boolean, DateTime, Choice, ReasonCode (a code of the shared reason catalog) or Component (a web component such as mes-vqdt-3d).</summary>
     public string Kind { get; set; } = "Text";
     /// <summary>ReasonCode fields only: the category of the shared reason catalog the person chooses from (default Defect).</summary>
     public string? ReasonCategory { get; set; }
@@ -116,6 +116,12 @@ public sealed class CustomFormField
     public List<string> Choices { get; set; } = [];
     public string? DefaultValue { get; set; }
     public string? Help { get; set; }
+    /// <summary>
+    /// Component fields only: the markup of the web component, for example
+    /// &lt;mes-vqdt-3d model="PUMP-3D" link-defect="LastDefect"&gt;. A component field has no value of its own;
+    /// it writes outputs into other fields of the form (the "link-" attributes).
+    /// </summary>
+    public string? ComponentMarkup { get; set; }
 }
 
 public enum CustomFormSubmitKind

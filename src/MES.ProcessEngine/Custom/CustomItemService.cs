@@ -313,7 +313,7 @@ internal sealed class CustomItemService(
         if (body.SubmitKind == CustomFormSubmitKind.Table)
         {
             var table = await PublishedTableBodyAsync(body.SubmitTarget, "The form", cancellationToken);
-            foreach (var field in body.Fields)
+            foreach (var field in body.Fields.Where(field => !field.Kind.Equals("Component", StringComparison.OrdinalIgnoreCase)))
             {
                 if (!table.Columns.Any(column => string.Equals(column.Name, field.Name, StringComparison.OrdinalIgnoreCase)))
                 {
@@ -580,13 +580,14 @@ internal sealed class CustomItemService(
     {
         foreach (var givenName in given.Keys)
         {
-            if (!body.Fields.Any(field => string.Equals(field.Name, givenName, StringComparison.OrdinalIgnoreCase)))
+            if (!body.Fields.Any(field => string.Equals(field.Name, givenName, StringComparison.OrdinalIgnoreCase)
+                && !field.Kind.Equals("Component", StringComparison.OrdinalIgnoreCase)))
             {
                 throw new DomainException($"The form has no field '{givenName}'.");
             }
         }
         var values = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-        foreach (var field in body.Fields)
+        foreach (var field in body.Fields.Where(field => !field.Kind.Equals("Component", StringComparison.OrdinalIgnoreCase)))
         {
             given.TryGetValue(field.Name, out var text);
             if (string.IsNullOrWhiteSpace(text) && !string.IsNullOrWhiteSpace(field.DefaultValue))

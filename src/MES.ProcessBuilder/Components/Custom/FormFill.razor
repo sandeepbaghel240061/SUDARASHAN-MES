@@ -10,6 +10,9 @@
         <label>@(field.Label ?? field.Name)@(field.IsRequired ? " *" : "")</label>
         @switch (field.Kind)
         {
+            case "Component":
+                <div class="pb-muted">Web component <code>@field.ComponentMarkup</code> — shown in the portal.</div>
+                break;
             case "Boolean":
                 <input type="checkbox" checked="@(Value(field) == "true")" @onchange="changeEvent => _values[field.Name] = (changeEvent.Value is true).ToString().ToLowerInvariant()" />
                 break;
@@ -60,7 +63,7 @@
         _message = null;
         try
         {
-            var values = Body.Fields.ToDictionary(field => field.Name, field => (string?)Value(field), StringComparer.OrdinalIgnoreCase);
+            var values = Body.Fields.Where(field => field.Kind != "Component").ToDictionary(field => field.Name, field => (string?)Value(field), StringComparer.OrdinalIgnoreCase);
             var result = await OnSubmit!(values);
             _message = result.Message + (result.ProcessInstanceNumber is null ? "" : $" Process {result.ProcessInstanceNumber} started.");
             _values.Clear();
