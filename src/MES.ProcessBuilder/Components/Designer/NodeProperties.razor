@@ -12,11 +12,50 @@
             <div class="pb-error">Not executable: @Descriptor.NotExecutableReason The process cannot be released while it has this step.</div>
         }
     }
+    <div class="pb-subtabs">
+        <button class="@(_tab == "general" ? "pb-current" : "")" @onclick='() => _tab = "general"'>General</button>
+        <button class="@(_tab == "instructions" ? "pb-current" : "")" @onclick='() => _tab = "instructions"'>Work instructions</button>
+        <button class="@(_tab == "links" ? "pb-current" : "")" @onclick='() => _tab = "links"'>Links (@Node.Links.Count)</button>
+        <button class="@(_tab == "advanced" ? "pb-current" : "")" @onclick='() => _tab = "advanced"'>Advanced</button>
+    </div>
+    @if (_tab == "general")
+    {
     <div class="pb-field">
         <label>Name</label>
         <input value="@Node.Name" disabled="@ReadOnly" @onchange="ChangeName" />
     </div>
-    @if (Node.Type != ActivityTypes.Start && !ProcessGraph.IsTerminal(Node.Type) && Node.Type != ActivityTypes.GoBack)
+    }
+    @if (_tab == "instructions")
+    {
+        <div class="pb-muted">Text shown to the operator at this step. Use **bold**, *italic* and lines starting with "- " for a list.</div>
+        <div class="pb-richbar">
+            <button disabled="@ReadOnly" title="Bold" @onclick='() => AppendInstruction("**bold**")'><b>B</b></button>
+            <button disabled="@ReadOnly" title="Italic" @onclick='() => AppendInstruction("*italic*")'><i>I</i></button>
+            <button disabled="@ReadOnly" title="List item" @onclick='() => AppendInstruction("\n- item")'>• list</button>
+        </div>
+        <textarea rows="7" disabled="@ReadOnly" value="@WorkInstructions" @onchange="ChangeWorkInstructions"></textarea>
+        <div class="pb-muted" style="margin-top:6px">Preview</div>
+        <div class="pb-richpreview">@((MarkupString)RenderInstructions(WorkInstructions))</div>
+    }
+    @if (_tab == "links")
+    {
+        <div class="pb-muted">Link this step to what it needs: a resource, document, specification, characteristic, component, skill or role.</div>
+        @foreach (var link in Node.Links.ToList())
+        {
+            <div class="pb-row pb-linkrow">
+                <select value="@link.Kind" disabled="@ReadOnly" @onchange="changeEvent => ChangeLink(link, changeEvent.Value?.ToString() ?? link.Kind, link.Code)">
+                    @foreach (var kind in LinkKinds)
+                    {
+                        <option value="@kind" selected="@(kind == link.Kind)">@kind</option>
+                    }
+                </select>
+                <input value="@link.Code" placeholder="code or name" disabled="@ReadOnly" @onchange="changeEvent => ChangeLink(link, link.Kind, changeEvent.Value?.ToString() ?? string.Empty)" />
+                <button class="pb-button" disabled="@ReadOnly" title="Remove the link" @onclick="() => RemoveLink(link)">✕</button>
+            </div>
+        }
+        <button class="pb-button" disabled="@ReadOnly" @onclick="AddLink">＋ Add link</button>
+    }
+    @if (_tab == "advanced" && Node.Type != ActivityTypes.Start && !ProcessGraph.IsTerminal(Node.Type) && Node.Type != ActivityTypes.GoBack)
     {
         <div class="pb-row">
             <div class="pb-field">
@@ -31,7 +70,7 @@
     }
 </div>
 
-@if (EffectiveDescriptor is { Settings.Count: > 0 })
+@if (_tab == "general" && EffectiveDescriptor is { Settings.Count: > 0 })
 {
     <div class="pb-section">
         <h3>Settings</h3>
@@ -207,6 +246,71 @@
         Editor.BeginChange();
         Node.Name = changeEvent.Value?.ToString() ?? string.Empty;
         await OnChanged.InvokeAsync();
+    }
+
+    private string _tab = "general";
+    private static readonly string[] LinkKinds = ["Resource", "Document", "Specification", "Characteristic", "Component", "Product", "Skill", "Role"];
+
+    private async Task AddLink()
+    {
+        if (ReadOnly) return;
+        Editor.BeginChange();
+        Node.Links.Add(new ProcessNodeLink());
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task ChangeLink(ProcessNodeLink link, string kind, string code)
+    {
+        if (ReadOnly) return;
+        Editor.BeginChange();
+        link.Kind = kind;
+        link.Code = code.Trim();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task RemoveLink(ProcessNodeLink link)
+    {
+        if (ReadOnly) return;
+        Editor.BeginChange();
+        Node.Links.Remove(link);
+        await OnChanged.InvokeAsync();
+    }
+    private const string WorkInstructionsKey = "_workInstructions";
+
+    private string WorkInstructions => Node.Settings.TryGetValue(WorkInstructionsKey, out var text) ? text : string.Empty;
+
+    private async Task ChangeWorkInstructions(ChangeEventArgs changeEvent)
+    {
+        if (ReadOnly) return;
+        Node.Settings[WorkInstructionsKey] = changeEvent.Value?.ToString() ?? string.Empty;
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task AppendInstruction(string snippet)
+    {
+        if (ReadOnly) return;
+        Node.Settings[WorkInstructionsKey] = WorkInstructions + snippet.Replace("\\n", "\n");
+        await OnChanged.InvokeAsync();
+    }
+
+    /// <summary>Turns the small text format into safe HTML: everything is encoded first, then only bold, italic, lists and line breaks are added.</summary>
+    private static string RenderInstructions(string text)
+    {
+        var encoded = System.Net.WebUtility.HtmlEncode(text ?? string.Empty);
+        var lines = encoded.Replace("\r", string.Empty).Split('\n');
+        var builder = new System.Text.StringBuilder();
+        var insideList = false;
+        foreach (var line in lines)
+        {
+            var isListItem = line.StartsWith("- ", StringComparison.Ordinal);
+            if (isListItem && !insideList) { builder.Append("<ul>"); insideList = true; }
+            if (!isListItem && insideList) { builder.Append("</ul>"); insideList = false; }
+            var formatted = System.Text.RegularExpressions.Regex.Replace(isListItem ? line[2..] : line, @"\*\*(.+?)\*\*", "<b>$1</b>");
+            formatted = System.Text.RegularExpressions.Regex.Replace(formatted, @"\*(.+?)\*", "<i>$1</i>");
+            builder.Append(isListItem ? $"<li>{formatted}</li>" : $"{formatted}<br/>");
+        }
+        if (insideList) builder.Append("</ul>");
+        return builder.ToString();
     }
 
     private async Task ChangeRetries(ChangeEventArgs changeEvent)

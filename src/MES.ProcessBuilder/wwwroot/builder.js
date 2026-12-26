@@ -124,6 +124,15 @@ window.processCanvas = {
     },
 };
 
+// A variable dragged from the variable explorer drops its name into a text field (the browser does that for plain text).
+document.addEventListener('dragstart', function (event) {
+    const variableElement = event.target.closest ? event.target.closest('[data-variable-name]') : null;
+    if (variableElement) {
+        event.dataTransfer.setData('text/plain', variableElement.dataset.variableName);
+        event.dataTransfer.effectAllowed = 'copy';
+    }
+});
+
 document.addEventListener('dragstart', function (event) {
     const element = event.target.closest ? event.target.closest('[data-activity-type]') : null;
     if (element) {

@@ -11,7 +11,7 @@ public sealed class GraphEditor
 {
     private const int MaximumUndoSteps = 100;
     private const int NodeWidth = 168;
-    private const int NodeHeight = 60;
+    private const int NodeHeight = 84;
 
     private readonly Stack<string> undoStack = new();
     private readonly Stack<string> redoStack = new();
@@ -303,6 +303,19 @@ public sealed class GraphEditor
                 || node.Type.Contains(text, StringComparison.OrdinalIgnoreCase)
                 || node.Settings.Values.Any(value => value.Contains(text, StringComparison.OrdinalIgnoreCase)))
             .ToList();
+    }
+
+    public void SetDesignStatus(ProcessDesignStatus status)
+    {
+        BeginChange();
+        Graph.DesignStatus = status;
+    }
+
+    /// <summary>Protects the design for one user, or removes the protection when userName is empty.</summary>
+    public void SetProtection(string? userName)
+    {
+        BeginChange();
+        Graph.ProtectedBy = string.IsNullOrWhiteSpace(userName) ? null : userName;
     }
 
     public void AddVariable()

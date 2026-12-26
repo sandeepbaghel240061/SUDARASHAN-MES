@@ -49,15 +49,36 @@
                data-node-id="@node.Id" data-x="@node.X" data-y="@node.Y"
                @onclick="() => SelectNode(node.Id)" @onclick:stopPropagation="true"
                @oncontextmenu="args => OnNodeContextMenu(node.Id, args)" @oncontextmenu:preventDefault="true" @oncontextmenu:stopPropagation="true">
-                <rect width="@GraphEditor.Width" height="@GraphEditor.Height" rx="@(isTerminal ? 30 : 6)"
-                      fill="@ColorOf(descriptor?.Category, node.Type)" />
-                @if (!isTerminal)
+                @if (isTerminal)
                 {
-                    @* The information bar below the name bar, like a step in a flow diagram. *@
-                    <path d="M0,36 H@GraphEditor.Width V@(GraphEditor.Height - 6) a6,6 0 0 1 -6,6 H6 a6,6 0 0 1 -6,-6 Z" fill="rgba(0,0,0,0.3)" style="stroke:none" />
+                    <rect width="@GraphEditor.Width" height="@GraphEditor.Height" rx="30" fill="@ColorOf(descriptor?.Category, node.Type)" />
+                    <SvgText Class="pb-node-title" X="24" Y="@(GraphEditor.Height / 2 - 2)">@Shorten(node.Name, 20)</SvgText>
+                    <SvgText Class="pb-node-type" X="24" Y="@(GraphEditor.Height / 2 + 14)">@(descriptor?.DisplayName ?? node.Type)</SvgText>
                 }
-                <SvgText Class="pb-node-title" X="12" Y="@(isTerminal ? 26 : 24)">@Shorten(node.Name, 22)</SvgText>
-                <SvgText Class="pb-node-type" X="12" Y="@(isTerminal ? 45 : 52)">@(descriptor?.DisplayName ?? node.Type)</SvgText>
+                else
+                {
+                    @* A function block: a coloured name bar, the inputs (settings) on the left and the outputs (outcomes) on the right. *@
+                    var blockColor = ColorOf(descriptor?.Category, node.Type);
+                    var inputs = ShowDetails ? BlockInputs(node, descriptor) : [];
+                    var outputs = ShowDetails ? BlockOutputs(node) : [];
+                    <rect class="pb-block-body" width="@GraphEditor.Width" height="@GraphEditor.Height" rx="6" fill="#262a31" />
+                    <path d="M0,6 a6,6 0 0 1 6,-6 H@(GraphEditor.Width - 6) a6,6 0 0 1 6,6 V26 H0 Z" fill="@blockColor" style="stroke:none" />
+                    <path d="M0,6 a6,6 0 0 1 6,-6 H@(GraphEditor.Width - 6) a6,6 0 0 1 6,6 V14 H0 Z" fill="rgba(255,255,255,0.14)" style="stroke:none" />
+                    <circle cx="15" cy="13" r="7" fill="rgba(0,0,0,0.28)" style="stroke:none" />
+                    <SvgText Class="pb-node-glyph" X="15" Y="17" Anchor="middle">@(string.IsNullOrEmpty(node.Type) ? "?" : char.ToUpperInvariant(node.Type[0]).ToString())</SvgText>
+                    <SvgText Class="pb-node-title" X="28" Y="18">@Shorten(node.Name, 18)</SvgText>
+                    @foreach (var (inputLine, inputRow) in inputs.Select((line, row) => (line, row)))
+                    {
+                        <SvgText Class="pb-port-label" X="12" Y="@(42 + inputRow * 16)">@inputLine</SvgText>
+                    }
+                    @foreach (var (outputLine, outputRow) in outputs.Select((line, row) => (line, row)))
+                    {
+                        <SvgText Class="pb-port-label" X="@(GraphEditor.Width - 12)" Y="@(42 + outputRow * 16)" Anchor="end">@outputLine</SvgText>
+                    }
+                    <path class="pb-port pb-port-in" d="M-1,@(GraphEditor.Height / 2 - 6) L9,@(GraphEditor.Height / 2) L-1,@(GraphEditor.Height / 2 + 6) Z" style="stroke:none" />
+                    <path class="pb-port pb-port-out" d="M@(GraphEditor.Width - 9),@(GraphEditor.Height / 2 - 6) L@(GraphEditor.Width + 1),@(GraphEditor.Height / 2) L@(GraphEditor.Width - 9),@(GraphEditor.Height / 2 + 6) Z" style="stroke:none" />
+                    <SvgText Class="pb-node-type" X="10" Y="@(GraphEditor.Height - 7)">@(descriptor?.DisplayName ?? node.Type)</SvgText>
+                }
                 @if (Breakpoints.Contains(node.Id))
                 {
                     <circle class="pb-breakpoint" cx="-6" cy="8" r="6" />
@@ -93,9 +114,13 @@
     [Parameter] public IReadOnlyDictionary<string, ActivityDescriptorDto> Descriptors { get; set; } = new Dictionary<string, ActivityDescriptorDto>();
     [Parameter] public bool ReadOnly { get; set; }
     [Parameter] public double Zoom { get; set; } = 1.0;
+    /// <summary>Show the inputs and outputs inside the function blocks (off gives a compact view).</summary>
+    [Parameter] public bool ShowDetails { get; set; } = true;
     [Parameter] public ISet<string> Breakpoints { get; set; } = new HashSet<string>();
     [Parameter] public ISet<string> VisitedNodeIds { get; set; } = new HashSet<string>();
     [Parameter] public string? PausedNodeId { get; set; }
+    /// <summary>Steps to mark (for example the steps that use the variable chosen in the variable explorer).</summary>
+    [Parameter] public ISet<string> HighlightedNodeIds { get; set; } = new HashSet<string>();
     /// <summary>Steps that other people have selected, with their colour: those steps are locked for this person.</summary>
     [Parameter] public IReadOnlyDictionary<string, CollaborationPeer> PeerSelections { get; set; } = new Dictionary<string, CollaborationPeer>();
     /// <summary>Step id to the worst problem found by the live check (Error or Warning).</summary>
@@ -180,6 +205,37 @@
         return Descriptors.TryGetValue(type, out var descriptor) ? descriptor : null;
     }
 
+    /// <summary>The inputs shown on a block: the labels of the first settings of the step (at most two lines; the values are in Properties).</summary>
+    private static List<string> BlockInputs(ProcessNode node, ActivityDescriptorDto? descriptor)
+    {
+        if (descriptor is null)
+        {
+            return [];
+        }
+        var lines = descriptor.Settings.Take(2).Select(setting => Shorten(setting.Label, 12)).ToList();
+        if (descriptor.Settings.Count > 2)
+        {
+            lines[1] = $"+{descriptor.Settings.Count - 1} more";
+        }
+        return lines;
+    }
+
+    /// <summary>The outputs shown on a block: the outcomes that the connections leaving the step use (at most two lines).</summary>
+    private List<string> BlockOutputs(ProcessNode node)
+    {
+        var outcomes = Editor.Graph.Edges
+            .Where(edge => edge.From == node.Id)
+            .Select(edge => string.IsNullOrWhiteSpace(edge.Outcome) ? "next" : edge.Outcome!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var lines = outcomes.Take(2).Select(outcome => Shorten(outcome, 12)).ToList();
+        if (outcomes.Count > 2)
+        {
+            lines[1] = $"+{outcomes.Count - 1} more";
+        }
+        return lines;
+    }
+
     private string NodeClasses(ProcessNode node)
     {
         var classes = new List<string>();
@@ -188,6 +244,7 @@
         if (PausedNodeId == node.Id) classes.Add("pb-node-paused");
         if (FailedNodeId == node.Id) classes.Add("pb-node-failed");
         if (VisitedNodeIds.Contains(node.Id)) classes.Add("pb-node-visited");
+        if (HighlightedNodeIds.Contains(node.Id)) classes.Add("pb-node-highlighted");
         return string.Join(' ', classes);
     }
 
