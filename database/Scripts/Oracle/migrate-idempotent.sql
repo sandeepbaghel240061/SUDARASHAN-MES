@@ -14835,3 +14835,232 @@ END;
 
 /
 
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226144105_ShopFloorCompletion';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'ALTER TABLE "routing_Operations" ADD "DocumentCode" NVARCHAR2(100)'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226144105_ShopFloorCompletion';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'ALTER TABLE "production_OrderOperations" ADD "DocumentCode" NVARCHAR2(100)'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226144105_ShopFloorCompletion';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'ALTER TABLE "dispensing_WeighingScales" ADD "BaudRate" NUMBER(10)'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226144105_ShopFloorCompletion';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'ALTER TABLE "dispensing_WeighingScales" ADD "ConnectionAddress" NVARCHAR2(200)'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226144105_ShopFloorCompletion';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'ALTER TABLE "dispensing_WeighingScales" ADD "ConnectionPort" NUMBER(10)'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226144105_ShopFloorCompletion';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'ALTER TABLE "dispensing_WeighingScales" ADD "ConnectionType" NVARCHAR2(50) DEFAULT N''Manual'' NOT NULL'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226144105_ShopFloorCompletion';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'ALTER TABLE "dispensing_WeighingScales" ADD "Protocol" NVARCHAR2(50) DEFAULT N''Sics'' NOT NULL'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226144105_ShopFloorCompletion';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "production_OfflineActions" (
+        "Id" RAW(16) NOT NULL,
+        "ClientActionId" RAW(16) NOT NULL,
+        "Kind" NVARCHAR2(30),
+        "OperationId" RAW(16) NOT NULL,
+        "Actor" NVARCHAR2(256),
+        "OccurredAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "ProcessedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "Applied" NUMBER(1) NOT NULL,
+        "Message" NVARCHAR2(1000),
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_production_OfflineActions" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226144105_ShopFloorCompletion';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "reporting_ReportSchedules" (
+        "Id" RAW(16) NOT NULL,
+        "ReportDefinitionId" RAW(16) NOT NULL,
+        "Frequency" NVARCHAR2(50) NOT NULL,
+        "HourUtc" NUMBER(10) NOT NULL,
+        "DayOfWeek" NVARCHAR2(50),
+        "DayOfMonth" NUMBER(10),
+        "Recipients" NVARCHAR2(1000),
+        "IsActive" NUMBER(1) NOT NULL,
+        "Owner" NVARCHAR2(256),
+        "NextRunAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "LastRunAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "LastRunSucceeded" NUMBER(1),
+        "LastError" NVARCHAR2(1000),
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_reporting_ReportSchedules" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226144105_ShopFloorCompletion';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE UNIQUE INDEX "IX_production_OfflineActions_TenantId_ClientActionId" ON "production_OfflineActions" ("TenantId", "ClientActionId")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226144105_ShopFloorCompletion';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_reporting_ReportSchedules_NextRunAtUtc" ON "reporting_ReportSchedules" ("NextRunAtUtc")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226144105_ShopFloorCompletion';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_reporting_ReportSchedules_ReportDefinitionId" ON "reporting_ReportSchedules" ("ReportDefinitionId")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226144105_ShopFloorCompletion';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES (N''20261226144105_ShopFloorCompletion'', N''10.0.16'')'
+    ;
+ END IF;
+END;
+
+/
+

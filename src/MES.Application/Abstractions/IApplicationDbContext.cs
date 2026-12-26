@@ -192,6 +192,8 @@ public interface IApplicationDbContext
     DbSet<IntegrationFlow> IntegrationFlows { get; }
     DbSet<IntegrationMessage> IntegrationMessages { get; }
     DbSet<ReportDefinition> ReportDefinitions { get; }
+    DbSet<ReportSchedule> ReportSchedules { get; }
+    DbSet<OfflineActionRecord> OfflineActions { get; }
 
     DbSet<EdgeGateway> EdgeGateways { get; }
     DbSet<EdgeGatewayStatus> EdgeGatewayStatuses { get; }

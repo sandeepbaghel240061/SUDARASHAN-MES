@@ -95,6 +95,19 @@ else
                     {
                         <MudAlert Severity="Severity.Normal" Variant="Variant.Outlined" Class="mb-3" Icon="@Icons.Material.Filled.MenuBook" Style="white-space:pre-wrap">@job.WorkInstructions</MudAlert>
                     }
+                    @if (!string.IsNullOrWhiteSpace(job.DocumentCode))
+                    {
+                        @if (_sop is null)
+                        {
+                            <MudAlert Severity="Severity.Warning" Class="mb-3">SOP @job.DocumentCode has no effective revision. Ask the document owner before you continue.</MudAlert>
+                        }
+                        else
+                        {
+                            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-3" Icon="@Icons.Material.Filled.Description">
+                                SOP <b>@_sop.Code</b> revision @_sop.RevisionNumber: @_sop.Title (<span>@_sop.ContentReference</span>)
+                            </MudAlert>
+                        }
+                    }
                     <OperationCheckpointPanel OrderOperationId="job.OperationId" CanRecord="CanRecordQuality" />
                     @if (CanExecute)
                     {
@@ -237,6 +250,14 @@ else
             return;
         }
         _job = job;
+        _sop = null;
+        if (!string.IsNullOrWhiteSpace(job!.DocumentCode))
+        {
+            // The linked controlled document (SOP): only the effective revision is shown.
+            var (_, effectiveDocument) = await Backend.TryAsync<MES.DocumentControl.IDocumentControlService, MES.DocumentControl.EffectiveDocumentDto?>(
+                documentService => documentService.GetEffectiveByCodeAsync(job.DocumentCode));
+            _sop = effectiveDocument;
+        }
         _machineId = job!.AssignedMachineId;
         if (job.AssignedOperatorId is { } assignedOperatorId && _operatorId is null)
         {
@@ -246,6 +267,7 @@ else
     }
 
     private string? _serialNumber;
+    private MES.DocumentControl.EffectiveDocumentDto? _sop;
 
     private void ResetReport()
     {

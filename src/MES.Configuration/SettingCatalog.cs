@@ -195,7 +195,8 @@ public static class SettingCatalog
                 Number("Security:Password:RequiredLength", "Minimum password length", "Shortest password allowed.", 10, 6, 128),
                 Number("Security:Lockout:MaxFailedAttempts", "Failed sign-ins before lockout", "After this many wrong passwords the user is locked.", 5, 1, 20),
                 Number("Security:Lockout:Minutes", "Lockout time (minutes)", "How long a locked user must wait.", 15, 1, 1440),
-                Number("Security:LoginRateLimitPerMinute", "Sign-in attempts per minute and address", "Protects against password guessing from one computer.", 20, 1, 1000)),
+                Number("Security:LoginRateLimitPerMinute", "Sign-in attempts per minute and address", "Protects against password guessing from one computer.", 20, 1, 1000),
+                Toggle("Security:AllowFraming", "Allow other sites to show the pages in a frame", "Off protects against clickjacking. Switch on only when the portal must be embedded in another page.", false)),
             Group("Password policy", "More rules for passwords of users (the minimum length is above).",
                 Toggle("Security:Password:RequireDigit", "Require a digit", "A password must contain 0-9.", true),
                 Toggle("Security:Password:RequireUppercase", "Require an upper case letter", "A password must contain A-Z.", true),
@@ -392,7 +393,9 @@ public static class SettingCatalog
                 Number("Spreadsheets:MaximumFileMegabytes", "Largest import file (MB)", "A bigger file is refused.", 10, 1, 500, SettingConsumers.Api | SettingConsumers.Portal)),
             Group("Reports", "Row limits of the report builder.",
                 Number("Reporting:DefaultRows", "Rows shown by default", "Number of rows a new report asks for.", 5000, 1, 1000000, SettingConsumers.Api | SettingConsumers.Portal),
-                Number("Reporting:MaximumRows", "Most rows a report can read", "A report stops reading at this number and says that it was cut.", 20000, 100, 10000000, SettingConsumers.Api | SettingConsumers.Portal)),
+                Number("Reporting:MaximumRows", "Most rows a report can read", "A report stops reading at this number and says that it was cut.", 20000, 100, 10000000, SettingConsumers.Api | SettingConsumers.Portal),
+                Toggle("Reporting:RunScheduledDelivery", "Send scheduled reports by e-mail", "Switch on in one API instance only. Needs the mail server of the Notification settings.", true),
+                Number("Reporting:CheckIntervalSeconds", "Check interval for scheduled reports (seconds)", "How often the system looks for reports whose time has come.", 60, 10, 3600)),
             Group("3D models", "Uploaded model files for 3D work instructions and defect marking.",
                 Number("Models3D:MaxFileMegabytes", "Largest model file (MB)", "Bigger files are refused.", 50, 1, 2000))
         ]);

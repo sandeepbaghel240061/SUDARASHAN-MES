@@ -8,6 +8,7 @@ public static class DependencyInjection
     public static IServiceCollection AddMesDispensing(this IServiceCollection services)
     {
         services.AddScoped<IDispensingService, DispensingService>();
+        services.AddSingleton<IScaleReader, ScaleReader>();
         return services;
     }
 }

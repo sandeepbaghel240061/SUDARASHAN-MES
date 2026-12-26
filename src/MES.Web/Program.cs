@@ -222,6 +222,7 @@ app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapAccountEndpoints();
+app.MapOfflineTerminal();
 app.MapModel3DFile();
 app.MapModelDefectPhoto();
 app.MapHelpPages(MES.Shared.Help.HelpApplication.Portal);

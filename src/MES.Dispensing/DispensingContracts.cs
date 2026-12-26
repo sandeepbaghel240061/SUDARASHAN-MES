@@ -1,3 +1,5 @@
+using MES.Domain.Dispensing;
+
 namespace MES.Dispensing;
 
 public sealed record CreateScaleRequest(
@@ -21,7 +23,19 @@ public sealed record ScaleDto(
     DateTimeOffset? CalibrationDueAtUtc,
     bool IsCalibrationCurrent,
     string? Location,
-    bool IsActive);
+    bool IsActive,
+    ScaleConnectionType ConnectionType = ScaleConnectionType.Manual,
+    string? ConnectionAddress = null,
+    int? ConnectionPort = null,
+    int? BaudRate = null,
+    ScaleProtocol Protocol = ScaleProtocol.Sics);
+
+public sealed record ScaleConnectionRequest(
+    ScaleConnectionType ConnectionType,
+    string? Address,
+    int? Port,
+    int? BaudRate,
+    ScaleProtocol Protocol = ScaleProtocol.Sics);
 
 /// <summary>One weighing. When Complete is true the total of all weighings is written into the batch record.</summary>
 public sealed record DispenseRequest(
@@ -30,7 +44,8 @@ public sealed record DispenseRequest(
     decimal TareWeight,
     decimal GrossWeight,
     bool Complete,
-    string? DeviationNote);
+    string? DeviationNote,
+    bool ReadGrossFromScale = false);
 
 public enum DispensingProgress
 {

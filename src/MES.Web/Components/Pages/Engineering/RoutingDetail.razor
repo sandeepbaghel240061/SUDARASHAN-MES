@@ -353,6 +353,7 @@ else
         <MudItem xs="3"><MudCheckBox T="bool" @bind-Value="_operation.IsReportingPoint" Label="Reporting point" /></MudItem>
         <MudItem xs="12"><MudTextField @bind-Value="_operation.Description" Label="Description" /></MudItem>
         <MudItem xs="12"><MudTextField @bind-Value="_operation.WorkInstructions" Label="Work instructions" Lines="3" /></MudItem>
+        <MudItem xs="12"><MudTextField @bind-Value="_operation.DocumentCode" Label="SOP / controlled document code" HelperText="Code of an approved document in Document control. The terminal shows its effective revision." /></MudItem>
     </MudGrid>
 </FormDialog>
 
@@ -430,6 +431,7 @@ else
         public string? SkillCode { get; set; }
         public bool IsReportingPoint { get; set; } = true;
         public string? WorkInstructions { get; set; }
+        public string? DocumentCode { get; set; }
 
         public RoutingOperationRequest ToRequest()
         {
@@ -450,7 +452,8 @@ else
                 LaborCount,
                 SkillCode,
                 IsReportingPoint,
-                WorkInstructions);
+                WorkInstructions,
+                DocumentCode);
         }
     }
 
@@ -742,6 +745,7 @@ else
             SkillCode = routingOperation.SkillCode,
             IsReportingPoint = routingOperation.IsReportingPoint,
             WorkInstructions = routingOperation.WorkInstructions,
+            DocumentCode = routingOperation.DocumentCode,
         };
         await LoadMachines();
         _operationDialog = true;

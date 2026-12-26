@@ -19,6 +19,7 @@ internal sealed class WeighingScaleConfiguration : IEntityTypeConfiguration<Weig
         builder.Property(scale => scale.Resolution).HasPrecision(18, 6);
         builder.Property(scale => scale.LastCalibratedBy).HasMaxLength(256);
         builder.Property(scale => scale.Location).HasMaxLength(200);
+        builder.Property(scale => scale.ConnectionAddress).HasMaxLength(200);
         builder.HasIndex("TenantId", nameof(WeighingScale.Code)).IsUnique().HasFilter(Schemas.NotDeletedFilterToken);
     }
 }

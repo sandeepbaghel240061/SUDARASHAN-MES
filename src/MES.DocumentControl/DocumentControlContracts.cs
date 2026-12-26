@@ -35,5 +35,14 @@ public sealed record DocumentDto(
     bool ReviewOverdue,
     IReadOnlyList<DocumentRevisionDto> Revisions);
 
+public sealed record EffectiveDocumentDto(
+    string Code,
+    string Title,
+    DocumentCategory Category,
+    int RevisionNumber,
+    string ContentReference,
+    DateTimeOffset? EffectiveFromUtc,
+    bool RequiresAcknowledgement);
+
 public sealed record DocumentAcknowledgementDto(string UserName, int RevisionNumber, DateTimeOffset AcknowledgedAtUtc);
 public sealed record PendingAcknowledgementDto(string DocumentCode, string Title, int RevisionNumber, string ContentReference);

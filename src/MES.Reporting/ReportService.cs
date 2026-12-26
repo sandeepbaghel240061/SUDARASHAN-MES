@@ -149,6 +149,15 @@ internal sealed class ReportService(
         return await RunCoreAsync(ReadSpecification(definition), cancellationToken);
     }
 
+    /// <summary>Runs a saved report for the scheduled delivery (no sign-in: the schedule was set up by someone who may design reports) and returns the CSV.</summary>
+    internal async Task<string> RunDefinitionAsSystemAsync(ReportDefinition definition, CancellationToken cancellationToken)
+    {
+        var result = await RunCoreAsync(ReadSpecification(definition), cancellationToken);
+        var header = result.Columns.Select(column => column.Label);
+        var rows = result.Rows.Select(row => row.Select(FormatCell));
+        return Csv.Write(header, rows);
+    }
+
     // ---- helpers ------------------------------------------------------------------------------
 
     private async Task<ReportResult> RunCoreAsync(ReportSpecification specification, CancellationToken cancellationToken)

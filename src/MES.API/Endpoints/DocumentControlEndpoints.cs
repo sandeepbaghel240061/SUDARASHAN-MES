@@ -12,6 +12,9 @@ internal static class DocumentControlEndpoints
         documents.MapGet("", ([AsParameters] PageQuery pageQuery, DocumentCategory? category, bool? reviewOverdue, bool? includeObsolete, IDocumentControlService service, CancellationToken cancellationToken)
             => service.ListAsync(pageQuery.ToRequest(), new DocumentFilter(category, reviewOverdue, includeObsolete), cancellationToken));
         documents.MapGet("/{id:guid}", (Guid id, IDocumentControlService service, CancellationToken cancellationToken) => service.GetAsync(id, cancellationToken));
+        documents.MapGet("/effective/{code}", async (string code, IDocumentControlService service, CancellationToken cancellationToken) =>
+                await service.GetEffectiveByCodeAsync(code, cancellationToken) is { } effective ? Results.Ok(effective) : Results.NotFound())
+            .WithSummary("The effective revision of a document by its code (the SOP linked to a routing operation).");
         documents.MapPost("", async (CreateDocumentRequest request, IDocumentControlService service, CancellationToken cancellationToken) =>
         {
             var created = await service.CreateAsync(request, cancellationToken);

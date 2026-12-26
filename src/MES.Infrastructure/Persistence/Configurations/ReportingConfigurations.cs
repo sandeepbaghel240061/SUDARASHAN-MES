@@ -18,3 +18,17 @@ internal sealed class ReportDefinitionConfiguration : IEntityTypeConfiguration<R
         builder.Property(report => report.Owner).HasMaxLength(256).IsRequired();
     }
 }
+
+internal sealed class ReportScheduleConfiguration : IEntityTypeConfiguration<ReportSchedule>
+{
+    public void Configure(EntityTypeBuilder<ReportSchedule> builder)
+    {
+        builder.ToTable("ReportSchedules", Schemas.Reporting);
+        Cfg.Auditable(builder);
+        builder.Property(schedule => schedule.Recipients).HasMaxLength(1000).IsRequired();
+        builder.Property(schedule => schedule.Owner).HasMaxLength(256).IsRequired();
+        builder.Property(schedule => schedule.LastError).HasMaxLength(1000);
+        builder.HasIndex(schedule => schedule.ReportDefinitionId);
+        builder.HasIndex(schedule => schedule.NextRunAtUtc);
+    }
+}

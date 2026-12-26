@@ -26,17 +26,26 @@ public sealed class SmtpOptions
     public bool IsConfigured => !string.IsNullOrWhiteSpace(Host);
 }
 
+/// <summary>A file sent with an e-mail.</summary>
+public sealed record EmailAttachment(string FileName, byte[] Content, string ContentType);
+
 public interface IEmailSender
 {
     bool IsConfigured { get; }
     Task SendAsync(string to, string subject, string body, CancellationToken cancellationToken = default);
+
+    /// <summary>Sends an e-mail with files attached (for example a report as CSV).</summary>
+    Task SendAsync(string to, string subject, string body, IReadOnlyList<EmailAttachment> attachments, CancellationToken cancellationToken = default);
 }
 
 internal sealed class SmtpEmailSender(IOptions<SmtpOptions> options) : IEmailSender
 {
     public bool IsConfigured => options.Value.IsConfigured;
 
-    public async Task SendAsync(string to, string subject, string body, CancellationToken cancellationToken = default)
+    public Task SendAsync(string to, string subject, string body, CancellationToken cancellationToken = default)
+        => SendAsync(to, subject, body, [], cancellationToken);
+
+    public async Task SendAsync(string to, string subject, string body, IReadOnlyList<EmailAttachment> attachments, CancellationToken cancellationToken = default)
     {
         var settings = options.Value;
         if (!settings.IsConfigured)
@@ -53,6 +62,11 @@ internal sealed class SmtpEmailSender(IOptions<SmtpOptions> options) : IEmailSen
             client.Credentials = new NetworkCredential(settings.UserName, settings.Password);
         }
         using var message = new MailMessage(settings.From, to, subject, body);
+        foreach (var attachment in attachments)
+        {
+            var stream = new MemoryStream(attachment.Content);
+            message.Attachments.Add(new Attachment(stream, attachment.FileName, attachment.ContentType));
+        }
         await client.SendMailAsync(message, cancellationToken);
     }
 }

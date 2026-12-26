@@ -153,6 +153,7 @@ internal sealed class OrderOperationConfiguration : IEntityTypeConfiguration<Ord
         builder.Property(orderOperation => orderOperation.Name).HasMaxLength(200).IsRequired();
         builder.Property(orderOperation => orderOperation.Description).HasMaxLength(2000);
         builder.Property(orderOperation => orderOperation.SkillCode).HasMaxLength(50);
+        builder.Property(orderOperation => orderOperation.DocumentCode).HasMaxLength(100);
         builder.Property(orderOperation => orderOperation.WorkInstructions).HasMaxLength(4000);
         builder.Property(orderOperation => orderOperation.PredecessorNumbers).HasMaxLength(500).IsRequired();
         foreach (var propertyName in new[]
@@ -287,5 +288,18 @@ internal sealed class OrderEventConfiguration : IEntityTypeConfiguration<OrderEv
         builder.Property(orderEvent => orderEvent.Message).HasMaxLength(1000).IsRequired();
         builder.HasIndex(orderEvent => new { orderEvent.ProductionOrderId, orderEvent.OccurredAtUtc });
         builder.HasIndex(orderEvent => orderEvent.OccurredAtUtc);
+    }
+}
+
+internal sealed class OfflineActionRecordConfiguration : IEntityTypeConfiguration<OfflineActionRecord>
+{
+    public void Configure(EntityTypeBuilder<OfflineActionRecord> builder)
+    {
+        builder.ToTable("OfflineActions", Schemas.Production);
+        Cfg.Auditable(builder);
+        builder.Property(record => record.Kind).HasMaxLength(30).IsRequired();
+        builder.Property(record => record.Actor).HasMaxLength(256).IsRequired();
+        builder.Property(record => record.Message).HasMaxLength(1000);
+        builder.HasIndex("TenantId", nameof(OfflineActionRecord.ClientActionId)).IsUnique();
     }
 }

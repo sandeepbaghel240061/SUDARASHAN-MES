@@ -334,7 +334,8 @@ public sealed record RoutingOperationRequest(
     decimal LaborCount = 1,
     string? SkillCode = null,
     bool IsReportingPoint = true,
-    string? WorkInstructions = null);
+    string? WorkInstructions = null,
+    string? DocumentCode = null);
 
 public sealed record OperationToolDto(
     Guid Id,
@@ -408,7 +409,8 @@ public sealed record RoutingOperationDto(
     IReadOnlyList<int> Predecessors,
     IReadOnlyList<OperationToolDto> Tools,
     IReadOnlyList<CheckpointDto> Checkpoints,
-    IReadOnlyList<OperationMaterialDto> Materials);
+    IReadOnlyList<OperationMaterialDto> Materials,
+    string? DocumentCode = null);
 
 public sealed record OperationLinkDto(Guid Id, int PredecessorNumber, int SuccessorNumber);
 

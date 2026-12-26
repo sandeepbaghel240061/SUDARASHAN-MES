@@ -4,6 +4,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="System.IO.Ports" />
   </ItemGroup>
   <ItemGroup><InternalsVisibleTo Include="MES.UnitTests" /></ItemGroup>
 </Project>

@@ -32,6 +32,7 @@ public class OrderOperation : Entity
         SkillCode = source.SkillCode;
         IsReportingPoint = source.IsReportingPoint;
         WorkInstructions = source.WorkInstructions;
+        DocumentCode = source.DocumentCode;
         PredecessorNumbers = string.Join(',', predecessors.Distinct().OrderBy(predecessor => predecessor));
         Status = OperationStatus.Pending;
     }
@@ -54,6 +55,7 @@ public class OrderOperation : Entity
     public string? SkillCode { get; private set; }
     public bool IsReportingPoint { get; private set; }
     public string? WorkInstructions { get; private set; }
+    public string? DocumentCode { get; private set; }
     /// <summary>Comma-separated operation numbers that must deliver before this one (empty = first operation).</summary>
     public string PredecessorNumbers { get; private set; } = "";
 
