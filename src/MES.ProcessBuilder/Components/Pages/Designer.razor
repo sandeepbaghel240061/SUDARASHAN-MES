@@ -40,6 +40,14 @@
         <span class="pb-toolsep"></span>
         <button class="pb-tool" title="Check out: start a new draft to edit" aria-label="Check out" disabled="@(Active is null || Active.Definition.HasDraft)" @onclick="CheckOutAsync"><Icon Name="checkout" /></button>
         <button class="pb-tool" title="Deploy a draft as the active version" aria-label="Deploy" disabled="@(Active is null || !Active.Definition.HasDraft)" @onclick="() => _bottomTab = BottomTab.Versions"><Icon Name="deploy" /></button>
+        <span class="pb-toolsep"></span>
+        <button class="pb-tool" title="Show usages: where is this process used" aria-label="Show usages" disabled="@(Active is null)" @onclick='() => Navigation.NavigateTo("library")'><Icon Name="find" /></button>
+        <button class="pb-tool" title="Compare versions" aria-label="Compare versions" disabled="@(Active is null)" @onclick="() => ShowBottom(BottomTab.Versions)"><Icon Name="copy" /></button>
+        <span class="pb-toolsep"></span>
+        <button class="pb-tool @(_showLeft && _leftTab == LeftTab.Entities ? "pb-active" : "")" title="Entity Explorer" aria-label="Entity Explorer" @onclick="() => { _showLeft = true; _leftTab = LeftTab.Entities; }"><Icon Name="folder" /></button>
+        <button class="pb-tool @(_showLeft && _leftTab == LeftTab.Toolbox ? "pb-active" : "")" title="Toolbox" aria-label="Toolbox" @onclick="() => { _showLeft = true; _leftTab = LeftTab.Toolbox; }"><Icon Name="step" /></button>
+        <button class="pb-tool @(_showRight && _rightTab == RightTab.Properties ? "pb-active" : "")" title="Properties" aria-label="Properties" @onclick="() => { _showRight = true; _rightTab = RightTab.Properties; }"><Icon Name="pencil" /></button>
+        <button class="pb-tool @(_showRight && _rightTab == RightTab.Variables ? "pb-active" : "")" title="Variables" aria-label="Variables" @onclick="() => { _showRight = true; _rightTab = RightTab.Variables; }"><Icon Name="variable" /></button>
         <span class="pb-spacer"></span>
         <button class="pb-tool" title="Zoom out" aria-label="Zoom out" disabled="@(Active is null)" @onclick="() => Zoom(-0.1)"><Icon Name="zoomout" /></button>
         <span class="pb-zoomvalue">@(Active is null ? "" : $"{(int)(Active.Zoom * 100)}%")</span>
@@ -492,7 +500,7 @@
         @if (Active is not null)
         {
             <span class="pb-statusitem" title="@(Active.IsDraft ? "A draft is checked out" : "This version is released")"><span class="pb-statusdot @(Active.IsDraft ? "pb-draftdot" : "pb-releaseddot")"></span> @(Active.IsDraft ? "Design in Progress" : Active.OpenStatus.ToString()) · v@(Active.OpenVersionNumber)</span>
-            <span class="pb-statusitem" title="Zoom"><Icon Name="zoomin" Size="13" /> @((int)(Active.Zoom * 100))%</span>
+            <span class="pb-statusitem" title="Zoom (choose a preset)"><Icon Name="zoomin" Size="13" /> <select class="pb-zoompreset" value="@((int)Math.Round(Active.Zoom * 10) * 10)" @onchange="ChangeZoomPreset">@foreach (var percent in new[] { 40, 50, 60, 70, 80, 90, 100, 120, 150, 200 }) {<option value="@percent">@percent%</option>}</select></span>
             <span class="pb-statusitem @(Active.Issues.Any(issue => issue.Severity == "Error") ? "pb-bad" : Active.Issues.Count > 0 ? "pb-warning" : "pb-ok")" title="Live check of the design"><Icon Name="@(Active.Issues.Count == 0 ? "check" : "warning")" Size="13" /> @LiveCheckText()</span>
         }
     </div>
@@ -1600,6 +1608,14 @@
         }
         Active.ConnectMode = enabled && Active.IsDraft;
         Active.ConnectionSourceId = null;
+    }
+
+    private void ChangeZoomPreset(ChangeEventArgs changeEventArgs)
+    {
+        if (Active is not null && int.TryParse(changeEventArgs.Value?.ToString(), out var percent))
+        {
+            Active.Zoom = Math.Clamp(percent / 100.0, 0.4, 2.0);
+        }
     }
 
     private void Zoom(double change)

@@ -247,3 +247,4 @@ pre.pb-code { background: #1b1b1b; padding: 8px; margin: 0; overflow: auto; font
 .pb-varrow:hover { background: rgba(255,255,255,.06); }
 .pb-varname { font-weight: 600; flex: 1; }
 .pb-varstep { display: block; margin: 1px 0 1px 22px; background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; font-size: 12px; }
+.pb-zoompreset { background: transparent; color: inherit; border: 0; font-size: inherit; cursor: pointer; }
