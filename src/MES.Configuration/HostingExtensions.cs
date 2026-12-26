@@ -16,7 +16,7 @@ public static class HostingExtensions
 {
     public const string UrlsKeyPrefix = "Hosting:Urls:";
 
-    /// <summary>Call right after creating the builder and adding the shared settings file. applicationKey: Api, Portal, ProcessBuilder, GlobalProcessManager or ConfigurationManager.</summary>
+    /// <summary>Call right after creating the builder and adding the shared settings file. applicationKey: Api, Portal, ProcessBuilder, GlobalProcessManager, ConfigurationManager or ReportingClient.</summary>
     public static WebApplicationBuilder AddMesHosting(this WebApplicationBuilder builder, string applicationKey)
     {
         var configuredUrls = builder.Configuration[UrlsKeyPrefix + applicationKey];
