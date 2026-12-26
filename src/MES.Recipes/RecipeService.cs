@@ -40,7 +40,9 @@ internal sealed class RecipeService(
     IApplicationDbContext db,
     IAccessGuard guard,
     IAuditTrail audit,
-    IClock clock) : IRecipeService, IBatchService
+    IClock clock,
+    IRecordSigner recordSigner,
+    Microsoft.Extensions.Options.IOptions<ESignatureOptions> signatureOptions) : IRecipeService, IBatchService
 {
     // ---- recipes ----------------------------------------------------------------------------------
 
@@ -229,8 +231,28 @@ internal sealed class RecipeService(
     public Task<BatchDto> CompletePhaseAsync(Guid batchId, int sequence, CancellationToken cancellationToken = default)
         => ActAsync(batchId, $"phase {sequence} completed", (batch, now, actor) => batch.CompletePhase(sequence, actor, now), cancellationToken);
 
-    public Task<BatchDto> CompleteAsync(Guid batchId, CompleteBatchRequest request, CancellationToken cancellationToken = default)
-        => ActAsync(batchId, "completed", (batch, now, actor) => batch.Complete(request.ActualQuantity, request.ProductLotNumber, now), cancellationToken);
+    public async Task<BatchDto> CompleteAsync(Guid batchId, CompleteBatchRequest request, CancellationToken cancellationToken = default)
+    {
+        await guard.DemandAsync(Permissions.Recipes.Execute, cancellationToken);
+        var batch = await LoadBatchAsync(batchId, cancellationToken);
+        // The password is checked first: a wrong password is saved as a failed attempt and must not carry a half-done completion with it.
+        var signatureRequest = new SignatureRequest(request.SignaturePassword, request.SignatureComment);
+        var isSigned = await recordSigner.VerifyAsync(signatureRequest, signatureOptions.Value.RequireForBatchCompletion, cancellationToken);
+        batch.Complete(request.ActualQuantity, request.ProductLotNumber, clock.UtcNow);
+        // The signature covers the batch number, the quantity and the product lot that the signer confirms.
+        var electronicSignature = isSigned
+            ? await recordSigner.SignAsync(
+                nameof(Batch),
+                batch.Id,
+                MES.Domain.Pharmaceutical.SignatureMeaning.Approved,
+                $"{batch.Number}|{request.ActualQuantity:0.######}|{request.ProductLotNumber}",
+                signatureRequest,
+                cancellationToken)
+            : null;
+        audit.Record(AuditAction.BusinessEvent, nameof(Batch), batch.Id.ToString(), $"Batch {batch.Number}: completed" + (electronicSignature is null ? string.Empty : $" with electronic signature ({electronicSignature.Manifest})"));
+        await db.SaveChangesAsync(cancellationToken);
+        return ToDto(batch);
+    }
 
     public Task<BatchDto> AbortAsync(Guid batchId, AbortBatchRequest request, CancellationToken cancellationToken = default)
         => ActAsync(batchId, $"aborted: {request.Reason}", (batch, now, actor) => batch.Abort(request.Reason, now), cancellationToken);

@@ -1,3 +1,4 @@
+using MES.Domain.Pharmaceutical;
 using MES.Application.Abstractions;
 using MES.Application.Common;
 using MES.Domain.Audit;
@@ -20,7 +21,7 @@ public interface IDocumentControlService
     Task<EffectiveDocumentDto?> GetEffectiveByCodeAsync(string code, CancellationToken cancellationToken = default);
     Task<DocumentDto> NewRevisionAsync(Guid documentId, NewDocumentRevisionRequest request, CancellationToken cancellationToken = default);
     Task<DocumentDto> SubmitAsync(Guid documentId, int revisionNumber, CancellationToken cancellationToken = default);
-    Task<DocumentDto> ApproveAsync(Guid documentId, int revisionNumber, CancellationToken cancellationToken = default);
+    Task<DocumentDto> ApproveAsync(Guid documentId, int revisionNumber, SignatureRequest? signature = null, CancellationToken cancellationToken = default);
     Task<DocumentDto> RejectAsync(Guid documentId, int revisionNumber, RejectRevisionRequest request, CancellationToken cancellationToken = default);
     Task<DocumentDto> MakeObsoleteAsync(Guid documentId, ObsoleteDocumentRequest request, CancellationToken cancellationToken = default);
     Task<DocumentAcknowledgementDto> AcknowledgeAsync(Guid documentId, CancellationToken cancellationToken = default);
@@ -32,7 +33,9 @@ internal sealed class DocumentControlService(
     IApplicationDbContext db,
     IAccessGuard guard,
     IAuditTrail audit,
-    IClock clock) : IDocumentControlService
+    IClock clock,
+    IRecordSigner recordSigner,
+    Microsoft.Extensions.Options.IOptions<ESignatureOptions> signatureOptions) : IDocumentControlService
 {
     public async Task<DocumentDto> CreateAsync(CreateDocumentRequest request, CancellationToken cancellationToken = default)
     {
@@ -123,12 +126,24 @@ internal sealed class DocumentControlService(
         return ToDto(document, clock.UtcNow);
     }
 
-    public async Task<DocumentDto> ApproveAsync(Guid documentId, int revisionNumber, CancellationToken cancellationToken = default)
+    public async Task<DocumentDto> ApproveAsync(Guid documentId, int revisionNumber, SignatureRequest? signature = null, CancellationToken cancellationToken = default)
     {
         await guard.DemandAsync(Permissions.Documents.Approve, cancellationToken);
         var document = await LoadAsync(documentId, cancellationToken);
-        document.Approve(revisionNumber, guard.ActorName, clock.UtcNow);
-        audit.Record(AuditAction.BusinessEvent, nameof(ControlledDocument), document.Id.ToString(), $"Document {document.Code}: revision {revisionNumber} approved and effective");
+        // The password is checked first: a wrong password is saved as a failed attempt and must not carry a half-done approval with it.
+        var isSigned = await recordSigner.VerifyAsync(signature, signatureOptions.Value.RequireForDocumentApproval, cancellationToken);
+        var approvedRevision = document.Approve(revisionNumber, guard.ActorName, clock.UtcNow);
+        // The signature is made over what is being approved: the document, the revision and its content reference.
+        var electronicSignature = isSigned
+            ? await recordSigner.SignAsync(
+                nameof(DocumentRevision),
+                approvedRevision.Id,
+                SignatureMeaning.Approved,
+                $"{document.Code}|{revisionNumber}|{approvedRevision.ContentReference}|{approvedRevision.ChangeSummary}|{approvedRevision.Author}",
+                signature!,
+                cancellationToken)
+            : null;
+        audit.Record(AuditAction.BusinessEvent, nameof(ControlledDocument), document.Id.ToString(), $"Document {document.Code}: revision {revisionNumber} approved and effective" + (electronicSignature is null ? string.Empty : $" with electronic signature ({electronicSignature.Manifest})"));
         await db.SaveChangesAsync(cancellationToken);
         return ToDto(document, clock.UtcNow);
     }

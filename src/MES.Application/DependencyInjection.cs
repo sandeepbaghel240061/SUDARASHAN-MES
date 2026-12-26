@@ -16,6 +16,8 @@ public static class DependencyInjection
     public static IServiceCollection AddMesApplication(this IServiceCollection services)
     {
         services.AddOptions<SpreadsheetOptions>();
+        services.AddOptions<ESignatureOptions>();
+        services.AddScoped<IRecordSigner, RecordSigner>();
         services.AddScoped<IAccessGuard, AccessGuard>();
         // Hosts that use licensing replace this with the real gate (AddMesLicenceLimitGate); without it nothing is limited.
         services.TryAddScoped<MES.Application.Licensing.ILicenceLimitGate, MES.Application.Licensing.NoLicenceLimitGate>();
