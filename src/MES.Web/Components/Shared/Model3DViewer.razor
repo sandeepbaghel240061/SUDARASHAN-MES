@@ -20,7 +20,7 @@
             <MudSlider T="double" Value="_explodeFactor" ValueChanged="ExplodeChanged" Min="0" Max="1" Step="0.02" Style="width:160px" Size="Size.Small" />
             <MudButton Size="Size.Small" OnClick="ResetAsync">Reset</MudButton>
         </div>
-        <div @ref="_container" class="model-viewer"></div>
+        <div @ref="_container" class="model-viewer" style="height:@(Height)px"></div>
         @if (_loadError is not null)
         {
             <MudAlert Severity="Severity.Error" Class="mt-2">@_loadError</MudAlert>
@@ -97,6 +97,9 @@
 
     /// <summary>When true, a click on the model chooses a point and calls <see cref="OnModelPicked"/>.</summary>
     [Parameter] public bool PickingEnabled { get; set; }
+
+    /// <summary>Height of the 3D view in pixels.</summary>
+    [Parameter] public int Height { get; set; } = 520;
 
     [Parameter] public EventCallback<ModelPick> OnModelPicked { get; set; }
 

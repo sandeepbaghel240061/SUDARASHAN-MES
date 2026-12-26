@@ -1,4 +1,5 @@
 @using MES.ProcessEngine.Custom
+@using MES.Shared.WebComponents
 @inject MesApiClient Api
 
 @* A custom form: fields, where the values go, and a live preview (real submit once published). *@
@@ -30,6 +31,41 @@
     </table>
     <button class="pb-button" @onclick="Add">+ Field</button>
 </div>
+
+@foreach (var componentField in Body.Fields.Where(field => field.Kind == "Component"))
+{
+    var check = WebComponentMarkup.Check(componentField.ComponentMarkup);
+    var suggestions = WebComponentMarkup.Suggest(componentField.ComponentMarkup);
+    <div class="pb-section">
+        <h3>Web component: @componentField.Name</h3>
+        <div class="pb-field">
+            <label>Markup (tags with a hyphen are web components)</label>
+            <textarea rows="3" style="width:100%;font-family:monospace" value="@componentField.ComponentMarkup"
+                      @oninput="inputEvent => ComponentMarkupChanged(componentField, inputEvent.Value?.ToString())"></textarea>
+        </div>
+        @foreach (var issue in check.Issues)
+        {
+            <div class="@(issue.Severity == WebComponentIssueSeverity.Error ? "pb-error" : "pb-muted")">
+                @(issue.Severity == WebComponentIssueSeverity.Error ? "Error: " : "Warning: ")@issue.Message
+            </div>
+        }
+        @if (check.Component is not null)
+        {
+            <div class="pb-help">@check.Component.Name — @check.Component.Description</div>
+        }
+        @if (suggestions.Count > 0)
+        {
+            <div class="pb-help">@(check.Component is null ? "Web components" : "Attributes you can add") (click to insert):</div>
+            <div>
+                @foreach (var suggestion in suggestions)
+                {
+                    var captured = suggestion;
+                    <button class="pb-button" title="@captured.Description" @onclick="() => InsertSuggestion(componentField, captured)">@captured.Label</button>
+                }
+            </div>
+        }
+    </div>
+}
 
 <div class="pb-section">
     <h3>What happens on submit</h3>
@@ -69,7 +105,7 @@
 </div>
 
 @code {
-    private static readonly string[] FieldKinds = ["Text", "MultilineText", "Number", "Boolean", "DateTime", "Choice"];
+    private static readonly string[] FieldKinds = ["Text", "MultilineText", "Number", "Boolean", "DateTime", "Choice", "Component"];
 
     [Parameter, EditorRequired] public CustomFormBody Body { get; set; } = default!;
     [Parameter, EditorRequired] public string FormCode { get; set; } = default!;
@@ -84,6 +120,29 @@
     private void Add()
     {
         Body.Fields.Add(new CustomFormField { Name = $"field{Body.Fields.Count + 1}" });
+        OnChanged();
+    }
+
+    private void ComponentMarkupChanged(CustomFormField field, string? markup)
+    {
+        field.ComponentMarkup = markup;
+        OnChanged();
+    }
+
+    /// <summary>Adds the web component (when the box is empty) or one more attribute before the closing ">".</summary>
+    private void InsertSuggestion(CustomFormField field, WebComponentSuggestion suggestion)
+    {
+        var markup = (field.ComponentMarkup ?? string.Empty).Trim();
+        if (WebComponentMarkup.Check(markup).Component is null)
+        {
+            var tag = suggestion.Label;
+            field.ComponentMarkup = $"<{tag}></{tag}>";
+        }
+        else
+        {
+            var closeIndex = markup.IndexOf('>');
+            field.ComponentMarkup = markup.Insert(closeIndex, " " + suggestion.InsertText);
+        }
         OnChanged();
     }
 
