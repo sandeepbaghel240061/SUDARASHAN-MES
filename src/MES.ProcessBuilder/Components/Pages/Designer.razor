@@ -48,6 +48,8 @@
         <button class="pb-tool @(_showLeft && _leftTab == LeftTab.Toolbox ? "pb-active" : "")" title="Toolbox" aria-label="Toolbox" @onclick="() => { _showLeft = true; _leftTab = LeftTab.Toolbox; }"><Icon Name="step" /></button>
         <button class="pb-tool @(_showRight && _rightTab == RightTab.Properties ? "pb-active" : "")" title="Properties" aria-label="Properties" @onclick="() => { _showRight = true; _rightTab = RightTab.Properties; }"><Icon Name="pencil" /></button>
         <button class="pb-tool @(_showRight && _rightTab == RightTab.Variables ? "pb-active" : "")" title="Variables" aria-label="Variables" @onclick="() => { _showRight = true; _rightTab = RightTab.Variables; }"><Icon Name="variable" /></button>
+        <span class="pb-toolsep"></span>
+        <button class="pb-tool @(IsProtected ? "pb-active" : "")" title="@(IsProtected ? $"Protected by {Active!.Editor.Graph.ProtectedBy}: click to remove the protection" : "Protect: only you can change this design until you unprotect it")" aria-label="Protect" disabled="@(Active is null || !Active.IsDraft || (IsProtected && !IsProtectedByMe))" @onclick="ToggleProtection"><Icon Name="@(IsProtected ? "lock" : "shield")" /></button>
         <span class="pb-spacer"></span>
         <button class="pb-tool" title="Zoom out" aria-label="Zoom out" disabled="@(Active is null)" @onclick="() => Zoom(-0.1)"><Icon Name="zoomout" /></button>
         <span class="pb-zoomvalue">@(Active is null ? "" : $"{(int)(Active.Zoom * 100)}%")</span>
@@ -257,10 +259,25 @@
                                      data-activity-type="@activity.Type"
                                      title="@activity.Description"
                                      @ondblclick="() => AddNode(activity)">
-                                    <span>▣ @activity.DisplayName</span>
+                                    <span><Icon Name="step" Size="13" /> @activity.DisplayName</span>
                                     @if (!activity.IsExecutable) { <span class="pb-tag" title="@activity.NotExecutableReason">⚠ not executable</span> }
                                 </div>
                             }
+                        }
+                    }
+                    <div class="pb-folder" @onclick="() => ToggleFolder(ToolboxKey(LinksGroupName))">
+                        @(_collapsedFolders.Contains(ToolboxKey(LinksGroupName)) ? "▸" : "▾") @LinksGroupName
+                    </div>
+                    @if (!_collapsedFolders.Contains(ToolboxKey(LinksGroupName)))
+                    {
+                        <div class="pb-muted" style="padding:0 10px 4px">Select a step, then double-click a link type to add it to that step.</div>
+                        @foreach (var linkKind in new[] { "Resource", "Document", "Specification", "Characteristic", "Component", "Product", "Skill", "Role" })
+                        {
+                            <div class="pb-item pb-indent pb-tool @(Active is null || !Active.IsDraft || Active.Editor.SelectedNode is null ? "pb-disabled" : "")"
+                                 title="Link the selected step to a @linkKind.ToLowerInvariant()"
+                                 @ondblclick="() => AddLinkToSelectedStep(linkKind)">
+                                <span><Icon Name="plug" Size="13" /> @linkKind</span>
+                            </div>
                         }
                     }
                 }
@@ -336,6 +353,7 @@
                                    ReadOnly="!Active.IsDraft || _testRunView"
                                    Zoom="Active.Zoom"
                                    ShowDetails="_showStepDetails"
+                                   HighlightedNodeIds="_highlightedNodeIds"
                                    Breakpoints="Active.Breakpoints"
                                    VisitedNodeIds="Active.DebugState.VisitedNodeIds.ToHashSet()"
                                    PausedNodeId="Active.DebugState.PausedNodeId"
@@ -448,7 +466,7 @@
                     }
                     else if (_rightTab == RightTab.Variables)
                     {
-                        <VariableExplorer Editor="Active.Editor" OnChanged="Refresh" />
+                        <VariableExplorer Editor="Active.Editor" OnChanged="Refresh" OnHighlightChanged="ids => _highlightedNodeIds = ids.ToHashSet()" />
                         <ProcessProperties Editor="Active.Editor" ReadOnly="!Active.IsDraft" OnChanged="Refresh" />
                     }
                     else if (Active.Editor.SelectedNode is { } selectedNode)
@@ -499,7 +517,21 @@
         <span>@(_output.Count > 0 ? _output[^1].Text : "")</span>
         @if (Active is not null)
         {
-            <span class="pb-statusitem" title="@(Active.IsDraft ? "A draft is checked out" : "This version is released")"><span class="pb-statusdot @(Active.IsDraft ? "pb-draftdot" : "pb-releaseddot")"></span> @(Active.IsDraft ? "Design in Progress" : Active.OpenStatus.ToString()) · v@(Active.OpenVersionNumber)</span>
+            <span class="pb-statusitem" title="@(Active.IsDraft ? "Design status (choose to change)" : "This version is released")"><span class="pb-statusdot @(Active.IsDraft ? "pb-draftdot" : "pb-releaseddot")"></span>
+                @if (Active.IsDraft)
+                {
+                    <select class="pb-zoompreset" value="@Active.Editor.Graph.DesignStatus" disabled="@(IsProtected && !IsProtectedByMe)" @onchange="ChangeDesignStatus">
+                        <option value="@ProcessDesignStatus.DesignInProgress">Design in progress</option>
+                        <option value="@ProcessDesignStatus.Prototype">Prototype</option>
+                        <option value="@ProcessDesignStatus.DevelopmentInProgress">Development in progress</option>
+                        <option value="@ProcessDesignStatus.OnHold">On hold</option>
+                    </select>
+                }
+                else
+                {
+                    @Active.OpenStatus.ToString()
+                }
+                · v@(Active.OpenVersionNumber)</span>
             <span class="pb-statusitem" title="Zoom (choose a preset)"><Icon Name="zoomin" Size="13" /> <select class="pb-zoompreset" value="@((int)Math.Round(Active.Zoom * 10) * 10)" @onchange="ChangeZoomPreset">@foreach (var percent in new[] { 40, 50, 60, 70, 80, 90, 100, 120, 150, 200 }) {<option value="@percent">@percent%</option>}</select></span>
             <span class="pb-statusitem @(Active.Issues.Any(issue => issue.Severity == "Error") ? "pb-bad" : Active.Issues.Count > 0 ? "pb-warning" : "pb-ok")" title="Live check of the design"><Icon Name="@(Active.Issues.Count == 0 ? "check" : "warning")" Size="13" /> @LiveCheckText()</span>
         }
@@ -523,6 +555,7 @@
     private DebugPanel? _debugPanel;
     private LeftTab _leftTab = LeftTab.Explorer;
     private RightTab _rightTab = RightTab.Properties;
+    private HashSet<string> _highlightedNodeIds = [];
     private BottomTab _bottomTab = BottomTab.Output;
     private bool _busy;
     private bool _showNew;
@@ -1314,7 +1347,22 @@
                 || activity.Category.Contains(_toolboxFilter, StringComparison.OrdinalIgnoreCase))
             .OrderBy(activity => activity.DisplayName, StringComparer.OrdinalIgnoreCase)
             .GroupBy(activity => activity.Category)
-            .OrderBy(group => group.Key, StringComparer.Ordinal);
+            .OrderBy(group => group.Key.Contains("flow", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(group => group.Key, StringComparer.Ordinal);
+    }
+
+    private const string LinksGroupName = "Links";
+
+    private void AddLinkToSelectedStep(string linkKind)
+    {
+        if (Active is null || !Active.IsDraft || Active.Editor.SelectedNode is not { } selectedStep)
+        {
+            return;
+        }
+        Active.Editor.BeginChange();
+        selectedStep.Links.Add(new ProcessNodeLink { Kind = linkKind });
+        _showRight = true;
+        _rightTab = RightTab.Properties;
     }
 
     private static string ToolboxKey(string category) => "toolbox:" + category;
@@ -1608,6 +1656,24 @@
         }
         Active.ConnectMode = enabled && Active.IsDraft;
         Active.ConnectionSourceId = null;
+    }
+
+    private bool IsProtected => Active is not null && !string.IsNullOrEmpty(Active.Editor.Graph.ProtectedBy);
+
+    private bool IsProtectedByMe => IsProtected && string.Equals(Active!.Editor.Graph.ProtectedBy, Session.UserName, StringComparison.OrdinalIgnoreCase);
+
+    private void ToggleProtection()
+    {
+        if (Active is null) return;
+        Active.Editor.SetProtection(IsProtected ? null : Session.UserName);
+    }
+
+    private void ChangeDesignStatus(ChangeEventArgs changeEventArgs)
+    {
+        if (Active is not null && Enum.TryParse<ProcessDesignStatus>(changeEventArgs.Value?.ToString(), out var status))
+        {
+            Active.Editor.SetDesignStatus(status);
+        }
     }
 
     private void ChangeZoomPreset(ChangeEventArgs changeEventArgs)

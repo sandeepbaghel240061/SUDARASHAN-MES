@@ -119,6 +119,8 @@
     [Parameter] public ISet<string> Breakpoints { get; set; } = new HashSet<string>();
     [Parameter] public ISet<string> VisitedNodeIds { get; set; } = new HashSet<string>();
     [Parameter] public string? PausedNodeId { get; set; }
+    /// <summary>Steps to mark (for example the steps that use the variable chosen in the variable explorer).</summary>
+    [Parameter] public ISet<string> HighlightedNodeIds { get; set; } = new HashSet<string>();
     /// <summary>Steps that other people have selected, with their colour: those steps are locked for this person.</summary>
     [Parameter] public IReadOnlyDictionary<string, CollaborationPeer> PeerSelections { get; set; } = new Dictionary<string, CollaborationPeer>();
     /// <summary>Step id to the worst problem found by the live check (Error or Warning).</summary>
@@ -242,6 +244,7 @@
         if (PausedNodeId == node.Id) classes.Add("pb-node-paused");
         if (FailedNodeId == node.Id) classes.Add("pb-node-failed");
         if (VisitedNodeIds.Contains(node.Id)) classes.Add("pb-node-visited");
+        if (HighlightedNodeIds.Contains(node.Id)) classes.Add("pb-node-highlighted");
         return string.Join(' ', classes);
     }
 

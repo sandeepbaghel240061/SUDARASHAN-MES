@@ -21,7 +21,7 @@
         {
             var usingSteps = StepsUsing(variable.Name);
             var isExpanded = _expandedName == variable.Name;
-            <div class="pb-varrow" @onclick="() => _expandedName = isExpanded ? null : variable.Name">
+            <div class="pb-varrow" draggable="true" data-variable-name="@variable.Name" title="Click to see the steps that use it. Drag it into a setting field to use it." @onclick="() => ToggleVariable(variable.Name)">
                 <Icon Name="@(variable.Direction == ProcessVariableDirection.Input ? "input" : variable.Direction == ProcessVariableDirection.Output ? "output" : "local")" Size="13" />
                 <span class="pb-varname">@variable.Name</span>
                 <span class="pb-muted">@variable.Type</span>
@@ -61,12 +61,23 @@
 
     [Parameter, EditorRequired] public GraphEditor Editor { get; set; } = default!;
     [Parameter] public EventCallback OnChanged { get; set; }
+    /// <summary>Raised with the ids of the steps that use the chosen variable (empty when none is chosen).</summary>
+    [Parameter] public EventCallback<IReadOnlySet<string>> OnHighlightChanged { get; set; }
+
+    private async Task ToggleVariable(string variableName)
+    {
+        _expandedName = _expandedName == variableName ? null : variableName;
+        IReadOnlySet<string> stepIds = _expandedName is null
+            ? new HashSet<string>()
+            : StepsUsing(_expandedName).Select(step => step.Id).ToHashSet();
+        await OnHighlightChanged.InvokeAsync(stepIds);
+    }
 
     private List<ProcessNode> StepsUsing(string variableName)
     {
         var wholeWord = new Regex($@"(?<![A-Za-z0-9_.]){Regex.Escape(variableName)}(?![A-Za-z0-9_])", RegexOptions.IgnoreCase);
         return Editor.Graph.Nodes
-            .Where(node => node.Settings.Any(setting => wholeWord.IsMatch(setting.Value ?? string.Empty)))
+            .Where(node => node.Settings.Where(setting => !setting.Key.StartsWith('_')).Any(setting => wholeWord.IsMatch(setting.Value ?? string.Empty)))
             .ToList();
     }
 
