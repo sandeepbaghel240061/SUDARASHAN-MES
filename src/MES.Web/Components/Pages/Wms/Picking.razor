@@ -1,0 +1,110 @@
+@page "/wms/picking"
+@using MES.Production
+@using MES.Domain.Production
+@inject Backend Backend
+
+<PageTitle>Picking · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Picking" Subtitle="Pick lists for production orders. Stock is chosen earliest expiry first and promised to the list, so two lists never take the same material." />
+
+@if (CanManage)
+{
+    <MudStack Row="true" Spacing="2" Class="mb-3" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudSelect T="Guid?" @bind-Value="_orderId" Label="Production order" Style="min-width:320px">
+            @foreach (var order in _orders)
+            {
+                <MudSelectItem T="Guid?" Value="order.Id">@order.Number · @order.ProductCode (@order.Status)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="Guid?" @bind-Value="_destinationId" Label="Destination (default: line-side of the plant)" Clearable="true" Style="min-width:280px">
+            @foreach (var location in _locations.Where(location => !location.IsBlocked))
+            {
+                <MudSelectItem T="Guid?" Value="location.Id">@location.PlantCode/@location.WarehouseCode/@location.Code</MudSelectItem>
+            }
+        </MudSelect>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">Create pick list</MudButton>
+    </MudStack>
+}
+
+@foreach (var pickList in _pickLists)
+{
+    <MudPaper Class="pa-3 mb-3">
+        <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center">
+            <MudText Typo="Typo.subtitle1">@pickList.PickListNumber</MudText>
+            <MudText>Order @pickList.OrderNumber to @pickList.DestinationLocationCode</MudText>
+            <MudText>@pickList.Status, @(pickList.TaskCount - pickList.OpenTaskCount) of @pickList.TaskCount picked</MudText>
+            @if (pickList.ShortQuantity > 0)
+            {
+                <MudChip T="string" Color="Color.Warning" Size="Size.Small">Short by @pickList.ShortQuantity.ToString("0.######")</MudChip>
+            }
+            @if (CanManage && pickList.Status == PickListStatus.Open)
+            {
+                <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => CancelAsync(pickList)">Cancel list</MudButton>
+            }
+        </MudStack>
+        <MudSimpleTable Dense="true" Elevation="0" Class="mt-1">
+            <thead><tr><th>Task</th><th>Material</th><th>Lot</th><th>Quantity</th><th>From</th><th>Status</th></tr></thead>
+            <tbody>
+                @foreach (var task in pickList.Tasks)
+                {
+                    <tr><td>@task.TaskNumber</td><td>@task.MaterialCode</td><td>@task.LotNumber</td><td>@task.Quantity.ToString("0.######") @task.UomCode</td><td>@task.FromLocationCode</td><td>@task.Status</td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </MudPaper>
+}
+@if (_pickLists.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No pick lists. Picks are done under Warehouse tasks.</MudText>
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<PickListDto> _pickLists = [];
+    private IReadOnlyList<OrderSummaryDto> _orders = [];
+    private IReadOnlyList<LocationOptionDto> _locations = [];
+    private Guid? _orderId, _destinationId;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Wms.Manage);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (locationsLoaded, locations) = await Backend.TryAsync<IInventoryService, IReadOnlyList<LocationOptionDto>>(service => service.LocationsAsync(null));
+        _locations = locationsLoaded && locations is not null ? locations : [];
+        var (ordersLoaded, orders) = await Backend.TryAsync<IProductionOrderService, MES.Shared.Paging.PagedResult<OrderSummaryDto>>(
+            service => service.ListAsync(new MES.Shared.Paging.PageRequest(1, 100), new OrderListFilter(OpenOnly: true)));
+        _orders = ordersLoaded && orders is not null
+            ? orders.Items.Where(order => order.Status is OrderStatus.Released or OrderStatus.InProgress).ToList()
+            : [];
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var (loaded, page) = await Backend.TryAsync<IWmsService, MES.Shared.Paging.PagedResult<PickListDto>>(
+            service => service.ListPickListsAsync(new MES.Shared.Paging.PageRequest(1, 50)));
+        _pickLists = loaded && page is not null ? page.Items : [];
+    }
+
+    private async Task CreateAsync()
+    {
+        if (_orderId is not { } orderId)
+        {
+            Backend.Warn("Choose a production order.");
+            return;
+        }
+        var request = new CreateOrderPickListRequest(orderId, _destinationId);
+        if ((await Backend.TryAsync<IWmsService, PickListDto>(service => service.CreateOrderPickListAsync(request), "Pick list created.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task CancelAsync(PickListDto pickList)
+    {
+        if ((await Backend.TryAsync<IWmsService, PickListDto>(service => service.CancelPickListAsync(pickList.Id), "Pick list cancelled.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+}

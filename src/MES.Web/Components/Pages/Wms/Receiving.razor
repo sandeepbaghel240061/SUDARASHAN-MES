@@ -1,0 +1,208 @@
+@page "/wms/receiving"
+@inject Backend Backend
+
+<PageTitle>Receiving · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Receiving" Subtitle="Announced deliveries. Receive them line by line; every receipt creates a putaway task." />
+
+@if (CanManage)
+{
+    <MudPaper Class="pa-3 mb-3">
+        <MudText Typo="Typo.subtitle1">Announce a delivery</MudText>
+        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudTextField @bind-Value="_number" Label="Delivery number" Style="max-width:170px" />
+            <MudTextField @bind-Value="_supplier" Label="Supplier" Style="max-width:200px" />
+            <MudTextField @bind-Value="_reference" Label="Purchase order / reference" Style="max-width:200px" />
+            <MudSelect T="Guid?" @bind-Value="_receivingLocationId" Label="Receiving location" Style="min-width:240px">
+                @foreach (var location in _locations.Where(location => !location.IsBlocked))
+                {
+                    <MudSelectItem T="Guid?" Value="location.Id">@location.PlantCode/@location.WarehouseCode/@location.Code</MudSelectItem>
+                }
+            </MudSelect>
+        </MudStack>
+        <MudStack Row="true" Spacing="2" Class="mt-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudSelect T="Guid?" @bind-Value="_lineMaterialId" Label="Material" Style="min-width:300px">
+                @foreach (var material in _materials)
+                {
+                    <MudSelectItem T="Guid?" Value="material.Id">@material.Code · @material.Name</MudSelectItem>
+                }
+            </MudSelect>
+            <MudNumericField T="decimal" @bind-Value="_lineQuantity" Label="Expected quantity" Style="max-width:170px" />
+            <MudButton OnClick="AddLine">Add line</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">Announce delivery</MudButton>
+        </MudStack>
+        @foreach (var line in _newLines)
+        {
+            <MudText Typo="Typo.caption">@(_materials.FirstOrDefault(material => material.Id == line.MaterialId)?.Code) · @line.ExpectedQuantity.ToString("0.######")</MudText>
+        }
+    </MudPaper>
+}
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Delivery</th><th>Supplier</th><th>Reference</th><th>Status</th><th>Receiving location</th><th>Lines</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var delivery in _deliveries)
+        {
+            <tr>
+                <td>@delivery.DeliveryNumber</td>
+                <td>@delivery.SupplierName</td>
+                <td>@delivery.ReferenceNumber</td>
+                <td>@delivery.Status</td>
+                <td>@delivery.ReceivingLocationCode</td>
+                <td>@delivery.Lines.Sum(line => line.ReceivedQuantity).ToString("0.######") of @delivery.Lines.Sum(line => line.ExpectedQuantity).ToString("0.######")</td>
+                <td>
+                    <MudButton Size="Size.Small" OnClick="() => _selected = delivery">Open</MudButton>
+                    @if (CanManage && delivery.Status == InboundDeliveryStatus.Open)
+                    {
+                        <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => CancelAsync(delivery)">Cancel</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_deliveries.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No deliveries.</MudText>
+}
+
+@if (_selected is { } selected)
+{
+    <MudText Typo="Typo.h6" Class="mt-4">@selected.DeliveryNumber</MudText>
+    <MudSimpleTable Dense="true" Elevation="0">
+        <thead><tr><th>Line</th><th>Material</th><th>Expected</th><th>Received</th><th>Open</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var line in selected.Lines)
+            {
+                <tr>
+                    <td>@line.LineNumber</td>
+                    <td>@line.MaterialCode · @line.MaterialName</td>
+                    <td>@line.ExpectedQuantity.ToString("0.######") @line.UomCode</td>
+                    <td>@line.ReceivedQuantity.ToString("0.######")</td>
+                    <td>@line.OpenQuantity.ToString("0.######")</td>
+                    <td>
+                        @if (CanOperate && selected.Status is InboundDeliveryStatus.Open or InboundDeliveryStatus.PartiallyReceived)
+                        {
+                            <MudButton Size="Size.Small" OnClick="() => StartReceive(line)">Receive</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+}
+@if (_receiving is { } receiving && _selected is not null)
+{
+    <MudPaper Class="pa-3 mt-3">
+        <MudText Typo="Typo.subtitle1">Receive line @receiving.LineNumber (@receiving.MaterialCode)</MudText>
+        <MudStack Row="true" Spacing="2" Class="mt-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudNumericField T="decimal" @bind-Value="_receiveQuantity" Label="Quantity" Style="max-width:150px" />
+            <MudTextField @bind-Value="_receiveLot" Label="Lot number (lot-controlled materials)" Style="max-width:240px" />
+            <MudDatePicker @bind-Date="_receiveExpiry" Label="Expiry date" Style="max-width:180px" />
+            <MudCheckBox T="bool" @bind-Value="_receiveRelease" Label="Release lot at once" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ReceiveAsync">Receive</MudButton>
+            <MudButton OnClick="() => _receiving = null">Close</MudButton>
+        </MudStack>
+        @if (_lastPutaway is not null)
+        {
+            <MudText Class="mt-2" Color="Color.Success">Putaway task @_lastPutaway.TaskNumber: @_lastPutaway.FromLocationCode to @_lastPutaway.ToLocationCode. Find it under Warehouse tasks.</MudText>
+        }
+    </MudPaper>
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<DeliveryDto> _deliveries = [];
+    private IReadOnlyList<LocationOptionDto> _locations = [];
+    private IReadOnlyList<MaterialOptionDto> _materials = [];
+    private readonly List<DeliveryLineInput> _newLines = [];
+    private DeliveryDto? _selected;
+    private DeliveryLineDto? _receiving;
+    private WarehouseTaskDto? _lastPutaway;
+    private string? _number, _supplier, _reference, _receiveLot;
+    private Guid? _receivingLocationId, _lineMaterialId;
+    private decimal _lineQuantity, _receiveQuantity;
+    private DateTime? _receiveExpiry;
+    private bool _receiveRelease;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Wms.Manage);
+    private bool CanOperate => Permissions.Has(MES.Shared.Security.Permissions.Wms.Operate);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (locationsLoaded, locations) = await Backend.TryAsync<IInventoryService, IReadOnlyList<LocationOptionDto>>(service => service.LocationsAsync(null));
+        _locations = locationsLoaded && locations is not null ? locations : [];
+        var (materialsLoaded, materials) = await Backend.TryAsync<IInventoryService, IReadOnlyList<MaterialOptionDto>>(service => service.MaterialOptionsAsync(null));
+        _materials = materialsLoaded && materials is not null ? materials : [];
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var (loaded, page) = await Backend.TryAsync<IWmsService, MES.Shared.Paging.PagedResult<DeliveryDto>>(
+            service => service.ListDeliveriesAsync(new MES.Shared.Paging.PageRequest(1, 100), new DeliveryFilter()));
+        _deliveries = loaded && page is not null ? page.Items : [];
+        if (_selected is not null)
+        {
+            _selected = _deliveries.FirstOrDefault(delivery => delivery.Id == _selected.Id);
+        }
+    }
+
+    private void AddLine()
+    {
+        if (_lineMaterialId is { } materialId && _lineQuantity > 0)
+        {
+            _newLines.Add(new DeliveryLineInput(materialId, _lineQuantity));
+            _lineQuantity = 0;
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        if (_receivingLocationId is not { } locationId)
+        {
+            Backend.Warn("Choose the receiving location.");
+            return;
+        }
+        var request = new CreateDeliveryRequest(_number ?? "", locationId, _supplier, _reference, null, _newLines.ToList());
+        if ((await Backend.TryAsync<IWmsService, DeliveryDto>(service => service.CreateDeliveryAsync(request), "Delivery announced.")).Ok)
+        {
+            _newLines.Clear();
+            _number = null;
+            await LoadAsync();
+        }
+    }
+
+    private async Task CancelAsync(DeliveryDto delivery)
+    {
+        if ((await Backend.TryAsync<IWmsService, DeliveryDto>(service => service.CancelDeliveryAsync(delivery.Id), "Delivery cancelled.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private void StartReceive(DeliveryLineDto line)
+    {
+        _receiving = line;
+        _receiveQuantity = line.OpenQuantity;
+        _lastPutaway = null;
+    }
+
+    private async Task ReceiveAsync()
+    {
+        if (_selected is null || _receiving is null)
+        {
+            return;
+        }
+        var deliveryId = _selected.Id;
+        var lineId = _receiving.Id;
+        var expiry = _receiveExpiry is { } date ? DateOnly.FromDateTime(date) : (DateOnly?)null;
+        var request = new ReceiveLineRequest(_receiveQuantity, _receiveLot, expiry, _receiveRelease);
+        var (ok, result) = await Backend.TryAsync<IWmsService, ReceiveLineResultDto>(service => service.ReceiveLineAsync(deliveryId, lineId, request), "Goods received.");
+        if (ok && result is not null)
+        {
+            _lastPutaway = result.PutawayTask;
+            await LoadAsync();
+        }
+    }
+}

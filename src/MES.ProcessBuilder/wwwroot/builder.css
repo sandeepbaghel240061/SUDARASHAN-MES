@@ -191,3 +191,60 @@ pre.pb-code { background: #1b1b1b; padding: 8px; margin: 0; overflow: auto; font
 .pb-help-content .mes-help table.fields td, .pb-help-content .mes-help table.fields th { border: 1px solid #444; padding: 4px 8px; text-align: left; vertical-align: top; }
 .pb-help-content .mes-help .example { background: #1e3a5f; border-left: 4px solid #4f9cf5; padding: 8px 12px; white-space: pre-line; }
 .pb-help-content .mes-help .note { color: #999; font-size: 0.9em; }
+
+/* ---- Function layout: icon toolbar, breadcrumb bar, entity tree, function blocks, status bar ---- */
+.pb-icon { flex: none; vertical-align: -3px; }
+.pb-iconbar { gap: 2px; padding: 4px 8px; }
+.pb-tool { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; background: transparent; color: #d0d3d8; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
+.pb-tool:hover:not(:disabled) { background: #3d4147; border-color: #565b62; }
+.pb-tool:disabled { opacity: .35; cursor: default; }
+.pb-tool.pb-active { background: #094771; border-color: #4f9cf5; color: #fff; }
+.pb-tool.pb-tool-primary:not(:disabled) { color: #6cb3ff; }
+.pb-zoomvalue { min-width: 38px; text-align: center; font-size: 12px; color: #c0c4ca; }
+.pb-iconbar .pb-toolsep { height: 20px; margin: 0 6px; }
+
+.pb-crumbbar { display: flex; align-items: center; gap: 6px; padding: 5px 10px; background: #252a31; border-bottom: 1px solid #14171a; flex: none; }
+.pb-crumb { display: inline-flex; align-items: center; gap: 5px; color: #d6dbe1; }
+.pb-crumb strong { color: #7db7ff; font-weight: 600; }
+.pb-crumbsep { color: #8b929a; }
+.pb-crumbbutton { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; }
+.pb-issuebanner { display: flex; align-items: center; gap: 8px; background: #4a4318; color: #ffe38a; border-bottom: 1px solid #8a7a1c; padding: 4px 10px; flex: none; }
+.pb-viewbar { display: flex; background: #2d2d2d; border-top: 1px solid #14171a; flex: none; }
+.pb-viewbar .pb-viewtab { padding: 4px 16px; border-bottom: none; border-top: 2px solid transparent; }
+.pb-viewbar .pb-viewtab.pb-current { border-top-color: #4f9cf5; background: #1e1e1e; }
+
+.pb-tree { padding: 4px 0; font-size: 12.5px; }
+.pb-treerow { display: flex; align-items: center; gap: 5px; padding: 2px 8px; cursor: pointer; color: #cfd3d8; white-space: nowrap; }
+.pb-treerow:hover { background: #2a2d2e; }
+.pb-treerow.pb-selected { background: #094771; color: #fff; }
+.pb-treeroot { font-weight: 600; color: #fff; }
+.pb-treelevel1 { padding-left: 22px; }
+.pb-treelevel2 { padding-left: 50px; cursor: default; }
+.pb-ico-process { color: #6cb3ff; }
+.pb-ico-step { color: #d5a85a; }
+.pb-ico-input { color: #5fbf73; }
+.pb-ico-output { color: #e8923a; }
+.pb-ico-local { color: #9aa3ad; }
+.pb-ico-variable { color: #c58af0; }
+
+.pb-node .pb-node-glyph { font-size: 10px; font-weight: 700; }
+.pb-node .pb-port-label { font-size: 10px; fill: #c4cbd3; }
+.pb-node .pb-port-in { fill: #3fae55; }
+.pb-node .pb-port-out { fill: #e8923a; }
+.pb-node .pb-block-body { stroke: #4b525b; }
+
+.pb-docstatus { gap: 6px; padding: 0 6px; }
+.pb-statusitem { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border-right: 1px solid rgba(255,255,255,.14); height: 22px; }
+.pb-statusdot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.pb-draftdot { background: #4f9cf5; }
+.pb-releaseddot { background: #3fae55; }
+.pb-tabs button { white-space: nowrap; }
+
+/* variable explorer */
+.pb-varfilter { width: 100%; margin-bottom: 6px; }
+.pb-vargroup { margin-top: 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; opacity: .7; border-bottom: 1px solid rgba(255,255,255,.12); }
+.pb-varrow { display: flex; gap: 6px; align-items: center; padding: 3px 2px; cursor: pointer; }
+.pb-varrow:hover { background: rgba(255,255,255,.06); }
+.pb-varname { font-weight: 600; flex: 1; }
+.pb-varstep { display: block; margin: 1px 0 1px 22px; background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; font-size: 12px; }
+.pb-zoompreset { background: transparent; color: inherit; border: 0; font-size: inherit; cursor: pointer; }

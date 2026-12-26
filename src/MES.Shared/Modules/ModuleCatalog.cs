@@ -208,6 +208,12 @@ public static class ModuleCatalog
             ModuleStatus.Partial,
             "In development, not production-ready: supplier corrective action requests (SCAR) with due date, supplier response (root cause and action), review and close with effectiveness, link to a nonconformance; supplier scorecard from decided incoming inspection lots (accepted, accepted with deviation, rejected), nonconformances and overdue corrective actions, with score and rating A to D. Not yet: supplier audits and certificates, delivery punctuality, price and cost of poor quality, supplier portal for the response, screens."),
         new(
+            "MES.Wms",
+            "Warehouse management (receiving, putaway, picking, counting)",
+            6,
+            ModuleStatus.Partial,
+            "In development, not production-ready: announced deliveries received line by line (lot, expiry, serials, over-delivery tolerance setting wms.receiving.overdelivery.percent) with a putaway task for every receipt and a suggested place (putaway rules, place already holding the material, first free bin); pick lists for production orders with stock allocated earliest expiry first to line-side and stock promised to other tasks not offered twice; replenishment rules (minimum, maximum) with a run that creates tasks; cycle counts with snapshot, blind counting, tolerance, review, recount and posting by a second person as adjustments. Completing a task posts the transfer in the inventory ledger. Not yet: wave and route-optimised picking, handheld scanning, label printing, cross-dock, put-to-light, serial-controlled materials in counts."),
+        new(
             "MES.Energy",
             "Energy and sustainability",
             10,

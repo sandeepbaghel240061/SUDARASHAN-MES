@@ -30,6 +30,40 @@ internal static class ManufacturingGapTopics
             .Example("Pack serials PUMP-0001 and PUMP-0002 into carton HU-1, close it, add it to a shipment for the customer and ship it.")
             .Build();
 
+        yield return HelpTopicBuilder.For("/wms", "Warehouse tasks", "The work list of the warehouse: putaway after receiving, picking for production orders and replenishment of line-side locations. Completing a task moves the stock.")
+            .Operation("Do a task", "Press Take to claim it, bring the material, then press Done and confirm.", "For putaway you may choose another location than the suggested one.")
+            .Operation("Fill line-side locations", "Press Run replenishment. For every rule whose stock is at or below the minimum, tasks are created to fill the location up to the maximum.", "Stock that is already on the way is counted, so running it twice does not double the tasks.")
+            .Field("Priority", "Replenishment first, then picking, then putaway.")
+            .Example("Line-side location LS-1 holds 10 of a part (minimum 20, maximum 100): the run creates tasks for 90, taken from the lots that expire first.")
+            .Build();
+
+        yield return HelpTopicBuilder.For("/wms/receiving", "Receiving", "Deliveries announced by the purchasing side. Each line is received separately, so a partial delivery is possible.")
+            .Operation("Announce a delivery", "Enter the delivery number, supplier, receiving location and the lines with expected quantities, then press Announce delivery.")
+            .Operation("Receive a line", "Open the delivery, press Receive on a line, enter the quantity, lot number and expiry date for lot-controlled material, and receive.", "The goods land in the receiving location and a putaway task is created.")
+            .Field("Over-delivery", "More than expected is refused unless the setting wms.receiving.overdelivery.percent allows it.")
+            .Example("Delivery D-100 for 500 pieces: receive 300 now (partially received), the other 200 tomorrow.")
+            .Build();
+
+        yield return HelpTopicBuilder.For("/wms/picking", "Picking", "Pick lists collect the material of a production order from the storage places to line-side.")
+            .Operation("Create a pick list", "Choose the production order and press Create pick list. The destination is the line-side location of the plant unless you choose one.", "Stock that is promised to other open tasks is not offered again. A shortage is shown on the list.")
+            .Field("Choice of stock", "Earliest expiry first, then oldest lot. Blocked locations and unusable lots are skipped.")
+            .Example("Order PO-7 needs 200 screws: the list takes 120 from the lot that expires first and 80 from the next one.")
+            .Build();
+
+        yield return HelpTopicBuilder.For("/wms/counting", "Cycle counting", "A count checks the stock of a warehouse. Counting is blind by default: the counter does not see what the system expects.")
+            .Operation("Start a count", "Choose the warehouse, the tolerance in percent and press Start count. A snapshot of the stock is taken.")
+            .Operation("Count and submit", "Enter the counted quantity per line and Save, then Submit for review.")
+            .Operation("Approve", "A different person with the approval right sees the differences (lines over the tolerance are highlighted), may send the count back, or posts the differences as stock adjustments.", "The person who counted cannot approve.")
+            .Field("Serial-controlled materials", "They are not counted by quantity.")
+            .Example("Book 100, counted 97, tolerance 2 percent: the line is highlighted; posting changes the stock to 97.")
+            .Build();
+
+        yield return HelpTopicBuilder.For("/wms/rules", "Putaway and replenishment rules", "Rules that steer the warehouse: where goods are put away and how much to keep at a location.")
+            .Operation("Putaway rule", "Choose material, location and priority (lowest first) and add the rule.", "Without a rule the goods go to a place that already holds the material, otherwise the first free bin or shelf.")
+            .Operation("Replenishment rule", "Choose material, location, minimum and maximum quantity.", "Run replenishment on the Warehouse tasks page to create the tasks.")
+            .Example("Keep 50 to 200 of part P-1 at line-side LS-1.")
+            .Build();
+
         yield return HelpTopicBuilder.For("/energy", "Energy and sustainability", "Meters for electricity, gas, water, compressed air and steam. The consumption is the difference between two cumulative readings; with an emission factor it becomes kilograms of CO2 equivalent.")
             .Operation("Add a meter", "Enter code, name, energy type and unit and press Add meter.")
             .Operation("Record a reading", "Press Record reading on a meter, enter the meter value, optionally the production order the energy belongs to, and save.", "The first reading is the starting point. A value lower than the last one is refused unless you tick that the meter was replaced.")

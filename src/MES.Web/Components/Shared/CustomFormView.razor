@@ -1,15 +1,20 @@
 @using MES.ProcessEngine.Custom
+@using MES.Shared.WebComponents
+@using MES.ModelDefects
 @inject Backend Backend
 
 @* Shows a published custom form and submits it. Used by /forms/{Code} and by the screens of projects. *@
 @if (Form is not null)
 {
-    <MudPaper Class="pa-4" Style="max-width:560px">
+    <MudPaper Class="pa-4" Style="@(Form.Body.Fields.Any(field => field.Kind == "Component") ? "max-width:1200px" : "max-width:560px")">
         @foreach (var field in Form.Body.Fields)
         {
             var fieldName = field.Name;
             switch (field.Kind)
             {
+                case "Component":
+                    @RenderComponent(field)
+                    break;
                 case "Boolean":
                     <MudCheckBox T="bool" Label="@(field.Label ?? field.Name)" Value="@(_values.GetValueOrDefault(fieldName) == "true")"
                                  ValueChanged="@(isChecked => _values[fieldName] = isChecked ? "true" : "false")" />
@@ -43,6 +48,44 @@
 }
 
 @code {
+    /// <summary>Shows the web component of a Component field and copies its linked outputs into the form values.</summary>
+    private RenderFragment RenderComponent(CustomFormField field) => builder =>
+    {
+        var check = WebComponentMarkup.Check(field.ComponentMarkup);
+        if (check.Component is null || check.HasErrors)
+        {
+            builder.OpenComponent<MudBlazor.MudAlert>(0);
+            builder.AddAttribute(1, "Severity", MudBlazor.Severity.Error);
+            builder.AddAttribute(2, "Dense", true);
+            builder.AddAttribute(3, "ChildContent", (RenderFragment)(content => content.AddContent(0,
+                $"{field.Label ?? field.Name}: " + string.Join(" ", check.Errors.Select(issue => issue.Message)))));
+            builder.CloseComponent();
+            return;
+        }
+        var links = WebComponentMarkup.OutputLinks(check).ToDictionary(link => link.Output, link => link.FieldName);
+        builder.OpenComponent<Vqdt3DView>(10);
+        builder.AddAttribute(11, "ModelCode", check.ValueOf("model"));
+        builder.AddAttribute(12, "Order", check.ValueOf("order"));
+        builder.AddAttribute(13, "Lot", check.ValueOf("lot"));
+        builder.AddAttribute(14, "Serial", check.ValueOf("serial"));
+        builder.AddAttribute(15, "AllowRecording", !string.Equals(check.ValueOf("mode"), "view", StringComparison.OrdinalIgnoreCase));
+        builder.AddAttribute(16, "Height", int.Parse(check.ValueOf("height") ?? "520", System.Globalization.CultureInfo.InvariantCulture));
+        builder.AddAttribute(17, "StartWithHeatMap", string.Equals(check.ValueOf("heat-map"), "true", StringComparison.OrdinalIgnoreCase));
+        builder.AddAttribute(18, "StartMetric", Vqdt3DView.MetricFrom(check.ValueOf("metric")));
+        builder.AddAttribute(19, "StartGrouping", Vqdt3DView.GroupingFrom(check.ValueOf("pareto-by")));
+        builder.AddAttribute(20, "StartTab", Vqdt3DView.TabIndexFrom(check.ValueOf("tab")));
+        builder.AddAttribute(21, "Language", check.ValueOf("language"));
+        builder.AddAttribute(22, "OnOutput", EventCallback.Factory.Create<KeyValuePair<string, string>>(this, output =>
+        {
+            if (links.TryGetValue(output.Key, out var linkedFieldName))
+            {
+                _values[linkedFieldName] = output.Value;
+                StateHasChanged();
+            }
+        }));
+        builder.CloseComponent();
+    };
+
     [Parameter] public CustomFormInfoDto? Form { get; set; }
 
     private readonly Dictionary<string, string?> _values = new(StringComparer.OrdinalIgnoreCase);
@@ -62,7 +105,7 @@
     private void ResetValues()
     {
         _values.Clear();
-        foreach (var field in Form?.Body.Fields ?? [])
+        foreach (var field in (Form?.Body.Fields ?? []).Where(field => field.Kind != "Component"))
         {
             _values[field.Name] = field.DefaultValue;
         }

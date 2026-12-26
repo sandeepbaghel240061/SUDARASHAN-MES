@@ -9734,3 +9734,324 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'wms') THEN
+            CREATE SCHEMA wms;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE TABLE wms."CountSessions" (
+        "Id" uuid NOT NULL,
+        "SessionNumber" character varying(50) NOT NULL,
+        "PlantId" uuid NOT NULL,
+        "WarehouseId" uuid,
+        "StorageLocationId" uuid,
+        "IsBlind" boolean NOT NULL,
+        "TolerancePercent" numeric(9,4) NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "PostedAtUtc" timestamp with time zone,
+        "PostedBy" character varying(256),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_CountSessions" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE TABLE wms."InboundDeliveries" (
+        "Id" uuid NOT NULL,
+        "DeliveryNumber" character varying(50) NOT NULL,
+        "PlantId" uuid NOT NULL,
+        "ReceivingLocationId" uuid NOT NULL,
+        "SupplierName" character varying(200),
+        "ReferenceNumber" character varying(100),
+        "ExpectedOnUtc" timestamp with time zone,
+        "Status" character varying(50) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_InboundDeliveries" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE TABLE wms."PickLists" (
+        "Id" uuid NOT NULL,
+        "PickListNumber" character varying(50) NOT NULL,
+        "PlantId" uuid NOT NULL,
+        "DestinationLocationId" uuid NOT NULL,
+        "ProductionOrderId" uuid,
+        "OrderNumber" character varying(50),
+        "Status" character varying(50) NOT NULL,
+        "ShortQuantity" numeric(18,6) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_PickLists" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE TABLE wms."PutawayRules" (
+        "Id" uuid NOT NULL,
+        "MaterialId" uuid NOT NULL,
+        "StorageLocationId" uuid NOT NULL,
+        "Priority" integer NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_PutawayRules" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE TABLE wms."ReplenishmentRules" (
+        "Id" uuid NOT NULL,
+        "MaterialId" uuid NOT NULL,
+        "TargetLocationId" uuid NOT NULL,
+        "MinimumQuantity" numeric(18,6) NOT NULL,
+        "MaximumQuantity" numeric(18,6) NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_ReplenishmentRules" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE TABLE wms."WarehouseTasks" (
+        "Id" uuid NOT NULL,
+        "TaskNumber" character varying(50) NOT NULL,
+        "Type" character varying(50) NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "MaterialId" uuid NOT NULL,
+        "LotId" uuid,
+        "Quantity" numeric(18,6) NOT NULL,
+        "FromLocationId" uuid NOT NULL,
+        "ToLocationId" uuid NOT NULL,
+        "Priority" integer NOT NULL,
+        "SourceReference" character varying(100),
+        "PickListId" uuid,
+        "InboundDeliveryId" uuid,
+        "AssignedTo" character varying(256),
+        "CompletedAtUtc" timestamp with time zone,
+        "CompletedBy" character varying(256),
+        "Notes" character varying(500),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_WarehouseTasks" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE TABLE wms."CountLines" (
+        "Id" uuid NOT NULL,
+        "SessionId" uuid NOT NULL,
+        "MaterialId" uuid NOT NULL,
+        "LotId" uuid,
+        "StorageLocationId" uuid NOT NULL,
+        "BookQuantity" numeric(18,6) NOT NULL,
+        "CountedQuantity" numeric(18,6),
+        "CountedBy" character varying(256),
+        "CountedAtUtc" timestamp with time zone,
+        "CountAttempts" integer NOT NULL,
+        "IsPosted" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_CountLines" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_CountLines_CountSessions_SessionId" FOREIGN KEY ("SessionId") REFERENCES wms."CountSessions" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE TABLE wms."InboundDeliveryLines" (
+        "Id" uuid NOT NULL,
+        "DeliveryId" uuid NOT NULL,
+        "LineNumber" integer NOT NULL,
+        "MaterialId" uuid NOT NULL,
+        "ExpectedQuantity" numeric(18,6) NOT NULL,
+        "ReceivedQuantity" numeric(18,6) NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_InboundDeliveryLines" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_InboundDeliveryLines_InboundDeliveries_DeliveryId" FOREIGN KEY ("DeliveryId") REFERENCES wms."InboundDeliveries" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE INDEX "IX_CountLines_SessionId" ON wms."CountLines" ("SessionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE UNIQUE INDEX "IX_CountSessions_TenantId_SessionNumber" ON wms."CountSessions" ("TenantId", "SessionNumber") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE INDEX "IX_InboundDeliveries_Status" ON wms."InboundDeliveries" ("Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE UNIQUE INDEX "IX_InboundDeliveries_TenantId_DeliveryNumber" ON wms."InboundDeliveries" ("TenantId", "DeliveryNumber") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE INDEX "IX_InboundDeliveryLines_DeliveryId" ON wms."InboundDeliveryLines" ("DeliveryId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE INDEX "IX_PickLists_ProductionOrderId" ON wms."PickLists" ("ProductionOrderId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE UNIQUE INDEX "IX_PickLists_TenantId_PickListNumber" ON wms."PickLists" ("TenantId", "PickListNumber") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE INDEX "IX_PutawayRules_MaterialId_Priority" ON wms."PutawayRules" ("MaterialId", "Priority");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE INDEX "IX_ReplenishmentRules_MaterialId_TargetLocationId" ON wms."ReplenishmentRules" ("MaterialId", "TargetLocationId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE INDEX "IX_WarehouseTasks_PickListId" ON wms."WarehouseTasks" ("PickListId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE INDEX "IX_WarehouseTasks_Status_Type" ON wms."WarehouseTasks" ("Status", "Type");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    CREATE UNIQUE INDEX "IX_WarehouseTasks_TenantId_TaskNumber" ON wms."WarehouseTasks" ("TenantId", "TaskNumber") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226124509_WarehouseManagement') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261226124509_WarehouseManagement', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
