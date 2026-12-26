@@ -1,3 +1,5 @@
+using MES.EdgeGateway.Integrator;
+
 namespace MES.EdgeGateway;
 
 /// <summary>Settings of the edge gateway (section "EdgeGateway" in appsettings.json or environment variables).</summary>
@@ -27,6 +29,9 @@ public sealed class EdgeGatewayOptions
 
     /// <summary>A value that has not changed is still sent this often, so the MES knows it is current.</summary>
     public int RefreshUnchangedValuesSeconds { get; set; } = 300;
+
+    /// <summary>Settings of the Machine Integrator client part (action groups run next to the machines).</summary>
+    public EdgeIntegratorSettings Integrator { get; set; } = new();
 
     public int HttpTimeoutSeconds { get; set; } = 30;
 

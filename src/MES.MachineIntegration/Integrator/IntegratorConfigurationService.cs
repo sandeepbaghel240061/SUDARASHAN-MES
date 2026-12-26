@@ -566,6 +566,15 @@ internal sealed class IntegratorConfigurationService(
         {
             throw new DomainException($"Action group {group.Code} is switched off. Switch it on to run it.");
         }
+        var runsOnEdge = await Db.EdgeGateways.AnyAsync(
+            edgeGateway => edgeGateway.Id == group.EdgeGatewayId
+                && edgeGateway.IntegratorMode == IntegratorExecutionMode.Edge,
+            cancellationToken);
+        if (runsOnEdge)
+        {
+            throw new ConflictException(
+                "This gateway runs its action groups on the edge (Machine Integrator client). A manual run from the MES is not available for it.");
+        }
         var queued = await TriggerGroupsAsync(
             group.EdgeGatewayId,
             ActionTrigger.Manual,
@@ -586,6 +595,14 @@ internal sealed class IntegratorConfigurationService(
         Func<ActionGroup, bool> selectGroup,
         CancellationToken cancellationToken)
     {
+        var runsOnEdge = await Db.EdgeGateways.AnyAsync(
+            edgeGateway => edgeGateway.Id == gatewayId && edgeGateway.IntegratorMode == IntegratorExecutionMode.Edge,
+            cancellationToken);
+        if (runsOnEdge)
+        {
+            // The gateway triggers its own groups (a refresh makes it reload its configuration and run them).
+            return 0;
+        }
         var groups = (await Db.ActionGroups
             .AsNoTracking()
             .Include(actionGroup => actionGroup.Points)

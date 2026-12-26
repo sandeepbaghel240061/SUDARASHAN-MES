@@ -136,6 +136,43 @@ internal static class IntegratorEndpoints
                 CancellationToken cancellationToken) => service.ExecutionsAsync(
                     new ActionExecutionFilter(actionGroupId, gatewayId, status, take ?? 200),
                     cancellationToken));
+        group.MapGet(
+            "/events",
+            (
+                Guid? actionGroupId,
+                Guid? gatewayId,
+                IntegratorEventStatus? status,
+                string? text,
+                DateTimeOffset? fromUtc,
+                DateTimeOffset? toUtc,
+                bool? oldestFirst,
+                int? take,
+                IIntegratorMonitoringService service,
+                CancellationToken cancellationToken) => service.EventLogAsync(
+                    new IntegratorEventFilter(
+                        actionGroupId,
+                        gatewayId,
+                        status,
+                        text,
+                        fromUtc,
+                        toUtc,
+                        oldestFirst ?? false,
+                        take ?? 200),
+                    cancellationToken))
+            .WithSummary("Event log of the action groups (status, event, time, description), searchable and filterable.");
+        group.MapGet(
+            "/executions/statistics",
+            (Guid? gatewayId, IIntegratorMonitoringService service, CancellationToken cancellationToken)
+                => service.QueueStatisticsAsync(gatewayId, cancellationToken))
+            .WithSummary("Counts of action runs per status, queue and group, and the run added last.");
+        group.MapPost(
+            "/executions/retry-failed",
+            (ActionQueueScope scope, IIntegratorMonitoringService service, CancellationToken cancellationToken)
+                => service.RetryFailedAsync(scope, cancellationToken));
+        group.MapPost(
+            "/executions/purge",
+            (PurgeActionQueueRequest request, IIntegratorMonitoringService service, CancellationToken cancellationToken)
+                => service.PurgeAsync(request, cancellationToken));
         group.MapPost(
             "/executions/{id:guid}/retry",
             (Guid id, IIntegratorMonitoringService service, CancellationToken cancellationToken)

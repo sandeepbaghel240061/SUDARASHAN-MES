@@ -31,6 +31,12 @@ internal static class IntegrationTopics
             .Example($"A run of 'Count parts' for {DemoDataSet.SampleMachineCode} failed once and is waiting for retry.")
             .Build();
 
+        yield return HelpTopicBuilder.For("/integrator/events", "Integrator event log", "What happened to the actions of the action groups: queued, done, failed or dropped.")
+            .Operation("Find an event", "Choose a group or a status, or type text into Search.")
+            .Operation("Sort", "Switch Oldest first on or off.")
+            .Example("Search 'disk full' to see which action of which group failed and when.")
+            .Build();
+
         yield return HelpTopicBuilder.For("/integrator/action-groups", "Action groups", "Watch machine points and run actions on start-up, on an interval or when a point changes.")
             .Operation("Create", "Press New action group, name it and choose the trigger.")
             .Operation("Move between systems", "Export JSON, Import, or Copy.")

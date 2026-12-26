@@ -2,6 +2,18 @@ using MES.Domain.Common;
 
 namespace MES.Domain.Machines;
 
+/// <summary>Where the action groups of a gateway are carried out.</summary>
+public enum IntegratorExecutionMode
+{
+    /// <summary>The MES server triggers and runs the actions (default; simple installations).</summary>
+    Server = 0,
+    /// <summary>
+    /// The gateway (the Machine Integrator client near the machines) triggers and runs the actions with its own local
+    /// queue, so it keeps working while the MES is unreachable, and reports every run to the MES.
+    /// </summary>
+    Edge = 1,
+}
+
 /// <summary>
 /// An edge gateway: the worker service installed next to the machines of a plant. It runs the protocol drivers,
 /// buffers values while the MES is unreachable and forwards them when the connection returns. It authenticates
@@ -28,6 +40,19 @@ public class EdgeGateway : TenantEntity
     public DateTimeOffset? KeyIssuedAtUtc { get; private set; }
     /// <summary>Raised whenever a connection, tag, alarm rule or handshake of the gateway changes.</summary>
     public int ConfigurationVersion { get; private set; } = 1;
+
+    /// <summary>Where this gateway's action groups run. A change makes the gateway fetch its configuration again.</summary>
+    public IntegratorExecutionMode IntegratorMode { get; private set; } = IntegratorExecutionMode.Server;
+
+    public void SetIntegratorMode(IntegratorExecutionMode mode)
+    {
+        if (IntegratorMode == mode)
+        {
+            return;
+        }
+        IntegratorMode = mode;
+        ConfigurationChanged();
+    }
 
     public void Update(string name, string? description)
     {

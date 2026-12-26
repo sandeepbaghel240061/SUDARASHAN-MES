@@ -1,5 +1,7 @@
 using MES.Configuration;
 using MES.EdgeGateway;
+using MES.EdgeGateway.Integrator;
+using Microsoft.Extensions.Options;
 using MES.MachineIntegration;
 
 // MES edge gateway: an independent .NET worker installed near the machines. It talks to the machines with their own
@@ -15,6 +17,19 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddMesMachineDrivers();
 builder.Services.AddSingleton<SampleBuffer>();
 builder.Services.AddSingleton<GatewayCommandLedger>();
+builder.Services.AddSingleton<IntegratorStore>();
+builder.Services.AddSingleton<EdgeWriteDispatcher>();
+builder.Services.AddSingleton<EdgeIntegratorEngine>(services =>
+{
+    var gatewayOptions = services.GetRequiredService<IOptions<EdgeGatewayOptions>>().Value;
+    return new EdgeIntegratorEngine(
+        services.GetRequiredService<IntegratorStore>(),
+        services.GetRequiredService<EdgeWriteDispatcher>(),
+        gatewayOptions.Integrator,
+        gatewayOptions.DataDirectory,
+        services.GetRequiredService<TimeProvider>(),
+        services.GetRequiredService<ILoggerFactory>().CreateLogger("MES.EdgeGateway.Integrator"));
+});
 builder.Services.AddHttpClient<IMesServerClient, MesServerClient>();
 builder.Services.AddHostedService<EdgeGatewayWorker>();
 

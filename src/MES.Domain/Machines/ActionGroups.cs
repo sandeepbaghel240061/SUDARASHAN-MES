@@ -403,6 +403,60 @@ public class ActionExecution : Entity, ITenantScoped, IRuntimeRecord
         Status = ActionExecutionStatus.Pending;
     }
 
+    /// <summary>
+    /// A finished run that was carried out by a Machine Integrator client (edge gateway). The run keeps the id the
+    /// client gave it, so a report that is sent twice is recognised.
+    /// </summary>
+    public static ActionExecution FromEdgeReport(
+        Guid runId,
+        Guid edgeGatewayId,
+        Guid actionGroupId,
+        Guid actionId,
+        string actionCode,
+        string groupCode,
+        int sequence,
+        ActionTrigger trigger,
+        Guid? triggerTagId,
+        string? queueName,
+        bool isPersistent,
+        int maximumAttempts,
+        string snapshotJson,
+        ActionExecutionStatus finalStatus,
+        int attempts,
+        DateTimeOffset createdAtUtc,
+        DateTimeOffset? startedAtUtc,
+        DateTimeOffset completedAtUtc,
+        string? error,
+        string? result)
+    {
+        if (finalStatus is not (ActionExecutionStatus.Succeeded or ActionExecutionStatus.Failed or ActionExecutionStatus.Abandoned))
+        {
+            throw new DomainException("A reported run must be finished.");
+        }
+        var execution = new ActionExecution(
+            edgeGatewayId,
+            actionGroupId,
+            actionId,
+            actionCode,
+            groupCode,
+            sequence,
+            trigger,
+            triggerTagId,
+            queueName,
+            isPersistent,
+            maximumAttempts,
+            snapshotJson,
+            createdAtUtc);
+        execution.Id = runId;
+        execution.Status = finalStatus;
+        execution.Attempts = Math.Max(0, attempts);
+        execution.StartedAtUtc = startedAtUtc;
+        execution.CompletedAtUtc = completedAtUtc;
+        execution.Error = EdgeGatewayStatus.Truncate(error, 1000);
+        execution.Result = EdgeGatewayStatus.Truncate(result, 500);
+        return execution;
+    }
+
     public Guid TenantId { get; set; }
     public Guid EdgeGatewayId { get; private set; }
     public Guid ActionGroupId { get; private set; }

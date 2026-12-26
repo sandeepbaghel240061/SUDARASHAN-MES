@@ -7,6 +7,7 @@
     <Actions>
         <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
         <MudButton Href="/integrator/action-groups" Variant="Variant.Outlined">Action groups</MudButton>
+        <MudButton Href="/integrator/events" Variant="Variant.Outlined">Event log</MudButton>
     </Actions>
 </PageHeader>
 
@@ -40,6 +41,11 @@
         <MudPaper Class="pa-3">
             <div class="d-flex gap-3 align-center mb-2">
                 <MudText Typo="Typo.h6">Action runs</MudText>
+                @if (CanOperate)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="RetryAllFailed">Retry all failed</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" OnClick="PurgeOldFinished">Remove finished runs older than a day</MudButton>
+                }
                 <MudSelect T="ActionExecutionStatus?" Value="_statusFilter" ValueChanged="OnStatusFilterChanged" Clearable="true" Label="Status" Style="max-width:200px">
                     @foreach (var status in Enum.GetValues<ActionExecutionStatus>())
                     {
@@ -47,6 +53,10 @@
                     }
                 </MudSelect>
             </div>
+            @if (_statistics is not null && _statistics.ByQueue.Count > 0)
+            {
+                <MudText Typo="Typo.caption">Queues: @string.Join(", ", _statistics.ByQueue.Select(queue => $"{(queue.QueueName.Length == 0 ? "(none)" : queue.QueueName)} {queue.PendingCount} waiting / {queue.RunningCount} running"))</MudText>
+            }
             <MudSimpleTable Dense="true" Hover="true" Elevation="0">
                 <thead><tr><th>Created</th><th>Group / action</th><th>Trigger</th><th>Status</th><th class="text-right">Attempts</th><th>Result / error</th><th></th></tr></thead>
                 <tbody>
@@ -89,6 +99,7 @@
     private bool CanOperate => Permissions.Has(MES.Shared.Security.Permissions.Machines.Operate);
 
     private IntegratorSummaryDto? _summary;
+    private ActionQueueStatisticsDto? _statistics;
     private IReadOnlyList<IntegratorNodeDto> _tree = [];
     private IReadOnlyList<ActionExecutionDto> _runs = [];
     private ActionExecutionStatus? _statusFilter;
@@ -114,6 +125,9 @@
         var (_, summary) = await Backend.TryAsync<IIntegratorMonitoringService, IntegratorSummaryDto>(
             monitoringService => monitoringService.SummaryAsync());
         _summary = summary;
+        var (_, statistics) = await Backend.TryAsync<IIntegratorMonitoringService, ActionQueueStatisticsDto>(
+            monitoringService => monitoringService.QueueStatisticsAsync(null));
+        _statistics = statistics;
         var (_, tree) = await Backend.TryAsync<IIntegratorMonitoringService, IReadOnlyList<IntegratorNodeDto>>(
             monitoringService => monitoringService.TreeAsync());
         _tree = tree ?? [];
@@ -145,6 +159,29 @@
         var succeeded = await Backend.TryAsync<IIntegratorMonitoringService>(
             monitoringService => monitoringService.AbandonAsync(run.Id),
             "Cancelled.");
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    private async Task RetryAllFailed()
+    {
+        var succeeded = await Backend.TryAsync<IIntegratorMonitoringService>(
+            monitoringService => monitoringService.RetryFailedAsync(new ActionQueueScope()),
+            "Failed runs are back in the queue.");
+        if (succeeded)
+        {
+            await Load();
+        }
+    }
+
+    private async Task PurgeOldFinished()
+    {
+        var request = new PurgeActionQueueRequest(IncludeFinished: true, IncludePending: false, FinishedOlderThanMinutes: 1440);
+        var succeeded = await Backend.TryAsync<IIntegratorMonitoringService>(
+            monitoringService => monitoringService.PurgeAsync(request),
+            "Old finished runs removed.");
         if (succeeded)
         {
             await Load();

@@ -104,3 +104,52 @@ copy, import and export, refresh runtime configuration). An action group page ed
 
 Try the whole Machine Integrator without a machine: a simulated OPC UA server, a ready-made configuration and a docker
 compose profile. See [OpcSimulation.md](OpcSimulation.md).
+
+## Machine Integrator client (runs near the machines)
+
+The Machine Integrator can run in two places, chosen per gateway (**Machines → Edge gateways → Run action groups on**):
+
+| Mode | Who triggers and runs the actions | Use it when |
+| --- | --- | --- |
+| **MES server** (default) | The MES. Point changes are seen when the gateway uploads. | Small sites, machines and MES on one network. |
+| **Edge gateway** | The edge gateway (`MES.EdgeGateway`), installed on its own server next to the machines. | Machines on a separate network, slow or unreliable links, actions that must write to files or machines on that network. |
+
+In edge mode the gateway is the Machine Integrator client:
+
+- It downloads the action groups with its configuration (and caches them), and evaluates triggers and formulas on the
+  live values itself: start-up, shut-down (on a normal stop), refresh (a new configuration), interval, point change.
+- It keeps a **local queue database** (`integrator.db` in the gateway data folder, SQLite). Queued runs, retries and
+  synchronization queues survive a restart and a loss of the network. A run that was interrupted by a restart is tried
+  again. Non-persistent runs are dropped when they wait longer than `EdgeGateway:Integrator:NonPersistentExpirySeconds`.
+- **Log to file** and **Write points** run on the client (log folder `EdgeGateway:Integrator:LogDirectory` below the
+  data folder; writes go straight to the connection runner). **Invoke process** and **Raise Andon** need the MES, so the
+  client sends them with its next upload; the MES carries them out once (a repeated request with the same run id returns
+  the first result) and answers in the upload response. Without a network they wait in the local queue.
+- Every finished run is reported to the MES with the uploads and shown in **Machine Integrator** and the event log,
+  like a run of the server mode. The client keeps reported runs for `KeepReportedRunsDays` days.
+- In edge mode the MES does not trigger the groups of that gateway; a manual run from the MES is refused (409).
+  Changing the mode raises the configuration version, so the gateway reloads at once.
+
+Settings of the client (section `EdgeGateway:Integrator`): `LogDirectory`, `MaximumTriggerAgeSeconds` (60),
+`NonPersistentExpirySeconds` (300), `MaximumRunsPerRound` (50), `KeepReportedRunsDays` (7), `MaximumReportsPerUpload` (200).
+
+## Event log
+
+**Machine Integrator → Event log** (`GET /api/v1/integrator/events`) lists what happened to the actions of the action
+groups with the columns status (OK, Info, Error), event, time and description. It can be searched by text, filtered by
+group, status and time and sorted by time. It is built from the runs, so it works for both modes.
+
+## Queue tools
+
+`GET /executions/statistics` (counts per status, per synchronization queue and per group, and the run added last),
+`POST /executions/retry-failed` (put every failed or cancelled run in a scope back in the queue) and
+`POST /executions/purge` (remove finished runs, optionally runs that still wait). Retry and purge need the
+`machines.operate` permission and are audited. The monitor screen has buttons for retry-all and purge.
+
+## Gaps
+
+- The edge client does not take manual runs from the MES, and the MES monitor shows only finished edge runs (waiting
+  and failed-but-retrying runs of the client are visible in its local database and log, not in the MES yet).
+- Shut-down groups of the client run only on a normal stop; forwarded actions (process, Andon) of a shut-down group wait
+  for the next start.
+- The client has no screen of its own; it is monitored through the MES.

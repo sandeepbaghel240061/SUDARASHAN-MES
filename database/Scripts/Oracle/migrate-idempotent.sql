@@ -14159,6 +14159,35 @@ END;
 DECLARE
     v_Count INTEGER;
 BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226131359_GatewayIntegratorMode';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'ALTER TABLE "machine_EdgeGateways" ADD "IntegratorMode" NVARCHAR2(50) DEFAULT N''Server'' NOT NULL'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226131359_GatewayIntegratorMode';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES (N''20261226131359_GatewayIntegratorMode'', N''10.0.16'')'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
 SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
 IF v_Count = 0 THEN
 

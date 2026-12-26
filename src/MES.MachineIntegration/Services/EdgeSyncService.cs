@@ -63,6 +63,7 @@ internal sealed class EdgeSyncService(
     MachineProductionReporter productionReporter,
     AndonEscalator andonEscalator,
     ActionTriggerService actionTriggers,
+    EdgeIntegratorSync integratorSync,
     IClock clock,
     IOptions<MachineIntegrationOptions> options,
     ILiveUpdatePublisher liveUpdates,
@@ -119,7 +120,8 @@ internal sealed class EdgeSyncService(
                     tag.ScaleFactor,
                     tag.Offset,
                     tag.Deadband,
-                    urgentTagIds.Contains(tag.Id)));
+                    urgentTagIds.Contains(tag.Id),
+                    tag.PointGroup));
             }
             connectionDefinitions.Add(new EdgeConnectionDefinition(
                 connection.Id,
@@ -137,6 +139,12 @@ internal sealed class EdgeSyncService(
                 tagDefinitions));
         }
 
+        IReadOnlyList<EdgeActionGroupDefinition> actionGroupDefinitions = [];
+        if (gateway.IntegratorMode == IntegratorExecutionMode.Edge)
+        {
+            actionGroupDefinitions = await integratorSync.BuildDefinitionsAsync(gatewayId, connections, cancellationToken);
+        }
+
         var settings = options.Value;
         return new EdgeConfigurationDocument(
             gateway.Id,
@@ -148,7 +156,9 @@ internal sealed class EdgeSyncService(
                 settings.UploadIntervalMilliseconds,
                 settings.MaximumSamplesPerUpload,
                 settings.ConfigurationCheckSeconds),
-            connectionDefinitions);
+            connectionDefinitions,
+            gateway.IntegratorMode,
+            actionGroupDefinitions);
     }
 
     public async Task<EdgeUploadResponse> ProcessUploadAsync(
@@ -182,6 +192,10 @@ internal sealed class EdgeSyncService(
             {
                 await RecordGatewayContactAsync(gatewayId, upload, now, cancellationToken);
                 await CompleteCommandsAsync(gatewayId, upload.CommandResults, now, cancellationToken);
+                if (upload.ActionRuns is { Count: > 0 } actionRuns)
+                {
+                    await integratorSync.RecordRunReportsAsync(gatewayId, actionRuns, cancellationToken);
+                }
                 if (!alreadyProcessed)
                 {
                     var batch = new UploadContext(gatewayId, now, changedMachines, changedAlarms, raisedAndonCalls);
@@ -197,7 +211,11 @@ internal sealed class EdgeSyncService(
 
         var writeCommands = await TakeWriteCommandsAsync(gatewayId, now, cancellationToken);
         await PublishLiveUpdatesAsync(changedMachines, changedAlarms, raisedAndonCalls, cancellationToken);
-        return new EdgeUploadResponse(alreadyProcessed, gateway.ConfigurationVersion, writeCommands);
+        var forwardedResults = await integratorSync.RunForwardedActionsAsync(
+            gatewayId,
+            upload.ForwardedActions ?? [],
+            cancellationToken);
+        return new EdgeUploadResponse(alreadyProcessed, gateway.ConfigurationVersion, writeCommands, forwardedResults);
     }
 
     // ---- gateway health and write commands -----------------------------------------------------
@@ -396,6 +414,15 @@ internal sealed class EdgeSyncService(
         IReadOnlyList<MachineConnection> connections,
         CancellationToken cancellationToken)
     {
+        var runsOnEdge = await Db.EdgeGateways.AnyAsync(
+            edgeGateway => edgeGateway.Id == batch.GatewayId
+                && edgeGateway.IntegratorMode == IntegratorExecutionMode.Edge,
+            cancellationToken);
+        if (runsOnEdge)
+        {
+            // The gateway evaluates point-change triggers itself, next to the machines.
+            return;
+        }
         var groups = await Db.ActionGroups
             .AsNoTracking()
             .Include(actionGroup => actionGroup.Points)

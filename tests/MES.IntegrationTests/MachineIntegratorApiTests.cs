@@ -444,6 +444,145 @@ public class MachineIntegratorApiTests(MesApiFactory factory)
         (await Ok(fixture.Operator.GetAsync($"{Integrator}/summary"))).GetProperty("actionGroupCount").GetInt32().ShouldBeGreaterThan(0);
     }
 
+    // ---- Machine Integrator client (edge mode) ------------------------------------------------------
+
+    [Fact]
+    public async Task A_gateway_in_edge_mode_gets_its_groups_reports_its_runs_and_has_actions_carried_out_by_the_MES()
+    {
+        var fixture = await SetUpAsync("ed");
+        var good = Alias("ed", "GOOD", "Counters");
+
+        var group = await Ok(fixture.Engineer.PostJsonAsync($"{Integrator}/action-groups", new
+        {
+            edgeGatewayId = fixture.GatewayId,
+            code = "EDGE-GROUP",
+            name = "Runs on the edge",
+            isEnabled = true,
+            executeOnPointChange = true,
+            points = new object[] { new { tagId = fixture.GoodTag, isTrigger = true } },
+        }));
+        var groupId = group.GetProperty("summary").GetProperty("id").GetGuid();
+        var logAction = await Ok(fixture.Engineer.PostJsonAsync($"{Integrator}/action-groups/{groupId}/actions", new
+        {
+            code = "LOG",
+            name = "Log",
+            sequence = 10,
+            type = "LogToFile",
+            isPersistent = true,
+            maximumAttempts = 3,
+            retryDelaySeconds = 0,
+            isEnabled = true,
+            parametersJson = Json(new { fileName = "edge.log", format = $"good={{{good}}}" }),
+        }));
+        var andonAction = await Ok(fixture.Engineer.PostJsonAsync($"{Integrator}/action-groups/{groupId}/actions", new
+        {
+            code = "CALL",
+            name = "Andon",
+            sequence = 20,
+            type = "RaiseAndon",
+            isPersistent = true,
+            maximumAttempts = 3,
+            retryDelaySeconds = 0,
+            isEnabled = true,
+            parametersJson = Json(new { machineId = fixture.MachineId, category = "Maintenance", messageTemplate = $"Counter {{{good}}}" }),
+        }));
+        var logActionId = ActionIdOf(logAction, "LOG");
+        var andonActionId = ActionIdOf(andonAction, "CALL");
+
+        // Switch the gateway to the Machine Integrator client: it now gets the groups in its configuration.
+        var gatewayList = await Ok(fixture.Engineer.GetAsync($"{Machines}/gateways"));
+        var gateway = gatewayList.EnumerateArray().Single(item => item.GetProperty("id").GetGuid() == fixture.GatewayId);
+        await Ok(fixture.Engineer.PutJsonAsync($"{Machines}/gateways/{fixture.GatewayId}", new
+        {
+            plantId = gateway.GetProperty("plantId").GetGuid(),
+            code = gateway.GetProperty("code").GetString(),
+            name = gateway.GetProperty("name").GetString(),
+            description = (string?)null,
+            version = gateway.GetProperty("version").GetGuid(),
+            integratorMode = "Edge",
+        }));
+        var configuration = await Ok(fixture.GatewayClient.GetAsync("/" + EdgeProtocol.ConfigurationPath));
+        configuration.GetProperty("integratorMode").GetString().ShouldBe("Edge");
+        var edgeGroup = configuration.GetProperty("actionGroups").EnumerateArray().Single();
+        edgeGroup.GetProperty("code").GetString().ShouldBe("EDGE-GROUP");
+        edgeGroup.GetProperty("actions").GetArrayLength().ShouldBe(2);
+        edgeGroup.GetProperty("points").EnumerateArray().Single().GetProperty("alias").GetString().ShouldBe(good);
+
+        // The MES no longer triggers the group when values arrive, and a manual run from the MES is refused.
+        await UploadAsync(fixture, [Sample(fixture.GoodTag, "7", DateTimeOffset.UtcNow.AddSeconds(-2))]);
+        (await ExecutionsAsync(fixture.Engineer, groupId)).Count.ShouldBe(0);
+        (await fixture.Supervisor.PostAsync($"{Integrator}/action-groups/{groupId}/run", null)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+
+        // The client reports a finished log run, a failed one, and asks the MES to raise an Andon call.
+        var now = DateTimeOffset.UtcNow;
+        var snapshot = ExecutionSnapshot.ToJson([new PointReading(good, TagDataType.UInt32, "7", TagQuality.Good, now, null)]);
+        var succeededRunId = Guid.NewGuid();
+        var failedRunId = Guid.NewGuid();
+        var andonRunId = Guid.NewGuid();
+        var upload = new EdgeUpload(
+            Guid.NewGuid(), "test-client", "edge-host", fixture.ConfigurationVersion, 0, 0, null, [], [], [],
+            [
+                RunReport(succeededRunId, groupId, logActionId, "LOG", ActionExecutionStatus.Succeeded, now, null, "edge.log"),
+                RunReport(failedRunId, groupId, logActionId, "LOG", ActionExecutionStatus.Failed, now, "disk full", null),
+            ],
+            [new EdgeForwardedAction(andonRunId, groupId, andonActionId, 20, ActionTrigger.PointChange, fixture.GoodTag, null, true, 3, snapshot, now)]);
+        var response = await Ok(fixture.GatewayClient.PostAsJsonAsync("/" + EdgeProtocol.UploadPath, upload, MesApiFactory.Json));
+        var forwardedResult = response.GetProperty("forwardedResults").EnumerateArray().Single();
+        forwardedResult.GetProperty("succeeded").GetBoolean().ShouldBeTrue();
+        forwardedResult.GetProperty("result").GetString()!.ShouldStartWith("Andon call");
+
+        // Asking again with the same run id does not raise a second Andon call.
+        var repeated = await Ok(fixture.GatewayClient.PostAsJsonAsync(
+            "/" + EdgeProtocol.UploadPath,
+            upload with { BatchId = Guid.NewGuid() },
+            MesApiFactory.Json));
+        repeated.GetProperty("forwardedResults").EnumerateArray().Single().GetProperty("result").GetString()
+            .ShouldBe(forwardedResult.GetProperty("result").GetString());
+        var runs = await ExecutionsAsync(fixture.Engineer, groupId);
+        runs.Count.ShouldBe(3);
+        runs.Count(run => run.GetProperty("status").GetString() == "Succeeded").ShouldBe(2);
+
+        // Event log: searchable and filterable.
+        var errors = await Ok(fixture.Operator.GetAsync($"{Integrator}/events?actionGroupId={groupId}&status=Error"));
+        errors.EnumerateArray().Single().GetProperty("description").GetString()!.ShouldContain("disk full");
+        var searched = await Ok(fixture.Operator.GetAsync($"{Integrator}/events?actionGroupId={groupId}&text=Andon"));
+        searched.EnumerateArray().ShouldNotBeEmpty();
+
+        // Queue tools: statistics, retry all failed, purge.
+        var statistics = await Ok(fixture.Operator.GetAsync($"{Integrator}/executions/statistics"));
+        statistics.GetProperty("totalCount").GetInt32().ShouldBeGreaterThanOrEqualTo(3);
+        (await fixture.Operator.PostJsonAsync($"{Integrator}/executions/retry-failed", new { })).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var retried = await Ok(fixture.Supervisor.PostJsonAsync($"{Integrator}/executions/retry-failed", new { actionGroupId = groupId }));
+        retried.GetProperty("affectedCount").GetInt32().ShouldBe(1);
+        var purged = await Ok(fixture.Supervisor.PostJsonAsync(
+            $"{Integrator}/executions/purge",
+            new { actionGroupId = groupId, includeFinished = true, includePending = true }));
+        purged.GetProperty("affectedCount").GetInt32().ShouldBe(3);
+        (await ExecutionsAsync(fixture.Engineer, groupId)).Count.ShouldBe(0);
+    }
+
+    private static Guid ActionIdOf(JsonElement groupDetail, string actionCode)
+    {
+        return groupDetail.GetProperty("actions").EnumerateArray()
+            .Single(action => action.GetProperty("code").GetString() == actionCode)
+            .GetProperty("id").GetGuid();
+    }
+
+    private static EdgeActionRunReport RunReport(
+        Guid runId,
+        Guid groupId,
+        Guid actionId,
+        string actionCode,
+        ActionExecutionStatus status,
+        DateTimeOffset at,
+        string? error,
+        string? result)
+    {
+        return new EdgeActionRunReport(
+            runId, groupId, actionId, "EDGE-GROUP", actionCode, 10, ActionTrigger.PointChange, null, null, true, 3,
+            "[]", status, 1, at.AddSeconds(-2), at.AddSeconds(-1), at, error, result);
+    }
+
     // ---- helpers ----------------------------------------------------------------------------------
 
     private static string Json(object value) => JsonSerializer.Serialize(value, MesApiFactory.Json);

@@ -118,7 +118,7 @@ internal sealed class ActionProcessor(
     {
         var enabledGatewayIds = await Db.EdgeGateways
             .AsNoTracking()
-            .Where(edgeGateway => edgeGateway.IsEnabled)
+            .Where(edgeGateway => edgeGateway.IsEnabled && edgeGateway.IntegratorMode == IntegratorExecutionMode.Server)
             .Select(edgeGateway => edgeGateway.Id)
             .ToListAsync(cancellationToken);
         return await Db.ActionGroups

@@ -36,3 +36,9 @@ Secrets for machines (for example an OPC UA or MQTT password) are never stored i
 an environment variable on the gateway computer, such as `"passwordEnvironmentVariable": "MES_PLC1_PASSWORD"`.
 
 `EdgeGateway:AllowSimulation` must stay false outside development and test environments.
+
+## Machine Integrator client
+
+When the gateway is set to **Run action groups on: Edge gateway** in the MES, it also runs the action groups of its
+connections (see `documentation/MachineIntegrator/README.md`): a local queue database `integrator.db`, local log files
+and writes, and process/Andon actions forwarded to the MES. Settings: section `EdgeGateway:Integrator`.
