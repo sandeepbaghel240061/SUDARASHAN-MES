@@ -1,0 +1,78 @@
+@using System.Text.RegularExpressions
+@using MES.Domain.ProcessEngine
+@* Variable explorer: all variables of the open process grouped by direction, with a filter and the steps that use each one. *@
+<div class="pb-section pb-varexplorer">
+    <h3>Variable explorer</h3>
+    <input class="pb-varfilter" placeholder="Filter variables" @bind="_filter" @bind:event="oninput" />
+
+    @foreach (var group in Groups)
+    {
+        var matching = Editor.Graph.Variables
+            .Where(variable => variable.Direction == group.Direction)
+            .Where(variable => string.IsNullOrWhiteSpace(_filter)
+                || variable.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (matching.Count == 0)
+        {
+            continue;
+        }
+        <div class="pb-vargroup">@group.Title (@matching.Count)</div>
+        @foreach (var variable in matching)
+        {
+            var usingSteps = StepsUsing(variable.Name);
+            var isExpanded = _expandedName == variable.Name;
+            <div class="pb-varrow" @onclick="() => _expandedName = isExpanded ? null : variable.Name">
+                <Icon Name="@(variable.Direction == ProcessVariableDirection.Input ? "input" : variable.Direction == ProcessVariableDirection.Output ? "output" : "local")" Size="13" />
+                <span class="pb-varname">@variable.Name</span>
+                <span class="pb-muted">@variable.Type</span>
+                @if (usingSteps.Count == 0)
+                {
+                    <span class="pb-warning" title="No step reads or writes this variable">unused</span>
+                }
+                else
+                {
+                    <span class="pb-muted" title="Steps that use this variable">@usingSteps.Count step@(usingSteps.Count == 1 ? "" : "s")</span>
+                }
+            </div>
+            @if (isExpanded)
+            {
+                @foreach (var step in usingSteps)
+                {
+                    <button class="pb-varstep" @onclick="() => SelectStep(step)">@step.Name</button>
+                }
+            }
+        }
+    }
+    <div class="pb-muted" style="margin-top:6px">Click a variable to see the steps that use it, click a step to go to it.</div>
+</div>
+
+@code {
+    private sealed record VariableGroup(string Title, ProcessVariableDirection Direction);
+
+    private static readonly VariableGroup[] Groups =
+    [
+        new("Inputs (given at start)", ProcessVariableDirection.Input),
+        new("Outputs (returned at end)", ProcessVariableDirection.Output),
+        new("Local (session) variables", ProcessVariableDirection.Local)
+    ];
+
+    private string _filter = string.Empty;
+    private string? _expandedName;
+
+    [Parameter, EditorRequired] public GraphEditor Editor { get; set; } = default!;
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private List<ProcessNode> StepsUsing(string variableName)
+    {
+        var wholeWord = new Regex($@"(?<![A-Za-z0-9_.]){Regex.Escape(variableName)}(?![A-Za-z0-9_])", RegexOptions.IgnoreCase);
+        return Editor.Graph.Nodes
+            .Where(node => node.Settings.Any(setting => wholeWord.IsMatch(setting.Value ?? string.Empty)))
+            .ToList();
+    }
+
+    private async Task SelectStep(ProcessNode step)
+    {
+        Editor.SelectNode(step.Id);
+        await OnChanged.InvokeAsync();
+    }
+}

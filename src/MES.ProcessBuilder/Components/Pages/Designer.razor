@@ -440,6 +440,7 @@
                     }
                     else if (_rightTab == RightTab.Variables)
                     {
+                        <VariableExplorer Editor="Active.Editor" OnChanged="Refresh" />
                         <ProcessProperties Editor="Active.Editor" ReadOnly="!Active.IsDraft" OnChanged="Refresh" />
                     }
                     else if (Active.Editor.SelectedNode is { } selectedNode)
@@ -483,7 +484,7 @@
         else
         {
             <span class="pb-statusitem" title="The design can be changed only in a checked out draft"><Icon Name="@(Active.IsDraft ? "pencil" : "lock")" Size="13" /> @(Active.IsDraft ? "Editable" : "Read-only")</span>
-            <span class="pb-statusitem">@Active.Editor.Graph.Nodes.Count steps · @Active.Editor.Graph.Edges.Count connections</span>
+            <span class="pb-statusitem" title="Selected step or connection, and the total number of steps">@(Active.Editor.SelectedNode is not null || Active.Editor.SelectedEdge is not null ? 1 : 0) selected of @Active.Editor.Graph.Nodes.Count steps · @Active.Editor.Graph.Edges.Count connections</span>
             @if (Active.Editor.IsDirty) { <span class="pb-warning">unsaved changes</span> }
         }
         <span class="pb-spacer"></span>
