@@ -1,5 +1,5 @@
 <#
-.SYNOPSIS  Builds (unless -SkipBuild) and starts the SUDARASHAN-MES services in the background.
+.SYNOPSIS  Builds (unless -SkipBuild) and starts the Sudarshan-mes services in the background.
 .EXAMPLE   .\Start-All.ps1                      # all services except the optional OPC simulator
 .EXAMPLE   .\Start-All.ps1 -Only api,web        # just these services
 .EXAMPLE   .\Start-All.ps1 -IncludeOptional     # also the OPC UA demo simulator

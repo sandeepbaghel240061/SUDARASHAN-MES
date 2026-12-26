@@ -30,7 +30,7 @@ public sealed record RecipeDto(
 public sealed record CreateBatchRequest(Guid RecipeId, decimal PlannedQuantity, string? ProductionOrderNumber);
 public sealed record WeighIngredientRequest(decimal ActualQuantity, string LotNumber, string? DeviationNote);
 public sealed record RecordBatchValueRequest(string Parameter, decimal Value, string? DeviationNote);
-public sealed record CompleteBatchRequest(decimal ActualQuantity, string? ProductLotNumber);
+public sealed record CompleteBatchRequest(decimal ActualQuantity, string? ProductLotNumber, string? SignaturePassword = null, string? SignatureComment = null);
 public sealed record AbortBatchRequest(string Reason);
 public sealed record BatchFilter(BatchStatus? Status, string? RecipeCode);
 

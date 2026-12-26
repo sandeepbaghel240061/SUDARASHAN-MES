@@ -5,7 +5,7 @@
 @inject Backend Backend
 @using MES.Shared.WebComponents
 
-@* Quality Defects Visualization 3D: the <mes-vqdt-3d> web component. Used by the page /model-defects/{id} and by forms. *@
+@* Quality Defects Visualization 3D: the <mes-defects-3d> web component. Used by the page /model-defects/{id} and by forms. *@
 @if (_notFoundMessage is not null)
 {
     <MudAlert Severity="Severity.Warning" Dense="true">@_notFoundMessage</MudAlert>
@@ -18,31 +18,31 @@ else
 {
     <MudPaper Outlined="true" Class="pa-2 mb-2">
         <div class="d-flex flex-wrap align-center gap-2">
-            <MudDatePicker Date="_filterFrom" DateChanged="@(date => _filterFrom = date)" Label="@T("vqdt.from")" DateFormat="yyyy-MM-dd" Clearable="true" Style="max-width:160px" />
-            <MudDatePicker Date="_filterTo" DateChanged="@(date => _filterTo = date)" Label="@T("vqdt.to")" DateFormat="yyyy-MM-dd" Clearable="true" Style="max-width:160px" />
-            <MudTextField @bind-Value="_filterOrder" ReadOnly="@(!string.IsNullOrWhiteSpace(Order))" Label="@T("vqdt.order")" Dense="true" Clearable="true" Style="max-width:150px" />
-            <MudTextField @bind-Value="_filterLot" ReadOnly="@(!string.IsNullOrWhiteSpace(Lot))" Label="@T("vqdt.lot")" Dense="true" Clearable="true" Style="max-width:150px" />
-            <MudTextField @bind-Value="_filterSerial" ReadOnly="@(!string.IsNullOrWhiteSpace(Serial))" Label="@T("vqdt.serial")" Dense="true" Clearable="true" Style="max-width:150px" />
-            <MudSelect T="ModelDefectStatus?" @bind-Value="_filterStatus" Label="@T("vqdt.status")" Dense="true" Clearable="true" Style="max-width:140px">
-                <MudSelectItem T="ModelDefectStatus?" Value="ModelDefectStatus.Open">@T("vqdt.open")</MudSelectItem>
-                <MudSelectItem T="ModelDefectStatus?" Value="ModelDefectStatus.Resolved">@T("vqdt.resolved")</MudSelectItem>
+            <MudDatePicker Date="_filterFrom" DateChanged="@(date => _filterFrom = date)" Label="@T("defects3d.from")" DateFormat="yyyy-MM-dd" Clearable="true" Style="max-width:160px" />
+            <MudDatePicker Date="_filterTo" DateChanged="@(date => _filterTo = date)" Label="@T("defects3d.to")" DateFormat="yyyy-MM-dd" Clearable="true" Style="max-width:160px" />
+            <MudTextField @bind-Value="_filterOrder" ReadOnly="@(!string.IsNullOrWhiteSpace(Order))" Label="@T("defects3d.order")" Dense="true" Clearable="true" Style="max-width:150px" />
+            <MudTextField @bind-Value="_filterLot" ReadOnly="@(!string.IsNullOrWhiteSpace(Lot))" Label="@T("defects3d.lot")" Dense="true" Clearable="true" Style="max-width:150px" />
+            <MudTextField @bind-Value="_filterSerial" ReadOnly="@(!string.IsNullOrWhiteSpace(Serial))" Label="@T("defects3d.serial")" Dense="true" Clearable="true" Style="max-width:150px" />
+            <MudSelect T="ModelDefectStatus?" @bind-Value="_filterStatus" Label="@T("defects3d.status")" Dense="true" Clearable="true" Style="max-width:140px">
+                <MudSelectItem T="ModelDefectStatus?" Value="ModelDefectStatus.Open">@T("defects3d.open")</MudSelectItem>
+                <MudSelectItem T="ModelDefectStatus?" Value="ModelDefectStatus.Resolved">@T("defects3d.resolved")</MudSelectItem>
             </MudSelect>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ReloadAnalysisAsync">@T("vqdt.applyFilter")</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ReloadAnalysisAsync">@T("defects3d.applyFilter")</MudButton>
         </div>
     </MudPaper>
 
     <MudGrid Spacing="2">
         <MudItem xs="12" md="8">
             <div class="d-flex align-center gap-2 mb-1">
-                <MudSwitch T="bool" Value="_heatMapOn" ValueChanged="HeatMapToggled" Label="@T("vqdt.colourByDefects")" Color="Color.Error" />
+                <MudSwitch T="bool" Value="_heatMapOn" ValueChanged="HeatMapToggled" Label="@T("defects3d.colourByDefects")" Color="Color.Error" />
                 <MudSelect T="HeatMapMetric" Value="_metric" ValueChanged="MetricChanged" Dense="true" Style="max-width:200px">
-                    <MudSelectItem T="HeatMapMetric" Value="HeatMapMetric.DefectCount">@T("vqdt.count")</MudSelectItem>
-                    <MudSelectItem T="HeatMapMetric" Value="HeatMapMetric.Quantity">@T("vqdt.quantity")</MudSelectItem>
-                    <MudSelectItem T="HeatMapMetric" Value="HeatMapMetric.SeverityScore">@T("vqdt.severityScore")</MudSelectItem>
+                    <MudSelectItem T="HeatMapMetric" Value="HeatMapMetric.DefectCount">@T("defects3d.count")</MudSelectItem>
+                    <MudSelectItem T="HeatMapMetric" Value="HeatMapMetric.Quantity">@T("defects3d.quantity")</MudSelectItem>
+                    <MudSelectItem T="HeatMapMetric" Value="HeatMapMetric.SeverityScore">@T("defects3d.severityScore")</MudSelectItem>
                 </MudSelect>
                 @if (_heatMapOn)
                 {
-                    <MudText Typo="Typo.caption">@T("vqdt.none")</MudText><div class="defect-heat-legend"></div><MudText Typo="Typo.caption">@T("vqdt.most")</MudText>
+                    <MudText Typo="Typo.caption">@T("defects3d.none")</MudText><div class="defect-heat-legend"></div><MudText Typo="Typo.caption">@T("defects3d.most")</MudText>
                 }
             </div>
             <Model3DViewer @ref="_viewer" Model="_model" ExtraMarkers="_markers" OnExtraMarkerClicked="DefectMarkerClicked"
@@ -50,65 +50,65 @@ else
         </MudItem>
         <MudItem xs="12" md="4">
             <MudTabs Elevation="0" Rounded="true" PanelClass="pa-2" @bind-ActivePanelIndex="_activeTab">
-                <MudTabPanel Text="@T("vqdt.tabRecord")">
+                <MudTabPanel Text="@T("defects3d.tabRecord")">
                     @if (!CanRecord)
                     {
-                        <MudText Color="Color.Secondary">@T("vqdt.viewOnly")</MudText>
+                        <MudText Color="Color.Secondary">@T("defects3d.viewOnly")</MudText>
                     }
                     else if (!_recording)
                     {
-                        <MudText Typo="Typo.body2" Class="mb-2">@T("vqdt.pressToPlace")</MudText>
-                        <MudButton Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.AddLocationAlt" OnClick="StartRecording">@T("vqdt.placeDefect")</MudButton>
+                        <MudText Typo="Typo.body2" Class="mb-2">@T("defects3d.pressToPlace")</MudText>
+                        <MudButton Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.AddLocationAlt" OnClick="StartRecording">@T("defects3d.placeDefect")</MudButton>
                     }
                     else
                     {
                         <MudAlert Severity="@(_pick is null ? Severity.Info : Severity.Success)" Dense="true" Class="mb-2">
                             @if (_pick is null)
                             {
-                                <span>@T("vqdt.clickOnModel")</span>
+                                <span>@T("defects3d.clickOnModel")</span>
                             }
                             else
                             {
-                                <span>@T("vqdt.part"): <b>@(_pick.PartName ?? "(unnamed)")</b> at @_pick.Position</span>
+                                <span>@T("defects3d.part"): <b>@(_pick.PartName ?? "(unnamed)")</b> at @_pick.Position</span>
                             }
                         </MudAlert>
-                        <MudSelect T="Guid?" @bind-Value="_defectCodeId" Label="@T("vqdt.defectType")" Dense="true" Required="true">
+                        <MudSelect T="Guid?" @bind-Value="_defectCodeId" Label="@T("defects3d.defectType")" Dense="true" Required="true">
                             @foreach (var defectType in _choices.DefectTypes)
                             {
                                 <MudSelectItem T="Guid?" Value="defectType.Id">@defectType.Code · @defectType.Name</MudSelectItem>
                             }
                         </MudSelect>
-                        <MudSelect T="string" @bind-Value="_reasonCode" Label="@T("vqdt.reason")" Dense="true" Clearable="true">
+                        <MudSelect T="string" @bind-Value="_reasonCode" Label="@T("defects3d.reason")" Dense="true" Clearable="true">
                             @foreach (var reason in _choices.Reasons)
                             {
                                 <MudSelectItem T="string" Value="reason.Code">@reason.Code · @reason.Name</MudSelectItem>
                             }
                         </MudSelect>
-                        <MudSelect T="DefectSeverity?" @bind-Value="_severity" Label="@T("vqdt.severity")" Dense="true" Clearable="true" HelperText="Empty = default of the defect type">
+                        <MudSelect T="DefectSeverity?" @bind-Value="_severity" Label="@T("defects3d.severity")" Dense="true" Clearable="true" HelperText="Empty = default of the defect type">
                             @foreach (var severity in Enum.GetValues<DefectSeverity>())
                             {
                                 <MudSelectItem T="DefectSeverity?" Value="severity">@severity</MudSelectItem>
                             }
                         </MudSelect>
-                        <MudNumericField T="decimal" @bind-Value="_quantity" Label="@T("vqdt.quantity")" Min="1" Dense="true" />
-                        <MudTextField @bind-Value="_notes" Label="@T("vqdt.notes")" Lines="2" Dense="true" />
-                        <MudTextField @bind-Value="_orderNumber" Label="@T("vqdt.order")" Dense="true" />
-                        <MudTextField @bind-Value="_lotNumber" Label="@T("vqdt.lot")" Dense="true" />
-                        <MudTextField @bind-Value="_serialNumber" Label="@T("vqdt.serial")" Dense="true" />
+                        <MudNumericField T="decimal" @bind-Value="_quantity" Label="@T("defects3d.quantity")" Min="1" Dense="true" />
+                        <MudTextField @bind-Value="_notes" Label="@T("defects3d.notes")" Lines="2" Dense="true" />
+                        <MudTextField @bind-Value="_orderNumber" Label="@T("defects3d.order")" Dense="true" />
+                        <MudTextField @bind-Value="_lotNumber" Label="@T("defects3d.lot")" Dense="true" />
+                        <MudTextField @bind-Value="_serialNumber" Label="@T("defects3d.serial")" Dense="true" />
                         <InputFile OnChange="PhotoSelected" accept="image/png,image/jpeg,image/webp" class="mt-2" />
                         <MudText Typo="Typo.caption" Color="Color.Secondary">@(_photoName ?? "No photo (optional, up to 3 MB).")</MudText>
-                        <MudCheckBox T="bool" @bind-Value="_raiseNonconformance" Label="@T("vqdt.reportNcr")" Dense="true" />
+                        <MudCheckBox T="bool" @bind-Value="_raiseNonconformance" Label="@T("defects3d.reportNcr")" Dense="true" />
                         <div class="d-flex gap-2 mt-2">
-                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_pick is null || _defectCodeId is null)" OnClick="SaveDefectAsync">@T("vqdt.saveDefect")</MudButton>
-                            <MudButton OnClick="CancelRecordingAsync">@T("vqdt.cancel")</MudButton>
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_pick is null || _defectCodeId is null)" OnClick="SaveDefectAsync">@T("defects3d.saveDefect")</MudButton>
+                            <MudButton OnClick="CancelRecordingAsync">@T("defects3d.cancel")</MudButton>
                         </div>
                     }
                 </MudTabPanel>
 
-                <MudTabPanel Text="@($"{T("vqdt.tabDefects")} ({_defects.Count})")">
+                <MudTabPanel Text="@($"{T("defects3d.tabDefects")} ({_defects.Count})")">
                     @if (_defects.Count == 0)
                     {
-                        <MudText Color="Color.Secondary">@T("vqdt.noDefects")</MudText>
+                        <MudText Color="Color.Secondary">@T("defects3d.noDefects")</MudText>
                     }
                     @foreach (var defect in _defects)
                     {
@@ -157,16 +157,16 @@ else
                     }
                 </MudTabPanel>
 
-                <MudTabPanel Text="@T("vqdt.tabHeatMap")">
+                <MudTabPanel Text="@T("defects3d.tabHeatMap")">
                     @if (_heatMap is null || _heatMap.TotalDefects == 0)
                     {
-                        <MudText Color="Color.Secondary">@T("vqdt.noDefects")</MudText>
+                        <MudText Color="Color.Secondary">@T("defects3d.noDefects")</MudText>
                     }
                     else
                     {
                         <MudText Typo="Typo.caption">@_heatMap.TotalDefects defects. Switch on "Colour by defects" above the model.</MudText>
                         <MudSimpleTable Dense="true" Elevation="0">
-                            <thead><tr><th>@T("vqdt.part")</th><th>@T("vqdt.tabDefects")</th><th>@T("vqdt.quantity")</th><th>Score</th></tr></thead>
+                            <thead><tr><th>@T("defects3d.part")</th><th>@T("defects3d.tabDefects")</th><th>@T("defects3d.quantity")</th><th>Score</th></tr></thead>
                             <tbody>
                                 @foreach (var part in _heatMap.Parts.Where(part => part.DefectCount > 0).OrderByDescending(part => part.Intensity))
                                 {
@@ -182,15 +182,15 @@ else
                     }
                 </MudTabPanel>
 
-                <MudTabPanel Text="@T("vqdt.tabPareto")">
-                    <MudSelect T="ParetoGrouping" Value="_grouping" ValueChanged="GroupingChanged" Label="@T("vqdt.groupBy")" Dense="true">
-                        <MudSelectItem T="ParetoGrouping" Value="ParetoGrouping.Component">@T("vqdt.groupComponent")</MudSelectItem>
-                        <MudSelectItem T="ParetoGrouping" Value="ParetoGrouping.DefectType">@T("vqdt.groupDefectType")</MudSelectItem>
-                        <MudSelectItem T="ParetoGrouping" Value="ParetoGrouping.Reason">@T("vqdt.groupReason")</MudSelectItem>
+                <MudTabPanel Text="@T("defects3d.tabPareto")">
+                    <MudSelect T="ParetoGrouping" Value="_grouping" ValueChanged="GroupingChanged" Label="@T("defects3d.groupBy")" Dense="true">
+                        <MudSelectItem T="ParetoGrouping" Value="ParetoGrouping.Component">@T("defects3d.groupComponent")</MudSelectItem>
+                        <MudSelectItem T="ParetoGrouping" Value="ParetoGrouping.DefectType">@T("defects3d.groupDefectType")</MudSelectItem>
+                        <MudSelectItem T="ParetoGrouping" Value="ParetoGrouping.Reason">@T("defects3d.groupReason")</MudSelectItem>
                     </MudSelect>
                     @if (_pareto.Count == 0)
                     {
-                        <MudText Color="Color.Secondary" Class="mt-2">@T("vqdt.noDefects")</MudText>
+                        <MudText Color="Color.Secondary" Class="mt-2">@T("defects3d.noDefects")</MudText>
                     }
                     @foreach (var item in _pareto)
                     {
@@ -319,7 +319,7 @@ else
                 : null;
             if (found is null)
             {
-                _notFoundMessage = string.Format(T("vqdt.modelNotFound"), ModelCode);
+                _notFoundMessage = string.Format(T("defects3d.modelNotFound"), ModelCode);
                 return;
             }
             ModelId = found.Id;

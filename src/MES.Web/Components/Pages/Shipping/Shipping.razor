@@ -1,7 +1,8 @@
 @page "/shipping"
 @inject Backend Backend
+@inject Microsoft.JSInterop.IJSRuntime JS
 
-<PageTitle>Packaging and shipping · SUDARASHAN-MES</PageTitle>
+<PageTitle>Packaging and shipping · Sudarshan-mes</PageTitle>
 <PageHeader Title="Packaging and shipping" Subtitle="Pack serial-numbered units into cartons and pallets, close them and put them on a shipment. A unit with an open defect cannot be packed or shipped." />
 
 <MudText Typo="Typo.h6">Handling units</MudText>
@@ -85,6 +86,7 @@
                 <td>@shipment.Status</td>
                 <td>@shipment.TotalUnits (@string.Join(", ", shipment.PackUnits.Select(unit => unit.Number)))</td>
                 <td>
+                    <MudButton Size="Size.Small" OnClick="@(() => DownloadDeliveryNoteAsync(shipment))">Delivery note</MudButton>
                     @if (CanShip && shipment.Status == ShipmentStatus.Planned)
                     {
                         @if (_selectedUnit is { Status: PackUnitStatus.Closed } closedUnit)
@@ -151,6 +153,15 @@
         {
             _selectedUnit = unit;
             await LoadAsync();
+        }
+    }
+
+    private async Task DownloadDeliveryNoteAsync(ShipmentDto shipment)
+    {
+        var (succeeded, deliveryNoteHtml) = await Backend.TryAsync<IShippingService, string>(service => service.GetDeliveryNoteHtmlAsync(shipment.Id));
+        if (succeeded && deliveryNoteHtml is not null)
+        {
+            await JS.InvokeVoidAsync("mesDownload", $"delivery-note-{shipment.Number}.html", "text/html", deliveryNoteHtml);
         }
     }
 

@@ -30,7 +30,8 @@ internal sealed class ReworkService(
     IAuditTrail audit,
     IClock clock,
     IReasonCodeRecorder reasonRecorder,
-    IDefectGranularityResolver granularityResolver) : IReworkService
+    IDefectGranularityResolver granularityResolver,
+    IFinishedGoodsStock finishedGoodsStock) : IReworkService
 {
     private const string NumberPrefix = "RWK";
 
@@ -186,8 +187,26 @@ internal sealed class ReworkService(
             nameof(ReworkOrder),
             reworkOrder.Id.ToString(),
             $"Rework {reworkOrder.Number}: decision {request.Disposition} (attempt {reworkOrder.AttemptNumber})");
+        await PostScrapToStockAsync(reworkOrder, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         return ToDto(reworkOrder);
+    }
+
+    /// <summary>
+    /// A scrapped unit that is a serial number in stock leaves the stock (ledger movement Scrap). A unit that is still
+    /// in production is not stock, so nothing is posted for it, and a plain quantity is not posted either.
+    /// </summary>
+    private async Task PostScrapToStockAsync(ReworkOrder reworkOrder, CancellationToken cancellationToken)
+    {
+        if (reworkOrder.Status != ReworkStatus.Scrapped || string.IsNullOrWhiteSpace(reworkOrder.SerialNumber))
+        {
+            return;
+        }
+        await finishedGoodsStock.ScrapSerialIfInStockAsync(
+            reworkOrder.SerialNumber,
+            $"Rework {reworkOrder.Number} scrapped: {reworkOrder.ClosingNotes ?? reworkOrder.DispositionNotes}",
+            reworkOrder.Number,
+            cancellationToken);
     }
 
     public async Task<ReworkOrderDto> CompleteStepAsync(Guid reworkOrderId, Guid stepId, CompleteReworkStepRequest request, CancellationToken cancellationToken = default)
@@ -210,6 +229,7 @@ internal sealed class ReworkService(
             nameof(ReworkOrder),
             reworkOrder.Id.ToString(),
             $"Rework {reworkOrder.Number}: re-inspection {(request.Passed ? "passed" : "failed")}, status now {reworkOrder.Status}");
+        await PostScrapToStockAsync(reworkOrder, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         return ToDto(reworkOrder);
     }

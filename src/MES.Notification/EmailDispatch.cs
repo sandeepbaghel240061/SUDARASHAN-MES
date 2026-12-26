@@ -121,7 +121,7 @@ internal sealed class EmailDispatcher(
             {
                 await emailSender.SendAsync(
                     emailAddress!,
-                    "[SUDARASHAN-MES] " + notification.Title,
+                    "[Sudarshan-mes] " + notification.Title,
                     notification.Message,
                     cancellationToken);
                 notification.RecordEmail(true, null, clock.UtcNow);

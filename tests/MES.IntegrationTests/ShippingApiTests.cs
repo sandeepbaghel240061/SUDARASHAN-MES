@@ -40,6 +40,10 @@ public class ShippingApiTests(MesApiFactory factory)
             "/api/v1/inventory/receipts",
             new { materialId = serialMaterial, storageLocationId = location, quantity = 3, serialNumbers = new[] { "SHP-1", "SHP-2", "SHP-3" } }));
 
+        await Ok(storeKeeper.PostJsonAsync(
+            "/api/v1/inventory/receipts",
+            new { materialId = plainMaterial, storageLocationId = location, quantity = 25 }));
+
         // permission and validation
         (await auditor.PostJsonAsync($"{Shipping}/pack-units", new { kind = "Carton" })).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         var carton = await Ok(storeKeeper.PostJsonAsync($"{Shipping}/pack-units", new { kind = "Carton" }));
@@ -81,7 +85,26 @@ public class ShippingApiTests(MesApiFactory factory)
         (await storeKeeper.PostJsonAsync($"{Shipping}/shipments/{shipmentId}/units", new { packUnitId = cartonId })).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
         await Ok(storeKeeper.PostJsonAsync($"{Shipping}/shipments/{shipmentId}/units", new { packUnitId = palletId }));
         var shipped = await Ok(storeKeeper.PostJsonAsync($"{Shipping}/shipments/{shipmentId}/ship", new { trackingNumber = "TRK-1" }));
+
+        // Delivery note (HTML) and advance shipping notice (JSON) of the shipment.
+        var deliveryNote = await storeKeeper.GetAsync($"{Shipping}/shipments/{shipmentId}/delivery-note");
+        deliveryNote.StatusCode.ShouldBe(HttpStatusCode.OK);
+        deliveryNote.Content.Headers.ContentType!.MediaType.ShouldBe("text/html");
+        var deliveryNoteHtml = await deliveryNote.Content.ReadAsStringAsync();
+        deliveryNoteHtml.ShouldContain("TRK-1");
+        deliveryNoteHtml.ShouldContain("SHP-1");
+        var notice = await Ok(storeKeeper.GetAsync($"{Shipping}/shipments/{shipmentId}/asn"));
+        notice.GetProperty("trackingNumber").GetString().ShouldBe("TRK-1");
+        notice.GetProperty("lines").GetArrayLength().ShouldBeGreaterThan(1);
         shipped.GetProperty("status").GetString().ShouldBe("Shipped");
+
+        // Goods issue: the three serial numbers are marked Shipped, the bolts are down to 5 and the serial stock is gone.
+        var shippedSerials = await Ok(storeKeeper.GetAsync($"/api/v1/inventory/serial-numbers?materialId={serialMaterial}"));
+        shippedSerials.GetProperty("items").EnumerateArray().Count(row => row.GetProperty("status").GetString() == "Shipped").ShouldBe(3);
+        var boltStock = await Ok(storeKeeper.GetAsync($"/api/v1/inventory/stock?materialId={plainMaterial}"));
+        boltStock.GetProperty("items").EnumerateArray().Sum(row => row.GetProperty("quantity").GetDecimal()).ShouldBe(5m);
+        var serialStock = await Ok(storeKeeper.GetAsync($"/api/v1/inventory/stock?materialId={serialMaterial}"));
+        serialStock.GetProperty("items").EnumerateArray().Sum(row => row.GetProperty("quantity").GetDecimal()).ShouldBe(0m);
         shipped.GetProperty("totalUnits").GetInt32().ShouldBe(23);
         (await storeKeeper.PostJsonAsync($"{Shipping}/pack-units/{palletId}/cancel", new { })).StatusCode.ShouldBe(HttpStatusCode.Conflict);
 

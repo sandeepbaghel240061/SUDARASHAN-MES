@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks a running SUDARASHAN-MES installation (installation qualification checks). Exit code 0 = all passed.
+# Checks a running Sudarshan-mes installation (installation qualification checks). Exit code 0 = all passed.
 #
 #   validate-installation.sh
 #   MES_VALIDATE_PASSWORD='...' validate-installation.sh --api http://mes-api:8080 --web http://mes-web:8080

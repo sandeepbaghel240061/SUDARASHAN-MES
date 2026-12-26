@@ -240,7 +240,7 @@ class GlbBuilder:
     def write(self, output_path):
         root_node = {"name": self.asset_name, "children": list(range(len(self.nodes)))}
         document = {
-            "asset": {"version": "2.0", "generator": "SUDARASHAN-MES sample model generator"},
+            "asset": {"version": "2.0", "generator": "Sudarshan-mes sample model generator"},
             "scene": 0,
             "scenes": [{"nodes": [len(self.nodes)]}],
             "nodes": self.nodes + [root_node],

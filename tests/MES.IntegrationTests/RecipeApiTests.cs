@@ -80,7 +80,10 @@ public class RecipeApiTests(MesApiFactory factory)
         withDeviation.GetProperty("deviationCount").GetInt32().ShouldBe(1);
         await Ok(operatorClient.PostJsonAsync($"{Batches}/{batchId}/phases/2/complete", new { }));
 
-        var done = await Ok(operatorClient.PostJsonAsync($"{Batches}/{batchId}/complete", new { actualQuantity = 196, productLotNumber = "SYR-0001" }));
+        // Completing with a wrong password for the electronic signature is refused and the batch stays running.
+        (await operatorClient.PostJsonAsync($"{Batches}/{batchId}/complete", new { actualQuantity = 196, productLotNumber = "SYR-0001", signaturePassword = "wrong-password" }))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var done = await Ok(operatorClient.PostJsonAsync($"{Batches}/{batchId}/complete", new { actualQuantity = 196, productLotNumber = "SYR-0001", signaturePassword = TestUsers.Password }));
         done.GetProperty("status").GetString().ShouldBe("Completed");
         done.GetProperty("deviationCount").GetInt32().ShouldBe(1);
         done.GetProperty("phases")[1].GetProperty("values")[0].GetProperty("inSpecification").GetBoolean().ShouldBeFalse();

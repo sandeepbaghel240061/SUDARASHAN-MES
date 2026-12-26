@@ -38,7 +38,7 @@ public static class HelpCatalog
 
     /// <summary>The fallback shown for a screen that has no topic of its own.</summary>
     public static HelpTopic General { get; } = HelpTopicBuilder
-        .For("/help/general", "Using SUDARASHAN-MES", "General guidance for every screen.")
+        .For("/help/general", "Using Sudarshan-mes", "General guidance for every screen.")
         .Operation(
             "Find your way around",
             "Open the menu on the left and pick a module.",

@@ -56,7 +56,9 @@ public class DocumentControlApiTests(MesApiFactory factory)
         // revision 2 supersedes revision 1 once approved, and then must be acknowledged again
         await Ok(engineer.PostJsonAsync($"{Documents}/{documentId}/revisions", new { contentReference = "//docs/sop-1-v2.pdf", changeSummary = "Step 4 changed" }));
         await Ok(engineer.PostJsonAsync($"{Documents}/{documentId}/revisions/2/submit", new { }));
-        var second = await Ok(quality.PostJsonAsync($"{Documents}/{documentId}/revisions/2/approve", new { }));
+        // An electronic signature needs the approver's own password; a wrong one changes nothing.
+        (await quality.PostJsonAsync($"{Documents}/{documentId}/revisions/2/approve", new { password = "wrong-password" })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var second = await Ok(quality.PostJsonAsync($"{Documents}/{documentId}/revisions/2/approve", new { password = TestUsers.Password, comment = "Reviewed against the drawing" }));
         second.GetProperty("revisions").EnumerateArray().First().GetProperty("status").GetString().ShouldBe("Superseded");
         var pendingAgain = await Ok(operatorClient.GetAsync($"{Documents}/pending-acknowledgements"));
         pendingAgain.EnumerateArray().Any(row => row.GetProperty("documentCode").GetString() == "DOC-SOP-1" && row.GetProperty("revisionNumber").GetInt32() == 2).ShouldBeTrue();

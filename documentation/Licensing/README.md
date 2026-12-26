@@ -1,6 +1,6 @@
 # Licensing
 
-SUDARASHAN-MES is licensed by a signed licence file. Two applications take part:
+Sudarshan-mes is licensed by a signed licence file. Two applications take part:
 
 | Application | Who uses it | What it does |
 |---|---|---|

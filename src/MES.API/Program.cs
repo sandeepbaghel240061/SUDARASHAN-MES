@@ -120,6 +120,7 @@ builder.Services.AddMesDocumentControl();
 builder.Services.AddMesReporting();
 builder.Services.AddOptions<MES.Reporting.ReportDeliveryOptions>().Bind(builder.Configuration.GetSection("Reporting"));
 builder.Services.AddMesReportDelivery(builder.Configuration.GetValue("Reporting:RunScheduledDelivery", true));
+builder.Services.Configure<MES.Application.Abstractions.ESignatureOptions>(builder.Configuration.GetSection(MES.Application.Abstractions.ESignatureOptions.Section));
 builder.Services.Configure<MES.Reporting.ReportingOptions>(builder.Configuration.GetSection(MES.Reporting.ReportingOptions.Section));
 builder.Services.Configure<MES.Application.Spreadsheets.SpreadsheetOptions>(builder.Configuration.GetSection(MES.Application.Spreadsheets.SpreadsheetOptions.Section));
 builder.Services.Configure<AnalyticsOptions>(builder.Configuration.GetSection(AnalyticsOptions.Section));
@@ -215,7 +216,7 @@ builder.Services.AddOpenApi("v1", openApiOptions =>
 {
     openApiOptions.AddDocumentTransformer((doc, _, _) =>
     {
-        doc.Info.Title = "SUDARASHAN-MES API";
+        doc.Info.Title = "Sudarshan-mes API";
         doc.Info.Version = "v1";
         doc.Info.Description = "Phase 1 foundation (authentication, organization, configuration, master data, users, roles, audit) and Phase 2 product engineering (BOMs, routings, engineering change orders, equipment and resources), " +
                                "Phase 4 production execution and Phase 5 machine integration (edge gateways, machine connections, live monitoring, alarms, Andon, notifications). " +
@@ -289,7 +290,7 @@ if (app.Configuration.GetValue("Swagger:Enabled", app.Environment.IsDevelopment(
 {
     app.UseSwaggerUI(swaggerUIOptions =>
     {
-        swaggerUIOptions.SwaggerEndpoint("/openapi/v1.json", "SUDARASHAN-MES API v1");
+        swaggerUIOptions.SwaggerEndpoint("/openapi/v1.json", "Sudarshan-mes API v1");
         swaggerUIOptions.RoutePrefix = "swagger";
     });
 }

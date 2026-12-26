@@ -83,6 +83,23 @@ public class SerialUnit : TenantEntity
         LastMovedAtUtc = now;
     }
 
+    /// <summary>The unit leaves stock on a shipment. Only a unit in stock can be shipped.</summary>
+    public void Ship(string reference, DateTimeOffset now)
+    {
+        if (Status == SerialStatus.Blocked)
+        {
+            throw new DomainException($"Serial number {SerialNumber} is blocked: {StatusReason}");
+        }
+        if (Status != SerialStatus.InStock)
+        {
+            throw new DomainException($"Serial number {SerialNumber} is {Status} and cannot be shipped.");
+        }
+        Status = SerialStatus.Shipped;
+        StatusReason = Guard.Optional(reference, "Reference", 500);
+        StorageLocationId = null;
+        LastMovedAtUtc = now;
+    }
+
     public void Scrap(string? reason, DateTimeOffset now)
     {
         if (Status is not (SerialStatus.InStock or SerialStatus.Blocked))

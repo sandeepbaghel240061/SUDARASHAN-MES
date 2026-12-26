@@ -16,6 +16,8 @@ public static class DependencyInjection
     public static IServiceCollection AddMesApplication(this IServiceCollection services)
     {
         services.AddOptions<SpreadsheetOptions>();
+        services.AddOptions<ESignatureOptions>();
+        services.AddScoped<IRecordSigner, RecordSigner>();
         services.AddScoped<IAccessGuard, AccessGuard>();
         // Hosts that use licensing replace this with the real gate (AddMesLicenceLimitGate); without it nothing is limited.
         services.TryAddScoped<MES.Application.Licensing.ILicenceLimitGate, MES.Application.Licensing.NoLicenceLimitGate>();
@@ -59,6 +61,7 @@ public static class DependencyInjection
         // Replaced by the inventory module (MES.Warehouse) when it is registered.
         services.TryAddScoped<ISparePartStock, NoSparePartStock>();
         services.TryAddScoped<IDispensedLotStock, NoDispensedLotStock>();
+        services.TryAddScoped<IFinishedGoodsStock, NoFinishedGoodsStock>();
         // Replaced by the rule engine (MES.RuleEngine), the workflow engine (MES.ProcessEngine) and the quality
         // module (MES.Quality) when they are registered.
         services.TryAddScoped<IBusinessRuleGate, NoBusinessRuleGate>();

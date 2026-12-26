@@ -1,6 +1,6 @@
 # MES.Dispensing
 
-Weighing and dispensing of recipe ingredients (idea from the Apriso weigh and dispense documents, own design).
+Weighing and dispensing of recipe ingredients.
 
 - Scales are registered with capacity, resolution and a calibration interval. An uncalibrated or expired scale is refused.
 - A batch ingredient is dispensed in one or more weighings (containers) of one lot. The service checks the lot (right material, released, not expired), calculates net = gross - tare, and keeps the running total against the tolerance of the recipe.

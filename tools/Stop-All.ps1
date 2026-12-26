@@ -1,5 +1,5 @@
 <#
-.SYNOPSIS  Stops the SUDARASHAN-MES services (only processes of this solution folder).
+.SYNOPSIS  Stops the Sudarshan-mes services (only processes of this solution folder).
 .EXAMPLE   .\Stop-All.ps1
 .EXAMPLE   .\Stop-All.ps1 -Only web
 #>

@@ -165,7 +165,7 @@ static void PrintTable(IReadOnlyList<ScenarioResult> results)
 
 static void PrintHelp(IEnumerable<LoadScenario> scenarios)
 {
-    Console.WriteLine("MES.PerformanceTests: load test runner for a running SUDARASHAN-MES API");
+    Console.WriteLine("MES.PerformanceTests: load test runner for a running Sudarshan-mes API");
     Console.WriteLine();
     Console.WriteLine("  dotnet run --project tests/MES.PerformanceTests -c Release -- [options]");
     Console.WriteLine();

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Installs SUDARASHAN-MES on a Windows server or PC as Windows services.
+    Installs Sudarshan-mes on a Windows server or PC as Windows services.
 
 .DESCRIPTION
     Run from the unpacked release package, in an elevated (administrator) PowerShell. The script
@@ -233,12 +233,12 @@ $builderSettings = @{
     'DataProtection__KeysDirectory' = (Join-Path $DataDirectory 'dataprotection-processbuilder')
 }
 
-Write-Host "Installing SUDARASHAN-MES to $InstallDirectory"
+Write-Host "Installing Sudarshan-mes to $InstallDirectory"
 
 Write-Host '[1/3] API'
 $script:SourceDirectory = Join-Path $packageDirectory 'api'
-Install-MesService -ServiceName $serviceNames.Api -DisplayName 'SUDARASHAN-MES API' `
-    -Description 'REST API, machine integration and background jobs of SUDARASHAN-MES.' `
+Install-MesService -ServiceName $serviceNames.Api -DisplayName 'Sudarshan-mes API' `
+    -Description 'REST API, machine integration and background jobs of Sudarshan-mes.' `
     -ApplicationDirectory (Join-Path $InstallDirectory 'api') -ExecutableName 'MES.API.exe' -Settings $apiSettings
 if ($PSCmdlet.ShouldProcess($serviceNames.Api, 'Start service')) {
     Start-Service -Name $serviceNames.Api
@@ -248,8 +248,8 @@ if ($PSCmdlet.ShouldProcess($serviceNames.Api, 'Start service')) {
 
 Write-Host '[2/3] Portal'
 $script:SourceDirectory = Join-Path $packageDirectory 'web'
-Install-MesService -ServiceName $serviceNames.Web -DisplayName 'SUDARASHAN-MES Portal' `
-    -Description 'Web portal of SUDARASHAN-MES.' `
+Install-MesService -ServiceName $serviceNames.Web -DisplayName 'Sudarshan-mes Portal' `
+    -Description 'Web portal of Sudarshan-mes.' `
     -ApplicationDirectory (Join-Path $InstallDirectory 'web') -ExecutableName 'MES.Web.exe' -Settings $webSettings
 if ($PSCmdlet.ShouldProcess($serviceNames.Web, 'Start service')) {
     Start-Service -Name $serviceNames.Web
@@ -259,8 +259,8 @@ if ($PSCmdlet.ShouldProcess($serviceNames.Web, 'Start service')) {
 if (-not $SkipProcessBuilder -and (Test-Path (Join-Path $packageDirectory 'processbuilder'))) {
     Write-Host '[3/3] Process Builder'
     $script:SourceDirectory = Join-Path $packageDirectory 'processbuilder'
-    Install-MesService -ServiceName $serviceNames.ProcessBuilder -DisplayName 'SUDARASHAN-MES Process Builder' `
-        -Description 'Visual process designer of SUDARASHAN-MES.' `
+    Install-MesService -ServiceName $serviceNames.ProcessBuilder -DisplayName 'Sudarshan-mes Process Builder' `
+        -Description 'Visual process designer of Sudarshan-mes.' `
         -ApplicationDirectory (Join-Path $InstallDirectory 'processbuilder') -ExecutableName 'MES.ProcessBuilder.exe' `
         -Settings $builderSettings
     if ($PSCmdlet.ShouldProcess($serviceNames.ProcessBuilder, 'Start service')) {
@@ -275,8 +275,8 @@ else {
 if (-not $SkipGlobalProcessManager -and (Test-Path (Join-Path $packageDirectory 'globalprocessmanager'))) {
     Write-Host '[4/4] Global Process Manager'
     $script:SourceDirectory = Join-Path $packageDirectory 'globalprocessmanager'
-    Install-MesService -ServiceName $serviceNames.GlobalProcessManager -DisplayName 'SUDARASHAN-MES Global Process Manager' `
-        -Description 'Keeps processes and rules in step across the related sites of SUDARASHAN-MES.' `
+    Install-MesService -ServiceName $serviceNames.GlobalProcessManager -DisplayName 'Sudarshan-mes Global Process Manager' `
+        -Description 'Keeps processes and rules in step across the related sites of Sudarshan-mes.' `
         -ApplicationDirectory (Join-Path $InstallDirectory 'globalprocessmanager') -ExecutableName 'MES.GlobalProcessManager.exe' `
         -Settings $globalProcessManagerSettings
     if ($PSCmdlet.ShouldProcess($serviceNames.GlobalProcessManager, 'Start service')) {
@@ -291,8 +291,8 @@ else {
 if (-not $SkipConfigurationManager -and (Test-Path (Join-Path $packageDirectory 'configurationmanager'))) {
     Write-Host '[5/5] Configuration Manager'
     $script:SourceDirectory = Join-Path $packageDirectory 'configurationmanager'
-    Install-MesService -ServiceName $serviceNames.ConfigurationManager -DisplayName 'SUDARASHAN-MES Configuration Manager' `
-        -Description 'Views, edits and saves the settings of all SUDARASHAN-MES services (this computer only).' `
+    Install-MesService -ServiceName $serviceNames.ConfigurationManager -DisplayName 'Sudarshan-mes Configuration Manager' `
+        -Description 'Views, edits and saves the settings of all Sudarshan-mes services (this computer only).' `
         -ApplicationDirectory (Join-Path $InstallDirectory 'configurationmanager') -ExecutableName 'MES.ConfigurationManager.exe' `
         -Settings $configurationManagerSettings
     if ($PSCmdlet.ShouldProcess($serviceNames.ConfigurationManager, 'Start service')) {
@@ -305,7 +305,7 @@ else {
 }
 
 if (-not $SkipFirewall) {
-    foreach ($rule in @(@{ Name = 'SUDARASHAN-MES API'; Port = $ApiPort }, @{ Name = 'SUDARASHAN-MES Portal'; Port = $WebPort }, @{ Name = 'SUDARASHAN-MES Process Builder'; Port = $ProcessBuilderPort }, @{ Name = 'SUDARASHAN-MES Global Process Manager'; Port = $GlobalProcessManagerPort })) {
+    foreach ($rule in @(@{ Name = 'Sudarshan-mes API'; Port = $ApiPort }, @{ Name = 'Sudarshan-mes Portal'; Port = $WebPort }, @{ Name = 'Sudarshan-mes Process Builder'; Port = $ProcessBuilderPort }, @{ Name = 'Sudarshan-mes Global Process Manager'; Port = $GlobalProcessManagerPort })) {
         if ($PSCmdlet.ShouldProcess($rule.Name, "Allow inbound TCP $($rule.Port)")) {
             Get-NetFirewallRule -DisplayName $rule.Name -ErrorAction SilentlyContinue | Remove-NetFirewallRule
             New-NetFirewallRule -DisplayName $rule.Name -Direction Inbound -Protocol TCP -LocalPort $rule.Port -Action Allow | Out-Null

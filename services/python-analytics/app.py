@@ -1,4 +1,4 @@
-"""HTTP front of the SUDARASHAN-MES analytics service (standard library only).
+"""HTTP front of the Sudarshan-mes analytics service (standard library only).
 
     GET  /health          {"status": "ok", "version": "..."}
     POST /v1/forecast     {"values": [...], "horizon": 7, "seasonLength": 7}

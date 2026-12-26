@@ -32,6 +32,12 @@ public interface IShippingService
     Task<ShipmentDto> ShipAsync(Guid shipmentId, ShipRequest request, CancellationToken cancellationToken = default);
     Task<ShipmentDto> CancelShipmentAsync(Guid shipmentId, CancellationToken cancellationToken = default);
     Task<SerialTraceDto> TraceSerialAsync(string serialNumber, CancellationToken cancellationToken = default);
+
+    /// <summary>The printable delivery note of a shipment as an HTML page.</summary>
+    Task<string> GetDeliveryNoteHtmlAsync(Guid shipmentId, CancellationToken cancellationToken = default);
+
+    /// <summary>The advance shipping notice (ASN) of a shipment, ready for an ERP or customer system.</summary>
+    Task<AdvanceShippingNoticeDto> GetAdvanceShippingNoticeAsync(Guid shipmentId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -44,7 +50,8 @@ internal sealed class ShippingService(
     IAccessGuard guard,
     IAuditTrail audit,
     IClock clock,
-    IUnitBookingGate bookingGate) : IShippingService
+    IUnitBookingGate bookingGate,
+    IFinishedGoodsStock finishedGoodsStock) : IShippingService
 {
     // ---- handling units ---------------------------------------------------------------------------
 
@@ -282,6 +289,12 @@ internal sealed class ShippingService(
         return await ToDtoAsync(await LoadShipmentAsync(shipmentId, cancellationToken), cancellationToken);
     }
 
+    public async Task<string> GetDeliveryNoteHtmlAsync(Guid shipmentId, CancellationToken cancellationToken = default)
+        => ShipmentDocuments.BuildDeliveryNoteHtml(await GetShipmentAsync(shipmentId, cancellationToken));
+
+    public async Task<AdvanceShippingNoticeDto> GetAdvanceShippingNoticeAsync(Guid shipmentId, CancellationToken cancellationToken = default)
+        => ShipmentDocuments.BuildNotice(await GetShipmentAsync(shipmentId, cancellationToken));
+
     public async Task<ShipmentDto> AddUnitAsync(Guid shipmentId, AddShipmentUnitRequest request, CancellationToken cancellationToken = default)
     {
         await guard.DemandAsync(Permissions.Shipping.Ship, cancellationToken);
@@ -335,6 +348,15 @@ internal sealed class ShippingService(
         {
             allSerials.Add(serial.SerialNumber);
             await bookingGate.EnsureCanBookAsync(new UnitBookingCheck(Guid.Empty, "-", 0, 0, 1, serial.SerialNumber), cancellationToken);
+        }
+        // Goods issue: every serial number and quantity on the shipment leaves the stock (when the inventory module is installed).
+        foreach (var packedSerial in everyUnit.SelectMany(unit => unit.Serials))
+        {
+            await finishedGoodsStock.ShipSerialAsync(packedSerial.SerialNumber, shipment.Number, cancellationToken);
+        }
+        foreach (var quantityUnit in everyUnit.Where(unit => unit.MaterialCode is not null && unit.Quantity > 0))
+        {
+            await finishedGoodsStock.ShipQuantityAsync(quantityUnit.MaterialCode!, quantityUnit.Quantity, shipment.Number, cancellationToken);
         }
         foreach (var unit in everyUnit)
         {

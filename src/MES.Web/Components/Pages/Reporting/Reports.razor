@@ -4,10 +4,12 @@
 @inject Microsoft.Extensions.Options.IOptions<ReportingOptions> ReportingSettings
 @inject IJSRuntime JS
 
-<PageTitle>Reports · SUDARASHAN-MES</PageTitle>
+<PageTitle>Reports · Sudarshan-mes</PageTitle>
 <PageHeader Title="Reports" Subtitle="Choose a subject, the columns, filters and grouping. Reports read only the fields a dataset offers and never run SQL.">
     <Actions>
         <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Download" OnClick="Export" Disabled="_dataset is null">Export CSV</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.TableChart" OnClick="ExportExcel" Disabled="_dataset is null">Export Excel</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.PictureAsPdf" OnClick="ExportPdf" Disabled="_dataset is null">Export PDF</MudButton>
         @if (CanDesign)
         {
             <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Save" OnClick="OpenSave" Disabled="_dataset is null">Save report</MudButton>
@@ -293,6 +295,26 @@
         if (succeeded)
         {
             await JS.InvokeVoidAsync("mesDownload", $"report-{specification.DatasetKey}-{DateTime.Now:yyyyMMdd-HHmm}.csv", "text/csv", csv);
+        }
+    }
+
+    private async Task ExportExcel()
+    {
+        var specification = BuildSpecification();
+        var (succeeded, workbookBytes) = await Backend.TryAsync<IReportService, byte[]>(reportService => reportService.ExportExcelAsync(specification));
+        if (succeeded && workbookBytes is not null)
+        {
+            await ExcelDownload.SendAsync(JS, $"report-{specification.DatasetKey}-{DateTime.Now:yyyyMMdd-HHmm}.xlsx", workbookBytes);
+        }
+    }
+
+    private async Task ExportPdf()
+    {
+        var specification = BuildSpecification();
+        var (succeeded, pdfBytes) = await Backend.TryAsync<IReportService, byte[]>(reportService => reportService.ExportPdfAsync(specification));
+        if (succeeded && pdfBytes is not null)
+        {
+            await ExcelDownload.SendAsync(JS, $"report-{specification.DatasetKey}-{DateTime.Now:yyyyMMdd-HHmm}.pdf", pdfBytes, "application/pdf");
         }
     }
 

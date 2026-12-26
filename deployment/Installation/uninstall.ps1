@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Removes the SUDARASHAN-MES services, firewall rules and program files. The databases are never touched.
+    Removes the Sudarshan-mes services, firewall rules and program files. The databases are never touched.
 .EXAMPLE
     .\uninstall.ps1                 # keeps the data folder (signing key, cookie keys, logs)
     .\uninstall.ps1 -RemoveData     # removes it too
@@ -33,7 +33,7 @@ foreach ($serviceName in 'SudarshanMES-ConfigurationManager', 'SudarshanMES-Glob
     }
 }
 
-foreach ($ruleName in 'SUDARASHAN-MES API', 'SUDARASHAN-MES Portal', 'SUDARASHAN-MES Process Builder', 'SUDARASHAN-MES Global Process Manager') {
+foreach ($ruleName in 'Sudarshan-mes API', 'Sudarshan-mes Portal', 'Sudarshan-mes Process Builder', 'Sudarshan-mes Global Process Manager') {
     $rule = Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue
     if ($rule -and $PSCmdlet.ShouldProcess($ruleName, 'Remove firewall rule')) {
         $rule | Remove-NetFirewallRule

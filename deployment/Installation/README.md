@@ -1,6 +1,6 @@
 # Installation
 
-Three ways to run SUDARASHAN-MES, from simplest to most scalable:
+Three ways to run Sudarshan-mes, from simplest to most scalable:
 
 | Way | For | Where |
 |---|---|---|

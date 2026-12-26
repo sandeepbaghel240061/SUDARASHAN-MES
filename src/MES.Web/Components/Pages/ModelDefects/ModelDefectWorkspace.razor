@@ -2,7 +2,7 @@
 @inject Backend Backend
 @inject NavigationManager Navigation
 
-<PageTitle>@(_model?.Code ?? "3D defects") · SUDARASHAN-MES</PageTitle>
+<PageTitle>@(_model?.Code ?? "3D defects") · Sudarshan-mes</PageTitle>
 
 @if (_model is null)
 {
@@ -17,7 +17,7 @@ else
         </Actions>
     </PageHeader>
 
-    <Vqdt3DView ModelId="ModelId" />
+    <DefectModelView ModelId="ModelId" />
 }
 
 @code {

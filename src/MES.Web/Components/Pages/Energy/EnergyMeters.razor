@@ -1,7 +1,7 @@
 @page "/energy"
 @inject Backend Backend
 
-<PageTitle>Energy · SUDARASHAN-MES</PageTitle>
+<PageTitle>Energy · Sudarshan-mes</PageTitle>
 <PageHeader Title="Energy and sustainability" Subtitle="Meters, cumulative readings, consumption per production order and CO2 equivalent." />
 
 @if (CanManage)
@@ -85,11 +85,11 @@
     {
         <MudText Typo="Typo.subtitle2" Class="mt-2">Per production order</MudText>
         <MudSimpleTable Dense="true" Elevation="0">
-            <thead><tr><th>Order</th><th>Energy</th><th>Consumption</th><th>kg CO2e</th></tr></thead>
+            <thead><tr><th>Order</th><th>Energy</th><th>Consumption</th><th>kg CO2e</th><th>Good units</th><th>Per good unit</th><th>kg CO2e per good unit</th></tr></thead>
             <tbody>
                 @foreach (var row in summary.ByProductionOrder)
                 {
-                    <tr><td>@row.ProductionOrderNumber</td><td>@row.EnergyType</td><td>@row.Consumption.ToString("0.###") @row.UomCode</td><td>@row.KilogramsCo2.ToString("0.#")</td></tr>
+                    <tr><td>@row.ProductionOrderNumber</td><td>@row.EnergyType</td><td>@row.Consumption.ToString("0.###") @row.UomCode</td><td>@row.KilogramsCo2.ToString("0.#")</td><td>@row.GoodQuantity.ToString("0.###")</td><td>@(row.ConsumptionPerGoodUnit?.ToString("0.####") ?? "-")</td><td>@(row.KilogramsCo2PerGoodUnit?.ToString("0.####") ?? "-")</td></tr>
                 }
             </tbody>
         </MudSimpleTable>

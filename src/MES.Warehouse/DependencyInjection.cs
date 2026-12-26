@@ -30,6 +30,7 @@ public static class DependencyInjection
         services.Replace(ServiceDescriptor.Scoped<IOrderMaterialPosting, BackflushStockPosting>());
         services.Replace(ServiceDescriptor.Scoped<ISparePartStock, SparePartStock>());
         services.Replace(ServiceDescriptor.Scoped<IDispensedLotStock, DispensedLotStock>());
+        services.Replace(ServiceDescriptor.Scoped<IFinishedGoodsStock, FinishedGoodsStock>());
         return services;
     }
 

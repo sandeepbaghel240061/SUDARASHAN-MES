@@ -9,6 +9,16 @@ namespace MES.Infrastructure.Licensing;
 /// <summary>Counts what exists and refuses to add more than the licence allows. Never removes anything.</summary>
 internal sealed class LicenceLimitGate(MesDbContext dbContext, ILicenceProvider licenceProvider) : ILicenceLimitGate
 {
+    public async Task<int> CountUsedAsync(LicensedLimit limit, CancellationToken cancellationToken = default)
+    {
+        return limit switch
+        {
+            LicensedLimit.ActiveUsers => await dbContext.Users.CountAsync(user => user.IsActive, cancellationToken),
+            LicensedLimit.Plants => await dbContext.Plants.CountAsync(plant => plant.IsActive, cancellationToken),
+            _ => await dbContext.Machines.CountAsync(machine => machine.IsActive, cancellationToken),
+        };
+    }
+
     public async Task EnsureCanAddAsync(LicensedLimit limit, CancellationToken cancellationToken = default)
     {
         var status = licenceProvider.Current;
@@ -24,12 +34,7 @@ internal sealed class LicenceLimitGate(MesDbContext dbContext, ILicenceProvider 
             return;
         }
 
-        var currentCount = limit switch
-        {
-            LicensedLimit.ActiveUsers => await dbContext.Users.CountAsync(user => user.IsActive, cancellationToken),
-            LicensedLimit.Plants => await dbContext.Plants.CountAsync(plant => plant.IsActive, cancellationToken),
-            _ => await dbContext.Machines.CountAsync(machine => machine.IsActive, cancellationToken),
-        };
+        var currentCount = await CountUsedAsync(limit, cancellationToken);
         if (currentCount < maximum.Value)
         {
             return;

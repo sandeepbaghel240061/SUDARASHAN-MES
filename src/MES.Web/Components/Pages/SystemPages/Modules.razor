@@ -3,25 +3,45 @@
 @using MES.Shared.Modules
 @inject Backend Backend
 
-<PageTitle>Modules and roadmap · SUDARASHAN-MES</PageTitle>
+<PageTitle>Modules and roadmap · Sudarshan-mes</PageTitle>
 <PageHeader Title="Modules and roadmap" Subtitle="What is built today and what is planned. Planned modules are placeholders only; nothing here is declared production-ready before the validation in documentation/Validation has been run on your site." />
+
+<MudAlert Severity="Severity.Info" Class="mb-3">
+    @_modules.Count(module => module.Status == ModuleStatus.Implemented) modules are complete and @_modules.Count(module => module.Status == ModuleStatus.Partial) are partial.
+    A module stays partial while the list under "Still open" is not empty. Most of those items need real equipment (machines, scales, printers),
+    a third-party system (SAP, PLM, SSO) or a site installation to be proven, so they are listed instead of being claimed as finished.
+</MudAlert>
 
 <MudPaper Class="pa-3">
     <MudSimpleTable Dense="true" Elevation="0">
-        <thead><tr><th>Phase</th><th>Module</th><th>Project</th><th>Status</th><th>Notes</th></tr></thead>
+        <thead><tr><th>Phase</th><th>Module</th><th>Project</th><th>Status</th><th>Built</th><th>Still open</th></tr></thead>
         <tbody>
             @foreach (var module in _modules.OrderBy(module => module.Phase))
             {
                 <tr><td>@module.Phase</td><td><b>@module.Name</b></td><td class="mes-mono">@module.Project</td>
                     <td><MudChip T="string" Size="Size.Small" Color="@(module.Status switch { ModuleStatus.Implemented => Color.Success, ModuleStatus.Partial => Color.Warning, _ => Color.Default })">@module.Status</MudChip></td>
-                    <td>@module.Notes</td></tr>
+                    <td>@BuiltPart(module.Notes)</td><td>@OpenPart(module.Notes)</td></tr>
             }
         </tbody>
     </MudSimpleTable>
 </MudPaper>
 
 @code {
+    private const string OpenMarker = "Not yet:";
+
     private IReadOnlyList<ModuleInfo> _modules = [];
+
+    private static string BuiltPart(string notes)
+    {
+        var markerIndex = notes.IndexOf(OpenMarker, StringComparison.Ordinal);
+        return (markerIndex < 0 ? notes : notes[..markerIndex]).Trim();
+    }
+
+    private static string OpenPart(string notes)
+    {
+        var markerIndex = notes.IndexOf(OpenMarker, StringComparison.Ordinal);
+        return markerIndex < 0 ? "Nothing listed." : notes[(markerIndex + OpenMarker.Length)..].Trim();
+    }
 
     protected override async Task OnInitializedAsync()
     {

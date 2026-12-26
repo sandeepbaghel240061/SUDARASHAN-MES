@@ -5,7 +5,7 @@
 @inject Backend Backend
 @inject NavigationManager Nav
 
-<PageTitle>@Title · SUDARASHAN-MES</PageTitle>
+<PageTitle>@Title · Sudarshan-mes</PageTitle>
 <PageHeader ShowExport="false" Title="@Title" Subtitle="@(Kind == PartnerKind.Supplier ? "Supplier master with approval status." : "Customer master.")">
     <Actions>
         <ExcelMenu EntityKey="@(Kind == PartnerKind.Supplier ? "suppliers" : "customers")" Search="_search" OnImported="Load" />

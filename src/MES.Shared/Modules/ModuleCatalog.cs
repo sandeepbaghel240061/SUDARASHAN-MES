@@ -15,7 +15,7 @@ public sealed record ModuleInfo(string Project, string Name, int Phase, ModuleSt
 /// <summary>
 /// Honest status of every module in the solution. The UI's System page and the
 /// /api/v1/system/modules endpoint read from here. Update it when a phase lands.
-/// Nothing in SUDARASHAN-MES is declared production-ready until the validation in documentation/Validation has been run on the customer site.
+/// Nothing in Sudarshan-mes is declared production-ready until the validation in documentation/Validation has been run on the customer site.
 /// </summary>
 public static class ModuleCatalog
 {
@@ -26,7 +26,7 @@ public static class ModuleCatalog
             "Licensing",
             1,
             ModuleStatus.Partial,
-            "Signed licences (customer, modules, limits for users, plants and machines, validity, grace period), a separate Licence Creator application for the supplier, loading in the Configuration Manager, enforcement in the API, the portal and the database writes, trial and development modes. An ended licence makes the system read only and never deletes or hides data. Not yet: remote revocation, usage figures on the licence pages, hiding unlicensed modules in the menu."),
+            "Signed licences (customer, modules, limits for users, plants and machines, validity, grace period), a separate Licence Creator application for the supplier, loading in the Configuration Manager, enforcement in the API, the portal and the database writes, trial and development modes. An ended licence makes the system read only and never deletes or hides data. Usage figures (users, plants and machines in use against the limits) are shown on the licence page, and menu entries of modules that are not licensed are hidden. Not yet: remote revocation (needs an online service run by the supplier)."),
         new(
             "MES.Domain / Application / Infrastructure",
             "Core platform",
@@ -194,31 +194,31 @@ public static class ModuleCatalog
             "Rework and repair",
             10,
             ModuleStatus.Partial,
-            "In development, not production-ready: report a defective unit (serial number) or quantity with production order, material, lot and reason from the shared reason-code catalog; decision rework, repair, use as it is (needs a justification), scrap (needs a note) or return to supplier; numbered rework steps done in order; re-inspection; a failed re-inspection starts the next attempt and after the allowed attempts the product can only be scrapped; summary with counts, scrapped quantity and top reasons. Not yet: automatic stock posting of scrap, new routing operations created from rework steps, rework cost, archiving finished orders to the historical database (ODS), screens on the production terminal."),
+            "In development, not production-ready: report a defective unit (serial number) or quantity with production order, material, lot and reason from the shared reason-code catalog; decision rework, repair, use as it is (needs a justification), scrap (needs a note) or return to supplier; numbered rework steps done in order; re-inspection; a failed re-inspection starts the next attempt and after the allowed attempts the product can only be scrapped; summary with counts, scrapped quantity and top reasons. A scrapped serial number that is in stock leaves the stock ledger (a unit still in production or a plain quantity is not stock, so nothing is posted). Not yet: new routing operations created from rework steps, rework cost, archiving finished orders to the historical database (ODS), screens on the production terminal."),
         new(
             "MES.DocumentControl",
             "Document control",
             10,
             ModuleStatus.Partial,
-            "In development, not production-ready: controlled documents (procedures, work instructions, specifications, drawings, policies, forms) with numbered revisions through draft, review and effective; the author cannot approve their own revision; one effective revision at a time (the older one becomes superseded); rejection back to draft with a reason; obsolete with a reason; optional periodic review date with an overdue list; optional read-and-understood acknowledgement per user and revision with a list of what is pending for the signed-in user. Not yet: file storage and viewer (revisions point to a file path or link), links to work instructions and routings, electronic signature, training matrix, screens."),
+            "In development, not production-ready: controlled documents (procedures, work instructions, specifications, drawings, policies, forms) with numbered revisions through draft, review and effective; the author cannot approve their own revision; one effective revision at a time (the older one becomes superseded); rejection back to draft with a reason; obsolete with a reason; optional periodic review date with an overdue list; optional read-and-understood acknowledgement per user and revision with a list of what is pending for the signed-in user. Operations and routings link to the effective revision by document code; screens exist. Approval can be signed with the approver's password (electronic signature in the tamper-evident chain; the setting ESignatures:RequireForDocumentApproval makes it mandatory). Not yet: file storage and viewer (revisions point to a file path or link), training matrix."),
         new(
             "MES.SupplierQuality",
             "Supplier quality",
             10,
             ModuleStatus.Partial,
-            "In development, not production-ready: supplier corrective action requests (SCAR) with due date, supplier response (root cause and action), review and close with effectiveness, link to a nonconformance; supplier scorecard from decided incoming inspection lots (accepted, accepted with deviation, rejected), nonconformances and overdue corrective actions, with score and rating A to D. Not yet: supplier audits and certificates, delivery punctuality, price and cost of poor quality, supplier portal for the response, screens."),
+            "In development, not production-ready: supplier corrective action requests (SCAR) with due date, supplier response (root cause and action), review and close with effectiveness, link to a nonconformance; supplier scorecard from decided incoming inspection lots (accepted, accepted with deviation, rejected), nonconformances and overdue corrective actions, with score and rating A to D. Not yet: supplier audits and certificates, delivery punctuality, price and cost of poor quality, supplier portal for the response."),
         new(
             "MES.Operations",
             "Operations cockpit, containment, compliance reports",
             6,
             ModuleStatus.Partial,
-            "In development, not production-ready: cockpit tiles across production, Andon, machines, quality, maintenance, batches, issues, warehouse, people, scales and containment (only for areas the user may read); containment cases with actions that block a lot or hold an order and close only when all actions are done; Part 11 summary (audit trail volume, signatures by meaning, signature chain check, sign-in results, findings) and GDPR data subject report with audit trail export. Not yet: auto-refresh and thresholds per plant, SOP linking to controlled documents, anonymization workflow, scheduled report delivery."),
+            "In development, not production-ready: cockpit tiles across production, Andon, machines, quality, maintenance, batches, issues, warehouse, people, scales and containment (only for areas the user may read); containment cases with actions that block a lot or hold an order and close only when all actions are done; Part 11 summary (audit trail volume, signatures by meaning, signature chain check, sign-in results, findings) and GDPR data subject report with audit trail export. The cockpit refreshes itself every 30 seconds; SOPs link to controlled documents; scheduled report delivery exists. Not yet: thresholds per plant, anonymization workflow."),
         new(
             "MES.Dispensing",
             "Weighing and dispensing",
             6,
             ModuleStatus.Partial,
-            "In development, not production-ready: scales with capacity, resolution and calibration interval (expired or never calibrated scales are refused), ingredient weighing per container against the recipe tolerance with net = gross - tare, lot check (right material, released, not expired, one lot per ingredient), refusal above the upper limit, completion into the batch record with a deviation note below the lower limit, confirmation by a second person. Not yet: direct scale drivers, stock reduction of the lot, label print per container, scale verification checks."),
+            "In development, not production-ready: scales with capacity, resolution and calibration interval (expired or never calibrated scales are refused), ingredient weighing per container against the recipe tolerance with net = gross - tare, lot check (right material, released, not expired, one lot per ingredient), refusal above the upper limit, completion into the batch record with a deviation note below the lower limit, confirmation by a second person. Scale drivers (TCP and serial, SICS and continuous) and stock reduction of the lot are in place. Not yet: label print per container, scale verification checks, tests against real scale hardware."),
         new(
             "MES.ShopSupport",
             "Time and labor, label printing, issue management",
@@ -236,19 +236,19 @@ public static class ModuleCatalog
             "Energy and sustainability",
             10,
             ModuleStatus.Partial,
-            "In development, not production-ready: energy meters for electricity, gas, water, compressed air and steam (optionally tied to equipment or a production line), cumulative readings with the consumption per interval (meter replacement handled), consumption charged to production orders, emission factors (kg CO2e per unit, valid from a date) and a summary of consumption and CO2e per energy type and per order for a period. Not yet: automatic readings from machine data (OPC UA tags), energy per good unit, targets and alerts for peaks, water and waste balances, screens."),
+            "In development, not production-ready: energy meters for electricity, gas, water, compressed air and steam (optionally tied to equipment or a production line), cumulative readings with the consumption per interval (meter replacement handled), consumption charged to production orders, emission factors (kg CO2e per unit, valid from a date) and a summary of consumption and CO2e per energy type and per order for a period. Energy and CO2e per good unit of a production order are shown on the screens. Not yet: automatic readings from machine data (OPC UA tags), targets and alerts for peaks, water and waste balances."),
         new(
             "MES.Recipes",
             "Recipes and batch records",
             10,
             ModuleStatus.Partial,
-            "In development, not production-ready: master recipes for batch and process manufacturing (product, nominal batch size, ingredients with tolerance, phases in order, process parameters with target, limits and critical flag), draft, released (frozen) and obsolete, new revisions by copy; batch records from a released recipe scaled to the planned quantity with ingredient weighing and lot numbers, phases done in order, recorded process values, deviation notes for values outside limits, critical parameters needed before a phase completes, completion with actual quantity and product lot, abort with reason. Not yet: electronic signatures on phases and batch release (see electronic records and pharmaceutical modules), stock posting of ingredients and output, equipment assignment per phase, recipe parameters from machine data, screens."),
+            "In development, not production-ready: master recipes for batch and process manufacturing (product, nominal batch size, ingredients with tolerance, phases in order, process parameters with target, limits and critical flag), draft, released (frozen) and obsolete, new revisions by copy; batch records from a released recipe scaled to the planned quantity with ingredient weighing and lot numbers, phases done in order, recorded process values, deviation notes for values outside limits, critical parameters needed before a phase completes, completion with actual quantity and product lot, abort with reason. Batch completion can be signed with the password (ESignatures:RequireForBatchCompletion makes it mandatory). Not yet: electronic signatures on single phases (see electronic records and pharmaceutical modules), stock posting of ingredients and output, equipment assignment per phase, recipe parameters from machine data."),
         new(
             "MES.Shipping",
             "Packaging and shipping",
             10,
             ModuleStatus.Partial,
-            "In development, not production-ready: cartons, pallets and containers (handling units) with serial-numbered units or a plain quantity, nested carton in pallet in container; a serial number must be in stock, is in one active unit only and cannot be packed or shipped with an open defect; close and reopen; shipments to a customer with carrier and reference, added closed units, pack list, ship with tracking number, cancel; trace of a serial number to carton, pallet and shipment. Not yet: stock posting of the goods issue (shipped serials stay in stock), labels and SSCC barcodes, ASN to the ERP, delivery notes, weights and dimensions, packaging instructions by product, screens."),
+            "In development, not production-ready: cartons, pallets and containers (handling units) with serial-numbered units or a plain quantity, nested carton in pallet in container; a serial number must be in stock, is in one active unit only and cannot be packed or shipped with an open defect; close and reopen; shipments to a customer with carrier and reference, added closed units, pack list, ship with tracking number, cancel; trace of a serial number to carton, pallet and shipment. Printable delivery note (HTML) and advance shipping notice (ASN, JSON) per shipment; screens exist. Shipping posts the goods issue to the stock ledger (movement GoodsIssue; serial numbers become Shipped, plain quantities leave the stock and a shortage refuses the shipment). Not yet: labels and SSCC barcodes, sending the ASN to the ERP, weights and dimensions, packaging instructions by product."),
         new(
             "MES.Serialization",
             "Serial numbers and defect level",
@@ -278,13 +278,13 @@ public static class ModuleCatalog
             "Reporting engine",
             10,
             ModuleStatus.Partial,
-            "In development, not production-ready: seven built-in datasets (production orders, material lots, nonconformances, maintenance work orders, Andon calls, machine states, reasons of all modules); reports choose columns, filters, grouping, aggregates, sorting and a period and never contain SQL; each dataset needs the read permission of its subject; CSV export; saved, shared or private report definitions. Not yet: archived history from the ODS, scheduling and e-mail, PDF / Excel, charts in reports, joins across datasets, user-defined datasets."),
+            "In development, not production-ready: seven built-in datasets (production orders, material lots, nonconformances, maintenance work orders, Andon calls, machine states, reasons of all modules); reports choose columns, filters, grouping, aggregates, sorting and a period and never contain SQL; each dataset needs the read permission of its subject; CSV export; saved, shared or private report definitions. Excel (.xlsx) and PDF export next to CSV; scheduled e-mail delivery of saved reports; history datasets read the ODS. Not yet: charts in reports, joins across datasets, user-defined datasets."),
         new(
             "MES.Analytics",
             "Analytics, AI and digital twin",
             10,
             ModuleStatus.Partial,
-            "In development, not production-ready: KPIs (orders, on-time delivery, first pass yield, nonconformances, breakdowns, Andon, machine availability), daily trends, forecast with a 95 % range (Holt) and anomaly detection (modified z-score) built in, the optional Python analytics service (seasonal forecast) with automatic fallback, the Python service process activity, and a live digital twin of plants, lines and machines. Not yet: OEE with performance and quality, machine-learning models, predictive maintenance, 3D twin, simulation."),
+            "In development, not production-ready: KPIs (orders, on-time delivery, first pass yield, nonconformances, breakdowns, Andon, machine availability), daily trends, forecast with a 95 % range (Holt) and anomaly detection (modified z-score) built in, the optional Python analytics service (seasonal forecast) with automatic fallback, the Python service process activity, and a live digital twin of plants, lines and machines. OEE with availability, performance and quality per machine. Not yet: machine-learning models, predictive maintenance, 3D twin, simulation."),
         new(
             "MES.PerformanceTests",
             "Performance tests, validation, deployment",

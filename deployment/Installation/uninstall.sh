@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Removes the SUDARASHAN-MES systemd services and program files. The databases are never touched.
+# Removes the Sudarshan-mes systemd services and program files. The databases are never touched.
 #   sudo ./uninstall.sh [--remove-data] [--install-dir DIR] [--dry-run]
 # --remove-data also deletes /etc/sudarashan-mes (settings, signing key) and /var/lib/sudarashan-mes (cookie keys).
 set -euo pipefail

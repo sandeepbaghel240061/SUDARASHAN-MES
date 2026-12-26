@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys or upgrades SUDARASHAN-MES on a Kubernetes cluster:
+# Deploys or upgrades Sudarshan-mes on a Kubernetes cluster:
 #   1. creates the namespace,
 #   2. runs the initialize job (database migrations and seed data) and waits for it,
 #   3. applies everything else, then waits for the rollouts.

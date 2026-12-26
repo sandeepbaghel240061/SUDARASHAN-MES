@@ -169,7 +169,7 @@ internal sealed class ReportScheduleService(
             {
                 await emailSender.SendAsync(
                     recipient,
-                    $"[SUDARASHAN-MES] Report {definition.Name}",
+                    $"[Sudarshan-mes] Report {definition.Name}",
                     $"The report '{definition.Name}' is attached, run on {now:yyyy-MM-dd HH:mm} UTC.",
                     [attachment],
                     cancellationToken);

@@ -1,6 +1,6 @@
 # System validation
 
-Validation shows, with recorded evidence, that SUDARASHAN-MES does what it is meant to do in **your** plant. This folder
+Validation shows, with recorded evidence, that Sudarshan-mes does what it is meant to do in **your** plant. This folder
 gives the plan and the protocol skeleton; automated tests supply most of the evidence. It follows the usual
 installation / operational / performance qualification split (IQ / OQ / PQ) used in regulated industries (GAMP 5 style;
 Phase 8 added the pharmaceutical package). It is a starting point: a regulated site still needs its own approved

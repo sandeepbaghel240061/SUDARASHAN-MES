@@ -28,7 +28,7 @@ public sealed record WebComponentOutputDefinition(string Name, string Descriptio
 
 /// <summary>
 /// A web component: a ready-made, configurable piece of screen that a form can contain. Its tag always contains a
-/// hyphen (like every custom element), for example <c>mes-vqdt-3d</c>.
+/// hyphen (like every custom element), for example <c>mes-defects-3d</c>.
 /// </summary>
 public sealed record WebComponentDefinition(
     string Tag,
@@ -59,11 +59,11 @@ public sealed record WebComponentDefinition(
 /// <summary>The web components the portal knows. A form field of kind Component refers to one of them by tag.</summary>
 public static class WebComponentCatalog
 {
-    public const string QualityDefects3DTag = "mes-vqdt-3d";
+    public const string QualityDefects3DTag = "mes-defects-3d";
 
     public static readonly WebComponentDefinition QualityDefects3D = new(
         QualityDefects3DTag,
-        "Quality Defects Visualization 3D (VQDT 3D)",
+        "Quality Defects Visualization 3D",
         "Shows a 3D model, lets an inspector click the place of a defect and record it, colours the model by defects "
             + "(heat-map), lists the defects and ranks them in a Pareto chart.",
         [

@@ -61,7 +61,7 @@ public sealed class OpcUaDriver : IProtocolDriver
                 configuration,
                 endpoint,
                 false,
-                $"SUDARASHAN-MES edge {_connection.Code}",
+                $"Sudarshan-mes edge {_connection.Code}",
                 60_000,
                 identity,
                 null,
@@ -177,7 +177,7 @@ public sealed class OpcUaDriver : IProtocolDriver
         var hostName = System.Net.Dns.GetHostName();
         var configuration = new ApplicationConfiguration
         {
-            ApplicationName = "SUDARASHAN-MES Edge Gateway",
+            ApplicationName = "Sudarshan-mes Edge Gateway",
             ApplicationUri = $"urn:{hostName}:SUDARASHAN-MES:EdgeGateway",
             ApplicationType = ApplicationType.Client,
             SecurityConfiguration = new SecurityConfiguration
@@ -186,7 +186,7 @@ public sealed class OpcUaDriver : IProtocolDriver
                 {
                     StoreType = CertificateStoreType.Directory,
                     StorePath = Path.Combine(pkiPath, "own"),
-                    SubjectName = $"CN=SUDARASHAN-MES Edge Gateway, DC={hostName}",
+                    SubjectName = $"CN=Sudarshan-mes Edge Gateway, DC={hostName}",
                 },
                 TrustedIssuerCertificates = new CertificateTrustList
                 {

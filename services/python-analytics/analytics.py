@@ -1,4 +1,4 @@
-"""Forecasting and anomaly detection for the SUDARASHAN-MES analytics service.
+"""Forecasting and anomaly detection for the Sudarshan-mes analytics service.
 
 Only the standard library is used, so the service starts anywhere Python 3.10 or newer runs.
 The methods match the built-in methods of the .NET host (MES.Analytics.TimeSeriesMath):

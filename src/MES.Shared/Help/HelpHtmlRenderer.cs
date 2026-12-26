@@ -62,7 +62,7 @@ public static class HelpHtmlRenderer
 
     public static string RenderIndexPage(IEnumerable<HelpTopic> topics, IEnumerable<(string Title, string Address)>? guides = null)
     {
-        var html = new StringBuilder("<h1>SUDARASHAN-MES help</h1>");
+        var html = new StringBuilder("<h1>Sudarshan-mes help</h1>");
         if (guides is not null)
         {
             html.Append("<h2>Guides</h2><ul>");
@@ -86,7 +86,7 @@ public static class HelpHtmlRenderer
     public static string WrapPage(string title, string bodyHtml)
     {
         return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>"
-            + Encode(title) + " - SUDARASHAN-MES help</title><style>" + StyleSheet + "</style></head><body>"
+            + Encode(title) + " - Sudarshan-mes help</title><style>" + StyleSheet + "</style></head><body>"
             + bodyHtml + "</body></html>";
     }
 

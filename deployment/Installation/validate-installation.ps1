@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Checks a running SUDARASHAN-MES installation (installation qualification checks). Exit code 0 = all passed.
+    Checks a running Sudarshan-mes installation (installation qualification checks). Exit code 0 = all passed.
 .EXAMPLE
     .\validate-installation.ps1
     .\validate-installation.ps1 -UserName admin -Password (Read-Host -AsSecureString)

@@ -1,6 +1,6 @@
 # Kubernetes deployment
 
-Kustomize manifests for running SUDARASHAN-MES on Kubernetes 1.27 or newer. Manifests are checked with
+Kustomize manifests for running Sudarshan-mes on Kubernetes 1.27 or newer. Manifests are checked with
 `kubectl kustomize`; they have not been applied to a live cluster yet (no cluster was available when they were written).
 
 ## What runs

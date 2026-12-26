@@ -37,7 +37,7 @@ public sealed record WebComponentCheck(
 
 /// <summary>
 /// Reads and checks the markup of one web component, for example
-/// <c>&lt;mes-vqdt-3d model="PUMP-3D" order="PO-1001" heat-map&gt;&lt;/mes-vqdt-3d&gt;</c>.
+/// <c>&lt;mes-defects-3d model="PUMP-3D" order="PO-1001" heat-map&gt;&lt;/mes-defects-3d&gt;</c>.
 /// A tag that does not exist is an error; an attribute that does not exist is only a warning.
 /// </summary>
 public static partial class WebComponentMarkup
@@ -60,7 +60,7 @@ public static partial class WebComponentMarkup
         var text = (markup ?? string.Empty).Trim();
         if (text.Length == 0)
         {
-            issues.Add(Error("Enter the web component, for example <mes-vqdt-3d model=\"CODE\">."));
+            issues.Add(Error("Enter the web component, for example <mes-defects-3d model=\"CODE\">."));
             return new WebComponentCheck(null, string.Empty, attributes, issues);
         }
         if (text.Length > MaximumLength)
@@ -71,7 +71,7 @@ public static partial class WebComponentMarkup
         var match = ElementPattern().Match(text);
         if (!match.Success)
         {
-            issues.Add(Error("The markup must be one tag that starts with < and ends with >, for example <mes-vqdt-3d model=\"CODE\">."));
+            issues.Add(Error("The markup must be one tag that starts with < and ends with >, for example <mes-defects-3d model=\"CODE\">."));
             return new WebComponentCheck(null, string.Empty, attributes, issues);
         }
 

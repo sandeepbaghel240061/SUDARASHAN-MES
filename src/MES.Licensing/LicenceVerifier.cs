@@ -26,12 +26,12 @@ public static class LicenceVerifier
         }
         catch (JsonException)
         {
-            return LicenceVerification.Failed("The file is not a SUDARASHAN-MES licence file.");
+            return LicenceVerification.Failed("The file is not a Sudarshan-mes licence file.");
         }
         if (envelope is null || envelope.Format != LicenceEnvelope.CurrentFormat
             || string.IsNullOrEmpty(envelope.Payload) || string.IsNullOrEmpty(envelope.Signature))
         {
-            return LicenceVerification.Failed("The file is not a SUDARASHAN-MES licence file (format not recognised).");
+            return LicenceVerification.Failed("The file is not a Sudarshan-mes licence file (format not recognised).");
         }
 
         byte[] payloadBytes;

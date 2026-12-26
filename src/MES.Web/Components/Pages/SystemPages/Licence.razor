@@ -1,8 +1,9 @@
 @page "/system/licence"
 @using MES.Licensing
 @inject ILicenceProvider LicenceProvider
+@inject MES.Application.Licensing.ILicenceLimitGate LimitGate
 
-<PageTitle>Licence · SUDARASHAN-MES</PageTitle>
+<PageTitle>Licence · Sudarshan-mes</PageTitle>
 <PageHeader Title="Licence" Subtitle="Which modules and how much of the MES your licence covers. Licences are loaded in the Configuration Manager." />
 
 <MudPaper Class="pa-4 mb-4">
@@ -16,9 +17,9 @@
             <tr><td>Valid until</td><td>@(_status.ValidUntilUtc is null ? "no end date" : _status.ValidUntilUtc.Value.ToString("yyyy-MM-dd"))</td></tr>
             <tr><td>Mode</td><td>@_status.Mode</td></tr>
             <tr><td>Installation id</td><td class="mes-mono">@_status.InstallationId</td></tr>
-            <tr><td>Active users allowed</td><td>@Limit(_status.Limits.MaxActiveUsers)</td></tr>
-            <tr><td>Plants allowed</td><td>@Limit(_status.Limits.MaxPlants)</td></tr>
-            <tr><td>Machines allowed</td><td>@Limit(_status.Limits.MaxMachines)</td></tr>
+            <tr><td>Active users allowed</td><td>@Limit(_status.Limits.MaxActiveUsers, _usedUsers)</td></tr>
+            <tr><td>Plants allowed</td><td>@Limit(_status.Limits.MaxPlants, _usedPlants)</td></tr>
+            <tr><td>Machines allowed</td><td>@Limit(_status.Limits.MaxMachines, _usedMachines)</td></tr>
         </tbody>
     </MudSimpleTable>
 </MudPaper>
@@ -44,10 +45,18 @@
 @code {
     private LicenceStatus _status = default!;
 
-    protected override void OnInitialized()
+    private int _usedUsers;
+    private int _usedPlants;
+    private int _usedMachines;
+
+    protected override async Task OnInitializedAsync()
     {
         _status = LicenceProvider.Current;
+        _usedUsers = await LimitGate.CountUsedAsync(MES.Application.Licensing.LicensedLimit.ActiveUsers);
+        _usedPlants = await LimitGate.CountUsedAsync(MES.Application.Licensing.LicensedLimit.Plants);
+        _usedMachines = await LimitGate.CountUsedAsync(MES.Application.Licensing.LicensedLimit.Machines);
     }
 
-    private static string Limit(int? limit) => limit is null ? "unlimited" : limit.Value.ToString();
+    private static string Limit(int? limit, int used)
+        => limit is null ? $"unlimited ({used} in use)" : $"{limit.Value} ({used} in use, {Math.Max(0, limit.Value - used)} free)";
 }

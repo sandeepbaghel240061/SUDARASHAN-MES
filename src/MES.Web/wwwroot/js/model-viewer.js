@@ -1,4 +1,4 @@
-// 3D model viewer for the portal. Written for SUDARASHAN-MES on top of three.js (MIT, in lib/three).
+// 3D model viewer for the portal. Written for Sudarshan-mes on top of three.js (MIT, in lib/three).
 // One viewer lives in one container element. Every function takes that element, so Blazor only has to keep the
 // ElementReference. The scene is drawn on demand (when something changed), not 60 times a second.
 import * as THREE from '../lib/three/three.module.min.js';
