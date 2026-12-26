@@ -20,6 +20,15 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/error", createScopeForErrors: true);
 }
 
+app.Use(async (httpContext, next) =>
+{
+    httpContext.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    httpContext.Response.Headers["X-Frame-Options"] = "DENY";
+    httpContext.Response.Headers["Referrer-Policy"] = "no-referrer";
+    httpContext.Response.Headers["Content-Security-Policy"] = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'";
+    await next();
+});
+
 // Licences are signed here: answer only this computer unless the supplier allows more.
 var allowRemoteAccess = app.Configuration.GetValue("LicenceCreator:AllowRemoteAccess", false);
 app.UseMiddleware<LocalAccessMiddleware>(allowRemoteAccess);

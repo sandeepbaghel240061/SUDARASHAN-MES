@@ -16,6 +16,10 @@ internal static class DispensingEndpoints
             return Results.Created($"/api/v1/dispensing/scales/{created.Id}", created);
         });
         group.MapPost("/scales/{id:guid}/calibrate", (Guid id, IDispensingService service, CancellationToken cancellationToken) => service.CalibrateScaleAsync(id, cancellationToken));
+        group.MapPost("/scales/{id:guid}/connection", (Guid id, ScaleConnectionRequest request, IDispensingService service, CancellationToken cancellationToken) => service.ConfigureScaleConnectionAsync(id, request, cancellationToken))
+            .WithSummary("Sets how the scale is connected (manual, network or serial) and its protocol.");
+        group.MapGet("/scales/{id:guid}/reading", (Guid id, IDispensingService service, CancellationToken cancellationToken) => service.ReadScaleAsync(id, cancellationToken))
+            .WithSummary("Reads the current weight from the connected scale.");
         group.MapPost("/scales/{id:guid}/deactivate", (Guid id, IDispensingService service, CancellationToken cancellationToken) => service.DeactivateScaleAsync(id, cancellationToken));
 
         group.MapGet("/batches/{batchId:guid}", (Guid batchId, IDispensingService service, CancellationToken cancellationToken) => service.WorklistAsync(batchId, cancellationToken))

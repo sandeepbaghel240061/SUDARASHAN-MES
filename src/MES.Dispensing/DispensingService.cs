@@ -16,6 +16,10 @@ public interface IDispensingService
     Task<IReadOnlyList<ScaleDto>> ListScalesAsync(CancellationToken cancellationToken = default);
     Task<ScaleDto> CalibrateScaleAsync(Guid scaleId, CancellationToken cancellationToken = default);
     Task<ScaleDto> DeactivateScaleAsync(Guid scaleId, CancellationToken cancellationToken = default);
+    Task<ScaleDto> ConfigureScaleConnectionAsync(Guid scaleId, ScaleConnectionRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Reads the current weight from the scale through its network or serial connection.</summary>
+    Task<ScaleReadingDto> ReadScaleAsync(Guid scaleId, CancellationToken cancellationToken = default);
     Task<DispensingWorklistDto> WorklistAsync(Guid batchId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<DispensingRecordDto>> RecordsAsync(Guid batchId, CancellationToken cancellationToken = default);
     Task<DispenseResultDto> DispenseAsync(Guid batchId, Guid batchIngredientId, DispenseRequest request, CancellationToken cancellationToken = default);
@@ -26,7 +30,7 @@ public interface IDispensingService
 /// Weighing and dispensing: ingredients of a running batch are weighed on calibrated scales, one container at a
 /// time, against the tolerance of the recipe, with a lot check and a confirmation by a second person.
 /// </summary>
-internal sealed class DispensingService(IApplicationDbContext db, IAccessGuard guard, IAuditTrail audit, IClock clock) : IDispensingService
+internal sealed class DispensingService(IApplicationDbContext db, IAccessGuard guard, IAuditTrail audit, IClock clock, IDispensedLotStock lotStock, IScaleReader scaleReader) : IDispensingService
 {
     // ---- scales -----------------------------------------------------------------------------------
 
@@ -60,6 +64,23 @@ internal sealed class DispensingService(IApplicationDbContext db, IAccessGuard g
         audit.Record(AuditAction.BusinessEvent, nameof(WeighingScale), scale.Id.ToString(), $"Scale {scale.Code} calibrated");
         await db.SaveChangesAsync(cancellationToken);
         return ToDto(scale);
+    }
+
+    public async Task<ScaleDto> ConfigureScaleConnectionAsync(Guid scaleId, ScaleConnectionRequest request, CancellationToken cancellationToken = default)
+    {
+        await guard.DemandAsync(Permissions.Dispensing.Manage, cancellationToken);
+        var scale = await LoadScaleAsync(scaleId, cancellationToken);
+        scale.ConfigureConnection(request.ConnectionType, request.Address, request.Port, request.BaudRate, request.Protocol);
+        audit.Record(AuditAction.BusinessEvent, nameof(WeighingScale), scale.Id.ToString(), $"Scale {scale.Code}: connection set to {scale.ConnectionType}");
+        await db.SaveChangesAsync(cancellationToken);
+        return ToDto(scale);
+    }
+
+    public async Task<ScaleReadingDto> ReadScaleAsync(Guid scaleId, CancellationToken cancellationToken = default)
+    {
+        await guard.DemandAsync(Permissions.Dispensing.Operate, cancellationToken);
+        var scale = await LoadScaleAsync(scaleId, cancellationToken);
+        return await scaleReader.ReadAsync(scale, cancellationToken);
     }
 
     public async Task<ScaleDto> DeactivateScaleAsync(Guid scaleId, CancellationToken cancellationToken = default)
@@ -108,7 +129,22 @@ internal sealed class DispensingService(IApplicationDbContext db, IAccessGuard g
 
         var scale = await LoadScaleAsync(request.ScaleId, cancellationToken);
         scale.EnsureUsable(now);
-        var netQuantity = scale.NetWeight(request.GrossWeight, request.TareWeight);
+        var grossWeight = request.GrossWeight;
+        if (request.ReadGrossFromScale)
+        {
+            // The weight comes from the scale itself, so nobody can type a different number.
+            var reading = await scaleReader.ReadAsync(scale, cancellationToken);
+            if (!reading.IsStable)
+            {
+                throw new ConflictException($"The weight on scale {scale.Code} is still moving ({reading.Weight:0.####} {reading.UnitCode}). Wait until it is stable.");
+            }
+            if (!string.Equals(reading.UnitCode, scale.UnitCode, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ConflictException($"Scale {scale.Code} shows {reading.UnitCode}, but it is set up for {scale.UnitCode}.");
+            }
+            grossWeight = reading.Weight;
+        }
+        var netQuantity = scale.NetWeight(grossWeight, request.TareWeight);
 
         var lotNumber = (request.LotNumber ?? string.Empty).Trim().ToUpperInvariant();
         await EnsureLotIsUsableAsync(ingredient, lotNumber, now, cancellationToken);
@@ -129,9 +165,11 @@ internal sealed class DispensingService(IApplicationDbContext db, IAccessGuard g
 
         var record = new DispensingRecord(
             batch.Id, batch.Number, ingredient.Id, ingredient.MaterialCode, scale.Id, scale.Code,
-            lotNumber, request.TareWeight, request.GrossWeight, netQuantity, guard.ActorName, now);
+            lotNumber, request.TareWeight, grossWeight, netQuantity, guard.ActorName, now);
         db.DispensingRecords.Add(record);
         earlierRecords.Add(record);
+        // The weighed material leaves the stock of its lot in the same transaction as the weighing.
+        await lotStock.ConsumeAsync(new DispensedLotUse(ingredient.MaterialCode, lotNumber, netQuantity, batch.Number), cancellationToken);
 
         if (request.Complete)
         {
@@ -213,7 +251,8 @@ internal sealed class DispensingService(IApplicationDbContext db, IAccessGuard g
 
     private static ScaleDto ToDto(WeighingScale scale) => new(
         scale.Id, scale.Code, scale.Name, scale.UnitCode, scale.Capacity, scale.Resolution, scale.CalibrationIntervalDays,
-        scale.LastCalibratedAtUtc, scale.CalibrationDueAtUtc, scale.IsCalibrationCurrent(DateTimeOffset.UtcNow), scale.Location, scale.IsActive);
+        scale.LastCalibratedAtUtc, scale.CalibrationDueAtUtc, scale.IsCalibrationCurrent(DateTimeOffset.UtcNow), scale.Location, scale.IsActive,
+        scale.ConnectionType, scale.ConnectionAddress, scale.ConnectionPort, scale.BaudRate, scale.Protocol);
 
     private static DispensingRecordDto ToDto(DispensingRecord record) => new(
         record.Id, record.BatchIngredientId, record.MaterialCode, record.ScaleCode, record.LotNumber,

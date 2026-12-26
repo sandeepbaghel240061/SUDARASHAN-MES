@@ -127,7 +127,8 @@ public sealed record OrderOperationDto(
     DateTimeOffset? ScheduledStart,
     DateTimeOffset? ScheduledEnd,
     DateTimeOffset? ActualStart,
-    DateTimeOffset? ActualEnd);
+    DateTimeOffset? ActualEnd,
+    string? DocumentCode = null);
 
 public sealed record OrderComponentDto(
     Guid Id,
@@ -275,7 +276,8 @@ public sealed record DispatchItemDto(
     string? WorkInstructions,
     bool IsLate,
     ManufacturingMode Mode,
-    bool OrderOnHold);
+    bool OrderOnHold,
+    string? DocumentCode = null);
 
 public sealed record DispatchRequest(Guid? MachineId, Guid? OperatorId, int? Sequence);
 public sealed record ResequenceRequest(IReadOnlyList<Guid> OperationIds);

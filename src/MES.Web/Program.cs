@@ -196,6 +196,7 @@ builder.Services.AddRateLimiter(rateLimiterOptions =>
 
 var app = builder.Build();
 app.UseMesForwardedHeaders();
+app.UseMesSecurityHeaders();
 
 if (!app.Environment.IsDevelopment())
 {
@@ -221,6 +222,7 @@ app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapAccountEndpoints();
+app.MapOfflineTerminal();
 app.MapModel3DFile();
 app.MapModelDefectPhoto();
 app.MapHelpPages(MES.Shared.Help.HelpApplication.Portal);

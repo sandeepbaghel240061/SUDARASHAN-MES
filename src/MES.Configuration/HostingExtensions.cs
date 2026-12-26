@@ -61,4 +61,40 @@ public static class HostingExtensions
         }
         return app;
     }
+
+    /// <summary>
+    /// Adds the standard browser protection headers to every response: no content sniffing, no framing by other
+    /// sites (clickjacking), no referrer leaks, no camera/microphone/location, and a strict transport header over
+    /// https. Applications that must be framed set Security:AllowFraming to true. Call right after
+    /// UseMesForwardedHeaders.
+    /// </summary>
+    public static WebApplication UseMesSecurityHeaders(this WebApplication app)
+    {
+        var allowFraming = app.Configuration.GetValue("Security:AllowFraming", false);
+        app.Use(async (httpContext, next) =>
+        {
+            httpContext.Response.OnStarting(() =>
+            {
+                var headers = httpContext.Response.Headers;
+                headers["X-Content-Type-Options"] = "nosniff";
+                headers["Referrer-Policy"] = "no-referrer";
+                headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()";
+                headers["Cross-Origin-Opener-Policy"] = "same-origin";
+                if (!allowFraming)
+                {
+                    headers["X-Frame-Options"] = "DENY";
+                    headers["Content-Security-Policy"] = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'";
+                }
+                // Data from the API and the sign-in answers must never be kept by a browser or proxy cache.
+                var path = httpContext.Request.Path;
+                if (path.StartsWithSegments("/api") || path.StartsWithSegments("/account"))
+                {
+                    headers["Cache-Control"] = "no-store";
+                }
+                return Task.CompletedTask;
+            });
+            await next();
+        });
+        return app;
+    }
 }

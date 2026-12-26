@@ -10545,3 +10545,142 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226144118_ShopFloorCompletion') THEN
+    ALTER TABLE dispensing."WeighingScales" ADD "BaudRate" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226144118_ShopFloorCompletion') THEN
+    ALTER TABLE dispensing."WeighingScales" ADD "ConnectionAddress" character varying(200);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226144118_ShopFloorCompletion') THEN
+    ALTER TABLE dispensing."WeighingScales" ADD "ConnectionPort" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226144118_ShopFloorCompletion') THEN
+    ALTER TABLE dispensing."WeighingScales" ADD "ConnectionType" character varying(50) NOT NULL DEFAULT 'Manual';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226144118_ShopFloorCompletion') THEN
+    ALTER TABLE dispensing."WeighingScales" ADD "Protocol" character varying(50) NOT NULL DEFAULT 'Sics';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226144118_ShopFloorCompletion') THEN
+    ALTER TABLE production."OrderOperations" ADD "DocumentCode" character varying(100);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226144118_ShopFloorCompletion') THEN
+    ALTER TABLE routing."Operations" ADD "DocumentCode" character varying(100);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226144118_ShopFloorCompletion') THEN
+    CREATE TABLE production."OfflineActions" (
+        "Id" uuid NOT NULL,
+        "ClientActionId" uuid NOT NULL,
+        "Kind" character varying(30) NOT NULL,
+        "OperationId" uuid NOT NULL,
+        "Actor" character varying(256) NOT NULL,
+        "OccurredAtUtc" timestamp with time zone NOT NULL,
+        "ProcessedAtUtc" timestamp with time zone NOT NULL,
+        "Applied" boolean NOT NULL,
+        "Message" character varying(1000),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_OfflineActions" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226144118_ShopFloorCompletion') THEN
+    CREATE TABLE reporting."ReportSchedules" (
+        "Id" uuid NOT NULL,
+        "ReportDefinitionId" uuid NOT NULL,
+        "Frequency" character varying(50) NOT NULL,
+        "HourUtc" integer NOT NULL,
+        "DayOfWeek" character varying(50),
+        "DayOfMonth" integer,
+        "Recipients" character varying(1000) NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "Owner" character varying(256) NOT NULL,
+        "NextRunAtUtc" timestamp with time zone NOT NULL,
+        "LastRunAtUtc" timestamp with time zone,
+        "LastRunSucceeded" boolean,
+        "LastError" character varying(1000),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_ReportSchedules" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226144118_ShopFloorCompletion') THEN
+    CREATE UNIQUE INDEX "IX_OfflineActions_TenantId_ClientActionId" ON production."OfflineActions" ("TenantId", "ClientActionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226144118_ShopFloorCompletion') THEN
+    CREATE INDEX "IX_ReportSchedules_NextRunAtUtc" ON reporting."ReportSchedules" ("NextRunAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226144118_ShopFloorCompletion') THEN
+    CREATE INDEX "IX_ReportSchedules_ReportDefinitionId" ON reporting."ReportSchedules" ("ReportDefinitionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226144118_ShopFloorCompletion') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261226144118_ShopFloorCompletion', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

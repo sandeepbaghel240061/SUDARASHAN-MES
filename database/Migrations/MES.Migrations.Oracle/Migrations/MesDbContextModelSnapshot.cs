@@ -1904,6 +1904,9 @@ namespace MES.Migrations.Oracle.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("RAW(16)");
 
+                    b.Property<int?>("BaudRate")
+                        .HasColumnType("NUMBER(10)");
+
                     b.Property<int>("CalibrationIntervalDays")
                         .HasColumnType("NUMBER(10)");
 
@@ -1912,6 +1915,18 @@ namespace MES.Migrations.Oracle.Migrations
                         .HasColumnType("DECIMAL(18,4)");
 
                     b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .HasColumnType("NVARCHAR2(50)");
+
+                    b.Property<string>("ConnectionAddress")
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.Property<int?>("ConnectionPort")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("ConnectionType")
+                        .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("NVARCHAR2(50)");
 
@@ -1956,6 +1971,11 @@ namespace MES.Migrations.Oracle.Migrations
                     b.Property<string>("Name")
                         .HasMaxLength(200)
                         .HasColumnType("NVARCHAR2(200)");
+
+                    b.Property<string>("Protocol")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("NVARCHAR2(50)");
 
                     b.Property<decimal>("Resolution")
                         .HasPrecision(18, 6)
@@ -4189,6 +4209,10 @@ namespace MES.Migrations.Oracle.Migrations
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
                         .HasColumnType("NVARCHAR2(2000)");
+
+                    b.Property<string>("DocumentCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
 
                     b.Property<bool>("IsReportingPoint")
                         .HasColumnType("NUMBER(1)");
@@ -10751,6 +10775,77 @@ namespace MES.Migrations.Oracle.Migrations
                     b.ToTable("processengine_RuleEvaluations", (string)null);
                 });
 
+            modelBuilder.Entity("MES.Domain.Production.OfflineActionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<string>("Actor")
+                        .HasMaxLength(256)
+                        .HasColumnType("NVARCHAR2(256)");
+
+                    b.Property<bool>("Applied")
+                        .HasColumnType("NUMBER(1)");
+
+                    b.Property<Guid>("ClientActionId")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("NVARCHAR2(256)");
+
+                    b.Property<DateTimeOffset?>("DeletedAtUtc")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("DeletedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("NVARCHAR2(256)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(30)
+                        .HasColumnType("NVARCHAR2(30)");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(1000)
+                        .HasColumnType("NVARCHAR2(1000)");
+
+                    b.Property<DateTimeOffset?>("ModifiedAtUtc")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("NVARCHAR2(256)");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<DateTimeOffset>("ProcessedAtUtc")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("RAW(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ClientActionId")
+                        .IsUnique();
+
+                    b.ToTable("production_OfflineActions", (string)null);
+                });
+
             modelBuilder.Entity("MES.Domain.Production.OrderComponent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -10884,6 +10979,10 @@ namespace MES.Migrations.Oracle.Migrations
 
                     b.Property<DateTimeOffset?>("DispatchedAtUtc")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("DocumentCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
 
                     b.Property<decimal>("GoodQuantity")
                         .HasPrecision(18, 6)
@@ -13258,6 +13357,93 @@ namespace MES.Migrations.Oracle.Migrations
                         .HasFilter("\"IsDeleted\" = 0");
 
                     b.ToTable("reporting_ReportDefinitions", (string)null);
+                });
+
+            modelBuilder.Entity("MES.Domain.Reporting.ReportSchedule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("NVARCHAR2(256)");
+
+                    b.Property<int?>("DayOfMonth")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("DayOfWeek")
+                        .HasMaxLength(50)
+                        .HasColumnType("NVARCHAR2(50)");
+
+                    b.Property<DateTimeOffset?>("DeletedAtUtc")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("DeletedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("NVARCHAR2(256)");
+
+                    b.Property<string>("Frequency")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("NVARCHAR2(50)");
+
+                    b.Property<int>("HourUtc")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("NVARCHAR2(1000)");
+
+                    b.Property<DateTimeOffset?>("LastRunAtUtc")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<bool?>("LastRunSucceeded")
+                        .HasColumnType("NUMBER(1)");
+
+                    b.Property<DateTimeOffset?>("ModifiedAtUtc")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("NVARCHAR2(256)");
+
+                    b.Property<DateTimeOffset>("NextRunAtUtc")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("Owner")
+                        .HasMaxLength(256)
+                        .HasColumnType("NVARCHAR2(256)");
+
+                    b.Property<string>("Recipients")
+                        .HasMaxLength(1000)
+                        .HasColumnType("NVARCHAR2(1000)");
+
+                    b.Property<Guid>("ReportDefinitionId")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("RAW(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NextRunAtUtc");
+
+                    b.HasIndex("ReportDefinitionId");
+
+                    b.ToTable("reporting_ReportSchedules", (string)null);
                 });
 
             modelBuilder.Entity("MES.Domain.Rework.ReworkOrder", b =>

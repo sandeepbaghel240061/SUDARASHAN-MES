@@ -15,6 +15,9 @@ public interface IDocumentControlService
     Task<DocumentDto> CreateAsync(CreateDocumentRequest request, CancellationToken cancellationToken = default);
     Task<PagedResult<DocumentDto>> ListAsync(PageRequest page, DocumentFilter filter, CancellationToken cancellationToken = default);
     Task<DocumentDto> GetAsync(Guid documentId, CancellationToken cancellationToken = default);
+
+    /// <summary>The effective revision of a document by its code (the SOP shown at the terminal). Null when there is none.</summary>
+    Task<EffectiveDocumentDto?> GetEffectiveByCodeAsync(string code, CancellationToken cancellationToken = default);
     Task<DocumentDto> NewRevisionAsync(Guid documentId, NewDocumentRevisionRequest request, CancellationToken cancellationToken = default);
     Task<DocumentDto> SubmitAsync(Guid documentId, int revisionNumber, CancellationToken cancellationToken = default);
     Task<DocumentDto> ApproveAsync(Guid documentId, int revisionNumber, CancellationToken cancellationToken = default);
@@ -80,6 +83,23 @@ internal sealed class DocumentControlService(
     {
         await guard.DemandAsync(Permissions.Documents.Read, cancellationToken);
         return ToDto(await LoadAsync(documentId, cancellationToken), clock.UtcNow);
+    }
+
+    public async Task<EffectiveDocumentDto?> GetEffectiveByCodeAsync(string code, CancellationToken cancellationToken = default)
+    {
+        await guard.DemandAsync(Permissions.Documents.Read, cancellationToken);
+        var normalizedCode = (code ?? string.Empty).Trim().ToUpperInvariant();
+        var document = await db.ControlledDocuments
+            .Include(controlledDocument => controlledDocument.Revisions)
+            .FirstOrDefaultAsync(controlledDocument => controlledDocument.Code == normalizedCode && !controlledDocument.IsObsolete, cancellationToken);
+        var revision = document?.EffectiveRevision;
+        if (document is null || revision is null)
+        {
+            return null;
+        }
+        return new EffectiveDocumentDto(
+            document.Code, document.Title, document.Category, revision.Number, revision.ContentReference,
+            revision.EffectiveFromUtc, document.RequiresAcknowledgement);
     }
 
     public async Task<DocumentDto> NewRevisionAsync(Guid documentId, NewDocumentRevisionRequest request, CancellationToken cancellationToken = default)

@@ -51,6 +51,23 @@ internal static class ReportingEndpoints
         saved.MapPost(
             "/{id:guid}/run",
             (Guid id, IReportService reportService, CancellationToken cancellationToken) => reportService.RunSavedAsync(id, cancellationToken));
+
+        var schedules = group.MapGroup("/schedules").WithSummary("Saved reports sent by e-mail on a schedule (CSV attachment).");
+        schedules.MapGet("", (IReportScheduleService service, CancellationToken cancellationToken) => service.ListAsync(cancellationToken));
+        schedules.MapPost("", async (ReportScheduleRequest request, IReportScheduleService service, CancellationToken cancellationToken) =>
+        {
+            var created = await service.CreateAsync(request, cancellationToken);
+            return Results.Created($"/api/v1/reporting/schedules/{created.Id}", created);
+        });
+        schedules.MapPut("/{id:guid}", (Guid id, ReportScheduleRequest request, IReportScheduleService service, CancellationToken cancellationToken) => service.UpdateAsync(id, request, cancellationToken));
+        schedules.MapPost("/{id:guid}/activate", (Guid id, IReportScheduleService service, CancellationToken cancellationToken) => service.SetActiveAsync(id, true, cancellationToken));
+        schedules.MapPost("/{id:guid}/deactivate", (Guid id, IReportScheduleService service, CancellationToken cancellationToken) => service.SetActiveAsync(id, false, cancellationToken));
+        schedules.MapPost("/{id:guid}/run-now", (Guid id, IReportScheduleService service, CancellationToken cancellationToken) => service.RunNowAsync(id, cancellationToken));
+        schedules.MapDelete("/{id:guid}", async (Guid id, IReportScheduleService service, CancellationToken cancellationToken) =>
+        {
+            await service.DeleteAsync(id, cancellationToken);
+            return Results.NoContent();
+        });
         return api;
     }
 }

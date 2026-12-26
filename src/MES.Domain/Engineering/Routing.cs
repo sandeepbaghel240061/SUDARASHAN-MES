@@ -301,7 +301,8 @@ public sealed record RoutingOperationData(
     decimal LaborCount = 1,
     string? SkillCode = null,
     bool IsReportingPoint = true,
-    string? WorkInstructions = null);
+    string? WorkInstructions = null,
+    string? DocumentCode = null);
 
 public class RoutingOperation : Entity
 {
@@ -340,6 +341,8 @@ public class RoutingOperation : Entity
     /// <summary>Production is confirmed at this operation (milestone).</summary>
     public bool IsReportingPoint { get; private set; }
     public string? WorkInstructions { get; private set; }
+    /// <summary>Code of the controlled document (SOP, work instruction, drawing) that applies to this operation.</summary>
+    public string? DocumentCode { get; private set; }
 
     public IReadOnlyCollection<OperationToolRequirement> Tools => _tools;
     public IReadOnlyCollection<QualityCheckpoint> Checkpoints => _checkpoints;
@@ -382,6 +385,9 @@ public class RoutingOperation : Entity
             : Guard.Code(routingOperationData.SkillCode, "Skill code");
         IsReportingPoint = routingOperationData.IsReportingPoint;
         WorkInstructions = Guard.Optional(routingOperationData.WorkInstructions, "Work instructions", 4000);
+        DocumentCode = string.IsNullOrWhiteSpace(routingOperationData.DocumentCode)
+            ? null
+            : Guard.Code(routingOperationData.DocumentCode, "Document code");
     }
 
     public RoutingOperationData ToData()
@@ -403,7 +409,8 @@ public class RoutingOperation : Entity
             LaborCount,
             SkillCode,
             IsReportingPoint,
-            WorkInstructions);
+            WorkInstructions,
+            DocumentCode);
     }
 
     public OperationToolRequirement AddTool(Guid? toolId, string? toolType, decimal quantity, string? notes)

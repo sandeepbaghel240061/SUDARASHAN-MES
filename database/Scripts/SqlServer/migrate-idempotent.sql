@@ -11285,3 +11285,156 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226144128_ShopFloorCompletion'
+)
+BEGIN
+    ALTER TABLE [dispensing].[WeighingScales] ADD [BaudRate] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226144128_ShopFloorCompletion'
+)
+BEGIN
+    ALTER TABLE [dispensing].[WeighingScales] ADD [ConnectionAddress] nvarchar(200) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226144128_ShopFloorCompletion'
+)
+BEGIN
+    ALTER TABLE [dispensing].[WeighingScales] ADD [ConnectionPort] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226144128_ShopFloorCompletion'
+)
+BEGIN
+    ALTER TABLE [dispensing].[WeighingScales] ADD [ConnectionType] nvarchar(50) NOT NULL DEFAULT N'Manual';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226144128_ShopFloorCompletion'
+)
+BEGIN
+    ALTER TABLE [dispensing].[WeighingScales] ADD [Protocol] nvarchar(50) NOT NULL DEFAULT N'Sics';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226144128_ShopFloorCompletion'
+)
+BEGIN
+    ALTER TABLE [production].[OrderOperations] ADD [DocumentCode] nvarchar(100) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226144128_ShopFloorCompletion'
+)
+BEGIN
+    ALTER TABLE [routing].[Operations] ADD [DocumentCode] nvarchar(100) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226144128_ShopFloorCompletion'
+)
+BEGIN
+    CREATE TABLE [production].[OfflineActions] (
+        [Id] uniqueidentifier NOT NULL,
+        [ClientActionId] uniqueidentifier NOT NULL,
+        [Kind] nvarchar(30) NOT NULL,
+        [OperationId] uniqueidentifier NOT NULL,
+        [Actor] nvarchar(256) NOT NULL,
+        [OccurredAtUtc] datetimeoffset NOT NULL,
+        [ProcessedAtUtc] datetimeoffset NOT NULL,
+        [Applied] bit NOT NULL,
+        [Message] nvarchar(1000) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_OfflineActions] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226144128_ShopFloorCompletion'
+)
+BEGIN
+    CREATE TABLE [reporting].[ReportSchedules] (
+        [Id] uniqueidentifier NOT NULL,
+        [ReportDefinitionId] uniqueidentifier NOT NULL,
+        [Frequency] nvarchar(50) NOT NULL,
+        [HourUtc] int NOT NULL,
+        [DayOfWeek] nvarchar(50) NULL,
+        [DayOfMonth] int NULL,
+        [Recipients] nvarchar(1000) NOT NULL,
+        [IsActive] bit NOT NULL,
+        [Owner] nvarchar(256) NOT NULL,
+        [NextRunAtUtc] datetimeoffset NOT NULL,
+        [LastRunAtUtc] datetimeoffset NULL,
+        [LastRunSucceeded] bit NULL,
+        [LastError] nvarchar(1000) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_ReportSchedules] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226144128_ShopFloorCompletion'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_OfflineActions_TenantId_ClientActionId] ON [production].[OfflineActions] ([TenantId], [ClientActionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226144128_ShopFloorCompletion'
+)
+BEGIN
+    CREATE INDEX [IX_ReportSchedules_NextRunAtUtc] ON [reporting].[ReportSchedules] ([NextRunAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226144128_ShopFloorCompletion'
+)
+BEGIN
+    CREATE INDEX [IX_ReportSchedules_ReportDefinitionId] ON [reporting].[ReportSchedules] ([ReportDefinitionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226144128_ShopFloorCompletion'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261226144128_ShopFloorCompletion', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

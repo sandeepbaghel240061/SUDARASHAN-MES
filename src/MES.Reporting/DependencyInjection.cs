@@ -19,7 +19,19 @@ public static class DependencyInjection
         services.AddScoped<IReportDataset, MachineAlarmDataset>();
         services.AddScoped<IReportDataset, InventoryMovementDataset>();
         services.AddScoped<IReportDataset, QualityMeasurementDataset>();
-        services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<ReportService>();
+        services.AddScoped<IReportService>(serviceProvider => serviceProvider.GetRequiredService<ReportService>());
+        services.AddScoped<IReportScheduleService, ReportScheduleService>();
+        return services;
+    }
+
+    /// <summary>Sends saved reports by e-mail on their schedules. Run it in exactly one host.</summary>
+    public static IServiceCollection AddMesReportDelivery(this IServiceCollection services, bool runDelivery)
+    {
+        if (runDelivery)
+        {
+            services.AddHostedService<ReportDeliveryService>();
+        }
         return services;
     }
 }

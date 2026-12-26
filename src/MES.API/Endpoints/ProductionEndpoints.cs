@@ -314,6 +314,11 @@ internal static class ProductionEndpoints
 
     private static void MapShopFloor(RouteGroupBuilder group)
     {
+        group.MapPost(
+                "/offline/sync",
+                (IReadOnlyList<OfflineAction> actions, IOfflineSyncService offlineSyncService, CancellationToken cancellationToken)
+                    => offlineSyncService.SyncAsync(actions, cancellationToken))
+            .WithSummary("Replays actions that a terminal recorded while offline. Every action carries its own id, so a repeat is answered 'Duplicate' and never posted twice.");
         group.MapGet(
             "/work-centers",
             (

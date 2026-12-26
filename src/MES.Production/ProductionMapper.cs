@@ -259,7 +259,8 @@ internal sealed class ProductionMapper(ProductionData data)
                 orderOperation.ScheduledStart,
                 orderOperation.ScheduledEnd,
                 orderOperation.ActualStart,
-                orderOperation.ActualEnd))
+                orderOperation.ActualEnd,
+                orderOperation.DocumentCode))
             .ToList();
     }
 
@@ -388,7 +389,8 @@ internal sealed class ProductionMapper(ProductionData data)
                 orderOperation.WorkInstructions,
                 late,
                 productionOrder.Mode,
-                productionOrder.Status == OrderStatus.OnHold);
+                productionOrder.Status == OrderStatus.OnHold,
+                orderOperation.DocumentCode);
         }).ToList();
     }
 

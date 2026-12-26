@@ -44,6 +44,7 @@ builder.Services.AddHttpClient(
 
 var app = builder.Build();
 app.UseMesForwardedHeaders();
+app.UseMesSecurityHeaders();
 
 if (!app.Environment.IsDevelopment())
 {

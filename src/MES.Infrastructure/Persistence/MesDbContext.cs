@@ -244,6 +244,8 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<IntegrationFlow> IntegrationFlows => Set<IntegrationFlow>();
     public DbSet<IntegrationMessage> IntegrationMessages => Set<IntegrationMessage>();
     public DbSet<ReportDefinition> ReportDefinitions => Set<ReportDefinition>();
+    public DbSet<ReportSchedule> ReportSchedules => Set<ReportSchedule>();
+    public DbSet<OfflineActionRecord> OfflineActions => Set<OfflineActionRecord>();
     public DbSet<Nonconformance> Nonconformances => Set<Nonconformance>();
     public DbSet<CorrectiveAction> CorrectiveActions => Set<CorrectiveAction>();
     public DbSet<EdgeGateway> EdgeGateways => Set<EdgeGateway>();

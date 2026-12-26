@@ -238,6 +238,7 @@ internal sealed class RoutingOperationConfiguration : IEntityTypeConfiguration<R
         builder.Property(routingOperation => routingOperation.Name).HasMaxLength(200);
         builder.Property(routingOperation => routingOperation.Description).HasMaxLength(2000);
         builder.Property(routingOperation => routingOperation.SkillCode).HasMaxLength(50);
+        builder.Property(routingOperation => routingOperation.DocumentCode).HasMaxLength(100);
         builder.Property(routingOperation => routingOperation.WorkInstructions).HasMaxLength(4000);
         foreach (var propertyName in new[]
         {

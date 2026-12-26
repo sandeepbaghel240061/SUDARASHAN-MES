@@ -23,6 +23,7 @@ builder.Services.AddMudServices();
 
 var app = builder.Build();
 app.UseMesForwardedHeaders();
+app.UseMesSecurityHeaders();
 
 if (!app.Environment.IsDevelopment())
 {

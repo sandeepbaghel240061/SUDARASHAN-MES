@@ -103,6 +103,13 @@ public class DispensingApiTests(MesApiFactory factory)
         (await worker.PostJsonAsync(dispensePath, new { scaleId, lotNumber = "DSP-LOT-OK", tareWeight = 0.5, grossWeight = 1 }))
             .StatusCode.ShouldBe(HttpStatusCode.Conflict);
 
+        // the weighed material left the stock: 40 received, 9.95 weighed out of the released lot
+        var stockAfter = await Ok(admin.GetAsync($"/api/v1/inventory/stock?materialId={flour}"));
+        var releasedLotStock = stockAfter.GetProperty("items").EnumerateArray()
+            .Where(item => item.GetProperty("lotNumber").GetString() == "DSP-LOT-OK")
+            .Sum(item => item.GetProperty("quantity").GetDecimal());
+        releasedLotStock.ShouldBe(30.05m);
+
         // the batch record carries the total and the lot
         var batchAfter = await Ok(worker.GetAsync($"{Batches}/{batchId}"));
         batchAfter.GetProperty("ingredients")[0].GetProperty("actualQuantity").GetDecimal().ShouldBe(9.95m);

@@ -62,6 +62,8 @@ public enum MovementType
     AdjustmentOut = 10,
     /// <summary>Spare parts issued from a location to a maintenance work order.</summary>
     IssueToMaintenance = 11,
+    /// <summary>Material weighed into a recipe batch (weighing and dispensing).</summary>
+    IssueToBatch = 12,
 }
 
 /// <summary>

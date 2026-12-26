@@ -740,6 +740,19 @@ internal sealed class RoutingService(
                 nameof(routingOperationRequest.ResourceId),
                 "Select an active resource.");
         }
+        if (!string.IsNullOrWhiteSpace(routingOperationRequest.DocumentCode))
+        {
+            // The linked SOP must be a controlled document that is not obsolete.
+            var documentCode = routingOperationRequest.DocumentCode.Trim().ToUpperInvariant();
+            if (!await Db.ControlledDocuments.AnyAsync(
+                    controlledDocument => controlledDocument.Code == documentCode && !controlledDocument.IsObsolete,
+                    cancellationToken))
+            {
+                throw new ValidationFailedException(
+                    nameof(routingOperationRequest.DocumentCode),
+                    $"Document {documentCode} does not exist or is obsolete. Create and approve it in Document control first.");
+            }
+        }
         var name = routingOperationRequest.Name
             ?? master?.Name
             ?? throw new ValidationFailedException(nameof(routingOperationRequest.Name), "Operation name is required.");
@@ -760,7 +773,8 @@ internal sealed class RoutingService(
             routingOperationRequest.LaborCount,
             routingOperationRequest.SkillCode,
             routingOperationRequest.IsReportingPoint,
-            routingOperationRequest.WorkInstructions);
+            routingOperationRequest.WorkInstructions,
+            routingOperationRequest.DocumentCode);
     }
 
     private async Task<RoutingDto> MutateAsync(
@@ -991,7 +1005,8 @@ internal sealed class RoutingService(
                 .Where(bomItem => bomItem.OperationNumber == routingOperation.OperationNumber)
                 .OrderBy(bomItem => bomItem.ItemNumber)
                 .Select(ToMaterial)
-                .ToList()))
+                .ToList(),
+                routingOperation.DocumentCode))
             .ToList();
 
         var issues = RoutingNetwork

@@ -118,6 +118,8 @@ builder.Services.AddMesOperations();
 builder.Services.AddMesSupplierQuality();
 builder.Services.AddMesDocumentControl();
 builder.Services.AddMesReporting();
+builder.Services.AddOptions<MES.Reporting.ReportDeliveryOptions>().Bind(builder.Configuration.GetSection("Reporting"));
+builder.Services.AddMesReportDelivery(builder.Configuration.GetValue("Reporting:RunScheduledDelivery", true));
 builder.Services.Configure<MES.Reporting.ReportingOptions>(builder.Configuration.GetSection(MES.Reporting.ReportingOptions.Section));
 builder.Services.Configure<MES.Application.Spreadsheets.SpreadsheetOptions>(builder.Configuration.GetSection(MES.Application.Spreadsheets.SpreadsheetOptions.Section));
 builder.Services.Configure<AnalyticsOptions>(builder.Configuration.GetSection(AnalyticsOptions.Section));
@@ -255,6 +257,7 @@ builder.Services
 
 var app = builder.Build();
 app.UseMesForwardedHeaders();
+app.UseMesSecurityHeaders();
 
 // ---- pipeline ---------------------------------------------------------------------------------
 // Tell the Global Process Manager hub which version this service is (it reads the header when it checks health).

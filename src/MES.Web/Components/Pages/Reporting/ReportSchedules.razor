@@ -1,0 +1,196 @@
+@page "/reporting/schedules"
+@using MES.Domain.Reporting
+@using MES.Reporting
+@inject Backend Backend
+
+<PageTitle>Scheduled reports · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Scheduled reports" Subtitle="Send a saved report by e-mail as a CSV file every day, week or month." />
+
+@if (!CanDesign)
+{
+    <MudAlert Severity="Severity.Warning">You need the permission to design reports to see and change schedules.</MudAlert>
+    return;
+}
+
+<MudPaper Class="pa-3 mb-3">
+    <MudText Typo="Typo.subtitle1" Class="mb-1">@(_editingId is null ? "New schedule" : "Change schedule")</MudText>
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudSelect T="Guid" @bind-Value="_reportId" Label="Saved report" Style="min-width:260px" Disabled="_editingId is not null">
+            @foreach (var report in _reports)
+            {
+                <MudSelectItem T="Guid" Value="report.Id">@(report.Code + " · " + report.Name)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="ReportFrequency" @bind-Value="_frequency" Label="How often" Style="max-width:160px">
+            <MudSelectItem T="ReportFrequency" Value="ReportFrequency.Daily">Every day</MudSelectItem>
+            <MudSelectItem T="ReportFrequency" Value="ReportFrequency.Weekly">Every week</MudSelectItem>
+            <MudSelectItem T="ReportFrequency" Value="ReportFrequency.Monthly">Every month</MudSelectItem>
+        </MudSelect>
+        @if (_frequency == ReportFrequency.Weekly)
+        {
+            <MudSelect T="DayOfWeek" @bind-Value="_dayOfWeek" Label="Day" Style="max-width:160px">
+                @foreach (var day in Enum.GetValues<DayOfWeek>())
+                {
+                    <MudSelectItem T="DayOfWeek" Value="day">@day</MudSelectItem>
+                }
+            </MudSelect>
+        }
+        @if (_frequency == ReportFrequency.Monthly)
+        {
+            <MudNumericField T="int" @bind-Value="_dayOfMonth" Label="Day of the month (1 to 28)" Min="1" Max="28" Style="max-width:200px" />
+        }
+        <MudNumericField T="int" @bind-Value="_hourUtc" Label="Hour (UTC, 0 to 23)" Min="0" Max="23" Style="max-width:170px" />
+        <MudTextField @bind-Value="_recipients" Label="E-mail addresses (separate with ;)" Style="min-width:320px" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync">@(_editingId is null ? "Add schedule" : "Save changes")</MudButton>
+        @if (_editingId is not null)
+        {
+            <MudButton OnClick="ClearForm">Cancel</MudButton>
+        }
+    </MudStack>
+    @if (_reports.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="mt-2">There is no saved report yet. Build and save one on the Reports page first.</MudText>
+    }
+</MudPaper>
+
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Report</th><th>When</th><th>Sent to</th><th>Next run</th><th>Last run</th><th>State</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var schedule in _schedules)
+        {
+            <tr>
+                <td>@schedule.ReportName</td>
+                <td>@Describe(schedule)</td>
+                <td>@schedule.Recipients.Replace(";", "; ")</td>
+                <td>@(schedule.IsActive ? schedule.NextRunAtUtc.LocalDateTime.ToString("g") : "")</td>
+                <td>
+                    @if (schedule.LastRunAtUtc is { } lastRun)
+                    {
+                        <span>@lastRun.LocalDateTime.ToString("g") · @(schedule.LastRunSucceeded == true ? "sent" : "failed")</span>
+                        @if (!string.IsNullOrWhiteSpace(schedule.LastError))
+                        {
+                            <br /><MudText Typo="Typo.caption" Color="Color.Error">@schedule.LastError</MudText>
+                        }
+                    }
+                </td>
+                <td>@(schedule.IsActive ? "On" : "Off")</td>
+                <td>
+                    <MudButton Size="Size.Small" OnClick="() => Edit(schedule)">Change</MudButton>
+                    <MudButton Size="Size.Small" OnClick="() => RunNowAsync(schedule.Id)">Send now</MudButton>
+                    <MudButton Size="Size.Small" OnClick="() => ToggleAsync(schedule)">@(schedule.IsActive ? "Switch off" : "Switch on")</MudButton>
+                    <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => DeleteAsync(schedule.Id)">Delete</MudButton>
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_schedules.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="mt-2">No schedules yet.</MudText>
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<ReportScheduleDto> _schedules = [];
+    private IReadOnlyList<ReportDefinitionDto> _reports = [];
+    private Guid? _editingId;
+    private Guid _reportId;
+    private ReportFrequency _frequency = ReportFrequency.Daily;
+    private DayOfWeek _dayOfWeek = DayOfWeek.Monday;
+    private int _dayOfMonth = 1, _hourUtc = 6;
+    private string? _recipients;
+
+    private bool CanDesign => Permissions.Has(MES.Shared.Security.Permissions.Reporting.Design);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!CanDesign)
+        {
+            return;
+        }
+        var (reportsLoaded, reports) = await Backend.TryAsync<IReportService, IReadOnlyList<ReportDefinitionDto>>(service => service.ListSavedAsync());
+        _reports = reportsLoaded && reports is not null ? reports : [];
+        if (_reports.Count > 0)
+        {
+            _reportId = _reports[0].Id;
+        }
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var (loaded, schedules) = await Backend.TryAsync<IReportScheduleService, IReadOnlyList<ReportScheduleDto>>(service => service.ListAsync());
+        _schedules = loaded && schedules is not null ? schedules : [];
+    }
+
+    private static string Describe(ReportScheduleDto schedule) => schedule.Frequency switch
+    {
+        ReportFrequency.Weekly => $"Every {schedule.DayOfWeek} at {schedule.HourUtc:00}:00 UTC",
+        ReportFrequency.Monthly => $"Day {schedule.DayOfMonth} of every month at {schedule.HourUtc:00}:00 UTC",
+        _ => $"Every day at {schedule.HourUtc:00}:00 UTC",
+    };
+
+    private ReportScheduleRequest BuildRequest() => new(
+        _reportId, _frequency, _hourUtc,
+        _frequency == ReportFrequency.Weekly ? _dayOfWeek : null,
+        _frequency == ReportFrequency.Monthly ? _dayOfMonth : null,
+        _recipients ?? string.Empty);
+
+    private async Task SaveAsync()
+    {
+        var request = BuildRequest();
+        var editingId = _editingId;
+        var ok = editingId is { } id
+            ? (await Backend.TryAsync<IReportScheduleService, ReportScheduleDto>(service => service.UpdateAsync(id, request), "Schedule changed.")).Ok
+            : (await Backend.TryAsync<IReportScheduleService, ReportScheduleDto>(service => service.CreateAsync(request), "Schedule added.")).Ok;
+        if (ok)
+        {
+            ClearForm();
+            await LoadAsync();
+        }
+    }
+
+    private void Edit(ReportScheduleDto schedule)
+    {
+        _editingId = schedule.Id;
+        _reportId = schedule.ReportDefinitionId;
+        _frequency = schedule.Frequency;
+        _hourUtc = schedule.HourUtc;
+        _dayOfWeek = schedule.DayOfWeek ?? DayOfWeek.Monday;
+        _dayOfMonth = schedule.DayOfMonth ?? 1;
+        _recipients = schedule.Recipients.Replace(";", "; ");
+    }
+
+    private void ClearForm()
+    {
+        _editingId = null;
+        _recipients = null;
+        _frequency = ReportFrequency.Daily;
+        _hourUtc = 6;
+    }
+
+    private async Task ToggleAsync(ReportScheduleDto schedule)
+    {
+        var scheduleId = schedule.Id;
+        var makeActive = !schedule.IsActive;
+        if ((await Backend.TryAsync<IReportScheduleService, ReportScheduleDto>(service => service.SetActiveAsync(scheduleId, makeActive))).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task RunNowAsync(Guid scheduleId)
+    {
+        await Backend.TryAsync<IReportScheduleService, ReportScheduleDto>(service => service.RunNowAsync(scheduleId), "The report was sent.");
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(Guid scheduleId)
+    {
+        if ((await Backend.TryAsync<IReportScheduleService, bool>(async service => { await service.DeleteAsync(scheduleId); return true; }, "Schedule deleted.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+}
