@@ -4,8 +4,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Company>SUDARASHAN-MES</Company>
-    <Product>SUDARASHAN-MES</Product>
+    <Company>Sudarshan-mes</Company>
+    <Product>Sudarshan-mes</Product>
     <Version>0.1.0</Version>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>

@@ -74,7 +74,7 @@ public static class DemoModelFactory
 
         return new
         {
-            asset = new { version = "2.0", generator = "SUDARASHAN-MES demo model" },
+            asset = new { version = "2.0", generator = "Sudarshan-mes demo model" },
             scene = 0,
             scenes = new[] { new { nodes = Enumerable.Range(0, Parts.Length).ToArray() } },
             nodes,

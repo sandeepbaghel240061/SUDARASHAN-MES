@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs SUDARASHAN-MES on a Linux server as systemd services. Run from the unpacked release package
+# Installs Sudarshan-mes on a Linux server as systemd services. Run from the unpacked release package
 # (built for linux-x64) as root.
 #
 #   sudo ./install.sh \
@@ -99,7 +99,7 @@ else
 fi
 [[ "${#jwt_signing_key}" -ge 32 ]] || fail "the JWT signing key must be 32 characters or longer"
 
-echo "Installing SUDARASHAN-MES to ${install_dir}"
+echo "Installing Sudarshan-mes to ${install_dir}"
 if ! id "${service_user}" >/dev/null 2>&1; then
   run useradd --system --home-dir "${data_dir}" --shell /usr/sbin/nologin "${service_user}"
 fi
@@ -190,7 +190,7 @@ ConnectionStrings__MesArchive=${archive_connection}
 Jwt__SigningKey=${jwt_signing_key}
 Seed__AdminPassword=${admin_password}
 Seed__DemoData=${demo_data}"
-install_service mes-api api MES.API "SUDARASHAN-MES API"
+install_service mes-api api MES.API "Sudarshan-mes API"
 run systemctl start mes-api
 wait_for_health "API" "http://localhost:${api_port}/health" 300
 
@@ -203,7 +203,7 @@ ConnectionStrings__Mes=${connection}
 ConnectionStrings__MesArchive=${archive_connection}
 Database__SkipInitialization=true
 DataProtection__KeysDirectory=${data_dir}/dataprotection"
-install_service mes-web web MES.Web "SUDARASHAN-MES Portal"
+install_service mes-web web MES.Web "Sudarshan-mes Portal"
 run systemctl start mes-web
 wait_for_health "Portal" "http://localhost:${web_port}/health" 120
 
@@ -214,7 +214,7 @@ MES_CONFIG_DIRECTORY=${data_dir}/config
 ASPNETCORE_URLS=http://+:${builder_port}
 MesApi__BaseUrl=http://localhost:${api_port}
 DataProtection__KeysDirectory=${data_dir}/dataprotection-processbuilder"
-  install_service mes-processbuilder processbuilder MES.ProcessBuilder "SUDARASHAN-MES Process Builder"
+  install_service mes-processbuilder processbuilder MES.ProcessBuilder "Sudarshan-mes Process Builder"
   run systemctl start mes-processbuilder
   wait_for_health "Process Builder" "http://localhost:${builder_port}/" 120
 else
@@ -228,7 +228,7 @@ MES_CONFIG_DIRECTORY=${data_dir}/config
 ASPNETCORE_URLS=http://+:${gpm_port}
 MesApi__BaseUrl=http://localhost:${api_port}
 DataProtection__KeysDirectory=${data_dir}/dataprotection-gpm"
-  install_service mes-gpm globalprocessmanager MES.GlobalProcessManager "SUDARASHAN-MES Global Process Manager"
+  install_service mes-gpm globalprocessmanager MES.GlobalProcessManager "Sudarshan-mes Global Process Manager"
   run systemctl start mes-gpm
   wait_for_health "Global Process Manager" "http://localhost:${gpm_port}/" 120
 else
@@ -240,7 +240,7 @@ if [[ "${skip_cm}" != "true" && -d "${package_dir}/configurationmanager" ]]; the
   write_environment_file mes-configuration-manager "ASPNETCORE_ENVIRONMENT=Production
 MES_CONFIG_DIRECTORY=${data_dir}/config
 ASPNETCORE_URLS=http://localhost:${cm_port}"
-  install_service mes-configuration-manager configurationmanager MES.ConfigurationManager "SUDARASHAN-MES Configuration Manager"
+  install_service mes-configuration-manager configurationmanager MES.ConfigurationManager "Sudarshan-mes Configuration Manager"
   run systemctl start mes-configuration-manager
   wait_for_health "Configuration Manager" "http://localhost:${cm_port}/" 120
 else

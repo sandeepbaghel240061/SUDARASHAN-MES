@@ -46,7 +46,7 @@ public sealed class SimulatedOpcServerHost : IAsyncDisposable
         var applicationUri = $"urn:{System.Net.Dns.GetHostName()}:SUDARASHAN-MES:OpcSimulator";
         var configuration = new ApplicationConfiguration
         {
-            ApplicationName = "SUDARASHAN-MES OPC UA Simulator",
+            ApplicationName = "Sudarshan-mes OPC UA Simulator",
             ApplicationUri = applicationUri,
             ProductUri = "urn:sudarashan-mes:opc-simulator",
             ApplicationType = ApplicationType.Server,
@@ -56,7 +56,7 @@ public sealed class SimulatedOpcServerHost : IAsyncDisposable
                 {
                     StoreType = CertificateStoreType.Directory,
                     StorePath = Path.Combine(_options.PkiPath, "own"),
-                    SubjectName = "CN=SUDARASHAN-MES OPC UA Simulator",
+                    SubjectName = "CN=Sudarshan-mes OPC UA Simulator",
                 },
                 TrustedIssuerCertificates = new CertificateTrustList
                 {

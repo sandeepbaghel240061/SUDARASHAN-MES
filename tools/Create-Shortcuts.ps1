@@ -9,7 +9,7 @@ $ErrorActionPreference = "Stop"
 Import-Module (Join-Path $PSScriptRoot "MesTools.psm1") -Force
 
 $desktopFolder = [Environment]::GetFolderPath("Desktop")
-$shortcutFolder = Join-Path $desktopFolder "SUDARASHAN-MES"
+$shortcutFolder = Join-Path $desktopFolder "Sudarshan-mes"
 if ($Remove) {
     if (Test-Path $shortcutFolder) { Remove-Item $shortcutFolder -Recurse -Force }
     Write-Host "Shortcuts removed."

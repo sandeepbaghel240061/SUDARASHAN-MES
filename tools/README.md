@@ -11,7 +11,7 @@ PowerShell scripts to run the whole solution without Visual Studio. No extra sof
 | `Health-Check.ps1` | Full check-up in one view: per service up/down, answer time, errors in the log, API health, free disk. `-Watch 10` repeats; exit code 1 on problems. |
 | `Open-Apps.ps1` | Opens the running web apps in the browser. |
 | `Show-Log.ps1 api -Follow` | Shows or follows a service log (`-Errors` for the error log). |
-| `Create-Shortcuts.ps1` | Desktop folder `SUDARASHAN-MES` with Start/Stop/Restart/Status and one shortcut per web app (`-Remove` deletes it). |
+| `Create-Shortcuts.ps1` | Desktop folder `Sudarshan-mes` with Start/Stop/Restart/Status and one shortcut per web app (`-Remove` deletes it). |
 | `mes-tools.cmd start|stop|restart|status|health|open|shortcuts` | Same, double-clickable. |
 
 Ports and projects are in `services.json` (portal 5100, API 5101, Process Builder 5102, Global Process Manager 5103,

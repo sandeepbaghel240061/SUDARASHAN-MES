@@ -2,7 +2,7 @@
 
 **Status: PARTIAL (roadmap Phase 7, in development). Not production-ready.**
 
-Quality management system (QMS) of SUDARASHAN-MES:
+Quality management system (QMS) of Sudarshan-mes:
 
 - Defect code catalog and sampling plans (full, fixed, percentage, lot-size table).
 - Versioned inspection plans per material and inspection type (incoming, in-process, final), released by a second person.

@@ -54,7 +54,7 @@ public static class SimulatorEntryPoint
 
         await using var host = new SimulatedOpcServerHost(options);
         await host.StartAsync();
-        Console.WriteLine($"SUDARASHAN-MES OPC UA simulator is running at {options.EndpointUrl}");
+        Console.WriteLine($"Sudarshan-mes OPC UA simulator is running at {options.EndpointUrl}");
         Console.WriteLine($"Tags: {SimulatedTagCatalog.All.Count}. Node ids look like ns=2;s=Line1.Press1.Counters.GoodCount. Press Ctrl+C to stop.");
 
         using var stopSignal = new CancellationTokenSource();

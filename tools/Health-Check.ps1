@@ -1,5 +1,5 @@
 <#
-.SYNOPSIS  One-view health check-up of all SUDARASHAN-MES services.
+.SYNOPSIS  One-view health check-up of all Sudarshan-mes services.
 .DESCRIPTION
   For each service: process alive, port listening, HTTP answer and response time, health text, recent errors in its log.
   Also checks the API-to-portal chain (portal can reach the API) and free disk space on the solution drive.
@@ -79,7 +79,7 @@ function Invoke-HealthCheckOnce {
     if ($drive -and $freeGigabytes -lt 2) { $problemCount++ }
 
     Write-Host ""
-    Write-Host ("SUDARASHAN-MES health check-up  {0}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"))
+    Write-Host ("Sudarshan-mes health check-up  {0}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"))
     $rows | Format-Table -AutoSize
     Write-Host $chainText
     Write-Host ("Free disk space on solution drive: {0} GB" -f $freeGigabytes)

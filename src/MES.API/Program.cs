@@ -216,7 +216,7 @@ builder.Services.AddOpenApi("v1", openApiOptions =>
 {
     openApiOptions.AddDocumentTransformer((doc, _, _) =>
     {
-        doc.Info.Title = "SUDARASHAN-MES API";
+        doc.Info.Title = "Sudarshan-mes API";
         doc.Info.Version = "v1";
         doc.Info.Description = "Phase 1 foundation (authentication, organization, configuration, master data, users, roles, audit) and Phase 2 product engineering (BOMs, routings, engineering change orders, equipment and resources), " +
                                "Phase 4 production execution and Phase 5 machine integration (edge gateways, machine connections, live monitoring, alarms, Andon, notifications). " +
@@ -290,7 +290,7 @@ if (app.Configuration.GetValue("Swagger:Enabled", app.Environment.IsDevelopment(
 {
     app.UseSwaggerUI(swaggerUIOptions =>
     {
-        swaggerUIOptions.SwaggerEndpoint("/openapi/v1.json", "SUDARASHAN-MES API v1");
+        swaggerUIOptions.SwaggerEndpoint("/openapi/v1.json", "Sudarshan-mes API v1");
         swaggerUIOptions.RoutePrefix = "swagger";
     });
 }

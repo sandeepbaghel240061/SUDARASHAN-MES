@@ -1,4 +1,4 @@
-/* Compact, consistent font sizes for every SUDARASHAN-MES app (portal, Process Builder, GPM, Configuration Manager, Licence Creator, Reporting Client).
+/* Compact, consistent font sizes for every Sudarshan-mes app (portal, Process Builder, GPM, Configuration Manager, Licence Creator, Reporting Client).
    MudBlazor's defaults are large (body 1rem, buttons .875rem, h6 1.25rem); these values give a normal business-application size.
    ":root:root" is deliberately more specific than the ":root" block the MudBlazor theme provider writes at run time. */
 :root:root {

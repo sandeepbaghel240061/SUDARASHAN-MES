@@ -1,4 +1,4 @@
-# SUDARASHAN-MES
+# Sudarshan-mes
 
 An enterprise Manufacturing Execution System (MES / MOM) platform built on C# and .NET 10:
 ASP.NET Core, Blazor (Interactive Server) with MudBlazor, Entity Framework Core, and PostgreSQL or SQL Server.

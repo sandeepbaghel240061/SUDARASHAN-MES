@@ -1,4 +1,4 @@
-# Shared helpers for the SUDARASHAN-MES run scripts (Windows PowerShell 5.1 or PowerShell 7).
+# Shared helpers for the Sudarshan-mes run scripts (Windows PowerShell 5.1 or PowerShell 7).
 # Only processes that this module started (recorded in tools\.run\*.pid) or that belong to this
 # solution folder are ever stopped. Nothing outside the solution is touched.
 

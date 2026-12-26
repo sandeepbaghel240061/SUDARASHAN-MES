@@ -194,7 +194,7 @@ public sealed class ConnectionTestRunner(IHttpClientFactory httpClientFactory)
             {
                 smtpClient.Credentials = new NetworkCredential(userName, Value(values, "Notification:Smtp:Password"));
             }
-            using var message = new MailMessage(Value(values, "Notification:Smtp:From"), recipient, "SUDARASHAN-MES test mail", "This mail was sent by the Test button of the Configuration Manager.");
+            using var message = new MailMessage(Value(values, "Notification:Smtp:From"), recipient, "Sudarshan-mes test mail", "This mail was sent by the Test button of the Configuration Manager.");
             await smtpClient.SendMailAsync(message, cancellationToken);
             details.Add("Test mail sent to " + recipient + ".");
         }

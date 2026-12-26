@@ -15,7 +15,7 @@ public sealed record ModuleInfo(string Project, string Name, int Phase, ModuleSt
 /// <summary>
 /// Honest status of every module in the solution. The UI's System page and the
 /// /api/v1/system/modules endpoint read from here. Update it when a phase lands.
-/// Nothing in SUDARASHAN-MES is declared production-ready until the validation in documentation/Validation has been run on the customer site.
+/// Nothing in Sudarshan-mes is declared production-ready until the validation in documentation/Validation has been run on the customer site.
 /// </summary>
 public static class ModuleCatalog
 {

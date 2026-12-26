@@ -5,7 +5,7 @@ internal static class LicenceCreatorTopics
 {
     public static IEnumerable<HelpTopic> Create()
     {
-        yield return HelpTopicBuilder.For("/", "Licence Creator", "Issues licences for SUDARASHAN-MES. The private key that signs licences stays in this application's folder (encrypted); the MES only knows the public key, so it can check a licence but cannot make one.")
+        yield return HelpTopicBuilder.For("/", "Licence Creator", "Issues licences for Sudarshan-mes. The private key that signs licences stays in this application's folder (encrypted); the MES only knows the public key, so it can check a licence but cannot make one.")
             .Operation("Issue the first licence", "Open Authority key and create the key pair once.", "Open Customers and add the customer.", "Open New licence, choose the customer, the modules, the limits and the dates, type the passphrase and press Issue licence.", "Download the file and send it to the customer, together with the public key file the first time.")
             .Example("Create the key, add the customer ACME, choose Production execution and Quality management, 25 users, one plant, valid for one year, and issue.")
             .InApplication(HelpApplication.LicenceCreator)

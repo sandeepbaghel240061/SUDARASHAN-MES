@@ -249,8 +249,8 @@ internal sealed class AuthenticationService(
             await users.ResetAuthenticatorKeyAsync(user);
             key = await users.GetAuthenticatorKeyAsync(user);
         }
-        var label = Uri.EscapeDataString($"SUDARASHAN-MES:{user.UserName}");
-        var uri = $"otpauth://totp/{label}?secret={key}&issuer={Uri.EscapeDataString("SUDARASHAN-MES")}&digits=6";
+        var label = Uri.EscapeDataString($"Sudarshan-mes:{user.UserName}");
+        var uri = $"otpauth://totp/{label}?secret={key}&issuer={Uri.EscapeDataString("Sudarshan-mes")}&digits=6";
         return new MfaSetupDto(FormatKey(key!), uri);
     }
 

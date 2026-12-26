@@ -1,6 +1,6 @@
 # MES.PerformanceTests: load test runner
 
-A console program that puts load on a **running** SUDARASHAN-MES API over HTTP and reports speed and errors. It has no
+A console program that puts load on a **running** Sudarshan-mes API over HTTP and reports speed and errors. It has no
 reference to the application code, so the same tool tests a laptop, a server or a Kubernetes cluster.
 
 ```bash
