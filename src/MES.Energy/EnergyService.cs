@@ -151,10 +151,27 @@ internal sealed class EnergyService(
             .Select(group => new EnergyTypeSummary(group.Key.EnergyType, group.Key.UomCode, group.Sum(row => row.Consumption), group.Sum(row => row.Co2), group.Any(row => row.FactorMissing)))
             .OrderBy(summary => summary.EnergyType).ThenBy(summary => summary.UomCode)
             .ToList();
+        var orderNumbers = rows
+            .Where(row => row.ProductionOrderNumber is not null)
+            .Select(row => row.ProductionOrderNumber!)
+            .Distinct()
+            .ToList();
+        var goodQuantityByOrder = await db.ProductionOrders.AsNoTracking()
+            .Where(order => orderNumbers.Contains(order.Number))
+            .ToDictionaryAsync(order => order.Number, order => order.GoodQuantity, cancellationToken);
         var byOrder = rows
             .Where(row => row.ProductionOrderNumber is not null)
             .GroupBy(row => (row.ProductionOrderNumber!, row.EnergyType, row.UomCode))
-            .Select(group => new EnergyOrderSummary(group.Key.Item1, group.Key.EnergyType, group.Key.UomCode, group.Sum(row => row.Consumption), group.Sum(row => row.Co2)))
+            .Select(group =>
+            {
+                var consumption = group.Sum(row => row.Consumption);
+                var carbonDioxide = group.Sum(row => row.Co2);
+                goodQuantityByOrder.TryGetValue(group.Key.Item1, out var goodQuantity);
+                // Energy per good unit only means something once good units exist.
+                decimal? consumptionPerUnit = goodQuantity > 0 ? Math.Round(consumption / goodQuantity, 6) : null;
+                decimal? carbonDioxidePerUnit = goodQuantity > 0 ? Math.Round(carbonDioxide / goodQuantity, 6) : null;
+                return new EnergyOrderSummary(group.Key.Item1, group.Key.EnergyType, group.Key.UomCode, consumption, carbonDioxide, goodQuantity, consumptionPerUnit, carbonDioxidePerUnit);
+            })
             .OrderBy(summary => summary.ProductionOrderNumber).ThenBy(summary => summary.EnergyType)
             .ToList();
         return new EnergySummaryDto(periodStart, periodEnd, rows.Sum(row => row.Co2), byType, byOrder);

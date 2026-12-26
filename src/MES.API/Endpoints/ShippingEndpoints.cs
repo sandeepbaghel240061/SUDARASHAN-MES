@@ -43,6 +43,11 @@ internal static class ShippingEndpoints
         shipments.MapPost("/{id:guid}/units", (Guid id, AddShipmentUnitRequest request, IShippingService service, CancellationToken cancellationToken) => service.AddUnitAsync(id, request, cancellationToken));
         shipments.MapDelete("/{id:guid}/units/{packUnitId:guid}", (Guid id, Guid packUnitId, IShippingService service, CancellationToken cancellationToken) => service.RemoveUnitAsync(id, packUnitId, cancellationToken));
         shipments.MapPost("/{id:guid}/ship", (Guid id, ShipRequest request, IShippingService service, CancellationToken cancellationToken) => service.ShipAsync(id, request, cancellationToken));
+        shipments.MapGet("/{id:guid}/delivery-note", async (Guid id, IShippingService service, CancellationToken cancellationToken)
+            => Results.Content(await service.GetDeliveryNoteHtmlAsync(id, cancellationToken), "text/html; charset=utf-8"))
+            .WithSummary("Printable delivery note of a shipment (HTML).");
+        shipments.MapGet("/{id:guid}/asn", (Guid id, IShippingService service, CancellationToken cancellationToken) => service.GetAdvanceShippingNoticeAsync(id, cancellationToken))
+            .WithSummary("Advance shipping notice (ASN) of a shipment as JSON.");
         shipments.MapPost("/{id:guid}/cancel", (Guid id, IShippingService service, CancellationToken cancellationToken) => service.CancelShipmentAsync(id, cancellationToken));
 
         group.MapGet("/serials/{serialNumber}/trace", (string serialNumber, IShippingService service, CancellationToken cancellationToken) => service.TraceSerialAsync(serialNumber, cancellationToken))

@@ -15,12 +15,17 @@ public enum LicensedLimit
 public interface ILicenceLimitGate
 {
     Task EnsureCanAddAsync(LicensedLimit limit, CancellationToken cancellationToken = default);
+
+    /// <summary>How many of the counted things exist now (active users, active plants, active machines).</summary>
+    Task<int> CountUsedAsync(LicensedLimit limit, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Used by hosts that run without licensing (nothing is limited).</summary>
 internal sealed class NoLicenceLimitGate : ILicenceLimitGate
 {
     public Task EnsureCanAddAsync(LicensedLimit limit, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public Task<int> CountUsedAsync(LicensedLimit limit, CancellationToken cancellationToken = default) => Task.FromResult(0);
 }
 
 /// <summary>A request was refused because of the licence (limit reached). Mapped to HTTP 403 with a licence code.</summary>

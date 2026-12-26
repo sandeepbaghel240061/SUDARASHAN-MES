@@ -49,6 +49,9 @@ public class EnergyApiTests(MesApiFactory factory)
         var order = summary.GetProperty("byProductionOrder").EnumerateArray().First(row => row.GetProperty("productionOrderNumber").GetString() == "NRG-PO-1");
         order.GetProperty("consumption").GetDecimal().ShouldBe(400m);
         order.GetProperty("kilogramsCo2").GetDecimal().ShouldBe(200m);
+        // The order does not exist as a production order here, so there are no good units and no per-unit figure.
+        order.GetProperty("goodQuantity").GetDecimal().ShouldBe(0m);
+        order.GetProperty("consumptionPerGoodUnit").ValueKind.ShouldBe(JsonValueKind.Null);
 
         var list = await Ok(operatorClient.GetAsync($"{Energy}/meters/{meterId}/readings"));
         list.GetProperty("items").GetArrayLength().ShouldBe(2);
