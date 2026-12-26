@@ -283,6 +283,8 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
             }
         }
 
+        OrganizationReferences = FindOrganizationReferences(builder);
+
         foreach (var entityType in builder.Model
             .GetEntityTypes()
             .Where(mutableEntityType => !mutableEntityType.IsOwned()))
@@ -322,7 +324,7 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
 
             var tenantScoped = typeof(ITenantScoped).IsAssignableFrom(color);
             var softDelete = typeof(ISoftDeletable).IsAssignableFrom(color);
-            if (tenantScoped || softDelete || OrganizationDataColumns(color).Count > 0 || typeof(OrganizationUnit).IsAssignableFrom(color))
+            if (tenantScoped || softDelete || OrganizationDataColumns(color).Count > 0 || OrganizationReferences.ContainsKey(color) || typeof(OrganizationUnit).IsAssignableFrom(color))
             {
                 var method = typeof(MesDbContext).GetMethod(
                     nameof(ApplyFilter),
@@ -368,13 +370,33 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
         "MachineId", "WarehouseId", "DepartmentId", "StorageLocationId",
     ];
 
+    /// <summary>Entities whose own scope column holds an organization unit id, though its name is general.</summary>
+    private static readonly Dictionary<string, string[]> ExtraOrganizationColumns = new(StringComparer.Ordinal)
+    {
+        ["ConfigurationParameter"] = ["ScopeId"],
+    };
+
+    /// <summary>
+    /// For records that carry no organization column themselves: the columns that point at a record which is tied
+    /// to the organization (an order, a work order, a lot, a serial unit...), found from the model. Such a record
+    /// follows its parent: it shows and saves only when the parent does.
+    /// </summary>
+    internal static Dictionary<Type, IReadOnlyList<OrganizationReference>> OrganizationReferences { get; private set; } = [];
+
+    internal sealed record OrganizationReference(string Column, Type PrincipalType, bool IsNullable);
+
     internal static IReadOnlyList<string> OrganizationDataColumns(Type entityType)
     {
         if (typeof(OrganizationUnit).IsAssignableFrom(entityType))
         {
             return [];
         }
-        return OrganizationColumnNames
+        var columns = OrganizationColumnNames.ToList();
+        if (ExtraOrganizationColumns.TryGetValue(entityType.Name, out var extra))
+        {
+            columns.AddRange(extra);
+        }
+        return columns
             .Where(columnName =>
             {
                 var property = entityType.GetProperty(columnName, BindingFlags.Public | BindingFlags.Instance);
@@ -383,46 +405,148 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
             .ToList();
     }
 
+    private static Dictionary<Type, IReadOnlyList<OrganizationReference>> FindOrganizationReferences(ModelBuilder builder)
+    {
+        var entityTypes = builder.Model.GetEntityTypes()
+            .Where(candidate => !candidate.IsOwned() && typeof(Entity).IsAssignableFrom(candidate.ClrType))
+            .ToList();
+        var typeByName = entityTypes.ToDictionary(candidate => candidate.ClrType.Name, candidate => candidate.ClrType);
+        var scoped = entityTypes
+            .Where(candidate => typeof(OrganizationUnit).IsAssignableFrom(candidate.ClrType)
+                || OrganizationDataColumns(candidate.ClrType).Count > 0)
+            .Select(candidate => candidate.ClrType)
+            .ToHashSet();
+        var references = new Dictionary<Type, IReadOnlyList<OrganizationReference>>();
+
+        var changed = true;
+        while (changed)
+        {
+            changed = false;
+            foreach (var entityType in entityTypes.Where(candidate => !references.ContainsKey(candidate.ClrType)
+                && !typeof(OrganizationUnit).IsAssignableFrom(candidate.ClrType)
+                && OrganizationDataColumns(candidate.ClrType).Count == 0))
+            {
+                var found = new Dictionary<string, OrganizationReference>(StringComparer.Ordinal);
+                foreach (var foreignKey in entityType.GetForeignKeys())
+                {
+                    var principal = foreignKey.PrincipalEntityType.ClrType;
+                    if (foreignKey.Properties.Count == 1 && principal != entityType.ClrType && scoped.Contains(principal)
+                        && typeof(Entity).IsAssignableFrom(principal)
+                        && (foreignKey.Properties[0].ClrType == typeof(Guid) || foreignKey.Properties[0].ClrType == typeof(Guid?)))
+                    {
+                        var columnName = foreignKey.Properties[0].Name;
+                        found[columnName] = new OrganizationReference(columnName, principal, foreignKey.Properties[0].IsNullable);
+                    }
+                }
+                foreach (var property in entityType.ClrType.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+                {
+                    var isGuid = property.PropertyType == typeof(Guid) || property.PropertyType == typeof(Guid?);
+                    if (!isGuid || property.Name == "Id" || property.Name == "TenantId" || !property.Name.EndsWith("Id", StringComparison.Ordinal)
+                        || found.ContainsKey(property.Name) || OrganizationDataColumns(entityType.ClrType).Contains(property.Name))
+                    {
+                        continue;
+                    }
+                    if (typeByName.TryGetValue(property.Name[..^2], out var principalByName)
+                        && principalByName != entityType.ClrType && scoped.Contains(principalByName))
+                    {
+                        found[property.Name] = new OrganizationReference(
+                            property.Name, principalByName, property.PropertyType == typeof(Guid?));
+                    }
+                }
+                if (found.Count > 0)
+                {
+                    references[entityType.ClrType] = found.Values.ToList();
+                    scoped.Add(entityType.ClrType);
+                    changed = true;
+                }
+            }
+        }
+        return references;
+    }
+
     private Expression<Func<T, bool>>? BuildOrganizationFilter<T>() where T : class
     {
         var parameter = Expression.Parameter(typeof(T), "entity");
+        var body = BuildOrganizationPredicate(typeof(T), parameter, 0);
+        return body is null ? null : Expression.Lambda<Func<T, bool>>(body, parameter);
+    }
+
+    /// <summary>
+    /// "Allowed" test for one entity: off when no organization filter is active; otherwise every organization
+    /// column is empty or an allowed unit, and every parent the record points at is itself allowed.
+    /// </summary>
+    private Expression? BuildOrganizationPredicate(Type entityType, Expression entity, int depth)
+    {
         var contextConstant = Expression.Constant(this);
-        var activeProperty = Expression.Property(contextConstant, nameof(OrganizationFilterActive));
         var unitIdsProperty = Expression.Property(contextConstant, nameof(OrganizationFilterUnitIds));
         var containsMethod = typeof(List<Guid?>).GetMethod(nameof(List<Guid?>.Contains))!;
-        var nullablePropertyMethod = typeof(EF).GetMethod(nameof(EF.Property))!.MakeGenericMethod(typeof(Guid?));
-        var plainPropertyMethod = typeof(EF).GetMethod(nameof(EF.Property))!.MakeGenericMethod(typeof(Guid));
 
-        Expression? allColumnsAllowed = null;
-        if (typeof(OrganizationUnit).IsAssignableFrom(typeof(T)))
+        var conditions = new List<Expression>();
+        if (typeof(OrganizationUnit).IsAssignableFrom(entityType))
         {
             // An organization unit shows when it is one of the allowed units.
-            var idValue = Expression.Convert(Expression.Property(parameter, nameof(Entity.Id)), typeof(Guid?));
-            allColumnsAllowed = Expression.Call(unitIdsProperty, containsMethod, idValue);
+            var idValue = Expression.Convert(Expression.Property(entity, nameof(Entity.Id)), typeof(Guid?));
+            conditions.Add(Expression.Call(unitIdsProperty, containsMethod, idValue));
         }
         else
         {
-            foreach (var columnName in OrganizationDataColumns(typeof(T)))
+            foreach (var columnName in OrganizationDataColumns(entityType))
             {
-                var isNullableColumn = typeof(T).GetProperty(columnName)!.PropertyType == typeof(Guid?);
-                Expression columnValue = isNullableColumn
-                    ? Expression.Call(nullablePropertyMethod, parameter, Expression.Constant(columnName))
-                    : Expression.Convert(
-                        Expression.Call(plainPropertyMethod, parameter, Expression.Constant(columnName)),
-                        typeof(Guid?));
-                var columnAllowed = Expression.OrElse(
+                var columnValue = ColumnAsNullableGuid(entityType, entity, columnName);
+                conditions.Add(Expression.OrElse(
                     Expression.Equal(columnValue, Expression.Constant(null, typeof(Guid?))),
-                    Expression.Call(unitIdsProperty, containsMethod, columnValue));
-                allColumnsAllowed = allColumnsAllowed is null ? columnAllowed : Expression.AndAlso(allColumnsAllowed, columnAllowed);
+                    Expression.Call(unitIdsProperty, containsMethod, columnValue)));
+            }
+            if (depth < 6 && OrganizationReferences.TryGetValue(entityType, out var references))
+            {
+                foreach (var reference in references)
+                {
+                    var columnValue = ColumnAsNullableGuid(entityType, entity, reference.Column);
+                    var principal = Expression.Parameter(reference.PrincipalType, "parent");
+                    var principalAllowed = BuildOrganizationPredicate(reference.PrincipalType, principal, depth + 1);
+                    var sameId = Expression.Equal(
+                        Expression.Convert(Expression.Property(principal, nameof(Entity.Id)), typeof(Guid?)),
+                        columnValue);
+                    var inner = principalAllowed is null ? (Expression)sameId : Expression.AndAlso(sameId, principalAllowed);
+                    var lambda = Expression.Lambda(inner, principal);
+                    var setCall = Expression.Call(contextConstant, SetMethod.MakeGenericMethod(reference.PrincipalType));
+                    var source = Expression.Call(IgnoreQueryFiltersMethod.MakeGenericMethod(reference.PrincipalType), setCall);
+                    var exists = Expression.Call(AnyMethod.MakeGenericMethod(reference.PrincipalType), source, Expression.Quote(lambda));
+                    conditions.Add(Expression.OrElse(
+                        Expression.Equal(columnValue, Expression.Constant(null, typeof(Guid?))),
+                        exists));
+                }
             }
         }
-        if (allColumnsAllowed is null)
+        if (conditions.Count == 0)
         {
             return null;
         }
-        var body = Expression.OrElse(Expression.Not(activeProperty), allColumnsAllowed);
-        return Expression.Lambda<Func<T, bool>>(body, parameter);
+        var allowed = conditions.Aggregate(Expression.AndAlso);
+        // Only the outermost test is switched off together with the filter; nested tests are part of its subquery.
+        return depth == 0
+            ? Expression.OrElse(Expression.Not(Expression.Property(contextConstant, nameof(OrganizationFilterActive))), allowed)
+            : allowed;
     }
+
+    private static Expression ColumnAsNullableGuid(Type entityType, Expression entity, string columnName)
+    {
+        var isNullable = entityType.GetProperty(columnName)!.PropertyType == typeof(Guid?);
+        var method = typeof(EF).GetMethod(nameof(EF.Property))!.MakeGenericMethod(isNullable ? typeof(Guid?) : typeof(Guid));
+        Expression call = Expression.Call(method, entity, Expression.Constant(columnName));
+        return isNullable ? call : Expression.Convert(call, typeof(Guid?));
+    }
+
+    private static readonly MethodInfo SetMethod = typeof(DbContext).GetMethods()
+        .Single(method => method.Name == nameof(DbContext.Set) && method.IsGenericMethodDefinition && method.GetParameters().Length == 0);
+
+    private static readonly MethodInfo IgnoreQueryFiltersMethod = typeof(EntityFrameworkQueryableExtensions)
+        .GetMethods()
+        .Single(method => method.Name == nameof(EntityFrameworkQueryableExtensions.IgnoreQueryFilters)
+            && method.GetParameters().Length == 1);
+
+    private static readonly MethodInfo AnyMethod = typeof(Queryable).GetMethods()
+        .Single(method => method.Name == nameof(Queryable.Any) && method.GetParameters().Length == 2);
 
     /// <summary>SQL predicate for filtered unique indexes that ignore soft-deleted rows.</summary>
     public string NotDeletedFilter => IsSqlServer ? "[IsDeleted] = 0" : IsOracle ? "\"IsDeleted\" = 0" : "\"IsDeleted\" = false";
@@ -464,7 +588,7 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
         var organizationChanged = ChangeTracker.Entries().Any(entry =>
             entry.State != EntityState.Unchanged && entry.State != EntityState.Detached
             && (entry.Entity is OrganizationUnit || entry.Entity is UserWorkingContext || entry.Entity is OrganizationAccessGrant));
-        EnforceOrganizationFilter();
+        await EnforceOrganizationFilterAsync(cancellationToken);
         ApplyStamps(now, actor);
         WriteAudit(now, actor);
         try
@@ -490,7 +614,7 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     /// With a role restriction or a header selection, data may only be saved for the allowed part of the
     /// organization. New data without a plant gets the picked plant.
     /// </summary>
-    private void EnforceOrganizationFilter()
+    private async Task EnforceOrganizationFilterAsync(CancellationToken cancellationToken)
     {
         var filter = OrganizationFilter;
         if (!filter.Active)
@@ -499,7 +623,7 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
         }
         var allowedUnitIds = filter.UnitIds.ToHashSet();
         foreach (var entry in ChangeTracker.Entries().Where(candidate =>
-            candidate.State is EntityState.Added or EntityState.Modified))
+            candidate.State is EntityState.Added or EntityState.Modified).ToList())
         {
             foreach (var columnName in OrganizationDataColumns(entry.Entity.GetType()))
             {
@@ -520,7 +644,48 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
                     throw new ForbiddenException("organization access to the selected company, plant or factory");
                 }
             }
+
+            // A record that follows a parent (an order, a work order, a lot...) may only point at a parent that is visible.
+            if (OrganizationReferences.TryGetValue(entry.Entity.GetType(), out var references))
+            {
+                foreach (var reference in references)
+                {
+                    var property = entry.Property(reference.Column);
+                    if (entry.State == EntityState.Modified && !property.IsModified)
+                    {
+                        continue;
+                    }
+                    if (property.CurrentValue as Guid? is not { } parentId || parentId == Guid.Empty)
+                    {
+                        continue;
+                    }
+                    var parentIsNew = ChangeTracker.Entries().Any(candidate =>
+                        candidate.State == EntityState.Added
+                        && candidate.Entity.GetType() == reference.PrincipalType
+                        && candidate.Property(nameof(Entity.Id)).CurrentValue as Guid? == parentId);
+                    if (parentIsNew)
+                    {
+                        continue;
+                    }
+                    var visible = await (Task<bool>)VisibleParentMethod
+                        .MakeGenericMethod(reference.PrincipalType)
+                        .Invoke(this, [parentId, cancellationToken])!;
+                    if (!visible)
+                    {
+                        throw new ForbiddenException("organization access to the selected company, plant or factory");
+                    }
+                }
+            }
         }
+    }
+
+    private static readonly MethodInfo VisibleParentMethod = typeof(MesDbContext).GetMethod(
+        nameof(ParentIsVisibleAsync),
+        BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+    private Task<bool> ParentIsVisibleAsync<TParent>(Guid parentId, CancellationToken cancellationToken) where TParent : Entity
+    {
+        return Set<TParent>().AnyAsync(parent => parent.Id == parentId, cancellationToken);
     }
 
     private void ApplyStamps(DateTimeOffset now, string actor)
