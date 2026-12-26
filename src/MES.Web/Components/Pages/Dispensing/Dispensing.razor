@@ -59,7 +59,12 @@
             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
                 <MudTextField @bind-Value="_lotNumber" Label="Lot number" Style="max-width:180px" />
                 <MudNumericField T="decimal" @bind-Value="_tareWeight" Label="Tare (container)" Style="max-width:160px" />
-                <MudNumericField T="decimal" @bind-Value="_grossWeight" Label="Gross (scale reading)" Style="max-width:180px" />
+                <MudNumericField T="decimal" @bind-Value="_grossWeight" Label="Gross (scale reading)" Style="max-width:180px" Disabled="_readFromScale" />
+                @if (SelectedScale is { ConnectionType: not MES.Domain.Dispensing.ScaleConnectionType.Manual })
+                {
+                    <MudCheckBox T="bool" @bind-Value="_readFromScale" Label="Take the gross weight from the scale" />
+                    <MudButton Variant="Variant.Outlined" OnClick="ReadScaleIntoGrossAsync">Read scale now</MudButton>
+                }
                 <MudCheckBox T="bool" @bind-Value="_complete" Label="Last container: complete the ingredient" />
                 <MudTextField @bind-Value="_deviationNote" Label="Deviation note (if outside the limits)" Style="min-width:260px" />
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="DispenseAsync">Record weighing</MudButton>
@@ -109,7 +114,7 @@
     </MudPaper>
 }
 <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-    <thead><tr><th>Scale</th><th>Capacity</th><th>Resolution</th><th>Calibration due</th><th>State</th><th></th></tr></thead>
+    <thead><tr><th>Scale</th><th>Capacity</th><th>Resolution</th><th>Connection</th><th>Calibration due</th><th>State</th><th></th></tr></thead>
     <tbody>
         @foreach (var scale in _scales)
         {
@@ -117,18 +122,61 @@
                 <td>@scale.Code · @scale.Name</td>
                 <td>@scale.Capacity.ToString("0.####") @scale.UnitCode</td>
                 <td>@scale.Resolution.ToString("0.######")</td>
+                <td>@DescribeConnection(scale)</td>
                 <td>@(scale.CalibrationDueAtUtc?.LocalDateTime.ToString("d") ?? "never calibrated")</td>
                 <td>@(!scale.IsActive ? "Off" : scale.IsCalibrationCurrent ? "Ready" : "Calibrate")</td>
                 <td>
                     @if (CanManage && scale.IsActive)
                     {
                         <MudButton Size="Size.Small" OnClick="() => CalibrateAsync(scale.Id)">Record calibration</MudButton>
+                        <MudButton Size="Size.Small" OnClick="() => EditConnection(scale)">Connection</MudButton>
                     }
                 </td>
             </tr>
         }
     </tbody>
 </MudSimpleTable>
+
+@if (_connectionScale is { } connectionScale && CanManage)
+{
+    <MudPaper Class="pa-3 mt-3">
+        <MudText Typo="Typo.subtitle1">Connection of scale @connectionScale.Code</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+            Manual: the operator types the weight. Network: the scale (or a serial-to-network adapter) listens on an address and port.
+            Serial: the scale is attached to a port of the computer that runs the API.
+        </MudText>
+        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudSelect T="MES.Domain.Dispensing.ScaleConnectionType" @bind-Value="_connectionType" Label="Connection" Style="max-width:180px">
+                <MudSelectItem T="MES.Domain.Dispensing.ScaleConnectionType" Value="MES.Domain.Dispensing.ScaleConnectionType.Manual">Manual</MudSelectItem>
+                <MudSelectItem T="MES.Domain.Dispensing.ScaleConnectionType" Value="MES.Domain.Dispensing.ScaleConnectionType.Tcp">Network</MudSelectItem>
+                <MudSelectItem T="MES.Domain.Dispensing.ScaleConnectionType" Value="MES.Domain.Dispensing.ScaleConnectionType.Serial">Serial port</MudSelectItem>
+            </MudSelect>
+            @if (_connectionType != MES.Domain.Dispensing.ScaleConnectionType.Manual)
+            {
+                <MudTextField @bind-Value="_connectionAddress" Label="@(_connectionType == MES.Domain.Dispensing.ScaleConnectionType.Tcp ? "Host name or IP address" : "Port name (COM3, /dev/ttyUSB0)")" Style="min-width:240px" />
+            }
+            @if (_connectionType == MES.Domain.Dispensing.ScaleConnectionType.Tcp)
+            {
+                <MudNumericField T="int?" @bind-Value="_connectionPort" Label="Port" Style="max-width:120px" />
+            }
+            @if (_connectionType == MES.Domain.Dispensing.ScaleConnectionType.Serial)
+            {
+                <MudNumericField T="int?" @bind-Value="_connectionBaudRate" Label="Baud rate" Style="max-width:140px" />
+            }
+            <MudSelect T="MES.Domain.Dispensing.ScaleProtocol" @bind-Value="_connectionProtocol" Label="Protocol" Style="min-width:260px">
+                <MudSelectItem T="MES.Domain.Dispensing.ScaleProtocol" Value="MES.Domain.Dispensing.ScaleProtocol.Sics">Mettler Toledo SICS (the system asks)</MudSelectItem>
+                <MudSelectItem T="MES.Domain.Dispensing.ScaleProtocol" Value="MES.Domain.Dispensing.ScaleProtocol.Continuous">Scale sends lines by itself</MudSelectItem>
+            </MudSelect>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveConnectionAsync">Save connection</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="TestReadingAsync" Disabled="_connectionScale.ConnectionType == MES.Domain.Dispensing.ScaleConnectionType.Manual">Test reading</MudButton>
+            <MudButton OnClick="() => _connectionScale = null">Close</MudButton>
+        </MudStack>
+        @if (_testReading is not null)
+        {
+            <MudAlert Severity="Severity.Success" Class="mt-2">Scale answered: @_testReading.Weight.ToString("0.####") @_testReading.UnitCode (@(_testReading.IsStable ? "stable" : "moving")) · "@_testReading.RawLine"</MudAlert>
+        }
+    </MudPaper>
+}
 
 @code {
     [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
@@ -146,6 +194,63 @@
     private string? _newCode, _newName, _newUnit = "kg";
     private decimal _newCapacity = 100, _newResolution = 0.01m;
     private int _newIntervalDays = 180;
+    private bool _readFromScale;
+    private ScaleDto? _connectionScale;
+    private MES.Domain.Dispensing.ScaleConnectionType _connectionType;
+    private MES.Domain.Dispensing.ScaleProtocol _connectionProtocol = MES.Domain.Dispensing.ScaleProtocol.Sics;
+    private string? _connectionAddress;
+    private int? _connectionPort = 4001, _connectionBaudRate = 9600;
+    private ScaleReadingDto? _testReading;
+
+    private ScaleDto? SelectedScale => _scales.FirstOrDefault(scale => scale.Id == _scaleId);
+
+    private static string DescribeConnection(ScaleDto scale) => scale.ConnectionType switch
+    {
+        MES.Domain.Dispensing.ScaleConnectionType.Tcp => $"Network {scale.ConnectionAddress}:{scale.ConnectionPort}",
+        MES.Domain.Dispensing.ScaleConnectionType.Serial => $"Serial {scale.ConnectionAddress} at {scale.BaudRate}",
+        _ => "Manual",
+    };
+
+    private void EditConnection(ScaleDto scale)
+    {
+        _connectionScale = scale;
+        _connectionType = scale.ConnectionType;
+        _connectionProtocol = scale.Protocol;
+        _connectionAddress = scale.ConnectionAddress;
+        _connectionPort = scale.ConnectionPort ?? 4001;
+        _connectionBaudRate = scale.BaudRate ?? 9600;
+        _testReading = null;
+    }
+
+    private async Task SaveConnectionAsync()
+    {
+        var scaleId = _connectionScale!.Id;
+        var request = new ScaleConnectionRequest(_connectionType, _connectionAddress, _connectionPort, _connectionBaudRate, _connectionProtocol);
+        var (ok, updated) = await Backend.TryAsync<IDispensingService, ScaleDto>(
+            service => service.ConfigureScaleConnectionAsync(scaleId, request), "Connection saved.");
+        if (ok)
+        {
+            _connectionScale = updated;
+            await LoadScalesAsync();
+        }
+    }
+
+    private async Task TestReadingAsync()
+    {
+        var scaleId = _connectionScale!.Id;
+        var (ok, reading) = await Backend.TryAsync<IDispensingService, ScaleReadingDto>(service => service.ReadScaleAsync(scaleId));
+        _testReading = ok ? reading : null;
+    }
+
+    private async Task ReadScaleIntoGrossAsync()
+    {
+        var scaleId = _scaleId;
+        var (ok, reading) = await Backend.TryAsync<IDispensingService, ScaleReadingDto>(service => service.ReadScaleAsync(scaleId));
+        if (ok && reading is not null)
+        {
+            _grossWeight = reading.Weight;
+        }
+    }
 
     private bool CanOperate => Permissions.Has(MES.Shared.Security.Permissions.Dispensing.Operate);
     private bool CanVerify => Permissions.Has(MES.Shared.Security.Permissions.Dispensing.Verify);
@@ -189,7 +294,7 @@
     {
         var batchId = _batchId;
         var ingredientId = _selectedLine!.BatchIngredientId;
-        var request = new DispenseRequest(_scaleId, _lotNumber ?? "", _tareWeight, _grossWeight, _complete, _deviationNote);
+        var request = new DispenseRequest(_scaleId, _lotNumber ?? "", _tareWeight, _grossWeight, _complete, _deviationNote, _readFromScale);
         var (ok, _) = await Backend.TryAsync<IDispensingService, DispenseResultDto>(
             service => service.DispenseAsync(batchId, ingredientId, request), "Weighing recorded.");
         if (ok)

@@ -70,6 +70,7 @@ internal static class ManufacturingGapTopics
             .Operation("Several containers", "Weigh each container separately. Tick 'Last container' on the final one: the total is written into the batch record. Below the lower limit a deviation note is required; above the upper limit the weighing is refused.")
             .Operation("Confirm", "A different person presses Confirm on every weighing (four-eyes).")
             .Operation("Scales", "Add a scale with capacity, resolution and calibration interval, and record the calibration. A scale that is not calibrated or whose calibration ran out cannot be used.")
+            .Operation("Connect a scale", "Press Connection on a scale: choose Network (host and port) or Serial port (port name and baud rate) and the protocol, save, and press Test reading. Then 'Read scale now' fills the gross weight, or tick 'Take the gross weight from the scale' so nobody types it.", "A weight that is still moving is refused. The unit of the scale must match the unit of the scale setup.")
             .Example("Target 10 kg, tolerance 2 percent: 6.00 kg and 3.95 kg in two containers are 9.95 kg, inside the limits 9.8 to 10.2, so the ingredient can be completed.")
             .Build();
 

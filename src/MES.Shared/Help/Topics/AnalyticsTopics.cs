@@ -5,6 +5,14 @@ internal static class AnalyticsTopics
 {
     public static IEnumerable<HelpTopic> Create()
     {
+        yield return HelpTopicBuilder.For("/reporting/schedules", "Scheduled reports", "Send a saved report by e-mail as a CSV file every day, week or month.")
+            .Operation("Add a schedule", "Choose a saved report, how often, the hour (UTC) and the e-mail addresses separated by semicolons, then press Add schedule.", "The mail server must be set up in the Configuration Manager (Notification settings), otherwise nothing is sent.")
+            .Operation("Send now", "Press Send now to mail the report immediately. The next scheduled time does not change.")
+            .Operation("Switch off", "A switched-off schedule sends nothing; switch it on again to continue.")
+            .Field("Last run", "Shows when the report was sent and the reason when sending failed.")
+            .Example("Every Monday at 05:00 UTC the production-orders report goes to the plant manager and the planner.")
+            .Build();
+
         yield return HelpTopicBuilder.For("/reporting", "Reports", "Choose a subject, columns, filters and grouping. Reports read only offered fields and never run SQL.")
             .Operation("Build", "Pick a dataset and columns; press Add filter for conditions; choose grouping.")
             .Operation("Run and export", "Press Run, then Export CSV.")

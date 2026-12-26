@@ -169,6 +169,10 @@
             {
                 <MudNavLink Href="/reporting">Reports</MudNavLink>
             }
+            @if (Permissions.Has(MES.Shared.Security.Permissions.Reporting.Design))
+            {
+                <MudNavLink Href="/reporting/schedules">Scheduled reports</MudNavLink>
+            }
             @if (Permissions.Has(MES.Shared.Security.Permissions.Analytics.Read))
             {
                 <MudNavLink Href="/analytics">KPIs, trends and forecast</MudNavLink>
