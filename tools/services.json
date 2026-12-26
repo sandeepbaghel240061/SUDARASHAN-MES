@@ -1,0 +1,16 @@
+{
+  "buildConfiguration": "Debug",
+  "environmentName": "Development",
+  "services": [
+    { "key": "api",     "title": "MES API",                  "project": "src/MES.API",                  "port": 5101, "healthPath": "/health", "openPath": "/swagger", "startOrder": 1 },
+    { "key": "web",     "title": "MES Portal",               "project": "src/MES.Web",                  "port": 5100, "healthPath": "/health", "openPath": "/",        "startOrder": 2 },
+    { "key": "builder", "title": "Process Builder",          "project": "src/MES.ProcessBuilder",       "port": 5102, "healthPath": "/",       "openPath": "/",        "startOrder": 3 },
+    { "key": "gpm",     "title": "Global Process Manager",   "project": "src/MES.GlobalProcessManager", "port": 5103, "healthPath": "/",       "openPath": "/",        "startOrder": 4 },
+    { "key": "config",  "title": "Configuration Manager",    "project": "src/MES.ConfigurationManager", "port": 5104, "healthPath": "/",       "openPath": "/",        "startOrder": 5 },
+    { "key": "licence", "title": "Licence Creator",          "project": "src/MES.LicenceCreator",       "port": 5105, "healthPath": "/health", "openPath": "/",        "startOrder": 6 },
+    { "key": "reports", "title": "Reporting Client",         "project": "src/MES.ReportingClient",      "port": 5106, "healthPath": "/health", "openPath": "/",        "startOrder": 7 },
+    { "key": "edge",    "title": "Edge Gateway",             "project": "src/MES.EdgeGateway",          "port": 0,    "healthPath": "",        "openPath": "",         "startOrder": 8,
+      "environment": { "EdgeGateway__ServerUrl": "http://localhost:5101" } },
+    { "key": "opc",     "title": "OPC UA Simulator (demo)",  "project": "src/MES.OpcSimulator",         "port": 0,    "healthPath": "",        "openPath": "",         "startOrder": 9, "optional": true }
+  ]
+}
