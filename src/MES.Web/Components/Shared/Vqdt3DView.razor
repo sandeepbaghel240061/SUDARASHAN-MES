@@ -1,0 +1,565 @@
+@using MES.ModelDefects
+@using MES.Domain.ModelDefects
+@using MES.Domain.Quality
+@using MES.Models3D
+@inject Backend Backend
+@using MES.Shared.WebComponents
+
+@* Quality Defects Visualization 3D: the <mes-vqdt-3d> web component. Used by the page /model-defects/{id} and by forms. *@
+@if (_notFoundMessage is not null)
+{
+    <MudAlert Severity="Severity.Warning" Dense="true">@_notFoundMessage</MudAlert>
+}
+else if (_model is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <MudPaper Outlined="true" Class="pa-2 mb-2">
+        <div class="d-flex flex-wrap align-center gap-2">
+            <MudDatePicker Date="_filterFrom" DateChanged="@(date => _filterFrom = date)" Label="@T("vqdt.from")" DateFormat="yyyy-MM-dd" Clearable="true" Style="max-width:160px" />
+            <MudDatePicker Date="_filterTo" DateChanged="@(date => _filterTo = date)" Label="@T("vqdt.to")" DateFormat="yyyy-MM-dd" Clearable="true" Style="max-width:160px" />
+            <MudTextField @bind-Value="_filterOrder" ReadOnly="@(!string.IsNullOrWhiteSpace(Order))" Label="@T("vqdt.order")" Dense="true" Clearable="true" Style="max-width:150px" />
+            <MudTextField @bind-Value="_filterLot" ReadOnly="@(!string.IsNullOrWhiteSpace(Lot))" Label="@T("vqdt.lot")" Dense="true" Clearable="true" Style="max-width:150px" />
+            <MudTextField @bind-Value="_filterSerial" ReadOnly="@(!string.IsNullOrWhiteSpace(Serial))" Label="@T("vqdt.serial")" Dense="true" Clearable="true" Style="max-width:150px" />
+            <MudSelect T="ModelDefectStatus?" @bind-Value="_filterStatus" Label="@T("vqdt.status")" Dense="true" Clearable="true" Style="max-width:140px">
+                <MudSelectItem T="ModelDefectStatus?" Value="ModelDefectStatus.Open">@T("vqdt.open")</MudSelectItem>
+                <MudSelectItem T="ModelDefectStatus?" Value="ModelDefectStatus.Resolved">@T("vqdt.resolved")</MudSelectItem>
+            </MudSelect>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ReloadAnalysisAsync">@T("vqdt.applyFilter")</MudButton>
+        </div>
+    </MudPaper>
+
+    <MudGrid Spacing="2">
+        <MudItem xs="12" md="8">
+            <div class="d-flex align-center gap-2 mb-1">
+                <MudSwitch T="bool" Value="_heatMapOn" ValueChanged="HeatMapToggled" Label="@T("vqdt.colourByDefects")" Color="Color.Error" />
+                <MudSelect T="HeatMapMetric" Value="_metric" ValueChanged="MetricChanged" Dense="true" Style="max-width:200px">
+                    <MudSelectItem T="HeatMapMetric" Value="HeatMapMetric.DefectCount">@T("vqdt.count")</MudSelectItem>
+                    <MudSelectItem T="HeatMapMetric" Value="HeatMapMetric.Quantity">@T("vqdt.quantity")</MudSelectItem>
+                    <MudSelectItem T="HeatMapMetric" Value="HeatMapMetric.SeverityScore">@T("vqdt.severityScore")</MudSelectItem>
+                </MudSelect>
+                @if (_heatMapOn)
+                {
+                    <MudText Typo="Typo.caption">@T("vqdt.none")</MudText><div class="defect-heat-legend"></div><MudText Typo="Typo.caption">@T("vqdt.most")</MudText>
+                }
+            </div>
+            <Model3DViewer @ref="_viewer" Model="_model" ExtraMarkers="_markers" OnExtraMarkerClicked="DefectMarkerClicked"
+                           PickingEnabled="_recording" OnModelPicked="ModelPicked" HeatMap="_heatMapColours" Height="Height" />
+        </MudItem>
+        <MudItem xs="12" md="4">
+            <MudTabs Elevation="0" Rounded="true" PanelClass="pa-2" @bind-ActivePanelIndex="_activeTab">
+                <MudTabPanel Text="@T("vqdt.tabRecord")">
+                    @if (!CanRecord)
+                    {
+                        <MudText Color="Color.Secondary">@T("vqdt.viewOnly")</MudText>
+                    }
+                    else if (!_recording)
+                    {
+                        <MudText Typo="Typo.body2" Class="mb-2">@T("vqdt.pressToPlace")</MudText>
+                        <MudButton Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.AddLocationAlt" OnClick="StartRecording">@T("vqdt.placeDefect")</MudButton>
+                    }
+                    else
+                    {
+                        <MudAlert Severity="@(_pick is null ? Severity.Info : Severity.Success)" Dense="true" Class="mb-2">
+                            @if (_pick is null)
+                            {
+                                <span>@T("vqdt.clickOnModel")</span>
+                            }
+                            else
+                            {
+                                <span>@T("vqdt.part"): <b>@(_pick.PartName ?? "(unnamed)")</b> at @_pick.Position</span>
+                            }
+                        </MudAlert>
+                        <MudSelect T="Guid?" @bind-Value="_defectCodeId" Label="@T("vqdt.defectType")" Dense="true" Required="true">
+                            @foreach (var defectType in _choices.DefectTypes)
+                            {
+                                <MudSelectItem T="Guid?" Value="defectType.Id">@defectType.Code · @defectType.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudSelect T="string" @bind-Value="_reasonCode" Label="@T("vqdt.reason")" Dense="true" Clearable="true">
+                            @foreach (var reason in _choices.Reasons)
+                            {
+                                <MudSelectItem T="string" Value="reason.Code">@reason.Code · @reason.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudSelect T="DefectSeverity?" @bind-Value="_severity" Label="@T("vqdt.severity")" Dense="true" Clearable="true" HelperText="Empty = default of the defect type">
+                            @foreach (var severity in Enum.GetValues<DefectSeverity>())
+                            {
+                                <MudSelectItem T="DefectSeverity?" Value="severity">@severity</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudNumericField T="decimal" @bind-Value="_quantity" Label="@T("vqdt.quantity")" Min="1" Dense="true" />
+                        <MudTextField @bind-Value="_notes" Label="@T("vqdt.notes")" Lines="2" Dense="true" />
+                        <MudTextField @bind-Value="_orderNumber" Label="@T("vqdt.order")" Dense="true" />
+                        <MudTextField @bind-Value="_lotNumber" Label="@T("vqdt.lot")" Dense="true" />
+                        <MudTextField @bind-Value="_serialNumber" Label="@T("vqdt.serial")" Dense="true" />
+                        <InputFile OnChange="PhotoSelected" accept="image/png,image/jpeg,image/webp" class="mt-2" />
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">@(_photoName ?? "No photo (optional, up to 3 MB).")</MudText>
+                        <MudCheckBox T="bool" @bind-Value="_raiseNonconformance" Label="@T("vqdt.reportNcr")" Dense="true" />
+                        <div class="d-flex gap-2 mt-2">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_pick is null || _defectCodeId is null)" OnClick="SaveDefectAsync">@T("vqdt.saveDefect")</MudButton>
+                            <MudButton OnClick="CancelRecordingAsync">@T("vqdt.cancel")</MudButton>
+                        </div>
+                    }
+                </MudTabPanel>
+
+                <MudTabPanel Text="@($"{T("vqdt.tabDefects")} ({_defects.Count})")">
+                    @if (_defects.Count == 0)
+                    {
+                        <MudText Color="Color.Secondary">@T("vqdt.noDefects")</MudText>
+                    }
+                    @foreach (var defect in _defects)
+                    {
+                        var capturedDefect = defect;
+                        <MudPaper Outlined="true" Class="pa-2 mb-1" Style="@(_selectedDefectId == defect.Id ? "border-color: var(--mud-palette-error); border-width: 2px;" : "")">
+                            <div style="cursor:pointer" @onclick="() => FocusDefectAsync(capturedDefect)">
+                                <MudText Typo="Typo.subtitle2">@defect.Number · @defect.PartName</MudText>
+                                <MudText Typo="Typo.caption">@defect.DefectTypeCode · @defect.Severity@(defect.ReasonCode is null ? "" : $" · {defect.ReasonCode}") · qty @defect.Quantity · @defect.Status</MudText>
+                                <MudText Typo="Typo.caption" Class="d-block">@defect.OccurredAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")@(defect.ProductionOrderNumber is null ? "" : $" · order {defect.ProductionOrderNumber}")@(defect.LotNumber is null ? "" : $" · lot {defect.LotNumber}")@(defect.SerialNumber is null ? "" : $" · serial {defect.SerialNumber}")</MudText>
+                            </div>
+                            @if (_selectedDefectId == defect.Id)
+                            {
+                                @if (!string.IsNullOrWhiteSpace(defect.Notes))
+                                {
+                                    <MudText Typo="Typo.body2" Class="mt-1">@defect.Notes</MudText>
+                                }
+                                @if (defect.ComponentCode is not null)
+                                {
+                                    <MudText Typo="Typo.caption" Class="d-block">Component: @defect.ComponentKind @defect.ComponentCode</MudText>
+                                }
+                                @if (defect.NonconformanceNumber is not null)
+                                {
+                                    <MudText Typo="Typo.caption" Class="d-block">Nonconformance: <MudLink Href="@($"/quality/nonconformances/{defect.NonconformanceId}")">@defect.NonconformanceNumber</MudLink></MudText>
+                                }
+                                @if (defect.ResolutionComment is not null)
+                                {
+                                    <MudText Typo="Typo.caption" Class="d-block">@defect.Status: @defect.ResolutionComment</MudText>
+                                }
+                                @if (defect.HasPhoto)
+                                {
+                                    <a href="@($"/model-defects/{defect.Id}/photo")" target="_blank"><img src="@($"/model-defects/{defect.Id}/photo")" alt="Photo of defect @defect.Number" style="max-width:100%;max-height:160px;margin-top:6px;border-radius:4px" /></a>
+                                }
+                                <div class="d-flex flex-wrap gap-1 mt-1">
+                                    @if (CanRecord && defect.Status == ModelDefectStatus.Open && defect.NonconformanceId is null)
+                                    {
+                                        <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => RaiseNonconformanceAsync(capturedDefect))">Report NCR</MudButton>
+                                    }
+                                    @if (CanResolve && defect.Status == ModelDefectStatus.Open)
+                                    {
+                                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success" OnClick="@(() => OpenClose(capturedDefect, true))">Resolve</MudButton>
+                                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" OnClick="@(() => OpenClose(capturedDefect, false))">Cancel defect</MudButton>
+                                    }
+                                </div>
+                            }
+                        </MudPaper>
+                    }
+                </MudTabPanel>
+
+                <MudTabPanel Text="@T("vqdt.tabHeatMap")">
+                    @if (_heatMap is null || _heatMap.TotalDefects == 0)
+                    {
+                        <MudText Color="Color.Secondary">@T("vqdt.noDefects")</MudText>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.caption">@_heatMap.TotalDefects defects. Switch on "Colour by defects" above the model.</MudText>
+                        <MudSimpleTable Dense="true" Elevation="0">
+                            <thead><tr><th>@T("vqdt.part")</th><th>@T("vqdt.tabDefects")</th><th>@T("vqdt.quantity")</th><th>Score</th></tr></thead>
+                            <tbody>
+                                @foreach (var part in _heatMap.Parts.Where(part => part.DefectCount > 0).OrderByDescending(part => part.Intensity))
+                                {
+                                    <tr>
+                                        <td><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:@part.ColourHex;margin-right:4px"></span>@part.PartName</td>
+                                        <td>@part.DefectCount</td>
+                                        <td>@part.Quantity</td>
+                                        <td>@part.SeverityScore</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                    }
+                </MudTabPanel>
+
+                <MudTabPanel Text="@T("vqdt.tabPareto")">
+                    <MudSelect T="ParetoGrouping" Value="_grouping" ValueChanged="GroupingChanged" Label="@T("vqdt.groupBy")" Dense="true">
+                        <MudSelectItem T="ParetoGrouping" Value="ParetoGrouping.Component">@T("vqdt.groupComponent")</MudSelectItem>
+                        <MudSelectItem T="ParetoGrouping" Value="ParetoGrouping.DefectType">@T("vqdt.groupDefectType")</MudSelectItem>
+                        <MudSelectItem T="ParetoGrouping" Value="ParetoGrouping.Reason">@T("vqdt.groupReason")</MudSelectItem>
+                    </MudSelect>
+                    @if (_pareto.Count == 0)
+                    {
+                        <MudText Color="Color.Secondary" Class="mt-2">@T("vqdt.noDefects")</MudText>
+                    }
+                    @foreach (var item in _pareto)
+                    {
+                        <div class="mt-2">
+                            <div class="d-flex"><MudText Typo="Typo.body2" Class="flex-grow-1">@item.Label</MudText><MudText Typo="Typo.caption">@item.DefectCount · @item.Percent.ToString("0.#")% · cum. @item.CumulativePercent.ToString("0.#")%</MudText></div>
+                            <div class="defect-pareto-bar" style="width:@(item.Percent.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                        </div>
+                    }
+                </MudTabPanel>
+            </MudTabs>
+        </MudItem>
+    </MudGrid>
+
+    <FormDialog Visible="_closeVisible" VisibleChanged="value => _closeVisible = value" Title="@(_closeIsResolve ? "Resolve defect" : "Cancel defect")" SaveText="@(_closeIsResolve ? "Resolve" : "Cancel defect")" OnSave="CloseDefectAsync">
+        <MudTextField @bind-Value="_closeComment" Label="@(_closeIsResolve ? "How was it dealt with?" : "Why was it recorded by mistake?")" Lines="3" Required="true" />
+    </FormDialog>
+}
+
+@code {
+    /// <summary>The model to show: its id, or its code (one of the two).</summary>
+    [Parameter] public Guid ModelId { get; set; }
+    [Parameter] public string? ModelCode { get; set; }
+    [Parameter] public string? Order { get; set; }
+    [Parameter] public string? Lot { get; set; }
+    [Parameter] public string? Serial { get; set; }
+
+    /// <summary>false = look only (the Record tab says so).</summary>
+    [Parameter] public bool AllowRecording { get; set; } = true;
+    [Parameter] public int Height { get; set; } = 520;
+    [Parameter] public bool StartWithHeatMap { get; set; }
+    [Parameter] public HeatMapMetric StartMetric { get; set; } = HeatMapMetric.DefectCount;
+    [Parameter] public ParetoGrouping StartGrouping { get; set; } = ParetoGrouping.Component;
+
+    /// <summary>0 Record, 1 Defects, 2 Heat-map, 3 Pareto.</summary>
+    [Parameter] public int StartTab { get; set; }
+
+    /// <summary>Language of the texts; empty = the language of the person.</summary>
+    [Parameter] public string? Language { get; set; }
+
+    /// <summary>The outputs of the component ("part", "defect", "defect-count"), raised when they change.</summary>
+    [Parameter] public EventCallback<KeyValuePair<string, string>> OnOutput { get; set; }
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private Model3DDto? _model;
+    private Model3DViewer? _viewer;
+    private DefectChoicesDto _choices = new([], []);
+    private List<ModelDefectDto> _defects = [];
+    private ModelHeatMapDto? _heatMap;
+    private IReadOnlyList<ParetoItemDto> _pareto = [];
+    private List<ViewerMarker> _markers = [];
+    private IReadOnlyList<PartColour>? _heatMapColours;
+    private int _activeTab;
+
+    // filter
+    private DateTime? _filterFrom;
+    private DateTime? _filterTo;
+    private string? _filterOrder;
+    private string? _filterLot;
+    private string? _filterSerial;
+    private ModelDefectStatus? _filterStatus;
+    private bool _heatMapOn;
+    private HeatMapMetric _metric = HeatMapMetric.DefectCount;
+    private ParetoGrouping _grouping = ParetoGrouping.Component;
+
+    // recording
+    private bool _recording;
+    private ModelPick? _pick;
+    private Guid? _defectCodeId;
+    private string? _reasonCode;
+    private DefectSeverity? _severity;
+    private decimal _quantity = 1;
+    private string? _notes;
+    private string? _orderNumber;
+    private string? _lotNumber;
+    private string? _serialNumber;
+    private bool _raiseNonconformance;
+    private string? _photoName;
+    private byte[]? _photoBytes;
+
+    // resolve / cancel
+    private bool _closeVisible;
+    private bool _closeIsResolve;
+    private ModelDefectDto? _closeDefect;
+    private string? _closeComment;
+    private Guid? _selectedDefectId;
+
+    private bool CanRecord => AllowRecording && Permissions.Has(MES.Shared.Security.Permissions.ModelDefects.Record);
+    private string? _notFoundMessage;
+
+    private string T(string key) => WebComponentText.Get(key, Language ?? System.Globalization.CultureInfo.CurrentUICulture.Name);
+    private bool CanResolve => Permissions.Has(MES.Shared.Security.Permissions.ModelDefects.Resolve);
+
+    private bool StartHeatMap() => StartWithHeatMap;
+
+    /// <summary>The attribute values of the markup ("metric", "pareto-by", "tab") as the view's own types.</summary>
+    public static HeatMapMetric MetricFrom(string? value) => value?.ToLowerInvariant() switch
+    {
+        "quantity" => HeatMapMetric.Quantity,
+        "severity" => HeatMapMetric.SeverityScore,
+        _ => HeatMapMetric.DefectCount,
+    };
+
+    public static ParetoGrouping GroupingFrom(string? value) => value?.ToLowerInvariant() switch
+    {
+        "defect-type" => ParetoGrouping.DefectType,
+        "reason" => ParetoGrouping.Reason,
+        _ => ParetoGrouping.Component,
+    };
+
+    public static int TabIndexFrom(string? value) => value?.ToLowerInvariant() switch
+    {
+        "defects" => 1,
+        "heat-map" => 2,
+        "pareto" => 3,
+        _ => 0,
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (ModelId == Guid.Empty && !string.IsNullOrWhiteSpace(ModelCode))
+        {
+            var (listed, models) = await Backend.TryAsync<IModel3DService, MES.Shared.Paging.PagedResult<Model3DSummaryDto>>(
+                service => service.ListAsync(new MES.Shared.Paging.PageRequest(1, 20), ModelCode));
+            var found = listed && models is not null
+                ? models.Items.FirstOrDefault(summary => string.Equals(summary.Code, ModelCode, StringComparison.OrdinalIgnoreCase))
+                : null;
+            if (found is null)
+            {
+                _notFoundMessage = string.Format(T("vqdt.modelNotFound"), ModelCode);
+                return;
+            }
+            ModelId = found.Id;
+        }
+        var (modelLoaded, model) = await Backend.TryAsync<IModel3DService, Model3DDto>(service => service.GetAsync(ModelId));
+        if (!modelLoaded || model is null)
+        {
+            return;
+        }
+        _model = model;
+        _filterOrder = Order;
+        _filterLot = Lot;
+        _filterSerial = Serial;
+        _orderNumber = Order;
+        _lotNumber = Lot;
+        _serialNumber = Serial;
+        _heatMapOn = StartHeatMap();
+        _metric = StartMetric;
+        _grouping = StartGrouping;
+        _activeTab = StartTab;
+        var (choicesLoaded, choices) = await Backend.TryAsync<IModelDefectService, DefectChoicesDto>(service => service.GetChoicesAsync());
+        if (choicesLoaded && choices is not null)
+        {
+            _choices = choices;
+        }
+        await ReloadAnalysisAsync();
+    }
+
+    private ModelDefectFilter BuildFilter() => new(
+        ModelId,
+        null,
+        _filterFrom is null ? null : new DateTimeOffset(DateTime.SpecifyKind(_filterFrom.Value.Date, DateTimeKind.Local)).ToUniversalTime(),
+        _filterTo is null ? null : new DateTimeOffset(DateTime.SpecifyKind(_filterTo.Value.Date.AddDays(1), DateTimeKind.Local)).ToUniversalTime(),
+        _filterOrder,
+        _filterLot,
+        _filterSerial,
+        _filterStatus,
+        null);
+
+    /// <summary>Loads the defect list, heat-map and Pareto for the current filter and redraws the markers.</summary>
+    private async Task ReloadAnalysisAsync()
+    {
+        var filter = BuildFilter();
+        var (listed, page) = await Backend.TryAsync<IModelDefectService, MES.Shared.Paging.PagedResult<ModelDefectDto>>(
+            service => service.ListAsync(new MES.Shared.Paging.PageRequest(1, 200), filter));
+        _defects = listed && page is not null ? page.Items.ToList() : [];
+        var (heatLoaded, heatMap) = await Backend.TryAsync<IModelDefectService, ModelHeatMapDto>(
+            service => service.GetHeatMapAsync(ModelId, filter, _metric));
+        _heatMap = heatLoaded ? heatMap : null;
+        await ReloadParetoAsync();
+        RebuildMarkers();
+        UpdateHeatMapColours();
+        await OnOutput.InvokeAsync(new KeyValuePair<string, string>(
+            "defect-count",
+            _defects.Count(defect => defect.Status == ModelDefectStatus.Open).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    private async Task ReloadParetoAsync()
+    {
+        var filter = BuildFilter();
+        var (loaded, pareto) = await Backend.TryAsync<IModelDefectService, IReadOnlyList<ParetoItemDto>>(
+            service => service.GetParetoAsync(ModelId, filter, _grouping));
+        _pareto = loaded && pareto is not null ? pareto : [];
+    }
+
+    private void RebuildMarkers()
+    {
+        _markers = _defects
+            .Where(defect => defect.MarkerPosition is not null && defect.Status != ModelDefectStatus.Cancelled)
+            .Select(defect => new ViewerMarker(
+                defect.Id,
+                "!",
+                $"{defect.Number} {defect.DefectTypeCode} ({defect.Severity})",
+                defect.MarkerPosition!,
+                defect.Status == ModelDefectStatus.Resolved
+                    ? "model-viewer-marker--defect-resolved"
+                    : $"model-viewer-marker--defect-{defect.Severity.ToString().ToLowerInvariant()}",
+                defect.PartName))
+            .ToList();
+    }
+
+    private void UpdateHeatMapColours()
+    {
+        _heatMapColours = _heatMapOn && _heatMap is not null
+            ? _heatMap.Parts.Select(part => new PartColour(part.PartName, part.ColourHex)).ToList()
+            : null;
+    }
+
+    private async Task HeatMapToggled(bool isOn)
+    {
+        _heatMapOn = isOn;
+        UpdateHeatMapColours();
+        await Task.CompletedTask;
+    }
+
+    private async Task MetricChanged(HeatMapMetric metric)
+    {
+        _metric = metric;
+        await ReloadAnalysisAsync();
+    }
+
+    private async Task GroupingChanged(ParetoGrouping grouping)
+    {
+        _grouping = grouping;
+        await ReloadParetoAsync();
+    }
+
+    // ---- recording a defect -----------------------------------------------------------------------
+
+    private void StartRecording()
+    {
+        _recording = true;
+        _pick = null;
+        _defectCodeId = null;
+        _reasonCode = null;
+        _severity = null;
+        _quantity = 1;
+        _notes = null;
+        _orderNumber = Order;
+        _lotNumber = Lot;
+        _serialNumber = Serial;
+        _raiseNonconformance = false;
+        _photoName = null;
+        _photoBytes = null;
+    }
+
+    private async Task CancelRecordingAsync()
+    {
+        _recording = false;
+        _pick = null;
+        if (_viewer is not null)
+        {
+            await _viewer.ClearPickAsync();
+        }
+    }
+
+    private async Task ModelPicked(ModelPick pick)
+    {
+        _pick = pick;
+        await OnOutput.InvokeAsync(new KeyValuePair<string, string>("part", pick.PartName ?? string.Empty));
+    }
+
+    private async Task PhotoSelected(InputFileChangeEventArgs eventArgs)
+    {
+        try
+        {
+            await using var stream = eventArgs.File.OpenReadStream(maxAllowedSize: MES.Domain.ModelDefects.ModelDefectPhoto.MaxBytes);
+            _photoBytes = await MES.Models3D.ModelFileReader.ReadLimitedAsync(stream, MES.Domain.ModelDefects.ModelDefectPhoto.MaxBytes, CancellationToken.None);
+            _photoName = eventArgs.File.Name;
+        }
+        catch (Exception exception) when (exception is IOException or MES.Application.Common.ValidationFailedException)
+        {
+            _photoBytes = null;
+            _photoName = null;
+            Backend.Report(exception);
+        }
+    }
+
+    private async Task SaveDefectAsync()
+    {
+        if (_pick is null || _pick.PartName is null || _defectCodeId is null)
+        {
+            Backend.Report(new MES.Domain.Common.DomainException("Click a named part of the model and choose the defect type first."));
+            return;
+        }
+        var request = new RecordModelDefectRequest(
+            ModelId, _pick.PartName, _pick.Position, _defectCodeId.Value, _reasonCode, _severity, _quantity, _notes,
+            null, null, null, null, null, _raiseNonconformance, _orderNumber, _lotNumber, _serialNumber);
+        var (saved, defect) = await Backend.TryAsync<IModelDefectService, ModelDefectDto>(
+            service => service.RecordAsync(request), "Defect recorded.");
+        if (!saved || defect is null)
+        {
+            return;
+        }
+        if (_photoBytes is not null)
+        {
+            var photoBytes = _photoBytes;
+            await Backend.TryAsync<IModelDefectService, ModelDefectDto>(service => service.SetPhotoAsync(defect.Id, photoBytes));
+        }
+        await CancelRecordingAsync();
+        _selectedDefectId = defect.Id;
+        _activeTab = 1;
+        await OnOutput.InvokeAsync(new KeyValuePair<string, string>("defect", defect.Number));
+        await ReloadAnalysisAsync();
+    }
+
+    // ---- the defect list ---------------------------------------------------------------------------
+
+    private async Task DefectMarkerClicked(Guid defectId)
+    {
+        var defect = _defects.FirstOrDefault(existing => existing.Id == defectId);
+        if (defect is not null)
+        {
+            _activeTab = 1;
+            await FocusDefectAsync(defect);
+        }
+    }
+
+    private async Task FocusDefectAsync(ModelDefectDto defect)
+    {
+        _selectedDefectId = _selectedDefectId == defect.Id ? null : defect.Id;
+        if (_selectedDefectId is not null && _viewer is not null)
+        {
+            await _viewer.FocusPointAsync(defect.MarkerPosition, defect.PartName);
+        }
+    }
+
+    private async Task RaiseNonconformanceAsync(ModelDefectDto defect)
+    {
+        var succeeded = await Backend.TryAsync<IModelDefectService, ModelDefectDto>(
+            service => service.RaiseNonconformanceAsync(defect.Id), "Nonconformance reported.");
+        if (succeeded.Ok)
+        {
+            await ReloadAnalysisAsync();
+        }
+    }
+
+    private void OpenClose(ModelDefectDto defect, bool isResolve)
+    {
+        _closeDefect = defect;
+        _closeIsResolve = isResolve;
+        _closeComment = null;
+        _closeVisible = true;
+    }
+
+    private async Task CloseDefectAsync(FormDialogResult result)
+    {
+        if (_closeDefect is null)
+        {
+            return;
+        }
+        var defectId = _closeDefect.Id;
+        var request = new ResolveModelDefectRequest(_closeComment ?? string.Empty);
+        var succeeded = _closeIsResolve
+            ? await Backend.TryAsync<IModelDefectService, ModelDefectDto>(service => service.ResolveAsync(defectId, request), "Defect resolved.")
+            : await Backend.TryAsync<IModelDefectService, ModelDefectDto>(service => service.CancelAsync(defectId, request), "Defect cancelled.");
+        if (succeeded.Ok)
+        {
+            result.Saved = true;
+            await ReloadAnalysisAsync();
+        }
+    }
+}
