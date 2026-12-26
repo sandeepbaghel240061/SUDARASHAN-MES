@@ -11180,3 +11180,108 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226140425_Containment'
+)
+BEGIN
+    IF SCHEMA_ID(N'ops') IS NULL EXEC(N'CREATE SCHEMA [ops];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226140425_Containment'
+)
+BEGIN
+    CREATE TABLE [ops].[ContainmentActions] (
+        [Id] uniqueidentifier NOT NULL,
+        [CaseId] uniqueidentifier NOT NULL,
+        [Kind] nvarchar(50) NOT NULL,
+        [Description] nvarchar(500) NOT NULL,
+        [AssignedTo] nvarchar(256) NULL,
+        [DueAtUtc] datetimeoffset NULL,
+        [CompletedBy] nvarchar(256) NULL,
+        [CompletedAtUtc] datetimeoffset NULL,
+        [ResultNote] nvarchar(500) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_ContainmentActions] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226140425_Containment'
+)
+BEGIN
+    CREATE TABLE [ops].[ContainmentCases] (
+        [Id] uniqueidentifier NOT NULL,
+        [Number] nvarchar(50) NOT NULL,
+        [Title] nvarchar(200) NOT NULL,
+        [Reason] nvarchar(1000) NOT NULL,
+        [MaterialCode] nvarchar(50) NULL,
+        [LotNumber] nvarchar(50) NULL,
+        [ProductionOrderNumber] nvarchar(50) NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [OpenedBy] nvarchar(256) NOT NULL,
+        [OpenedAtUtc] datetimeoffset NOT NULL,
+        [ClosedBy] nvarchar(256) NULL,
+        [ClosedAtUtc] datetimeoffset NULL,
+        [ClosingNote] nvarchar(1000) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_ContainmentCases] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226140425_Containment'
+)
+BEGIN
+    CREATE INDEX [IX_ContainmentActions_CaseId] ON [ops].[ContainmentActions] ([CaseId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226140425_Containment'
+)
+BEGIN
+    CREATE INDEX [IX_ContainmentCases_Status] ON [ops].[ContainmentCases] ([Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226140425_Containment'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_ContainmentCases_TenantId_Number] ON [ops].[ContainmentCases] ([TenantId], [Number]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226140425_Containment'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261226140425_Containment', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

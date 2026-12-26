@@ -14704,3 +14704,134 @@ END;
 
 /
 
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226140502_Containment';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "ops_ContainmentActions" (
+        "Id" RAW(16) NOT NULL,
+        "CaseId" RAW(16) NOT NULL,
+        "Kind" NVARCHAR2(50) NOT NULL,
+        "Description" NVARCHAR2(500),
+        "AssignedTo" NVARCHAR2(256),
+        "DueAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "CompletedBy" NVARCHAR2(256),
+        "CompletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ResultNote" NVARCHAR2(500),
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_ops_ContainmentActions" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226140502_Containment';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "ops_ContainmentCases" (
+        "Id" RAW(16) NOT NULL,
+        "Number" NVARCHAR2(50),
+        "Title" NVARCHAR2(200),
+        "Reason" NVARCHAR2(1000),
+        "MaterialCode" NVARCHAR2(50),
+        "LotNumber" NVARCHAR2(50),
+        "ProductionOrderNumber" NVARCHAR2(50),
+        "Status" NVARCHAR2(50) NOT NULL,
+        "OpenedBy" NVARCHAR2(256),
+        "OpenedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "ClosedBy" NVARCHAR2(256),
+        "ClosedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ClosingNote" NVARCHAR2(1000),
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_ops_ContainmentCases" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226140502_Containment';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_ops_ContainmentActions_CaseId" ON "ops_ContainmentActions" ("CaseId")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226140502_Containment';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_ops_ContainmentCases_Status" ON "ops_ContainmentCases" ("Status")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226140502_Containment';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE UNIQUE INDEX "IX_ops_ContainmentCases_TenantId_Number" ON "ops_ContainmentCases" (CASE WHEN "IsDeleted" = 0 THEN "TenantId" END, CASE WHEN "IsDeleted" = 0 THEN "Number" END)'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226140502_Containment';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES (N''20261226140502_Containment'', N''10.0.16'')'
+    ;
+ END IF;
+END;
+
+/
+

@@ -42,6 +42,7 @@
     <ProjectReference Include="..\..\src\MES.Wms\MES.Wms.csproj" />
     <ProjectReference Include="..\..\src\MES.ShopSupport\MES.ShopSupport.csproj" />
     <ProjectReference Include="..\..\src\MES.Dispensing\MES.Dispensing.csproj" />
+    <ProjectReference Include="..\..\src\MES.Operations\MES.Operations.csproj" />
     <ProjectReference Include="..\..\src\MES.SupplierQuality\MES.SupplierQuality.csproj" />
     <ProjectReference Include="..\..\src\MES.DocumentControl\MES.DocumentControl.csproj" />
   </ItemGroup>

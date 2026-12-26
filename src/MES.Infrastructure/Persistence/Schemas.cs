@@ -31,6 +31,7 @@ public static class Schemas
     public const string Wms = "wms";
     public const string Shop = "shop";
     public const string Dispensing = "dispensing";
+    public const string Operations = "ops";
     public const string SupplierQuality = "supplierquality";
     public const string Documents = "documents";
     public const string Serialization = "serialization";
@@ -52,7 +53,7 @@ public static class Schemas
     public static readonly string[] All =
     [
         Security, Organization, MasterData, Engineering, Bom, Routing, ProcessEngine, Production, Machine, Automation,
-        Automotive, Pharmaceutical, ElectronicRecords, Electronics, Models3D, ModelDefects, Rework, Kitting, Shipping, Recipes, Energy, Wms, Shop, Dispensing, SupplierQuality, Documents, Serialization, Deployment, Custom, Quality, ReasonCodes, Maintenance, Warehouse, Material, Workforce, Traceability,
+        Automotive, Pharmaceutical, ElectronicRecords, Electronics, Models3D, ModelDefects, Rework, Kitting, Shipping, Recipes, Energy, Wms, Shop, Dispensing, Operations, SupplierQuality, Documents, Serialization, Deployment, Custom, Quality, ReasonCodes, Maintenance, Warehouse, Material, Workforce, Traceability,
         Integration, Reporting, Audit, Configuration, Notification,
     ];
 

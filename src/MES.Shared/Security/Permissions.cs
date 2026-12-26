@@ -316,6 +316,28 @@ public static class Permissions
         public const string Manage = "dispensing.manage";
     }
 
+    public static class Cockpit
+    {
+        /// <summary>See the operations cockpit (each tile only for areas the user may read).</summary>
+        public const string Read = "cockpit.read";
+    }
+
+    public static class Containment
+    {
+        /// <summary>See containment cases.</summary>
+        public const string Read = "containment.read";
+        /// <summary>Open, extend and close containment cases.</summary>
+        public const string Manage = "containment.manage";
+        /// <summary>Complete containment actions (this blocks lots and holds orders).</summary>
+        public const string Execute = "containment.execute";
+    }
+
+    public static class Compliance
+    {
+        /// <summary>See the Part 11 and data subject reports.</summary>
+        public const string Read = "compliance.read";
+    }
+
     public static class Issues
     {
         /// <summary>See issues.</summary>
@@ -593,6 +615,11 @@ public static class Permissions
         new(Dispensing.Operate, "Weighing and dispensing", "Weigh ingredients of a running batch"),
         new(Dispensing.Verify, "Weighing and dispensing", "Confirm the weighing of someone else"),
         new(Dispensing.Manage, "Weighing and dispensing", "Maintain and calibrate scales"),
+        new(Cockpit.Read, "Operations cockpit", "See the operations cockpit"),
+        new(Containment.Read, "Containment", "See containment cases"),
+        new(Containment.Manage, "Containment", "Open, extend and close containment cases"),
+        new(Containment.Execute, "Containment", "Complete containment actions (blocks lots, holds orders)"),
+        new(Compliance.Read, "Compliance reports", "See the Part 11 and data subject reports"),
         new(Issues.Read, "Issue management", "See shop floor issues"),
         new(Issues.Report, "Issue management", "Report issues and add comments"),
         new(Issues.Resolve, "Issue management", "Resolve issues with a resolution"),

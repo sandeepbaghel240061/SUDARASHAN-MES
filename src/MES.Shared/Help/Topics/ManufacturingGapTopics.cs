@@ -46,6 +46,25 @@ internal static class ManufacturingGapTopics
             .Example("Critical issue: the filler leaks. It is due in 4 hours; if nobody solved it, Escalate overdue marks it level 1.")
             .Build();
 
+        yield return HelpTopicBuilder.For("/cockpit", "Operations cockpit", "One page that shows what needs attention in the plant right now.")
+            .Operation("Read the tiles", "Each tile is a count (orders in execution and on hold, Andon calls, machine alarms, nonconformances, maintenance, batches, issues, warehouse tasks, people clocked in, scales to calibrate, containment cases). Yellow and red tiles need action; press a tile to open its page.", "You only see tiles for areas you may read.")
+            .Operation("Refresh", "Press Refresh to count again.")
+            .Example("Two overdue issues and one critical machine alarm: both tiles are coloured, the rest is grey.")
+            .Build();
+
+        yield return HelpTopicBuilder.For("/containment", "Containment", "Stop the damage first: a case for a suspect lot, order or process, with actions that must all be done before it can be closed.")
+            .Operation("Open a case", "Enter title and reason, and optionally material, lot and production order. Actions to block the lot and hold the order are suggested.")
+            .Operation("Do an action", "Press Done on an action. Block lot blocks the lot in stock; Hold order puts the order on hold. Other actions (inspect, sort, notify) are checked off by hand.", "A running operation must be paused before its order can be held.")
+            .Operation("Close", "When every action is done, write a closing note and press Close case.")
+            .Example("Lot L-77 of RESIN shows contamination: open a case with lot L-77, press Done on Block lot, add an Inspect action for the line leader.")
+            .Build();
+
+        yield return HelpTopicBuilder.For("/compliance", "Compliance reports", "Reports for auditors: electronic records (21 CFR Part 11) and personal data (GDPR).")
+            .Operation("Part 11 summary", "Choose a period and press Create report: audit trail volume by action and user, electronic signatures by meaning, a check that no signature was changed after signing, and sign-in results with findings in plain words.")
+            .Operation("Data subject report", "Enter the user name of a person and press Create report: how many records name the person in each area and their audit trail.", "Nothing is deleted. Batch records and signatures are kept for traceability; deactivate the account to limit use.")
+            .Example("An auditor asks who touched batch records in November: create the Part 11 summary for November and open the audit page for details.")
+            .Build();
+
         yield return HelpTopicBuilder.For("/dispensing", "Weighing and dispensing", "Weigh the ingredients of a running batch on a calibrated scale, container by container, with lot check and confirmation by a second person.")
             .Operation("Weigh an ingredient", "Choose the running batch and the scale, press Weigh on the ingredient, enter lot, tare (empty container) and the gross reading and press Record weighing.", "The net weight is gross minus tare. The lot must be released and not expired, and one ingredient uses one lot.")
             .Operation("Several containers", "Weigh each container separately. Tick 'Last container' on the final one: the total is written into the batch record. Below the lower limit a deviation note is required; above the upper limit the weighing is refused.")

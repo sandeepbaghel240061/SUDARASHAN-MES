@@ -1,0 +1,137 @@
+@page "/containment"
+@inject Backend Backend
+
+<PageTitle>Containment · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Containment" Subtitle="Stop the damage first: actions for a suspect lot, order or process." />
+
+@if (CanManage)
+{
+    <MudPaper Class="pa-3 mb-3">
+        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudTextField @bind-Value="_title" Label="Title" Style="min-width:260px" />
+            <MudTextField @bind-Value="_reason" Label="Reason" Style="min-width:300px" />
+            <MudTextField @bind-Value="_materialCode" Label="Material (optional)" Style="max-width:160px" />
+            <MudTextField @bind-Value="_lotNumber" Label="Lot (optional)" Style="max-width:140px" />
+            <MudTextField @bind-Value="_orderNumber" Label="Order (optional)" Style="max-width:150px" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="OpenAsync">Open case</MudButton>
+        </MudStack>
+    </MudPaper>
+}
+
+<MudCheckBox T="bool" Value="_openOnly" ValueChanged="OpenOnlyChanged" Label="Open cases only" />
+@foreach (var containment in _cases)
+{
+    <MudPaper Class="pa-3 mb-2">
+        <MudText Typo="Typo.subtitle1">@containment.Number · @containment.Title <MudChip T="string" Size="Size.Small">@containment.Status</MudChip></MudText>
+        <MudText Typo="Typo.body2">@containment.Reason (opened by @containment.OpenedBy)</MudText>
+        <MudText Typo="Typo.caption">@(string.Join(" · ", new[] { containment.MaterialCode, containment.LotNumber is null ? null : "lot " + containment.LotNumber, containment.ProductionOrderNumber is null ? null : "order " + containment.ProductionOrderNumber }.Where(part => part is not null)))</MudText>
+        <MudSimpleTable Dense="true" Elevation="0" Class="mt-1">
+            <thead><tr><th>Action</th><th>Owner</th><th>Due</th><th>Result</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var action in containment.Actions)
+                {
+                    <tr style="@(action.IsOverdue ? "background:#fdecea" : "")">
+                        <td>@action.Kind: @action.Description</td>
+                        <td>@action.AssignedTo</td>
+                        <td>@(action.DueAtUtc?.LocalDateTime.ToString("g"))</td>
+                        <td>@(action.IsDone ? $"{action.CompletedBy}: {action.ResultNote}" : "")</td>
+                        <td>
+                            @if (!action.IsDone && CanExecute && containment.Status != ContainmentStatus.Closed)
+                            {
+                                <MudButton Size="Size.Small" OnClick="() => CompleteAsync(containment.Id, action.Id)">Done</MudButton>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        @if (CanManage && containment.Status != ContainmentStatus.Closed)
+        {
+            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2" Wrap="Wrap.Wrap">
+                <MudSelect T="ContainmentActionKind" @bind-Value="_newKind" Label="New action" Style="max-width:150px">
+                    @foreach (var kind in Enum.GetValues<ContainmentActionKind>())
+                    {
+                        <MudSelectItem T="ContainmentActionKind" Value="kind">@kind</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudTextField @bind-Value="_newDescription" Label="What" Style="min-width:260px" />
+                <MudTextField @bind-Value="_newOwner" Label="Owner" Style="max-width:160px" />
+                <MudButton OnClick="() => AddActionAsync(containment.Id)">Add action</MudButton>
+                <MudTextField @bind-Value="_closingNote" Label="Closing note" Style="min-width:240px" />
+                <MudButton Color="Color.Primary" OnClick="() => CloseAsync(containment.Id)">Close case</MudButton>
+            </MudStack>
+        }
+    </MudPaper>
+}
+@if (_cases.Count == 0)
+{
+    <MudText Color="Color.Secondary">No containment cases.</MudText>
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<ContainmentCaseDto> _cases = [];
+    private bool _openOnly = true;
+    private string? _title, _reason, _materialCode, _lotNumber, _orderNumber, _newDescription, _newOwner, _closingNote;
+    private ContainmentActionKind _newKind = ContainmentActionKind.Inspect;
+
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Containment.Manage);
+    private bool CanExecute => Permissions.Has(MES.Shared.Security.Permissions.Containment.Execute);
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var openOnly = _openOnly;
+        var (loaded, cases) = await Backend.TryAsync<IContainmentService, IReadOnlyList<ContainmentCaseDto>>(service => service.ListAsync(openOnly));
+        _cases = loaded && cases is not null ? cases : [];
+    }
+
+    private async Task OpenOnlyChanged(bool openOnly)
+    {
+        _openOnly = openOnly;
+        await LoadAsync();
+    }
+
+    private async Task OpenAsync()
+    {
+        var request = new OpenContainmentRequest(_title ?? "", _reason ?? "", Blank(_materialCode), Blank(_lotNumber), Blank(_orderNumber));
+        if ((await Backend.TryAsync<IContainmentService, ContainmentCaseDto>(service => service.OpenAsync(request), "Case opened.")).Ok)
+        {
+            _title = _reason = _materialCode = _lotNumber = _orderNumber = null;
+            await LoadAsync();
+        }
+    }
+
+    private async Task CompleteAsync(Guid caseId, Guid actionId)
+    {
+        if ((await Backend.TryAsync<IContainmentService, ContainmentCaseDto>(
+                service => service.CompleteActionAsync(caseId, actionId, new CompleteContainmentActionRequest(null)), "Action done.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task AddActionAsync(Guid caseId)
+    {
+        var request = new AddContainmentActionRequest(_newKind, _newDescription ?? "", Blank(_newOwner), null);
+        if ((await Backend.TryAsync<IContainmentService, ContainmentCaseDto>(service => service.AddActionAsync(caseId, request), "Action added.")).Ok)
+        {
+            _newDescription = null;
+            await LoadAsync();
+        }
+    }
+
+    private async Task CloseAsync(Guid caseId)
+    {
+        var note = _closingNote ?? "";
+        if ((await Backend.TryAsync<IContainmentService, ContainmentCaseDto>(service => service.CloseAsync(caseId, new CloseContainmentRequest(note)), "Case closed.")).Ok)
+        {
+            _closingNote = null;
+            await LoadAsync();
+        }
+    }
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

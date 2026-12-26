@@ -1,0 +1,70 @@
+@page "/compliance"
+@inject Backend Backend
+
+<PageTitle>Compliance reports · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Compliance reports" Subtitle="Electronic records (21 CFR Part 11) and personal data (GDPR)." />
+
+<MudText Typo="Typo.subtitle1" Class="mb-1">Part 11 summary</MudText>
+<MudPaper Class="pa-3 mb-3">
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudDatePicker Label="From" @bind-Date="_from" Style="max-width:180px" />
+        <MudDatePicker Label="To" @bind-Date="_to" Style="max-width:180px" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Part11Async">Create report</MudButton>
+    </MudStack>
+</MudPaper>
+@if (_part11 is { } report)
+{
+    <MudText Typo="Typo.body2" Class="mb-1">@report.FromUtc.LocalDateTime.ToString("d") to @report.ToUtc.LocalDateTime.ToString("d"): @report.AuditEntries audit entries, @report.SignatureChain.Signatures signatures (chain @(report.SignatureChain.IsIntact ? "intact" : $"BROKEN at {report.SignatureChain.BrokenLinks} place(s)")), sign-ins @report.SuccessfulLogins ok / @report.FailedLogins failed / @report.LockedOutLogins locked, @report.SessionsCreated sessions.</MudText>
+    <MudAlert Severity="@(report.SignatureChain.IsIntact ? Severity.Info : Severity.Error)" Class="mb-2">
+        @foreach (var finding in report.Findings)
+        {
+            <div>@finding</div>
+        }
+    </MudAlert>
+    <MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap">
+        <MudSimpleTable Dense="true" Elevation="0"><thead><tr><th>Audit action</th><th>Entries</th></tr></thead><tbody>@foreach (var row in report.AuditByAction) { <tr><td>@row.Name</td><td>@row.Count</td></tr> }</tbody></MudSimpleTable>
+        <MudSimpleTable Dense="true" Elevation="0"><thead><tr><th>User (top 20)</th><th>Entries</th></tr></thead><tbody>@foreach (var row in report.AuditByUser) { <tr><td>@row.Name</td><td>@row.Count</td></tr> }</tbody></MudSimpleTable>
+        <MudSimpleTable Dense="true" Elevation="0"><thead><tr><th>Signature meaning</th><th>Signatures</th></tr></thead><tbody>@foreach (var row in report.SignaturesByMeaning) { <tr><td>@row.Name</td><td>@row.Count</td></tr> }</tbody></MudSimpleTable>
+    </MudStack>
+}
+
+<MudText Typo="Typo.subtitle1" Class="mt-4 mb-1">Data subject report (GDPR)</MudText>
+<MudPaper Class="pa-3 mb-3">
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudTextField @bind-Value="_userName" Label="User name" Style="min-width:240px" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SubjectAsync">Create report</MudButton>
+    </MudStack>
+</MudPaper>
+@if (_subject is { } subject)
+{
+    <MudText Typo="Typo.body2" Class="mb-1">@subject.RetentionNote</MudText>
+    <MudSimpleTable Dense="true" Elevation="0" Class="mb-2"><thead><tr><th>Where @subject.UserName appears</th><th>Records</th></tr></thead><tbody>@foreach (var row in subject.RecordsHoldingTheName) { <tr><td>@row.Name</td><td>@row.Count</td></tr> }</tbody></MudSimpleTable>
+    <MudText Typo="Typo.caption">Audit trail (latest @subject.AuditTrail.Count of @subject.AuditTrailTotal)</MudText>
+    <MudSimpleTable Dense="true" Elevation="0">
+        <thead><tr><th>Time</th><th>Action</th><th>Entity</th><th>Reason</th></tr></thead>
+        <tbody>@foreach (var entry in subject.AuditTrail.Take(100)) { <tr><td>@entry.OccurredAtUtc.LocalDateTime.ToString("g")</td><td>@entry.Action</td><td>@entry.EntityType @entry.EntityId</td><td>@entry.Reason</td></tr> }</tbody>
+    </MudSimpleTable>
+}
+
+@code {
+    private DateTime? _from = DateTime.Today.AddDays(-30);
+    private DateTime? _to = DateTime.Today;
+    private string? _userName;
+    private Part11ReportDto? _part11;
+    private DataSubjectReportDto? _subject;
+
+    private async Task Part11Async()
+    {
+        DateTimeOffset? from = _from is { } fromDate ? new DateTimeOffset(fromDate.Date, TimeZoneInfo.Local.GetUtcOffset(fromDate.Date)) : null;
+        DateTimeOffset? to = _to is { } toDate ? new DateTimeOffset(toDate.Date.AddDays(1).AddTicks(-1), TimeZoneInfo.Local.GetUtcOffset(toDate.Date)) : null;
+        var (loaded, report) = await Backend.TryAsync<IComplianceReportService, Part11ReportDto>(service => service.Part11Async(from, to));
+        _part11 = loaded ? report : null;
+    }
+
+    private async Task SubjectAsync()
+    {
+        var name = _userName ?? "";
+        var (loaded, report) = await Backend.TryAsync<IComplianceReportService, DataSubjectReportDto>(service => service.DataSubjectAsync(name));
+        _subject = loaded ? report : null;
+    }
+}

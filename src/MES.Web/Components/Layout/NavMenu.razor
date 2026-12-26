@@ -228,6 +228,24 @@
         <MudNavLink Href="/shipping" Icon="@Icons.Material.Filled.LocalShipping">Packaging and shipping</MudNavLink>
     }
 
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Cockpit.Read) || Permissions.Has(MES.Shared.Security.Permissions.Containment.Read) || Permissions.Has(MES.Shared.Security.Permissions.Compliance.Read))
+    {
+        <MudNavGroup Title="Operations" Icon="@Icons.Material.Filled.Dashboard" Expanded="false">
+            @if (Permissions.Has(MES.Shared.Security.Permissions.Cockpit.Read))
+            {
+                <MudNavLink Href="/cockpit">Cockpit</MudNavLink>
+            }
+            @if (Permissions.Has(MES.Shared.Security.Permissions.Containment.Read))
+            {
+                <MudNavLink Href="/containment">Containment</MudNavLink>
+            }
+            @if (Permissions.Has(MES.Shared.Security.Permissions.Compliance.Read))
+            {
+                <MudNavLink Href="/compliance">Compliance reports</MudNavLink>
+            }
+        </MudNavGroup>
+    }
+
     @if (Permissions.Has(MES.Shared.Security.Permissions.Dispensing.Read))
     {
         <MudNavLink Href="/dispensing" Icon="@Icons.Material.Filled.Scale">Weighing and dispensing</MudNavLink>

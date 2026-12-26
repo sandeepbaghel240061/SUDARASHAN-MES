@@ -208,6 +208,12 @@ public static class ModuleCatalog
             ModuleStatus.Partial,
             "In development, not production-ready: supplier corrective action requests (SCAR) with due date, supplier response (root cause and action), review and close with effectiveness, link to a nonconformance; supplier scorecard from decided incoming inspection lots (accepted, accepted with deviation, rejected), nonconformances and overdue corrective actions, with score and rating A to D. Not yet: supplier audits and certificates, delivery punctuality, price and cost of poor quality, supplier portal for the response, screens."),
         new(
+            "MES.Operations",
+            "Operations cockpit, containment, compliance reports",
+            6,
+            ModuleStatus.Partial,
+            "In development, not production-ready: cockpit tiles across production, Andon, machines, quality, maintenance, batches, issues, warehouse, people, scales and containment (only for areas the user may read); containment cases with actions that block a lot or hold an order and close only when all actions are done; Part 11 summary (audit trail volume, signatures by meaning, signature chain check, sign-in results, findings) and GDPR data subject report with audit trail export. Not yet: auto-refresh and thresholds per plant, SOP linking to controlled documents, anonymization workflow, scheduled report delivery."),
+        new(
             "MES.Dispensing",
             "Weighing and dispensing",
             6,

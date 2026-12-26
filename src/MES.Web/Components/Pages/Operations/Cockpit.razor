@@ -1,0 +1,51 @@
+@page "/cockpit"
+@inject Backend Backend
+@inject NavigationManager Navigation
+
+<PageTitle>Operations cockpit · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Operations cockpit" Subtitle="What needs attention in the plant right now.">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" OnClick="LoadAsync">Refresh</MudButton>
+    </Actions>
+</PageHeader>
+
+@if (_cockpit is { } cockpit)
+{
+    <MudText Typo="Typo.caption" Class="mb-2">Counted at @cockpit.GeneratedAtUtc.LocalDateTime.ToString("T")</MudText>
+    @foreach (var area in cockpit.Tiles.GroupBy(tile => tile.Area))
+    {
+        <MudText Typo="Typo.subtitle1" Class="mt-3 mb-1">@area.Key</MudText>
+        <MudStack Row="true" Spacing="3" Wrap="Wrap.Wrap">
+            @foreach (var tile in area)
+            {
+                <MudPaper Class="pa-3" Style="@($"min-width:200px;cursor:pointer;border-left:6px solid {ColourOf(tile.Severity)}")" @onclick="() => Navigation.NavigateTo(tile.Route)">
+                    <MudText Typo="Typo.caption">@tile.Label</MudText>
+                    <MudText Typo="Typo.h4">@tile.Count</MudText>
+                </MudPaper>
+            }
+        </MudStack>
+    }
+    @if (cockpit.Tiles.Count == 0)
+    {
+        <MudText Color="Color.Secondary">No area is available for your role.</MudText>
+    }
+}
+
+@code {
+    private CockpitDto? _cockpit;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var (loaded, cockpit) = await Backend.TryAsync<ICockpitService, CockpitDto>(service => service.GetAsync());
+        _cockpit = loaded ? cockpit : null;
+    }
+
+    private static string ColourOf(string severity) => severity switch
+    {
+        "Critical" => "#c62828",
+        "Warning" => "#f9a825",
+        _ => "#9e9e9e",
+    };
+}

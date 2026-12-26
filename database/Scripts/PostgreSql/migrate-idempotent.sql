@@ -10446,3 +10446,102 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226140353_Containment') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'ops') THEN
+            CREATE SCHEMA ops;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226140353_Containment') THEN
+    CREATE TABLE ops."ContainmentActions" (
+        "Id" uuid NOT NULL,
+        "CaseId" uuid NOT NULL,
+        "Kind" character varying(50) NOT NULL,
+        "Description" character varying(500) NOT NULL,
+        "AssignedTo" character varying(256),
+        "DueAtUtc" timestamp with time zone,
+        "CompletedBy" character varying(256),
+        "CompletedAtUtc" timestamp with time zone,
+        "ResultNote" character varying(500),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_ContainmentActions" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226140353_Containment') THEN
+    CREATE TABLE ops."ContainmentCases" (
+        "Id" uuid NOT NULL,
+        "Number" character varying(50) NOT NULL,
+        "Title" character varying(200) NOT NULL,
+        "Reason" character varying(1000) NOT NULL,
+        "MaterialCode" character varying(50),
+        "LotNumber" character varying(50),
+        "ProductionOrderNumber" character varying(50),
+        "Status" character varying(50) NOT NULL,
+        "OpenedBy" character varying(256) NOT NULL,
+        "OpenedAtUtc" timestamp with time zone NOT NULL,
+        "ClosedBy" character varying(256),
+        "ClosedAtUtc" timestamp with time zone,
+        "ClosingNote" character varying(1000),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_ContainmentCases" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226140353_Containment') THEN
+    CREATE INDEX "IX_ContainmentActions_CaseId" ON ops."ContainmentActions" ("CaseId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226140353_Containment') THEN
+    CREATE INDEX "IX_ContainmentCases_Status" ON ops."ContainmentCases" ("Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226140353_Containment') THEN
+    CREATE UNIQUE INDEX "IX_ContainmentCases_TenantId_Number" ON ops."ContainmentCases" ("TenantId", "Number") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226140353_Containment') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261226140353_Containment', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
