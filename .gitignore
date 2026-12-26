@@ -488,3 +488,6 @@ private-key*.pem
 licence-private*
 LicenceCreator/
 *.meslicence
+
+# Helper tools run state
+tools/.run/
