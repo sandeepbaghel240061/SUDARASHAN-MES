@@ -305,6 +305,19 @@ public sealed class GraphEditor
             .ToList();
     }
 
+    public void SetDesignStatus(ProcessDesignStatus status)
+    {
+        BeginChange();
+        Graph.DesignStatus = status;
+    }
+
+    /// <summary>Protects the design for one user, or removes the protection when userName is empty.</summary>
+    public void SetProtection(string? userName)
+    {
+        BeginChange();
+        Graph.ProtectedBy = string.IsNullOrWhiteSpace(userName) ? null : userName;
+    }
+
     public void AddVariable()
     {
         BeginChange();

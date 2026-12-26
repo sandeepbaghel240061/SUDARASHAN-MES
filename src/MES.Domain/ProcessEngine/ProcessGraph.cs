@@ -146,6 +146,15 @@ public sealed record GraphIssue(GraphIssueSeverity Severity, string? NodeId, str
 /// The design of a process: its steps (nodes), the connections between them (edges) and its variables. It is
 /// stored as JSON in the process version and is frozen once the version is released.
 /// </summary>
+/// <summary>How far the design of a process has come. Kept inside the design, so it needs no database change.</summary>
+public enum ProcessDesignStatus
+{
+    DesignInProgress = 0,
+    Prototype = 1,
+    DevelopmentInProgress = 2,
+    OnHold = 3
+}
+
 public sealed class ProcessGraph
 {
     public const int MaximumNodes = 500;
@@ -157,6 +166,9 @@ public sealed class ProcessGraph
         WriteIndented = false,
     };
 
+    public ProcessDesignStatus DesignStatus { get; set; } = ProcessDesignStatus.DesignInProgress;
+    /// <summary>User who protected the design: nobody else can change it until it is unprotected (empty = not protected).</summary>
+    public string? ProtectedBy { get; set; }
     public List<ProcessNode> Nodes { get; set; } = [];
     public List<ProcessEdge> Edges { get; set; } = [];
     public List<ProcessVariableDefinition> Variables { get; set; } = [];

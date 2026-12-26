@@ -248,3 +248,10 @@ pre.pb-code { background: #1b1b1b; padding: 8px; margin: 0; overflow: auto; font
 .pb-varname { font-weight: 600; flex: 1; }
 .pb-varstep { display: block; margin: 1px 0 1px 22px; background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; font-size: 12px; }
 .pb-zoompreset { background: transparent; color: inherit; border: 0; font-size: inherit; cursor: pointer; }
+.pb-node-highlighted .pb-block-body, .pb-node-highlighted rect:first-of-type { stroke: #f5c518; stroke-width: 3; }
+.pb-subtabs { display: flex; gap: 2px; margin: 6px 0; border-bottom: 1px solid rgba(255,255,255,.15); }
+.pb-subtabs button { background: none; border: 0; color: inherit; padding: 4px 8px; cursor: pointer; white-space: nowrap; }
+.pb-subtabs button.pb-current { border-bottom: 2px solid #4aa3ff; font-weight: 600; }
+.pb-richbar { display: flex; gap: 4px; margin: 4px 0; }
+.pb-richbar button { padding: 2px 8px; cursor: pointer; }
+.pb-richpreview { border: 1px solid rgba(255,255,255,.15); padding: 6px; min-height: 40px; }
