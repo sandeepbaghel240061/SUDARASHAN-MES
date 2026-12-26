@@ -30,6 +30,10 @@ public static class SystemRoles
                 .ToArray()),
             [PlantManager] = ("Manages plant organization and configuration",
             [
+                Permissions.Wms.Read,
+                Permissions.Wms.Manage,
+                Permissions.Wms.Operate,
+                Permissions.Wms.ApproveCount,
                 Permissions.Documents.Read,
                 Permissions.Documents.Approve,
                 Permissions.SupplierQuality.Read,
@@ -262,6 +266,8 @@ public static class SystemRoles
             ]),
             [Operator] = ("Shop-floor operator",
             [
+                Permissions.Wms.Read,
+                Permissions.Wms.Operate,
                 Permissions.Documents.Read,
                 Permissions.Energy.Read,
                 Permissions.Energy.Record,
@@ -316,6 +322,7 @@ public static class SystemRoles
             ]),
             [ProductionSupervisor] = ("Runs the shift: dispatching, execution, holds, reversals, rework and order completion",
             [
+                Permissions.Wms.Read,
                 Permissions.Documents.Read,
                 Permissions.Energy.Read,
                 Permissions.Energy.Record,
@@ -373,6 +380,7 @@ public static class SystemRoles
             ]),
             [TeamLeader] = ("First responder on the line: answers Andon calls and supports operators",
             [
+                Permissions.Wms.Read,
                 Permissions.Documents.Read,
                 Permissions.Energy.Read,
                 Permissions.Energy.Record,
@@ -441,6 +449,9 @@ public static class SystemRoles
             ]),
             [StoreKeeper] = ("Receives, stores, moves and issues material and counts stock",
             [
+                Permissions.Wms.Read,
+                Permissions.Wms.Operate,
+                Permissions.Wms.Manage,
                 Permissions.Shipping.Read,
                 Permissions.Shipping.Pack,
                 Permissions.Shipping.Ship,

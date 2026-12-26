@@ -53,6 +53,7 @@ public static class LicenceFeatures
     public const string Shipping = "Shipping";
     public const string Recipes = "Recipes";
     public const string Energy = "Energy";
+    public const string Wms = "Wms";
     public const string SupplierQuality = "SupplierQuality";
     public const string DocumentControl = "DocumentControl";
     public const string GlobalProcessManager = "GlobalProcessManager";
@@ -169,6 +170,7 @@ public static class LicenceFeatures
 
             Module(Maintenance, "Maintenance and calibration", "Maintenance plans, work orders, calibration and tool management.", "Equipment", ["maintenance", "calibrations", "tools"], ["maintenance"]),
             Module(Workforce, "Workforce", "Skills, qualifications and labor tracking.", "Equipment", ["workforce"], ["workforce"]),
+            Module(Wms, "Warehouse management", "Receiving, putaway, picking, replenishment and cycle counting.", "Production", ["wms"], ["wms"]),
             Module(Energy, "Energy management", "Energy meters and consumption per order and machine.", "Equipment", ["energy"], ["energy"]),
             Module(MachineIntegration, "Machine integration and Andon", "Edge gateways, machine connections, live monitoring, alarms, Andon, notifications and the Machine Integrator.", "Equipment", ["machines", "andon", "notifications", "integrator"], ["machines", "andon", "notifications", "integrator"]),
 

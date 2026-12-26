@@ -24,6 +24,7 @@ using MES.Domain.Quality;
 using MES.Domain.Kitting;
 using MES.Domain.ReasonCodes;
 using MES.Domain.Energy;
+using MES.Domain.Wms;
 using MES.Domain.Recipes;
 using MES.Domain.Rework;
 using MES.Domain.Serialization;
@@ -142,6 +143,14 @@ public interface IApplicationDbContext
     DbSet<DocumentRevision> DocumentRevisions { get; }
     DbSet<DocumentAcknowledgement> DocumentAcknowledgements { get; }
     DbSet<SupplierCorrectiveAction> SupplierCorrectiveActions { get; }
+    DbSet<InboundDelivery> InboundDeliveries { get; }
+    DbSet<InboundDeliveryLine> InboundDeliveryLines { get; }
+    DbSet<WarehouseTask> WarehouseTasks { get; }
+    DbSet<PickList> PickLists { get; }
+    DbSet<PutawayRule> PutawayRules { get; }
+    DbSet<ReplenishmentRule> ReplenishmentRules { get; }
+    DbSet<CountSession> CountSessions { get; }
+    DbSet<CountLine> CountLines { get; }
     DbSet<EnergyMeter> EnergyMeters { get; }
     DbSet<EnergyReading> EnergyReadings { get; }
     DbSet<EmissionFactor> EmissionFactors { get; }
