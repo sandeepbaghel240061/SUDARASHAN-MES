@@ -228,6 +228,11 @@
         <MudNavLink Href="/shipping" Icon="@Icons.Material.Filled.LocalShipping">Packaging and shipping</MudNavLink>
     }
 
+    @if (Permissions.Has(MES.Shared.Security.Permissions.Dispensing.Read))
+    {
+        <MudNavLink Href="/dispensing" Icon="@Icons.Material.Filled.Scale">Weighing and dispensing</MudNavLink>
+    }
+
     @if (Permissions.Has(MES.Shared.Security.Permissions.Recipes.Read))
     {
         <MudNavLink Href="/recipes" Icon="@Icons.Material.Filled.Science">Recipes</MudNavLink>

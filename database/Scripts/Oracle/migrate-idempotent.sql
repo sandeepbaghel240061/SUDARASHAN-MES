@@ -14569,3 +14569,138 @@ END;
 
 /
 
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226135325_Dispensing';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "dispensing_DispensingRecords" (
+        "Id" RAW(16) NOT NULL,
+        "BatchId" RAW(16) NOT NULL,
+        "BatchNumber" NVARCHAR2(50),
+        "BatchIngredientId" RAW(16) NOT NULL,
+        "MaterialCode" NVARCHAR2(50),
+        "ScaleId" RAW(16) NOT NULL,
+        "ScaleCode" NVARCHAR2(50),
+        "LotNumber" NVARCHAR2(50),
+        "TareWeight" DECIMAL(18,4) NOT NULL,
+        "GrossWeight" DECIMAL(18,4) NOT NULL,
+        "NetQuantity" DECIMAL(18,4) NOT NULL,
+        "WeighedBy" NVARCHAR2(256),
+        "WeighedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "VerifiedBy" NVARCHAR2(256),
+        "VerifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_dispensing_DispensingRecords" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226135325_Dispensing';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "dispensing_WeighingScales" (
+        "Id" RAW(16) NOT NULL,
+        "Code" NVARCHAR2(50),
+        "Name" NVARCHAR2(200),
+        "UnitCode" NVARCHAR2(20),
+        "Capacity" DECIMAL(18,4) NOT NULL,
+        "Resolution" DECIMAL(18,6) NOT NULL,
+        "CalibrationIntervalDays" NUMBER(10) NOT NULL,
+        "LastCalibratedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "LastCalibratedBy" NVARCHAR2(256),
+        "Location" NVARCHAR2(200),
+        "IsActive" NUMBER(1) NOT NULL,
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_dispensing_WeighingScales" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226135325_Dispensing';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_dispensing_DispensingRecords_BatchId" ON "dispensing_DispensingRecords" ("BatchId")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226135325_Dispensing';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_dispensing_DispensingRecords_BatchIngredientId" ON "dispensing_DispensingRecords" ("BatchIngredientId")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226135325_Dispensing';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE UNIQUE INDEX "IX_dispensing_WeighingScales_TenantId_Code" ON "dispensing_WeighingScales" (CASE WHEN "IsDeleted" = 0 THEN "TenantId" END, CASE WHEN "IsDeleted" = 0 THEN "Code" END)'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226135325_Dispensing';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES (N''20261226135325_Dispensing'', N''10.0.16'')'
+    ;
+ END IF;
+END;
+
+/
+

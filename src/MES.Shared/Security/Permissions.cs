@@ -304,6 +304,18 @@ public static class Permissions
         public const string Manage = "labels.manage";
     }
 
+    public static class Dispensing
+    {
+        /// <summary>See scales, the dispensing worklist and weighings.</summary>
+        public const string Read = "dispensing.read";
+        /// <summary>Weigh ingredients of a running batch.</summary>
+        public const string Operate = "dispensing.operate";
+        /// <summary>Confirm the weighing of someone else.</summary>
+        public const string Verify = "dispensing.verify";
+        /// <summary>Maintain and calibrate scales.</summary>
+        public const string Manage = "dispensing.manage";
+    }
+
     public static class Issues
     {
         /// <summary>See issues.</summary>
@@ -577,6 +589,10 @@ public static class Permissions
         new(Labels.Read, "Label printing", "See printers, label templates, previews and the print log"),
         new(Labels.Print, "Label printing", "Print labels"),
         new(Labels.Manage, "Label printing", "Maintain label printers and templates"),
+        new(Dispensing.Read, "Weighing and dispensing", "See scales, the dispensing worklist and weighings"),
+        new(Dispensing.Operate, "Weighing and dispensing", "Weigh ingredients of a running batch"),
+        new(Dispensing.Verify, "Weighing and dispensing", "Confirm the weighing of someone else"),
+        new(Dispensing.Manage, "Weighing and dispensing", "Maintain and calibrate scales"),
         new(Issues.Read, "Issue management", "See shop floor issues"),
         new(Issues.Report, "Issue management", "Report issues and add comments"),
         new(Issues.Resolve, "Issue management", "Resolve issues with a resolution"),

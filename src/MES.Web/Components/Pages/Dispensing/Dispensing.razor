@@ -1,0 +1,230 @@
+@page "/dispensing"
+@inject Backend Backend
+
+<PageTitle>Weighing and dispensing · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Weighing and dispensing" Subtitle="Weigh the ingredients of a running batch on a calibrated scale. A second person confirms each weighing." />
+
+<MudPaper Class="pa-3 mb-3">
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudSelect T="Guid" Label="Running batch" Value="_batchId" ValueChanged="BatchChangedAsync" Style="min-width:260px">
+            @foreach (var batch in _batches)
+            {
+                <MudSelectItem T="Guid" Value="batch.Id">@(batch.Number + " · " + batch.RecipeCode)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="Guid" Label="Scale" @bind-Value="_scaleId" Style="min-width:220px">
+            @foreach (var scale in _scales.Where(scale => scale.IsActive))
+            {
+                <MudSelectItem T="Guid" Value="scale.Id">@(scale.Code + " · " + scale.Name + (scale.IsCalibrationCurrent ? "" : " (calibration expired)"))</MudSelectItem>
+            }
+        </MudSelect>
+    </MudStack>
+    @if (_batches.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="mt-2">No batch is running. Start a batch on the Batches page first.</MudText>
+    }
+</MudPaper>
+
+@if (_worklist is { } worklist)
+{
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="mb-3">
+        <thead><tr><th>Material</th><th>Planned</th><th>Limits</th><th>Dispensed</th><th>Left</th><th>Lot</th><th>Weighings</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var line in worklist.Lines)
+            {
+                <tr>
+                    <td>@line.MaterialCode</td>
+                    <td>@line.PlannedQuantity.ToString("0.####")</td>
+                    <td>@line.LowerLimit.ToString("0.####") to @line.UpperLimit.ToString("0.####")</td>
+                    <td>@line.DispensedQuantity.ToString("0.####")</td>
+                    <td>@line.RemainingToTarget.ToString("0.####")</td>
+                    <td>@line.LotNumber</td>
+                    <td>@line.WeighingCount @(line.UnverifiedCount > 0 ? $"({line.UnverifiedCount} to confirm)" : "")</td>
+                    <td>@line.Progress</td>
+                    <td>
+                        @if (CanOperate && line.Progress != DispensingProgress.Completed)
+                        {
+                            <MudButton Size="Size.Small" OnClick="() => _selectedLine = line">Weigh</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+
+    @if (_selectedLine is { } selected && CanOperate)
+    {
+        <MudPaper Class="pa-3 mb-3">
+            <MudText Typo="Typo.subtitle1">Weigh @selected.MaterialCode (target @selected.PlannedQuantity.ToString("0.####"))</MudText>
+            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                <MudTextField @bind-Value="_lotNumber" Label="Lot number" Style="max-width:180px" />
+                <MudNumericField T="decimal" @bind-Value="_tareWeight" Label="Tare (container)" Style="max-width:160px" />
+                <MudNumericField T="decimal" @bind-Value="_grossWeight" Label="Gross (scale reading)" Style="max-width:180px" />
+                <MudCheckBox T="bool" @bind-Value="_complete" Label="Last container: complete the ingredient" />
+                <MudTextField @bind-Value="_deviationNote" Label="Deviation note (if outside the limits)" Style="min-width:260px" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="DispenseAsync">Record weighing</MudButton>
+            </MudStack>
+        </MudPaper>
+    }
+
+    <MudText Typo="Typo.subtitle1" Class="mb-1">Weighings</MudText>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Time</th><th>Material</th><th>Lot</th><th>Scale</th><th>Net</th><th>Weighed by</th><th>Confirmed by</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var record in _records)
+            {
+                <tr>
+                    <td>@record.WeighedAtUtc.LocalDateTime.ToString("g")</td>
+                    <td>@record.MaterialCode</td>
+                    <td>@record.LotNumber</td>
+                    <td>@record.ScaleCode</td>
+                    <td>@record.NetQuantity.ToString("0.####")</td>
+                    <td>@record.WeighedBy</td>
+                    <td>@record.VerifiedBy</td>
+                    <td>
+                        @if (record.VerifiedBy is null && CanVerify)
+                        {
+                            <MudButton Size="Size.Small" OnClick="() => VerifyAsync(record.Id)">Confirm</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+}
+
+@if (CanManage)
+{
+    <MudText Typo="Typo.subtitle1" Class="mt-4 mb-1">Scales</MudText>
+    <MudPaper Class="pa-3 mb-2">
+        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudTextField @bind-Value="_newCode" Label="Code" Style="max-width:120px" />
+            <MudTextField @bind-Value="_newName" Label="Name" Style="min-width:200px" />
+            <MudTextField @bind-Value="_newUnit" Label="Unit" Style="max-width:80px" />
+            <MudNumericField T="decimal" @bind-Value="_newCapacity" Label="Capacity" Style="max-width:120px" />
+            <MudNumericField T="decimal" @bind-Value="_newResolution" Label="Resolution" Style="max-width:120px" />
+            <MudNumericField T="int" @bind-Value="_newIntervalDays" Label="Calibrate every (days)" Style="max-width:170px" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AddScaleAsync">Add scale</MudButton>
+        </MudStack>
+    </MudPaper>
+}
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Scale</th><th>Capacity</th><th>Resolution</th><th>Calibration due</th><th>State</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var scale in _scales)
+        {
+            <tr>
+                <td>@scale.Code · @scale.Name</td>
+                <td>@scale.Capacity.ToString("0.####") @scale.UnitCode</td>
+                <td>@scale.Resolution.ToString("0.######")</td>
+                <td>@(scale.CalibrationDueAtUtc?.LocalDateTime.ToString("d") ?? "never calibrated")</td>
+                <td>@(!scale.IsActive ? "Off" : scale.IsCalibrationCurrent ? "Ready" : "Calibrate")</td>
+                <td>
+                    @if (CanManage && scale.IsActive)
+                    {
+                        <MudButton Size="Size.Small" OnClick="() => CalibrateAsync(scale.Id)">Record calibration</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<BatchDto> _batches = [];
+    private IReadOnlyList<ScaleDto> _scales = [];
+    private IReadOnlyList<DispensingRecordDto> _records = [];
+    private DispensingWorklistDto? _worklist;
+    private DispensingLineDto? _selectedLine;
+    private Guid _batchId;
+    private Guid _scaleId;
+    private string? _lotNumber, _deviationNote;
+    private decimal _tareWeight, _grossWeight;
+    private bool _complete;
+    private string? _newCode, _newName, _newUnit = "kg";
+    private decimal _newCapacity = 100, _newResolution = 0.01m;
+    private int _newIntervalDays = 180;
+
+    private bool CanOperate => Permissions.Has(MES.Shared.Security.Permissions.Dispensing.Operate);
+    private bool CanVerify => Permissions.Has(MES.Shared.Security.Permissions.Dispensing.Verify);
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Dispensing.Manage);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (batchesLoaded, page) = await Backend.TryAsync<IBatchService, MES.Shared.Paging.PagedResult<BatchDto>>(
+            service => service.ListAsync(new MES.Shared.Paging.PageRequest(1, 100), new BatchFilter(BatchStatus.Running, null)));
+        _batches = batchesLoaded && page is not null ? page.Items : [];
+        await LoadScalesAsync();
+    }
+
+    private async Task LoadScalesAsync()
+    {
+        var (loaded, scales) = await Backend.TryAsync<IDispensingService, IReadOnlyList<ScaleDto>>(service => service.ListScalesAsync());
+        _scales = loaded && scales is not null ? scales : [];
+        if (_scaleId == Guid.Empty && _scales.Count > 0)
+        {
+            _scaleId = _scales[0].Id;
+        }
+    }
+
+    private async Task BatchChangedAsync(Guid batchId)
+    {
+        _batchId = batchId;
+        _selectedLine = null;
+        await LoadBatchAsync();
+    }
+
+    private async Task LoadBatchAsync()
+    {
+        var batchId = _batchId;
+        var (loaded, worklist) = await Backend.TryAsync<IDispensingService, DispensingWorklistDto>(service => service.WorklistAsync(batchId));
+        _worklist = loaded ? worklist : null;
+        var (recordsLoaded, records) = await Backend.TryAsync<IDispensingService, IReadOnlyList<DispensingRecordDto>>(service => service.RecordsAsync(batchId));
+        _records = recordsLoaded && records is not null ? records : [];
+    }
+
+    private async Task DispenseAsync()
+    {
+        var batchId = _batchId;
+        var ingredientId = _selectedLine!.BatchIngredientId;
+        var request = new DispenseRequest(_scaleId, _lotNumber ?? "", _tareWeight, _grossWeight, _complete, _deviationNote);
+        var (ok, _) = await Backend.TryAsync<IDispensingService, DispenseResultDto>(
+            service => service.DispenseAsync(batchId, ingredientId, request), "Weighing recorded.");
+        if (ok)
+        {
+            _grossWeight = 0;
+            _complete = false;
+            _deviationNote = null;
+            _selectedLine = null;
+            await LoadBatchAsync();
+        }
+    }
+
+    private async Task VerifyAsync(Guid recordId)
+    {
+        if (await Backend.TryAsync<IDispensingService, DispensingRecordDto>(service => service.VerifyAsync(recordId), "Weighing confirmed.") is { Ok: true })
+        {
+            await LoadBatchAsync();
+        }
+    }
+
+    private async Task AddScaleAsync()
+    {
+        var request = new CreateScaleRequest(_newCode ?? "", _newName ?? "", _newUnit ?? "kg", _newCapacity, _newResolution, _newIntervalDays, null);
+        if ((await Backend.TryAsync<IDispensingService, ScaleDto>(service => service.CreateScaleAsync(request), "Scale added.")).Ok)
+        {
+            _newCode = _newName = null;
+            await LoadScalesAsync();
+        }
+    }
+
+    private async Task CalibrateAsync(Guid scaleId)
+    {
+        if ((await Backend.TryAsync<IDispensingService, ScaleDto>(service => service.CalibrateScaleAsync(scaleId), "Calibration recorded.")).Ok)
+        {
+            await LoadScalesAsync();
+        }
+    }
+}

@@ -11071,3 +11071,112 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226135250_Dispensing'
+)
+BEGIN
+    IF SCHEMA_ID(N'dispensing') IS NULL EXEC(N'CREATE SCHEMA [dispensing];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226135250_Dispensing'
+)
+BEGIN
+    CREATE TABLE [dispensing].[DispensingRecords] (
+        [Id] uniqueidentifier NOT NULL,
+        [BatchId] uniqueidentifier NOT NULL,
+        [BatchNumber] nvarchar(50) NOT NULL,
+        [BatchIngredientId] uniqueidentifier NOT NULL,
+        [MaterialCode] nvarchar(50) NOT NULL,
+        [ScaleId] uniqueidentifier NOT NULL,
+        [ScaleCode] nvarchar(50) NOT NULL,
+        [LotNumber] nvarchar(50) NOT NULL,
+        [TareWeight] decimal(18,4) NOT NULL,
+        [GrossWeight] decimal(18,4) NOT NULL,
+        [NetQuantity] decimal(18,4) NOT NULL,
+        [WeighedBy] nvarchar(256) NOT NULL,
+        [WeighedAtUtc] datetimeoffset NOT NULL,
+        [VerifiedBy] nvarchar(256) NULL,
+        [VerifiedAtUtc] datetimeoffset NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_DispensingRecords] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226135250_Dispensing'
+)
+BEGIN
+    CREATE TABLE [dispensing].[WeighingScales] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [UnitCode] nvarchar(20) NOT NULL,
+        [Capacity] decimal(18,4) NOT NULL,
+        [Resolution] decimal(18,6) NOT NULL,
+        [CalibrationIntervalDays] int NOT NULL,
+        [LastCalibratedAtUtc] datetimeoffset NULL,
+        [LastCalibratedBy] nvarchar(256) NULL,
+        [Location] nvarchar(200) NULL,
+        [IsActive] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_WeighingScales] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226135250_Dispensing'
+)
+BEGIN
+    CREATE INDEX [IX_DispensingRecords_BatchId] ON [dispensing].[DispensingRecords] ([BatchId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226135250_Dispensing'
+)
+BEGIN
+    CREATE INDEX [IX_DispensingRecords_BatchIngredientId] ON [dispensing].[DispensingRecords] ([BatchIngredientId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226135250_Dispensing'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_WeighingScales_TenantId_Code] ON [dispensing].[WeighingScales] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226135250_Dispensing'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261226135250_Dispensing', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

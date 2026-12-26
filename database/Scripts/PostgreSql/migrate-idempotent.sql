@@ -10343,3 +10343,106 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226135215_Dispensing') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'dispensing') THEN
+            CREATE SCHEMA dispensing;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226135215_Dispensing') THEN
+    CREATE TABLE dispensing."DispensingRecords" (
+        "Id" uuid NOT NULL,
+        "BatchId" uuid NOT NULL,
+        "BatchNumber" character varying(50) NOT NULL,
+        "BatchIngredientId" uuid NOT NULL,
+        "MaterialCode" character varying(50) NOT NULL,
+        "ScaleId" uuid NOT NULL,
+        "ScaleCode" character varying(50) NOT NULL,
+        "LotNumber" character varying(50) NOT NULL,
+        "TareWeight" numeric(18,4) NOT NULL,
+        "GrossWeight" numeric(18,4) NOT NULL,
+        "NetQuantity" numeric(18,4) NOT NULL,
+        "WeighedBy" character varying(256) NOT NULL,
+        "WeighedAtUtc" timestamp with time zone NOT NULL,
+        "VerifiedBy" character varying(256),
+        "VerifiedAtUtc" timestamp with time zone,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_DispensingRecords" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226135215_Dispensing') THEN
+    CREATE TABLE dispensing."WeighingScales" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "UnitCode" character varying(20) NOT NULL,
+        "Capacity" numeric(18,4) NOT NULL,
+        "Resolution" numeric(18,6) NOT NULL,
+        "CalibrationIntervalDays" integer NOT NULL,
+        "LastCalibratedAtUtc" timestamp with time zone,
+        "LastCalibratedBy" character varying(256),
+        "Location" character varying(200),
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_WeighingScales" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226135215_Dispensing') THEN
+    CREATE INDEX "IX_DispensingRecords_BatchId" ON dispensing."DispensingRecords" ("BatchId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226135215_Dispensing') THEN
+    CREATE INDEX "IX_DispensingRecords_BatchIngredientId" ON dispensing."DispensingRecords" ("BatchIngredientId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226135215_Dispensing') THEN
+    CREATE UNIQUE INDEX "IX_WeighingScales_TenantId_Code" ON dispensing."WeighingScales" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226135215_Dispensing') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261226135215_Dispensing', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

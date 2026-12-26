@@ -208,6 +208,12 @@ public static class ModuleCatalog
             ModuleStatus.Partial,
             "In development, not production-ready: supplier corrective action requests (SCAR) with due date, supplier response (root cause and action), review and close with effectiveness, link to a nonconformance; supplier scorecard from decided incoming inspection lots (accepted, accepted with deviation, rejected), nonconformances and overdue corrective actions, with score and rating A to D. Not yet: supplier audits and certificates, delivery punctuality, price and cost of poor quality, supplier portal for the response, screens."),
         new(
+            "MES.Dispensing",
+            "Weighing and dispensing",
+            6,
+            ModuleStatus.Partial,
+            "In development, not production-ready: scales with capacity, resolution and calibration interval (expired or never calibrated scales are refused), ingredient weighing per container against the recipe tolerance with net = gross - tare, lot check (right material, released, not expired, one lot per ingredient), refusal above the upper limit, completion into the batch record with a deviation note below the lower limit, confirmation by a second person. Not yet: direct scale drivers, stock reduction of the lot, label print per container, scale verification checks."),
+        new(
             "MES.ShopSupport",
             "Time and labor, label printing, issue management",
             6,

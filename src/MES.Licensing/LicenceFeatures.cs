@@ -55,6 +55,7 @@ public static class LicenceFeatures
     public const string Energy = "Energy";
     public const string Wms = "Wms";
     public const string ShopSupport = "ShopSupport";
+    public const string Dispensing = "Dispensing";
     public const string SupplierQuality = "SupplierQuality";
     public const string DocumentControl = "DocumentControl";
     public const string GlobalProcessManager = "GlobalProcessManager";
@@ -171,6 +172,7 @@ public static class LicenceFeatures
 
             Module(Maintenance, "Maintenance and calibration", "Maintenance plans, work orders, calibration and tool management.", "Equipment", ["maintenance", "calibrations", "tools"], ["maintenance"]),
             Module(Workforce, "Workforce", "Skills, qualifications and labor tracking.", "Equipment", ["workforce"], ["workforce"]),
+            Module(Dispensing, "Weighing and dispensing", "Weigh recipe ingredients on calibrated scales with lot check and confirmation.", "Production", ["dispensing"], ["dispensing"]),
             Module(ShopSupport, "Time and labor, labels, issues", "Clock in and out, label printing and shop floor issue management.", "Production", ["time-labor", "labels", "issues"], ["time-labor", "labels", "issues"]),
             Module(Wms, "Warehouse management", "Receiving, putaway, picking, replenishment and cycle counting.", "Production", ["wms"], ["wms"]),
             Module(Energy, "Energy management", "Energy meters and consumption per order and machine.", "Equipment", ["energy"], ["energy"]),

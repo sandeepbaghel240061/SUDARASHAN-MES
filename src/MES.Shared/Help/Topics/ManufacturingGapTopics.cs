@@ -46,6 +46,14 @@ internal static class ManufacturingGapTopics
             .Example("Critical issue: the filler leaks. It is due in 4 hours; if nobody solved it, Escalate overdue marks it level 1.")
             .Build();
 
+        yield return HelpTopicBuilder.For("/dispensing", "Weighing and dispensing", "Weigh the ingredients of a running batch on a calibrated scale, container by container, with lot check and confirmation by a second person.")
+            .Operation("Weigh an ingredient", "Choose the running batch and the scale, press Weigh on the ingredient, enter lot, tare (empty container) and the gross reading and press Record weighing.", "The net weight is gross minus tare. The lot must be released and not expired, and one ingredient uses one lot.")
+            .Operation("Several containers", "Weigh each container separately. Tick 'Last container' on the final one: the total is written into the batch record. Below the lower limit a deviation note is required; above the upper limit the weighing is refused.")
+            .Operation("Confirm", "A different person presses Confirm on every weighing (four-eyes).")
+            .Operation("Scales", "Add a scale with capacity, resolution and calibration interval, and record the calibration. A scale that is not calibrated or whose calibration ran out cannot be used.")
+            .Example("Target 10 kg, tolerance 2 percent: 6.00 kg and 3.95 kg in two containers are 9.95 kg, inside the limits 9.8 to 10.2, so the ingredient can be completed.")
+            .Build();
+
         yield return HelpTopicBuilder.For("/labels", "Label printing", "Labels for lots, serial numbers, locations and handling units, made from templates and printed on network label printers.")
             .Operation("Print a label", "Choose a template, enter the lot, serial, location or unit number, choose the printer and press Print. Use Preview to see the text first.")
             .Operation("Add a printer", "Enter code, name, language (ZPL or plain text), host and port (raw printing is usually port 9100). Without a host the label is only kept in the print log.")

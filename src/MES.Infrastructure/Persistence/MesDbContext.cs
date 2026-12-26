@@ -26,6 +26,7 @@ using MES.Domain.Kitting;
 using MES.Domain.Energy;
 using MES.Domain.Wms;
 using MES.Domain.ShopSupport;
+using MES.Domain.Dispensing;
 using MES.Domain.Recipes;
 using MES.Domain.Rework;
 using MES.Domain.Serialization;
@@ -203,6 +204,8 @@ public class MesDbContext : IdentityDbContext<MesUser, MesRole, Guid>, IApplicat
     public DbSet<LabelTemplate> LabelTemplates => Set<LabelTemplate>();
     public DbSet<LabelPrintJob> LabelPrintJobs => Set<LabelPrintJob>();
     public DbSet<ShopIssue> ShopIssues => Set<ShopIssue>();
+    public DbSet<WeighingScale> WeighingScales => Set<WeighingScale>();
+    public DbSet<DispensingRecord> DispensingRecords => Set<DispensingRecord>();
     public DbSet<IssueComment> IssueComments => Set<IssueComment>();
     public DbSet<InboundDelivery> InboundDeliveries => Set<InboundDelivery>();
     public DbSet<InboundDeliveryLine> InboundDeliveryLines => Set<InboundDeliveryLine>();
