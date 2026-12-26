@@ -98,6 +98,11 @@
     <MudTextField @bind-Value="_code" Label="Code" Disabled="_editing is not null" />
     <MudTextField @bind-Value="_name" Label="Name" />
     <MudTextField @bind-Value="_description" Label="Description" Lines="2" />
+    <MudSelect T="IntegratorExecutionMode" @bind-Value="_integratorMode" Label="Run action groups on"
+               HelperText="Server: the MES runs the actions. Edge: this gateway runs them near the machines, with its own local queue.">
+        <MudSelectItem T="IntegratorExecutionMode" Value="IntegratorExecutionMode.Server">MES server</MudSelectItem>
+        <MudSelectItem T="IntegratorExecutionMode" Value="IntegratorExecutionMode.Edge">Edge gateway (Machine Integrator client)</MudSelectItem>
+    </MudSelect>
 </FormDialog>
 
 <FormDialog @bind-Visible="_keyDialogVisible" Title="Gateway key">
@@ -121,6 +126,7 @@
     private string _code = "";
     private string _name = "";
     private string? _description;
+    private IntegratorExecutionMode _integratorMode = IntegratorExecutionMode.Server;
     private GatewayKeyDto? _issuedKey;
 
     protected override Task OnInitializedAsync()
@@ -142,6 +148,7 @@
         _code = "";
         _name = "";
         _description = null;
+        _integratorMode = IntegratorExecutionMode.Server;
         _editDialogVisible = true;
     }
 
@@ -152,12 +159,13 @@
         _code = gateway.Code;
         _name = gateway.Name;
         _description = gateway.Description;
+        _integratorMode = gateway.IntegratorMode;
         _editDialogVisible = true;
     }
 
     private async Task Save(FormDialogResult dialogResult)
     {
-        var request = new GatewayRequest(_plantId ?? Guid.Empty, _code, _name, _description, _editing?.Version);
+        var request = new GatewayRequest(_plantId ?? Guid.Empty, _code, _name, _description, _editing?.Version, _integratorMode);
         bool succeeded;
         if (_editing is null)
         {

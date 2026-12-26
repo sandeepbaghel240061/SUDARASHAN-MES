@@ -147,6 +147,7 @@ internal sealed class MachineConfigurationService(
             throw new ValidationFailedException("plantId", "The plant does not exist.");
         }
         var gateway = new EdgeGateway(request.PlantId, request.Code, request.Name, request.Description);
+        gateway.SetIntegratorMode(request.IntegratorMode);
         Db.EdgeGateways.Add(gateway);
         Db.EdgeGatewayStatuses.Add(new EdgeGatewayStatus(gateway.Id));
         await Db.SaveChangesAsync(cancellationToken);
@@ -165,6 +166,7 @@ internal sealed class MachineConfigurationService(
             Db.ExpectVersion(gateway, expectedVersion);
         }
         gateway.Update(request.Name, request.Description);
+        gateway.SetIntegratorMode(request.IntegratorMode);
         await Db.SaveChangesAsync(cancellationToken);
         return await GetGatewayAsync(gatewayId, cancellationToken);
     }
@@ -561,7 +563,8 @@ internal sealed class MachineConfigurationService(
                 status?.DroppedSampleCount ?? 0,
                 status?.OldestBufferedSampleUtc,
                 connectionCounts.GetValueOrDefault(gateway.Id),
-                gateway.Version));
+                gateway.Version,
+                gateway.IntegratorMode));
         }
         return gatewayDtos;
     }

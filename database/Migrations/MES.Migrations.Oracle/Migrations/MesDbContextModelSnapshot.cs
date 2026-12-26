@@ -5609,6 +5609,11 @@ namespace MES.Migrations.Oracle.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("NVARCHAR2(1000)");
 
+                    b.Property<string>("IntegratorMode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("NVARCHAR2(50)");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)");
 

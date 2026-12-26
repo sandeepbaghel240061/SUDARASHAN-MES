@@ -17,6 +17,7 @@ internal sealed class EdgeGatewayConfiguration : IEntityTypeConfiguration<EdgeGa
         builder.Property(edgeGateway => edgeGateway.Name).HasMaxLength(200).IsRequired();
         builder.Property(edgeGateway => edgeGateway.Description).HasMaxLength(1000);
         builder.Property(edgeGateway => edgeGateway.KeyHash).HasMaxLength(128);
+        builder.Property(edgeGateway => edgeGateway.IntegratorMode).HasMaxLength(20);
         builder
             .HasOne<Plant>()
             .WithMany()

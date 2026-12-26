@@ -31,6 +31,7 @@ public static class DependencyInjection
         // Machine Integrator: action groups, formulas, the action queue.
         services.AddScoped<ActionTriggerService>();
         services.AddScoped<ActionRunner>();
+        services.AddScoped<EdgeIntegratorSync>();
         services.AddScoped<IIntegratorConfigurationService, IntegratorConfigurationService>();
         services.AddScoped<IIntegratorMonitoringService, IntegratorMonitoringService>();
         services.AddScoped<IActionProcessor, ActionProcessor>();

@@ -13,7 +13,13 @@ public sealed record ProtocolDto(
     string EndpointHelp,
     string AddressHelp);
 
-public sealed record GatewayRequest(Guid PlantId, string Code, string Name, string? Description, Guid? Version = null);
+public sealed record GatewayRequest(
+    Guid PlantId,
+    string Code,
+    string Name,
+    string? Description,
+    Guid? Version = null,
+    IntegratorExecutionMode IntegratorMode = IntegratorExecutionMode.Server);
 
 public sealed record GatewayDto(
     Guid Id,
@@ -35,7 +41,8 @@ public sealed record GatewayDto(
     long DroppedSampleCount,
     DateTimeOffset? OldestBufferedSampleUtc,
     int ConnectionCount,
-    Guid Version);
+    Guid Version,
+    IntegratorExecutionMode IntegratorMode = IntegratorExecutionMode.Server);
 
 /// <summary>A newly issued gateway key. It is shown once and only its hash is stored.</summary>
 public sealed record GatewayKeyDto(Guid GatewayId, string GatewayCode, string Key, string Instructions);

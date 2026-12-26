@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using MES.EdgeGateway.Integrator;
 using MES.MachineIntegration.Drivers;
 using MES.MachineIntegration.Edge;
 using Microsoft.Extensions.Options;
@@ -17,6 +18,8 @@ public sealed class EdgeGatewayWorker : BackgroundService, ISampleSink
     private readonly IMesServerClient _server;
     private readonly SampleBuffer _buffer;
     private readonly GatewayCommandLedger _commandLedger;
+    private readonly EdgeIntegratorEngine _integrator;
+    private readonly EdgeWriteDispatcher _writeDispatcher;
     private readonly IDriverFactory _driverFactory;
     private readonly EdgeGatewayOptions _options;
     private readonly TimeProvider _timeProvider;
@@ -35,6 +38,8 @@ public sealed class EdgeGatewayWorker : BackgroundService, ISampleSink
         IMesServerClient server,
         SampleBuffer buffer,
         GatewayCommandLedger commandLedger,
+        EdgeIntegratorEngine integrator,
+        EdgeWriteDispatcher writeDispatcher,
         IDriverFactory driverFactory,
         IOptions<EdgeGatewayOptions> options,
         TimeProvider timeProvider,
@@ -43,6 +48,8 @@ public sealed class EdgeGatewayWorker : BackgroundService, ISampleSink
         _server = server;
         _buffer = buffer;
         _commandLedger = commandLedger;
+        _integrator = integrator;
+        _writeDispatcher = writeDispatcher;
         _driverFactory = driverFactory;
         _options = options.Value;
         _timeProvider = timeProvider;
@@ -65,6 +72,7 @@ public sealed class EdgeGatewayWorker : BackgroundService, ISampleSink
     public void Add(IReadOnlyList<EdgeSample> samples)
     {
         _buffer.Add(samples);
+        _integrator.OnSamples(samples);
     }
 
     public void RequestImmediateUpload()
@@ -95,6 +103,7 @@ public sealed class EdgeGatewayWorker : BackgroundService, ISampleSink
             await ApplyConfigurationAsync(cachedConfiguration);
         }
 
+        var integratorLoop = RunIntegratorLoopAsync(stoppingToken);
         try
         {
             while (!stoppingToken.IsCancellationRequested)
@@ -110,7 +119,50 @@ public sealed class EdgeGatewayWorker : BackgroundService, ISampleSink
         }
         finally
         {
+            await integratorLoop;
+            await RunIntegratorShutdownAsync();
             await StopAllRunnersAsync();
+        }
+    }
+
+    /// <summary>Carries out the Machine Integrator work (interval triggers, queue) once a second.</summary>
+    private async Task RunIntegratorLoopAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                try
+                {
+                    await _integrator.RunRoundAsync(stoppingToken);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception exception)
+                {
+                    _logger.LogError(exception, "A round of the Machine Integrator failed.");
+                }
+                await Task.Delay(TimeSpan.FromSeconds(1), _timeProvider, stoppingToken);
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Stopping.
+        }
+    }
+
+    private async Task RunIntegratorShutdownAsync()
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await _integrator.RunShutdownAsync(timeout.Token);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning("The shut-down action groups could not run: {Error}", exception.Message);
         }
     }
 
@@ -167,6 +219,7 @@ public sealed class EdgeGatewayWorker : BackgroundService, ISampleSink
         if (!configuration.IsEnabled)
         {
             _logger.LogWarning("The gateway is disabled in the MES. No machine is polled.");
+            _integrator.Deactivate();
             return;
         }
 
@@ -186,6 +239,8 @@ public sealed class EdgeGatewayWorker : BackgroundService, ISampleSink
             _runners[connection.ConnectionId] = runner;
             runner.Start();
         }
+        _writeDispatcher.SetRunners(_runners.Values);
+        _integrator.ApplyConfiguration(configuration);
     }
 
     private async Task StopAllRunnersAsync()
@@ -195,6 +250,7 @@ public sealed class EdgeGatewayWorker : BackgroundService, ISampleSink
             await runner.DisposeAsync();
         }
         _runners.Clear();
+        _writeDispatcher.SetRunners([]);
     }
 
     private async Task UploadBufferedDataAsync(CancellationToken stoppingToken)
@@ -211,7 +267,13 @@ public sealed class EdgeGatewayWorker : BackgroundService, ISampleSink
         {
             var batch = _buffer.TakeBatch(maximumSamples);
             var commandResults = _commandLedger.TakeUnreportedResults();
-            var upload = BuildUpload(batch, commandResults);
+            var runReports = _integrator.TakeFinishedRunReports();
+            IReadOnlyList<EdgeForwardedAction> forwardedActions = [];
+            if (_integrator.IsActive)
+            {
+                forwardedActions = _integrator.TakeForwardedActions(20);
+            }
+            var upload = BuildUpload(batch, commandResults, runReports, forwardedActions);
 
             EdgeUploadResponse response;
             try
@@ -221,11 +283,13 @@ public sealed class EdgeGatewayWorker : BackgroundService, ISampleSink
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 _commandLedger.ReturnUnreportedResults(commandResults);
+                _integrator.ReturnForwardedActions(forwardedActions);
                 throw;
             }
             catch (Exception exception)
             {
                 _commandLedger.ReturnUnreportedResults(commandResults);
+                _integrator.ReturnForwardedActions(forwardedActions);
                 _logger.LogWarning(
                     "Upload failed ({Buffered} values buffered): {Error}",
                     _buffer.Count(),
@@ -238,6 +302,12 @@ public sealed class EdgeGatewayWorker : BackgroundService, ISampleSink
             {
                 _buffer.Confirm(batch);
             }
+            _integrator.ConfirmRunReports(runReports);
+            var forwardedResults = response.ForwardedResults ?? [];
+            _integrator.ApplyForwardedResults(forwardedResults);
+            var answeredRunIds = forwardedResults.Select(result => result.RunId).ToHashSet();
+            _integrator.ReturnForwardedActions(
+                forwardedActions.Where(action => !answeredRunIds.Contains(action.RunId)).ToList());
             DeliverWriteCommands(response.WriteCommands);
             if (_configuration is not null && response.ConfigurationVersion != _configuration.ConfigurationVersion)
             {
@@ -248,7 +318,11 @@ public sealed class EdgeGatewayWorker : BackgroundService, ISampleSink
         }
     }
 
-    private EdgeUpload BuildUpload(BufferedBatch? batch, IReadOnlyList<EdgeCommandResult> commandResults)
+    private EdgeUpload BuildUpload(
+        BufferedBatch? batch,
+        IReadOnlyList<EdgeCommandResult> commandResults,
+        IReadOnlyList<EdgeActionRunReport> runReports,
+        IReadOnlyList<EdgeForwardedAction> forwardedActions)
     {
         var connectionReports = new List<EdgeConnectionReport>();
         foreach (var runner in _runners.Values)
@@ -285,7 +359,9 @@ public sealed class EdgeGatewayWorker : BackgroundService, ISampleSink
             _buffer.OldestTimestamp(),
             samples,
             connectionReports,
-            commandResults);
+            commandResults,
+            runReports,
+            forwardedActions);
     }
 
     private void DeliverWriteCommands(IReadOnlyList<EdgeWriteCommand> writeCommands)

@@ -185,3 +185,72 @@ public sealed record IntegratorSummaryDto(
     int FailedLastDayCount,
     int SucceededLastDayCount,
     DateTimeOffset? OldestPendingAtUtc);
+
+/// <summary>Count of action runs in one status, for the queue overview.</summary>
+public sealed record ActionQueueStatusCountDto(ActionExecutionStatus Status, int Count);
+
+/// <summary>Waiting and running runs of one synchronization queue (an empty name is the unqueued runs).</summary>
+public sealed record ActionQueueDepthDto(
+    string QueueName,
+    int PendingCount,
+    int RunningCount,
+    DateTimeOffset? OldestPendingAtUtc);
+
+/// <summary>Counts of action runs for one action group.</summary>
+public sealed record ActionGroupQueueCountDto(
+    Guid ActionGroupId,
+    string GroupCode,
+    int PendingCount,
+    int FailedCount);
+
+/// <summary>Overview of the action queue: totals per status, per queue and per group, and the newest run.</summary>
+public sealed record ActionQueueStatisticsDto(
+    int TotalCount,
+    IReadOnlyList<ActionQueueStatusCountDto> ByStatus,
+    IReadOnlyList<ActionQueueDepthDto> ByQueue,
+    IReadOnlyList<ActionGroupQueueCountDto> ByGroup,
+    ActionExecutionDto? LastAdded);
+
+/// <summary>Which runs a bulk retry or a purge applies to.</summary>
+public sealed record ActionQueueScope(
+    Guid? ActionGroupId = null,
+    Guid? GatewayId = null,
+    string? QueueName = null);
+
+/// <summary>Removes runs from the queue. Finished runs are removed once older than the given age.</summary>
+public sealed record PurgeActionQueueRequest(
+    Guid? ActionGroupId = null,
+    Guid? GatewayId = null,
+    string? QueueName = null,
+    bool IncludeFinished = true,
+    bool IncludePending = false,
+    int FinishedOlderThanMinutes = 0);
+
+public sealed record ActionQueueBulkResultDto(int AffectedCount);
+
+public enum IntegratorEventStatus
+{
+    Ok = 1,
+    Info = 2,
+    Error = 3,
+}
+
+/// <summary>One line of the event log of an action group: what happened to a run, and when.</summary>
+public sealed record IntegratorEventDto(
+    DateTimeOffset TimestampUtc,
+    IntegratorEventStatus Status,
+    string Event,
+    string GroupCode,
+    string ActionCode,
+    string Description,
+    Guid RunId);
+
+public sealed record IntegratorEventFilter(
+    Guid? ActionGroupId = null,
+    Guid? GatewayId = null,
+    IntegratorEventStatus? Status = null,
+    string? Text = null,
+    DateTimeOffset? FromUtc = null,
+    DateTimeOffset? ToUtc = null,
+    bool OldestFirst = false,
+    int Take = 200);

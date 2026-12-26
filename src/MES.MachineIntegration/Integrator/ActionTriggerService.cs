@@ -6,7 +6,7 @@ using MES.Domain.Machines;
 namespace MES.MachineIntegration.Integrator;
 
 /// <summary>Stores the point values of a run as JSON, so a retry of an action works on the data of the trigger.</summary>
-internal static class ExecutionSnapshot
+public static class ExecutionSnapshot
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {

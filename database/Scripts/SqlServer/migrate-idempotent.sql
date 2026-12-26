@@ -10421,3 +10421,24 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226131420_GatewayIntegratorMode'
+)
+BEGIN
+    ALTER TABLE [machine].[EdgeGateways] ADD [IntegratorMode] nvarchar(50) NOT NULL DEFAULT N'Server';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226131420_GatewayIntegratorMode'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261226131420_GatewayIntegratorMode', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

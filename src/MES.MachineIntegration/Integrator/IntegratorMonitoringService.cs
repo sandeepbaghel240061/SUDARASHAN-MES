@@ -18,6 +18,21 @@ public interface IIntegratorMonitoringService
 
     Task<IReadOnlyList<ActionExecutionDto>> ExecutionsAsync(ActionExecutionFilter filter, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The event log of the action groups: for every run when it was queued and how it ended (done, failed, cancelled).
+    /// Searchable by text, filterable by group, status and time, and sortable by time.
+    /// </summary>
+    Task<IReadOnlyList<IntegratorEventDto>> EventLogAsync(IntegratorEventFilter filter, CancellationToken cancellationToken = default);
+
+    /// <summary>Counts of runs per status, per queue and per action group, and the run added last.</summary>
+    Task<ActionQueueStatisticsDto> QueueStatisticsAsync(Guid? gatewayId, CancellationToken cancellationToken = default);
+
+    /// <summary>Puts every failed or abandoned run in the scope back in the queue.</summary>
+    Task<ActionQueueBulkResultDto> RetryFailedAsync(ActionQueueScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes runs from the queue (finished runs, and optionally runs that still wait). Audited.</summary>
+    Task<ActionQueueBulkResultDto> PurgeAsync(PurgeActionQueueRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>Puts a failed or abandoned run back in the queue with a fresh set of attempts.</summary>
     Task<ActionExecutionDto> RetryAsync(Guid executionId, CancellationToken cancellationToken = default);
 
@@ -92,6 +107,272 @@ internal sealed class IntegratorMonitoringService(
             .Take(take)
             .ToListAsync(cancellationToken);
         return executions.Select(ToDto).ToList();
+    }
+
+    public async Task<IReadOnlyList<IntegratorEventDto>> EventLogAsync(
+        IntegratorEventFilter filter,
+        CancellationToken cancellationToken = default)
+    {
+        await guard.DemandAsync(Permissions.Machines.Read, cancellationToken);
+        var take = Math.Clamp(filter.Take, 1, MaximumTake);
+        var query = Db.ActionExecutions.AsNoTracking().AsQueryable();
+        if (filter.ActionGroupId is not null)
+        {
+            query = query.Where(execution => execution.ActionGroupId == filter.ActionGroupId);
+        }
+        if (filter.GatewayId is not null)
+        {
+            query = query.Where(execution => execution.EdgeGatewayId == filter.GatewayId);
+        }
+        if (filter.FromUtc is not null)
+        {
+            query = query.Where(execution => execution.CreatedAtUtc >= filter.FromUtc);
+        }
+        if (filter.ToUtc is not null)
+        {
+            query = query.Where(execution => execution.CreatedAtUtc <= filter.ToUtc);
+        }
+        // Each run gives up to two events, so the newest runs are read and the events are filtered afterwards.
+        var runs = await query
+            .OrderByDescending(execution => execution.CreatedAtUtc)
+            .Take(MaximumTake * 4)
+            .ToListAsync(cancellationToken);
+
+        var events = new List<IntegratorEventDto>();
+        foreach (var run in runs)
+        {
+            events.AddRange(EventsOf(run));
+        }
+        IEnumerable<IntegratorEventDto> selected = events;
+        if (filter.Status is not null)
+        {
+            selected = selected.Where(logEvent => logEvent.Status == filter.Status);
+        }
+        if (!string.IsNullOrWhiteSpace(filter.Text))
+        {
+            var text = filter.Text.Trim();
+            selected = selected.Where(logEvent =>
+                logEvent.Description.Contains(text, StringComparison.OrdinalIgnoreCase)
+                || logEvent.Event.Contains(text, StringComparison.OrdinalIgnoreCase)
+                || logEvent.GroupCode.Contains(text, StringComparison.OrdinalIgnoreCase)
+                || logEvent.ActionCode.Contains(text, StringComparison.OrdinalIgnoreCase));
+        }
+        selected = filter.OldestFirst
+            ? selected.OrderBy(logEvent => logEvent.TimestampUtc)
+            : selected.OrderByDescending(logEvent => logEvent.TimestampUtc);
+        return selected.Take(take).ToList();
+    }
+
+    private static IEnumerable<IntegratorEventDto> EventsOf(ActionExecution run)
+    {
+        yield return new IntegratorEventDto(
+            run.CreatedAtUtc,
+            IntegratorEventStatus.Info,
+            "Queued",
+            run.GroupCode,
+            run.ActionCode,
+            $"Action {run.ActionCode} queued by {run.Trigger}"
+                + (run.QueueName is null ? "." : $" in synchronization queue {run.QueueName}."),
+            run.Id);
+        switch (run.Status)
+        {
+            case ActionExecutionStatus.Succeeded:
+                yield return new IntegratorEventDto(
+                    run.CompletedAtUtc ?? run.CreatedAtUtc,
+                    IntegratorEventStatus.Ok,
+                    "Done",
+                    run.GroupCode,
+                    run.ActionCode,
+                    run.Result is null ? $"Completed after {run.Attempts} attempt(s)." : run.Result,
+                    run.Id);
+                break;
+            case ActionExecutionStatus.Failed:
+                yield return new IntegratorEventDto(
+                    run.CompletedAtUtc ?? run.CreatedAtUtc,
+                    IntegratorEventStatus.Error,
+                    "Failed",
+                    run.GroupCode,
+                    run.ActionCode,
+                    $"Failed after {run.Attempts} attempt(s): {run.Error}",
+                    run.Id);
+                break;
+            case ActionExecutionStatus.Abandoned:
+                yield return new IntegratorEventDto(
+                    run.CompletedAtUtc ?? run.CreatedAtUtc,
+                    IntegratorEventStatus.Info,
+                    "Dropped",
+                    run.GroupCode,
+                    run.ActionCode,
+                    run.Error ?? "The run was dropped.",
+                    run.Id);
+                break;
+            case ActionExecutionStatus.Pending when run.Attempts > 0 && run.Error is not null:
+                yield return new IntegratorEventDto(
+                    run.StartedAtUtc ?? run.CreatedAtUtc,
+                    IntegratorEventStatus.Error,
+                    "Attempt failed",
+                    run.GroupCode,
+                    run.ActionCode,
+                    $"Attempt {run.Attempts} of {run.MaximumAttempts} failed, will retry: {run.Error}",
+                    run.Id);
+                break;
+        }
+    }
+
+    public async Task<ActionQueueStatisticsDto> QueueStatisticsAsync(
+        Guid? gatewayId,
+        CancellationToken cancellationToken = default)
+    {
+        await guard.DemandAsync(Permissions.Machines.Read, cancellationToken);
+        var query = Db.ActionExecutions.AsNoTracking().AsQueryable();
+        if (gatewayId is not null)
+        {
+            query = query.Where(execution => execution.EdgeGatewayId == gatewayId);
+        }
+        var runs = await query
+            .Select(execution => new
+            {
+                execution.ActionGroupId,
+                execution.GroupCode,
+                execution.QueueName,
+                execution.Status,
+                execution.CreatedAtUtc
+            })
+            .ToListAsync(cancellationToken);
+
+        var byStatus = runs
+            .GroupBy(run => run.Status)
+            .OrderBy(statusGroup => statusGroup.Key)
+            .Select(statusGroup => new ActionQueueStatusCountDto(statusGroup.Key, statusGroup.Count()))
+            .ToList();
+
+        var byQueue = runs
+            .Where(run => run.Status is ActionExecutionStatus.Pending or ActionExecutionStatus.Running)
+            .GroupBy(run => run.QueueName ?? string.Empty)
+            .OrderBy(queueGroup => queueGroup.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(queueGroup =>
+            {
+                var pendingRuns = queueGroup.Where(run => run.Status == ActionExecutionStatus.Pending).ToList();
+                return new ActionQueueDepthDto(
+                    queueGroup.Key,
+                    pendingRuns.Count,
+                    queueGroup.Count(run => run.Status == ActionExecutionStatus.Running),
+                    pendingRuns.Count == 0 ? null : pendingRuns.Min(run => run.CreatedAtUtc));
+            })
+            .ToList();
+
+        var byGroup = runs
+            .GroupBy(run => new { run.ActionGroupId, run.GroupCode })
+            .Select(groupRuns => new ActionGroupQueueCountDto(
+                groupRuns.Key.ActionGroupId,
+                groupRuns.Key.GroupCode,
+                groupRuns.Count(run => run.Status == ActionExecutionStatus.Pending),
+                groupRuns.Count(run => run.Status == ActionExecutionStatus.Failed)))
+            .Where(groupCount => groupCount.PendingCount > 0 || groupCount.FailedCount > 0)
+            .OrderBy(groupCount => groupCount.GroupCode, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var lastAddedQuery = Db.ActionExecutions.AsNoTracking().AsQueryable();
+        if (gatewayId is not null)
+        {
+            lastAddedQuery = lastAddedQuery.Where(execution => execution.EdgeGatewayId == gatewayId);
+        }
+        var lastAdded = await lastAddedQuery
+            .OrderByDescending(execution => execution.CreatedAtUtc)
+            .ThenByDescending(execution => execution.Sequence)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return new ActionQueueStatisticsDto(
+            runs.Count,
+            byStatus,
+            byQueue,
+            byGroup,
+            lastAdded is null ? null : ToDto(lastAdded));
+    }
+
+    public async Task<ActionQueueBulkResultDto> RetryFailedAsync(
+        ActionQueueScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        await guard.DemandAsync(Permissions.Machines.Operate, cancellationToken);
+        var query = ApplyScope(Db.ActionExecutions.AsQueryable(), scope.ActionGroupId, scope.GatewayId, scope.QueueName)
+            .Where(execution => execution.Status == ActionExecutionStatus.Failed
+                || execution.Status == ActionExecutionStatus.Abandoned);
+        var runs = await query.ToListAsync(cancellationToken);
+        var nowUtc = clock.UtcNow;
+        foreach (var run in runs)
+        {
+            run.Requeue(nowUtc);
+        }
+        if (runs.Count > 0)
+        {
+            audit.Record(
+                AuditAction.Updated,
+                nameof(ActionExecution),
+                "bulk",
+                $"{guard.ActorName} retried {runs.Count} failed or cancelled action run(s)");
+            await Db.SaveChangesAsync(cancellationToken);
+        }
+        return new ActionQueueBulkResultDto(runs.Count);
+    }
+
+    public async Task<ActionQueueBulkResultDto> PurgeAsync(
+        PurgeActionQueueRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await guard.DemandAsync(Permissions.Machines.Operate, cancellationToken);
+        if (!request.IncludeFinished && !request.IncludePending)
+        {
+            throw new ConflictException("Choose finished runs, waiting runs, or both.");
+        }
+        if (request.FinishedOlderThanMinutes < 0)
+        {
+            throw new ConflictException("The age cannot be negative.");
+        }
+        var finishedCutoff = clock.UtcNow.AddMinutes(-request.FinishedOlderThanMinutes);
+        var scoped = ApplyScope(Db.ActionExecutions.AsQueryable(), request.ActionGroupId, request.GatewayId, request.QueueName);
+        var candidates = await scoped
+            .Where(execution => execution.Status != ActionExecutionStatus.Running)
+            .ToListAsync(cancellationToken);
+
+        var runsToRemove = candidates
+            .Where(run => run.Status == ActionExecutionStatus.Pending
+                ? request.IncludePending
+                : request.IncludeFinished && (run.CompletedAtUtc ?? run.CreatedAtUtc) <= finishedCutoff)
+            .ToList();
+        if (runsToRemove.Count == 0)
+        {
+            return new ActionQueueBulkResultDto(0);
+        }
+        Db.ActionExecutions.RemoveRange(runsToRemove);
+        audit.Record(
+            AuditAction.Deleted,
+            nameof(ActionExecution),
+            "bulk",
+            $"{guard.ActorName} removed {runsToRemove.Count} action run(s) from the queue");
+        await Db.SaveChangesAsync(cancellationToken);
+        return new ActionQueueBulkResultDto(runsToRemove.Count);
+    }
+
+    private static IQueryable<ActionExecution> ApplyScope(
+        IQueryable<ActionExecution> query,
+        Guid? actionGroupId,
+        Guid? gatewayId,
+        string? queueName)
+    {
+        if (actionGroupId is not null)
+        {
+            query = query.Where(execution => execution.ActionGroupId == actionGroupId);
+        }
+        if (gatewayId is not null)
+        {
+            query = query.Where(execution => execution.EdgeGatewayId == gatewayId);
+        }
+        if (!string.IsNullOrWhiteSpace(queueName))
+        {
+            query = query.Where(execution => execution.QueueName == queueName);
+        }
+        return query;
     }
 
     public async Task<ActionExecutionDto> RetryAsync(Guid executionId, CancellationToken cancellationToken = default)

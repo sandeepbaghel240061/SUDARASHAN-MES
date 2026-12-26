@@ -1,0 +1,110 @@
+@page "/integrator/events"
+@inject Backend Backend
+
+<PageTitle>Integrator event log · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Integrator event log" Subtitle="What happened to the actions of the action groups: queued, done, failed or dropped.">
+    <Actions>
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" />
+        <MudButton Href="/integrator" Variant="Variant.Outlined">Machine Integrator</MudButton>
+    </Actions>
+</PageHeader>
+
+<MudPaper Class="pa-3 mb-3">
+    <div class="d-flex gap-3 align-center flex-wrap">
+        <MudSelect T="Guid?" Value="_groupId" ValueChanged="OnGroupChanged" Clearable="true" Label="Action group" Style="min-width:220px">
+            @foreach (var group in _groups)
+            {
+                <MudSelectItem T="Guid?" Value="group.Id">@group.Code</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="IntegratorEventStatus?" Value="_status" ValueChanged="OnStatusChanged" Clearable="true" Label="Status" Style="max-width:160px">
+            @foreach (var status in Enum.GetValues<IntegratorEventStatus>())
+            {
+                <MudSelectItem T="IntegratorEventStatus?" Value="status">@status</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField T="string" Value="_text" ValueChanged="OnTextChanged" Label="Search" Immediate="false" Clearable="true" Style="min-width:220px" />
+        <MudSwitch T="bool" Value="_oldestFirst" ValueChanged="OnOrderChanged" Label="Oldest first" />
+    </div>
+</MudPaper>
+
+<MudPaper Class="pa-3">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead><tr><th>Status</th><th>Event</th><th>Time</th><th>Group / action</th><th>Description</th></tr></thead>
+        <tbody>
+            @foreach (var logEvent in _events)
+            {
+                <tr>
+                    <td><MudChip T="string" Size="Size.Small" Color="@ColorOf(logEvent.Status)">@logEvent.Status</MudChip></td>
+                    <td>@logEvent.Event</td>
+                    <td>@Formatting.Local(logEvent.TimestampUtc)</td>
+                    <td>@logEvent.GroupCode / @logEvent.ActionCode</td>
+                    <td>@logEvent.Description</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (_events.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="pa-2">No events.</MudText>
+    }
+</MudPaper>
+
+@code {
+    private IReadOnlyList<IntegratorEventDto> _events = [];
+    private IReadOnlyList<ActionGroupSummaryDto> _groups = [];
+    private Guid? _groupId;
+    private IntegratorEventStatus? _status;
+    private string? _text;
+    private bool _oldestFirst;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (_, groups) = await Backend.TryAsync<IIntegratorConfigurationService, IReadOnlyList<ActionGroupSummaryDto>>(
+            configurationService => configurationService.ActionGroupsAsync(null));
+        _groups = groups ?? [];
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var filter = new IntegratorEventFilter(_groupId, null, _status, _text, null, null, _oldestFirst, 300);
+        var (_, events) = await Backend.TryAsync<IIntegratorMonitoringService, IReadOnlyList<IntegratorEventDto>>(
+            monitoringService => monitoringService.EventLogAsync(filter));
+        _events = events ?? [];
+    }
+
+    private Task OnGroupChanged(Guid? groupId)
+    {
+        _groupId = groupId;
+        return Load();
+    }
+
+    private Task OnStatusChanged(IntegratorEventStatus? status)
+    {
+        _status = status;
+        return Load();
+    }
+
+    private Task OnTextChanged(string? text)
+    {
+        _text = text;
+        return Load();
+    }
+
+    private Task OnOrderChanged(bool oldestFirst)
+    {
+        _oldestFirst = oldestFirst;
+        return Load();
+    }
+
+    private static Color ColorOf(IntegratorEventStatus status)
+    {
+        return status switch
+        {
+            IntegratorEventStatus.Ok => Color.Success,
+            IntegratorEventStatus.Error => Color.Error,
+            _ => Color.Info,
+        };
+    }
+}
