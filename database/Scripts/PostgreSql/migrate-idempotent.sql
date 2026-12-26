@@ -10055,3 +10055,21 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226131411_GatewayIntegratorMode') THEN
+    ALTER TABLE machine."EdgeGateways" ADD "IntegratorMode" character varying(50) NOT NULL DEFAULT 'Server';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226131411_GatewayIntegratorMode') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261226131411_GatewayIntegratorMode', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
