@@ -5,6 +5,7 @@
 @inject ISnackbar Snackbar
 @inject IJSRuntime JavaScript
 @inject BuilderSession Session
+@inject IConfiguration Configuration
 @inject CollaborationHub Hub
 @inject Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage.ProtectedLocalStorage LocalStorage
 @implements IAsyncDisposable
@@ -16,32 +17,33 @@
     <MenuBar Groups="BuildMenus()" CommandExecuted="RefreshAfterCommand" />
     <ContextMenu Commands="_contextCommands" X="_contextX" Y="_contextY" OnClose="CloseContextMenu" />
 
-    <div class="pb-toolbar">
-        <button class="pb-button pb-primary" title="Save the design" disabled="@(Active is null || !Active.IsDraft || !Active.Editor.IsDirty || _busy)" @onclick="SaveAsync">💾 Save</button>
+    <div class="pb-toolbar pb-iconbar">
+        <button class="pb-tool pb-tool-primary" title="Save the design" aria-label="Save" disabled="@(Active is null || !Active.IsDraft || !Active.Editor.IsDirty || _busy)" @onclick="SaveAsync"><Icon Name="save" /></button>
         <span class="pb-toolsep"></span>
-        <button class="pb-button" title="Undo" disabled="@(Active is null || !Active.IsDraft || !Active.Editor.CanUndo)" @onclick="Undo">↶</button>
-        <button class="pb-button" title="Redo" disabled="@(Active is null || !Active.IsDraft || !Active.Editor.CanRedo)" @onclick="Redo">↷</button>
+        <button class="pb-tool" title="Undo" aria-label="Undo" disabled="@(Active is null || !Active.IsDraft || !Active.Editor.CanUndo)" @onclick="Undo"><Icon Name="undo" /></button>
+        <button class="pb-tool" title="Redo" aria-label="Redo" disabled="@(Active is null || !Active.IsDraft || !Active.Editor.CanRedo)" @onclick="Redo"><Icon Name="redo" /></button>
         <span class="pb-toolsep"></span>
-        <button class="pb-button @(Active?.ConnectMode == false ? "pb-active" : "")" title="Select and move steps" disabled="@(Active is null)" @onclick="() => SetConnectMode(false)">↖ Select</button>
-        <button class="pb-button @(Active?.ConnectMode == true ? "pb-active" : "")" title="Click a step, then the step it leads to" disabled="@(Active is null || !Active.IsDraft)" @onclick="() => SetConnectMode(true)">🔗 Connect</button>
-        <button class="pb-button" title="Delete the selected step or connection" disabled="@(!CanDelete)" @onclick="DeleteSelected">🗑 Delete</button>
-        <button class="pb-button" title="Copy (Ctrl+C)" disabled="@(Active?.Editor.SelectedNode is null)" @onclick="CopySelected">⧉ Copy</button>
-        <button class="pb-button" title="Paste (Ctrl+V)" disabled="@(Active is null || !Active.IsDraft || _clipboard is null)" @onclick="PasteClipboard">📋 Paste</button>
-        <button class="pb-button" title="Arrange the steps" disabled="@(Active is null || !Active.IsDraft)" @onclick="AutoLayout">⇶ Autolayout</button>
-        <button class="pb-button" title="Find a step (Ctrl+F)" disabled="@(Active is null)" @onclick="() => _showFind = !_showFind">🔍 Find</button>
+        <button class="pb-tool @(Active?.ConnectMode == false ? "pb-active" : "")" title="Select and move steps" aria-label="Select" disabled="@(Active is null)" @onclick="() => SetConnectMode(false)"><Icon Name="select" /></button>
+        <button class="pb-tool @(Active?.ConnectMode == true ? "pb-active" : "")" title="Connect: click a step, then the step it leads to" aria-label="Connect" disabled="@(Active is null || !Active.IsDraft)" @onclick="() => SetConnectMode(true)"><Icon Name="connect" /></button>
+        <button class="pb-tool" title="Delete the selected step or connection" aria-label="Delete" disabled="@(!CanDelete)" @onclick="DeleteSelected"><Icon Name="delete" /></button>
         <span class="pb-toolsep"></span>
-        <button class="pb-button" title="Check the design" disabled="@(Active is null)" @onclick="ValidateAsync">✔ Validate</button>
-        <button class="pb-button" title="Run in memory" disabled="@(Active is null)" @onclick="() => RunDebugAsync(false)">▶ Run</button>
-        <button class="pb-button" title="Debug step by step" disabled="@(Active is null)" @onclick="() => RunDebugAsync(true)">⏭ Debug</button>
-        <button class="pb-button @(Active is not null && Active.Editor.SelectedNodeId is not null && Active.Breakpoints.Contains(Active.Editor.SelectedNodeId) ? "pb-active" : "")"
-                title="Breakpoint on the selected step" disabled="@(Active?.Editor.SelectedNodeId is null)" @onclick="ToggleBreakpoint">● Breakpoint</button>
+        <button class="pb-tool" title="Copy (Ctrl+C)" aria-label="Copy" disabled="@(Active?.Editor.SelectedNode is null)" @onclick="CopySelected"><Icon Name="copy" /></button>
+        <button class="pb-tool" title="Paste (Ctrl+V)" aria-label="Paste" disabled="@(Active is null || !Active.IsDraft || _clipboard is null)" @onclick="PasteClipboard"><Icon Name="paste" /></button>
+        <button class="pb-tool" title="Autolayout: arrange the steps" aria-label="Autolayout" disabled="@(Active is null || !Active.IsDraft)" @onclick="AutoLayout"><Icon Name="layout" /></button>
+        <button class="pb-tool" title="Find a step (Ctrl+F)" aria-label="Find" disabled="@(Active is null)" @onclick="() => _showFind = !_showFind"><Icon Name="find" /></button>
         <span class="pb-toolsep"></span>
-        <button class="pb-button" title="Check out: start a new draft to edit" disabled="@(Active is null || Active.Definition.HasDraft)" @onclick="CheckOutAsync">✎ Check out</button>
-        <button class="pb-button" title="Deploy a draft as the active version" disabled="@(Active is null || !Active.Definition.HasDraft)" @onclick="() => _bottomTab = BottomTab.Versions">🚀 Deploy…</button>
+        <button class="pb-tool" title="Validate: check the design" aria-label="Validate" disabled="@(Active is null)" @onclick="ValidateAsync"><Icon Name="validate" /></button>
+        <button class="pb-tool" title="Run in memory" aria-label="Run" disabled="@(Active is null)" @onclick="() => RunDebugAsync(false)"><Icon Name="run" /></button>
+        <button class="pb-tool" title="Debug step by step" aria-label="Debug" disabled="@(Active is null)" @onclick="() => RunDebugAsync(true)"><Icon Name="debug" /></button>
+        <button class="pb-tool @(Active is not null && Active.Editor.SelectedNodeId is not null && Active.Breakpoints.Contains(Active.Editor.SelectedNodeId) ? "pb-active" : "")"
+                title="Breakpoint on the selected step" aria-label="Breakpoint" disabled="@(Active?.Editor.SelectedNodeId is null)" @onclick="ToggleBreakpoint"><Icon Name="breakpoint" /></button>
+        <span class="pb-toolsep"></span>
+        <button class="pb-tool" title="Check out: start a new draft to edit" aria-label="Check out" disabled="@(Active is null || Active.Definition.HasDraft)" @onclick="CheckOutAsync"><Icon Name="checkout" /></button>
+        <button class="pb-tool" title="Deploy a draft as the active version" aria-label="Deploy" disabled="@(Active is null || !Active.Definition.HasDraft)" @onclick="() => _bottomTab = BottomTab.Versions"><Icon Name="deploy" /></button>
         <span class="pb-spacer"></span>
-        <button class="pb-button" disabled="@(Active is null)" @onclick="() => Zoom(-0.1)">−</button>
-        <span>@(Active is null ? "" : $"{(int)(Active.Zoom * 100)}%")</span>
-        <button class="pb-button" disabled="@(Active is null)" @onclick="() => Zoom(0.1)">+</button>
+        <button class="pb-tool" title="Zoom out" aria-label="Zoom out" disabled="@(Active is null)" @onclick="() => Zoom(-0.1)"><Icon Name="zoomout" /></button>
+        <span class="pb-zoomvalue">@(Active is null ? "" : $"{(int)(Active.Zoom * 100)}%")</span>
+        <button class="pb-tool" title="Zoom in" aria-label="Zoom in" disabled="@(Active is null)" @onclick="() => Zoom(0.1)"><Icon Name="zoomin" /></button>
     </div>
 
     @if (_showFind && Active is not null)
@@ -67,14 +69,77 @@
         <aside class="pb-dock pb-dock-left @PeekClass(_leftAutoHide, !_swapSides)" style="order:@LeftOrder;@(_showLeft && (!_leftAutoHide || _leftPeek) ? "" : "display:none")" @onmouseleave="() => _leftPeek = false">
             <div class="pb-splitter pb-splitter-@(_swapSides ? "start" : "end")" data-dock="left" data-side="@(_swapSides ? "right" : "left")"></div>
             <div class="pb-tabs">
-                <button class="@(_leftTab == LeftTab.Explorer ? "pb-current" : "")" @onclick="() => _leftTab = LeftTab.Explorer">Process Explorer</button>
+                <button class="@(_leftTab == LeftTab.Entities ? "pb-current" : "")" title="The open process as a tree: steps with their inputs and outputs, and the variables" @onclick="() => _leftTab = LeftTab.Entities">Entities</button>
+                <button class="@(_leftTab == LeftTab.Explorer ? "pb-current" : "")" title="All processes" @onclick="() => _leftTab = LeftTab.Explorer">Processes</button>
                 <button class="@(_leftTab == LeftTab.Toolbox ? "pb-current" : "")" @onclick="() => _leftTab = LeftTab.Toolbox">Toolbox</button>
                 <span class="pb-spacer"></span>
                 <button class="pb-dock-tool @(_leftAutoHide ? "pb-current" : "")" title="Auto hide this pane" @onclick="() => { _leftAutoHide = !_leftAutoHide; _leftPeek = false; }">📌</button>
                 <button class="pb-dock-tool" title="Move the panes to the other side" @onclick="() => _swapSides = !_swapSides">⇄</button>
             </div>
             <div class="pb-dock-body">
-                @if (_leftTab == LeftTab.Explorer)
+                @if (_leftTab == LeftTab.Entities)
+                {
+                    @if (Active is null)
+                    {
+                        <p class="pb-empty">Open a process to see its steps, inputs, outputs and variables here.</p>
+                    }
+                    else
+                    {
+                        <div class="pb-tree">
+                            <div class="pb-treerow pb-treeroot" @onclick="() => ToggleEntity(RootEntityKey)">
+                                <Icon Name="@(IsEntityOpen(RootEntityKey) ? "chevron-down" : "chevron-right")" Size="12" />
+                                <Icon Name="process" Class="pb-ico-process" />
+                                <span>@Active.Code - v@(Active.OpenVersionNumber)</span>
+                            </div>
+                            @if (IsEntityOpen(RootEntityKey))
+                            {
+                                var stepNumber = 0;
+                                @foreach (var step in Active.Editor.Graph.Nodes)
+                                {
+                                    stepNumber++;
+                                    var stepKey = "step:" + step.Id;
+                                    <div class="pb-treerow pb-treelevel1 @(Active.Editor.SelectedNodeId == step.Id ? "pb-selected" : "")" title="@step.Type"
+                                         @onclick="() => FocusNode(step.Id)">
+                                        <span @onclick="() => ToggleEntity(stepKey)" @onclick:stopPropagation="true"><Icon Name="@(IsEntityOpen(stepKey) ? "chevron-down" : "chevron-right")" Size="12" /></span>
+                                        <Icon Name="step" Class="pb-ico-step" />
+                                        <span>@stepNumber - @step.Name</span>
+                                        @if (IssueSeverities().TryGetValue(step.Id, out var treeSeverity))
+                                        {
+                                            <span class="@(treeSeverity == "Error" ? "pb-bad" : "pb-warning")">●</span>
+                                        }
+                                    </div>
+                                    @if (IsEntityOpen(stepKey))
+                                    {
+                                        @foreach (var input in StepInputs(step))
+                                        {
+                                            <div class="pb-treerow pb-treelevel2" title="@input.Value"><Icon Name="input" Class="pb-ico-input" /><span>@input.Label <span class="pb-muted">(@input.Kind)</span></span></div>
+                                        }
+                                        @foreach (var output in StepOutputs(step))
+                                        {
+                                            <div class="pb-treerow pb-treelevel2"><Icon Name="output" Class="pb-ico-output" /><span>@output <span class="pb-muted">(Outcome)</span></span></div>
+                                        }
+                                    }
+                                }
+                                <div class="pb-treerow pb-treelevel1" @onclick="() => ToggleEntity(VariablesEntityKey)">
+                                    <Icon Name="@(IsEntityOpen(VariablesEntityKey) ? "chevron-down" : "chevron-right")" Size="12" />
+                                    <Icon Name="variable" Class="pb-ico-variable" />
+                                    <span>Variables <span class="pb-muted">(@Active.Editor.Graph.Variables.Count)</span></span>
+                                </div>
+                                @if (IsEntityOpen(VariablesEntityKey))
+                                {
+                                    @foreach (var variable in Active.Editor.Graph.Variables)
+                                    {
+                                        <div class="pb-treerow pb-treelevel2" title="@variable.Description" @onclick="() => _rightTab = RightTab.Variables">
+                                            <Icon Name="@VariableIcon(variable.Direction)" Class="@("pb-ico-" + VariableIcon(variable.Direction))" />
+                                            <span>@variable.Name <span class="pb-muted">(@variable.Type, @variable.Direction)</span></span>
+                                        </div>
+                                    }
+                                }
+                            }
+                        </div>
+                    }
+                }
+                else if (_leftTab == LeftTab.Explorer)
                 {
                     <div class="pb-section">
                         <div class="pb-row">
@@ -215,8 +280,6 @@
                             }
                         </span>
                     }
-                    <button class="pb-viewtab @(!_testRunView ? "pb-current" : "")" title="Edit the design" @onclick="() => SetTestRunView(false)">Designer</button>
-                    <button class="pb-viewtab @(_testRunView ? "pb-current" : "")" title="Run and watch the design; editing is locked" @onclick="() => SetTestRunView(true)">Test Run</button>
                 </div>
             </div>
             @if (Active is null)
@@ -229,6 +292,28 @@
             }
             else
             {
+                <div class="pb-crumbbar">
+                    <span class="pb-crumb"><Icon Name="process" /> <strong>@Active.Code - v@(Active.OpenVersionNumber)</strong></span>
+                    <Icon Name="chevron-right" Class="pb-crumbsep" />
+                    <span class="pb-crumb">
+                        @if (Active.Editor.SelectedNode is { } crumbNode)
+                        {
+                            <Icon Name="step" /> @crumbNode.Name
+                        }
+                        else
+                        {
+                            <span class="pb-muted">(no step selected)</span>
+                        }
+                    </span>
+                    <span class="pb-spacer"></span>
+                    <button class="pb-button pb-crumbbutton" title="Check the design" @onclick="ValidateAsync"><Icon Name="validate" /> Validate</button>
+                    <button class="pb-button pb-crumbbutton" title="Run the design in memory and watch it" @onclick="() => { SetTestRunView(true); return RunDebugAsync(false); }"><Icon Name="run" /> Test Run</button>
+                    <button class="pb-button pb-crumbbutton" title="Debug step by step" @onclick="() => { SetTestRunView(true); return RunDebugAsync(true); }"><Icon Name="chevron-down" /></button>
+                </div>
+                @if (Active.Editor.SelectedNodeId is { } issueNodeId && Active.Issues.Where(issue => issue.NodeId == issueNodeId).ToList() is { Count: > 0 } stepIssues)
+                {
+                    <div class="pb-issuebanner"><Icon Name="warning" /> @string.Join("  ·  ", stepIssues.Select(issue => issue.Message))</div>
+                }
                 @if (_testRunView)
                 {
                     <div class="pb-testrun-banner">Test Run view: the design is locked. Use Run or Debug, set test inputs on the Debugger tab, and watch the variables on the Session tab.</div>
@@ -242,6 +327,7 @@
                                    Descriptors="_descriptors"
                                    ReadOnly="!Active.IsDraft || _testRunView"
                                    Zoom="Active.Zoom"
+                                   ShowDetails="_showStepDetails"
                                    Breakpoints="Active.Breakpoints"
                                    VisitedNodeIds="Active.DebugState.VisitedNodeIds.ToHashSet()"
                                    PausedNodeId="Active.DebugState.PausedNodeId"
@@ -257,6 +343,10 @@
                     {
                         <MiniMap Editor="Active.Editor" IssueSeverities="IssueSeverities()" />
                     }
+                </div>
+                <div class="pb-viewbar">
+                    <button class="pb-viewtab @(!_testRunView ? "pb-current" : "")" title="Edit the design as a flow of steps" @onclick="() => SetTestRunView(false)">Function Navigation</button>
+                    <button class="pb-viewtab @(_testRunView ? "pb-current" : "")" title="Run and watch the design; editing is locked" @onclick="() => SetTestRunView(true)">Test Run</button>
                 </div>
             }
 
@@ -384,28 +474,31 @@
     </div>
 
     <div class="pb-docstatus">
+        <span class="pb-statusitem" title="Server connection"><Icon Name="plug" Size="13" /> Connected to @ServerName() as @(Session.UserName?.ToUpperInvariant())</span>
+        <span class="pb-statusitem" title="A released version needs a second person: the last editor cannot release it"><Icon Name="shield" Size="13" /> Release needs a second person</span>
         @if (Active is null)
         {
-            <span>● Connected as @Session.UserName</span>
-            <span>Ready</span>
+            <span class="pb-statusitem">Ready</span>
         }
         else
         {
-            <span title="Server connection">● Connected as @Session.UserName</span>
-            <span>@Active.Code · version @Active.OpenVersionNumber · @(Active.IsDraft ? "checked out (draft)" : Active.OpenStatus.ToString())</span>
-            <span>@(Active.IsDraft ? "Editable" : "Read-only")</span>
-            <span>Zoom @((int)(Active.Zoom * 100))%</span>
-            <span class="@(Active.Issues.Any(issue => issue.Severity == "Error") ? "pb-bad" : Active.Issues.Count > 0 ? "pb-warning" : "pb-ok")" title="Live check of the design">@LiveCheckText()</span>
-            <span>@Active.Editor.Graph.Nodes.Count steps · @Active.Editor.Graph.Edges.Count connections</span>
+            <span class="pb-statusitem" title="The design can be changed only in a checked out draft"><Icon Name="@(Active.IsDraft ? "pencil" : "lock")" Size="13" /> @(Active.IsDraft ? "Editable" : "Read-only")</span>
+            <span class="pb-statusitem">@Active.Editor.Graph.Nodes.Count steps · @Active.Editor.Graph.Edges.Count connections</span>
             @if (Active.Editor.IsDirty) { <span class="pb-warning">unsaved changes</span> }
         }
         <span class="pb-spacer"></span>
         <span>@(_output.Count > 0 ? _output[^1].Text : "")</span>
+        @if (Active is not null)
+        {
+            <span class="pb-statusitem" title="@(Active.IsDraft ? "A draft is checked out" : "This version is released")"><span class="pb-statusdot @(Active.IsDraft ? "pb-draftdot" : "pb-releaseddot")"></span> @(Active.IsDraft ? "Design in Progress" : Active.OpenStatus.ToString()) · v@(Active.OpenVersionNumber)</span>
+            <span class="pb-statusitem" title="Zoom"><Icon Name="zoomin" Size="13" /> @((int)(Active.Zoom * 100))%</span>
+            <span class="pb-statusitem @(Active.Issues.Any(issue => issue.Severity == "Error") ? "pb-bad" : Active.Issues.Count > 0 ? "pb-warning" : "pb-ok")" title="Live check of the design"><Icon Name="@(Active.Issues.Count == 0 ? "check" : "warning")" Size="13" /> @LiveCheckText()</span>
+        }
     </div>
 </div>
 
 @code {
-    private enum LeftTab { Explorer, Toolbox }
+    private enum LeftTab { Explorer, Toolbox, Entities }
     private enum RightTab { Properties, Variables, Session, Help }
     private enum BottomTab { Output, Problems, Debugger, Tests, Versions, Triggers }
 
@@ -701,11 +794,14 @@
                 new MenuCommand("Open…", () => { _showLeft = true; _leftTab = LeftTab.Explorer; return Task.CompletedTask; }),
                 MenuCommand.Separator,
                 new MenuCommand("Save", SaveAsync, canEdit && Active!.Editor.IsDirty, "Ctrl+S"),
+                new MenuCommand("Save as a new process…", () => { _showLeft = true; _leftTab = LeftTab.Explorer; _showNew = true; _newCopyFrom = Active?.Code ?? string.Empty; return Task.CompletedTask; }, hasDocument),
                 new MenuCommand("Save All", SaveAllAsync, _documents.Any(document => document.IsDraft && document.Editor.IsDirty)),
                 new MenuCommand("Close", () => { CloseDocument(Active!); return Task.CompletedTask; }, hasDocument),
+                new MenuCommand("Close all windows", () => { foreach (var document in _documents.ToList()) { CloseDocument(document); } return Task.CompletedTask; }, _documents.Count > 0),
                 MenuCommand.Separator,
                 new MenuCommand("Export design as JSON", ExportAsync, hasDocument),
                 new MenuCommand("Export package (with checksum)…", ExportPackageAsync, hasDocument),
+                new MenuCommand("Import package…", () => { Navigation.NavigateTo("library"); return Task.CompletedTask; }),
                 new MenuCommand("Export documentation (Markdown)…", ExportDocumentationAsync, hasDocument),
                 new MenuCommand("Save diagram as image", SaveImageAsync, hasDocument),
                 new MenuCommand("Print…", PrintAsync, hasDocument),
@@ -730,7 +826,8 @@
             ]),
             new MenuGroup("View",
             [
-                new MenuCommand((_showLeft && _leftTab == LeftTab.Explorer ? "✓ " : "") + "Process Explorer", () => { ShowLeft(LeftTab.Explorer); return Task.CompletedTask; }),
+                new MenuCommand((_showLeft && _leftTab == LeftTab.Entities ? "✓ " : "") + "Entity Explorer (steps, inputs, outputs, variables)", () => { ShowLeft(LeftTab.Entities); return Task.CompletedTask; }),
+                new MenuCommand((_showLeft && _leftTab == LeftTab.Explorer ? "✓ " : "") + "Process Explorer (recent and favourite)", () => { ShowLeft(LeftTab.Explorer); return Task.CompletedTask; }),
                 new MenuCommand((_showLeft && _leftTab == LeftTab.Toolbox ? "✓ " : "") + "Toolbox", () => { ShowLeft(LeftTab.Toolbox); return Task.CompletedTask; }),
                 new MenuCommand((_showRight && _rightTab == RightTab.Properties ? "✓ " : "") + "Properties", () => { _showRight = true; _rightTab = RightTab.Properties; return Task.CompletedTask; }),
                 new MenuCommand((_showRight && _rightTab == RightTab.Variables ? "✓ " : "") + "Variables", () => { _showRight = true; _rightTab = RightTab.Variables; return Task.CompletedTask; }),
@@ -746,6 +843,8 @@
                 new MenuCommand((_showBottom && _bottomTab == BottomTab.Problems ? "✓ " : "") + "Validation messages", () => { ShowBottom(BottomTab.Problems); return Task.CompletedTask; }),
                 new MenuCommand((_showBottom && _bottomTab == BottomTab.Debugger ? "✓ " : "") + "Debugger (test run)", () => { ShowBottom(BottomTab.Debugger); return Task.CompletedTask; }),
                 new MenuCommand((_showBottom && _bottomTab == BottomTab.Tests ? "✓ " : "") + "Test cases", () => { ShowBottom(BottomTab.Tests); return Task.CompletedTask; }),
+                new MenuCommand((_showBottom && _bottomTab == BottomTab.Versions ? "✓ " : "") + "Versions", () => { ShowBottom(BottomTab.Versions); return Task.CompletedTask; }),
+                new MenuCommand((_showBottom && _bottomTab == BottomTab.Triggers ? "✓ " : "") + "Triggers", () => { ShowBottom(BottomTab.Triggers); return Task.CompletedTask; }),
                 new MenuCommand("Hide all tool panes", () => { _showLeft = _showRight = _showBottom = false; return Task.CompletedTask; }),
                 new MenuCommand("Show all tool panes", () => { _showLeft = _showRight = _showBottom = true; return Task.CompletedTask; }),
                 MenuCommand.Separator,
@@ -765,7 +864,27 @@
                 new MenuCommand("Validate", ValidateAsync, hasDocument),
                 new MenuCommand("Deploy…", () => { ShowBottom(BottomTab.Versions); return Task.CompletedTask; }, hasDocument && Active!.Definition.HasDraft),
                 new MenuCommand("Versions and roll back…", () => { ShowBottom(BottomTab.Versions); return Task.CompletedTask; }, hasDocument),
+                new MenuCommand("Compare versions…", () => { ShowBottom(BottomTab.Versions); return Task.CompletedTask; }, hasDocument),
+                new MenuCommand("Show usages (where used)…", () => { Navigation.NavigateTo("library"); return Task.CompletedTask; }, hasDocument),
+                new MenuCommand("Run the test cases", () => { ShowBottom(BottomTab.Tests); return Task.CompletedTask; }, hasDocument),
                 new MenuCommand("Triggers…", () => { ShowBottom(BottomTab.Triggers); return Task.CompletedTask; }, hasDocument),
+            ]),
+            new MenuGroup("Navigation",
+            [
+                new MenuCommand("Add step (open the toolbox)", () => { ShowLeft(LeftTab.Toolbox); return Task.CompletedTask; }, canEdit),
+                new MenuCommand("Edit name and description", () => { ShowProperties(); return Task.CompletedTask; }, hasDocument),
+                new MenuCommand("Autolayout", () => { AutoLayout(); return Task.CompletedTask; }, canEdit),
+                new MenuCommand((_showStepDetails ? "✓ " : "") + "Show inputs and outputs on the steps", () => { _showStepDetails = !_showStepDetails; return Task.CompletedTask; }, hasDocument),
+                new MenuCommand("Save diagram as image", SaveImageAsync, hasDocument),
+            ]),
+            new MenuGroup("Variables",
+            [
+                new MenuCommand("Add input variable", () => AddVariableOfDirection(ProcessVariableDirection.Input), canEdit),
+                new MenuCommand("Add output variable", () => AddVariableOfDirection(ProcessVariableDirection.Output), canEdit),
+                new MenuCommand("Add local variable", () => AddVariableOfDirection(ProcessVariableDirection.Local), canEdit),
+                MenuCommand.Separator,
+                new MenuCommand("Show the variables", () => { _showRight = true; _rightTab = RightTab.Variables; return Task.CompletedTask; }, hasDocument),
+                new MenuCommand("Show the session variables (test run)", () => { _showRight = true; _rightTab = RightTab.Session; return Task.CompletedTask; }, hasDocument),
             ]),
             new MenuGroup("Debug",
             [
@@ -776,17 +895,65 @@
                 MenuCommand.Separator,
                 new MenuCommand("Toggle breakpoint", () => { ToggleBreakpoint(); return Task.CompletedTask; }, hasSelectedNode),
             ]),
+            new MenuGroup("Tools",
+            [
+                new MenuCommand("Expression tester and function list", () => { _showRight = true; _rightTab = RightTab.Help; return Task.CompletedTask; }, hasDocument),
+                new MenuCommand("Search all processes (library)…", () => { Navigation.NavigateTo("library"); return Task.CompletedTask; }),
+                new MenuCommand("Export documentation (Markdown)…", ExportDocumentationAsync, hasDocument),
+                new MenuCommand("Check all open processes", ValidateAllOpenAsync, _documents.Count > 0),
+                new MenuCommand("Custom items (tables, functions, operations, forms)", () => { Navigation.NavigateTo("custom"); return Task.CompletedTask; }),
+                new MenuCommand("Projects (solutions)", () => { Navigation.NavigateTo("projects"); return Task.CompletedTask; }),
+            ]),
             new MenuGroup("Managers",
             [
                 new MenuCommand("Process Manager (designer)", () => { Navigation.NavigateTo(""); return Task.CompletedTask; }),
                 new MenuCommand("Running processes and tasks", () => { Navigation.NavigateTo("monitor"); return Task.CompletedTask; }),
                 new MenuCommand("Business rules", () => { Navigation.NavigateTo("rules"); return Task.CompletedTask; }),
             ]),
+            new MenuGroup("Window",
+            [
+                new MenuCommand("Close", () => { CloseDocument(Active!); return Task.CompletedTask; }, hasDocument),
+                new MenuCommand("Close all windows", () => { foreach (var document in _documents.ToList()) { CloseDocument(document); } return Task.CompletedTask; }, _documents.Count > 0),
+                MenuCommand.Separator,
+                .. _documents.Select(document => new MenuCommand((document == Active ? "✓ " : "") + document.Definition.Name, () => { Activate(document); return Task.CompletedTask; })),
+            ]),
             new MenuGroup("Help",
             [
+                new MenuCommand("Developer guide (all concepts, with screenshots)", async () => await JavaScript.InvokeVoidAsync("open", "/guide/index.html", "_blank")),
                 new MenuCommand("About the Process Builder", () => { Notify("SUDARASHAN Process Builder: designs, tests, debugs and deploys processes through the MES API.", Severity.Info); return Task.CompletedTask; }),
             ]),
         ];
+    }
+
+    /// <summary>Shows the inputs and outputs inside the function blocks of the canvas (the menu Navigation switches it off for a compact view).</summary>
+    private bool _showStepDetails = true;
+
+    private Task AddVariableOfDirection(ProcessVariableDirection direction)
+    {
+        if (Active is null)
+        {
+            return Task.CompletedTask;
+        }
+        Active.Editor.AddVariable();
+        Active.Editor.Graph.Variables[^1].Direction = direction;
+        _showRight = true;
+        _rightTab = RightTab.Variables;
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Checks every open process and reports the number of problems of each in the Output pane.</summary>
+    private async Task ValidateAllOpenAsync()
+    {
+        var current = Active;
+        foreach (var document in _documents.ToList())
+        {
+            Activate(document);
+            await ValidateAsync();
+        }
+        if (current is not null)
+        {
+            Activate(current);
+        }
     }
 
     private void ShowLeft(LeftTab tab)
@@ -1216,6 +1383,7 @@
             await LoadGraphIntoAsync(document, versionToOpen);
             _documents.Add(document);
             Activate(document);
+            _leftTab = LeftTab.Entities;
             Notify($"Opened {definition.Code} version {document.OpenVersionNumber}.", Severity.Info);
             await RememberRecentAsync(definition.Code);
         }
@@ -1635,6 +1803,77 @@
     private ActivityDescriptorDto? DescriptorOf(string type)
     {
         return _descriptors.TryGetValue(type, out var descriptor) ? descriptor : null;
+    }
+
+    /// <summary>The host of the MES API that the builder is connected to, for the status bar.</summary>
+    private string ServerName()
+    {
+        var address = Configuration["MesApi:BaseUrl"];
+        return Uri.TryCreate(address, UriKind.Absolute, out var uri) ? uri.Authority : address ?? "the MES API";
+    }
+
+    private const string RootEntityKey = "process";
+    private const string VariablesEntityKey = "variables";
+    private readonly HashSet<string> _collapsedEntities = [];
+    private readonly HashSet<string> _openedSteps = [];
+
+    /// <summary>The root and the variables are open until the person closes them; a step opens when the person opens it.</summary>
+    private bool IsEntityOpen(string key)
+    {
+        return key is RootEntityKey or VariablesEntityKey ? !_collapsedEntities.Contains(key) : _openedSteps.Contains(key);
+    }
+
+    private void ToggleEntity(string key)
+    {
+        var set = key is RootEntityKey or VariablesEntityKey ? _collapsedEntities : _openedSteps;
+        if (!set.Remove(key))
+        {
+            set.Add(key);
+        }
+    }
+
+    /// <summary>The inputs of a step: its settings, with the value that is filled in.</summary>
+    private IEnumerable<(string Label, string Kind, string Value)> StepInputs(ProcessNode step)
+    {
+        if (DescriptorOf(step.Type) is not { } descriptor)
+        {
+            yield break;
+        }
+        foreach (var setting in descriptor.Settings)
+        {
+            yield return (setting.Label, setting.Kind.ToString(), step.Settings.TryGetValue(setting.Name, out var value) ? value : string.Empty);
+        }
+    }
+
+    /// <summary>The outputs of a step: the outcomes of its kind and any outcome that a connection leaving the step uses.</summary>
+    private IEnumerable<string> StepOutputs(ProcessNode step)
+    {
+        var outcomes = new List<string>();
+        if (DescriptorOf(step.Type) is { } descriptor)
+        {
+            outcomes.AddRange(descriptor.Outcomes);
+        }
+        if (Active is not null)
+        {
+            foreach (var edge in Active.Editor.Graph.Edges.Where(edge => edge.From == step.Id && !string.IsNullOrWhiteSpace(edge.Outcome)))
+            {
+                if (!outcomes.Contains(edge.Outcome!, StringComparer.OrdinalIgnoreCase))
+                {
+                    outcomes.Add(edge.Outcome!);
+                }
+            }
+        }
+        return outcomes;
+    }
+
+    private static string VariableIcon(ProcessVariableDirection direction)
+    {
+        return direction switch
+        {
+            ProcessVariableDirection.Input => "input",
+            ProcessVariableDirection.Output => "output",
+            _ => "local"
+        };
     }
 
     private IReadOnlyList<string> OutcomesOf(ProcessEdge edge)
