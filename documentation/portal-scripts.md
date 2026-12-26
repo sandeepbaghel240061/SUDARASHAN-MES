@@ -1,6 +1,6 @@
 # Portal helper scripts
 
-Browser helpers for shopfloor use in `src/MES.Web/wwwroot/js/`. They were designed after studying what the DELMIA Apriso portal scripts do (barcode entry with auto-advance, numeric fields, resizable grids, kiosk key blocking, idle timeout, on-screen keyboard). All code here is written from scratch for Blazor; nothing is copied from Apriso.
+Browser helpers for shopfloor use in `src/MES.Web/wwwroot/js/`. They cover common shop-floor needs (barcode entry with auto-advance, numeric fields, resizable grids, kiosk key blocking, idle timeout, on-screen keyboard). All code here is written from scratch for Blazor.
 
 All helpers use event delegation or a `MutationObserver`, so they work on screens that Blazor renders later. Turn a feature on by adding the `data-mes-*` attribute to the element.
 
@@ -18,4 +18,4 @@ Tests: `cd tests/MES.PortalScripts && npm test` (Node 20+, no packages needed) a
 
 Help for users: `/help/portal-tools`.
 
-Not ported on purpose: third-party libraries in the Apriso folder (jQuery, jQuery UI, Kendo, DevExtreme, SignalR, PouchDB, annyang voice commands, Chinese IME virtual keyboard layouts), Apriso-specific screen/ASP.NET postback glue, and the Process Builder / Machine Integrator client code.
+Not included on purpose: general third-party UI libraries (jQuery, Kendo, DevExtreme, SignalR, PouchDB, voice commands, IME virtual keyboard layouts) and the Process Builder / Machine Integrator client code.

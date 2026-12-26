@@ -1,6 +1,6 @@
 # MES.Operations
 
-Three features from the Apriso gap list (own design):
+Three shop-floor operations features:
 
 - **Operations cockpit** (`/cockpit`): one read-only page that counts what needs attention now: orders by status, orders on hold, open Andon calls, open machine alarms, running batches, open quality cases, open maintenance, open issues (overdue, critical), open warehouse tasks, people clocked in, scales with calibration due, containment cases. Only shows the areas the user may read.
 - **Containment** (`/containment`): a case for a suspect lot, order or process with actions (block lot, hold order, inspect, sort, notify). Completing a "block lot" action blocks the lot in stock, a "hold order" action puts the order on hold. A case can only be closed when every action is done.

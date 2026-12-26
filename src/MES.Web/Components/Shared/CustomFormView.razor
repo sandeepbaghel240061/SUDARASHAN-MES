@@ -63,7 +63,7 @@
             return;
         }
         var links = WebComponentMarkup.OutputLinks(check).ToDictionary(link => link.Output, link => link.FieldName);
-        builder.OpenComponent<Vqdt3DView>(10);
+        builder.OpenComponent<DefectModelView>(10);
         builder.AddAttribute(11, "ModelCode", check.ValueOf("model"));
         builder.AddAttribute(12, "Order", check.ValueOf("order"));
         builder.AddAttribute(13, "Lot", check.ValueOf("lot"));
@@ -71,9 +71,9 @@
         builder.AddAttribute(15, "AllowRecording", !string.Equals(check.ValueOf("mode"), "view", StringComparison.OrdinalIgnoreCase));
         builder.AddAttribute(16, "Height", int.Parse(check.ValueOf("height") ?? "520", System.Globalization.CultureInfo.InvariantCulture));
         builder.AddAttribute(17, "StartWithHeatMap", string.Equals(check.ValueOf("heat-map"), "true", StringComparison.OrdinalIgnoreCase));
-        builder.AddAttribute(18, "StartMetric", Vqdt3DView.MetricFrom(check.ValueOf("metric")));
-        builder.AddAttribute(19, "StartGrouping", Vqdt3DView.GroupingFrom(check.ValueOf("pareto-by")));
-        builder.AddAttribute(20, "StartTab", Vqdt3DView.TabIndexFrom(check.ValueOf("tab")));
+        builder.AddAttribute(18, "StartMetric", DefectModelView.MetricFrom(check.ValueOf("metric")));
+        builder.AddAttribute(19, "StartGrouping", DefectModelView.GroupingFrom(check.ValueOf("pareto-by")));
+        builder.AddAttribute(20, "StartTab", DefectModelView.TabIndexFrom(check.ValueOf("tab")));
         builder.AddAttribute(21, "Language", check.ValueOf("language"));
         builder.AddAttribute(22, "OnOutput", EventCallback.Factory.Create<KeyValuePair<string, string>>(this, output =>
         {
