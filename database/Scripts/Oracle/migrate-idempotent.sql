@@ -14156,3 +14156,387 @@ END;
 
 /
 
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "shop_ActivityCodes" (
+        "Id" RAW(16) NOT NULL,
+        "Code" NVARCHAR2(50),
+        "Name" NVARCHAR2(200),
+        "IsProductive" NUMBER(1) NOT NULL,
+        "IsActive" NUMBER(1) NOT NULL,
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_shop_ActivityCodes" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "shop_AttendanceRecords" (
+        "Id" RAW(16) NOT NULL,
+        "UserName" NVARCHAR2(256),
+        "PlantId" RAW(16),
+        "ActivityCodeId" RAW(16),
+        "ProductionOrderNumber" NVARCHAR2(50),
+        "ClockInUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "ClockOutUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "Status" NVARCHAR2(50) NOT NULL,
+        "ApprovedBy" NVARCHAR2(256),
+        "CorrectionReason" NVARCHAR2(500),
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_shop_AttendanceRecords" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "shop_LabelPrinters" (
+        "Id" RAW(16) NOT NULL,
+        "Code" NVARCHAR2(50),
+        "Name" NVARCHAR2(200),
+        "Language" NVARCHAR2(50) NOT NULL,
+        "Host" NVARCHAR2(200),
+        "Port" NUMBER(10),
+        "IsActive" NUMBER(1) NOT NULL,
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_shop_LabelPrinters" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "shop_LabelPrintJobs" (
+        "Id" RAW(16) NOT NULL,
+        "TemplateId" RAW(16) NOT NULL,
+        "PrinterId" RAW(16) NOT NULL,
+        "SubjectKey" NVARCHAR2(200),
+        "Content" NCLOB,
+        "Copies" NUMBER(10) NOT NULL,
+        "RequestedBy" NVARCHAR2(256),
+        "Status" NVARCHAR2(50) NOT NULL,
+        "Error" NVARCHAR2(500),
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_shop_LabelPrintJobs" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "shop_LabelTemplates" (
+        "Id" RAW(16) NOT NULL,
+        "Code" NVARCHAR2(50),
+        "Name" NVARCHAR2(200),
+        "Subject" NVARCHAR2(50) NOT NULL,
+        "Language" NVARCHAR2(50) NOT NULL,
+        "Body" NCLOB,
+        "IsActive" NUMBER(1) NOT NULL,
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_shop_LabelTemplates" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "shop_ShopIssues" (
+        "Id" RAW(16) NOT NULL,
+        "Number" NVARCHAR2(50),
+        "Title" NVARCHAR2(200),
+        "Description" NVARCHAR2(2000),
+        "Category" NVARCHAR2(50) NOT NULL,
+        "Severity" NVARCHAR2(50) NOT NULL,
+        "Status" NVARCHAR2(50) NOT NULL,
+        "ReportedBy" NVARCHAR2(256),
+        "AssignedTo" NVARCHAR2(256),
+        "PlantId" RAW(16),
+        "ProductionOrderNumber" NVARCHAR2(50),
+        "EquipmentCode" NVARCHAR2(50),
+        "ReportedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "DueUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "ResolvedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "Resolution" NVARCHAR2(2000),
+        "EscalationLevel" NUMBER(10) NOT NULL,
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_shop_ShopIssues" PRIMARY KEY ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
+IF v_Count = 0 THEN
+
+    BEGIN 
+    EXECUTE IMMEDIATE 'CREATE TABLE 
+    "shop_IssueComments" (
+        "Id" RAW(16) NOT NULL,
+        "IssueId" RAW(16) NOT NULL,
+        "Author" NVARCHAR2(256),
+        "Text" NVARCHAR2(2000),
+        "AtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedAtUtc" TIMESTAMP(7) WITH TIME ZONE NOT NULL,
+        "CreatedBy" NVARCHAR2(256),
+        "ModifiedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "ModifiedBy" NVARCHAR2(256),
+        "IsDeleted" NUMBER(1) NOT NULL,
+        "DeletedAtUtc" TIMESTAMP(7) WITH TIME ZONE,
+        "DeletedBy" NVARCHAR2(256),
+        "Version" RAW(16) NOT NULL,
+        "TenantId" RAW(16) NOT NULL,
+        CONSTRAINT "PK_shop_IssueComments" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_shop_IssueComments_shop_ShopIssues_IssueId" FOREIGN KEY ("IssueId") REFERENCES "shop_ShopIssues" ("Id")
+    )';
+    END;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE UNIQUE INDEX "IX_shop_ActivityCodes_TenantId_Code" ON "shop_ActivityCodes" (CASE WHEN "IsDeleted" = 0 THEN "TenantId" END, CASE WHEN "IsDeleted" = 0 THEN "Code" END)'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_shop_AttendanceRecords_ClockInUtc" ON "shop_AttendanceRecords" ("ClockInUtc")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_shop_AttendanceRecords_UserName_Status" ON "shop_AttendanceRecords" ("UserName", "Status")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_shop_IssueComments_IssueId" ON "shop_IssueComments" ("IssueId")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE UNIQUE INDEX "IX_shop_LabelPrinters_TenantId_Code" ON "shop_LabelPrinters" (CASE WHEN "IsDeleted" = 0 THEN "TenantId" END, CASE WHEN "IsDeleted" = 0 THEN "Code" END)'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_shop_LabelPrintJobs_CreatedAtUtc" ON "shop_LabelPrintJobs" ("CreatedAtUtc")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE UNIQUE INDEX "IX_shop_LabelTemplates_TenantId_Code" ON "shop_LabelTemplates" (CASE WHEN "IsDeleted" = 0 THEN "TenantId" END, CASE WHEN "IsDeleted" = 0 THEN "Code" END)'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE INDEX "IX_shop_ShopIssues_Status_Severity" ON "shop_ShopIssues" ("Status", "Severity")'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'CREATE UNIQUE INDEX "IX_shop_ShopIssues_TenantId_Number" ON "shop_ShopIssues" (CASE WHEN "IsDeleted" = 0 THEN "TenantId" END, CASE WHEN "IsDeleted" = 0 THEN "Number" END)'
+    ;
+ END IF;
+END;
+
+/
+
+DECLARE
+    v_Count INTEGER;
+BEGIN
+SELECT COUNT(*) INTO v_Count FROM "__EFMigrationsHistory" WHERE "MigrationId" = N'20261226133041_ShopSupport';
+IF v_Count = 0 THEN
+
+    EXECUTE IMMEDIATE 
+    'INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES (N''20261226133041_ShopSupport'', N''10.0.16'')'
+    ;
+ END IF;
+END;
+
+/
+

@@ -1,0 +1,153 @@
+@page "/time-labor"
+@inject Backend Backend
+
+<PageTitle>Time and labor · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Time and labor" Subtitle="Clock in on an order or an activity, clock out when you stop. Clocking in again switches over." />
+
+@if (CanClock)
+{
+    <MudPaper Class="pa-3 mb-3">
+        @if (_current is { } current)
+        {
+            <MudText>Clocked in since @current.ClockInUtc.ToLocalTime().ToString("HH:mm") on <b>@(current.ActivityName ?? current.ProductionOrderNumber)</b> (@current.Minutes.ToString("0") min).</MudText>
+        }
+        else
+        {
+            <MudText>You are not clocked in.</MudText>
+        }
+        <MudStack Row="true" Spacing="2" Class="mt-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudSelect T="Guid?" @bind-Value="_activityId" Label="Activity" Clearable="true" Style="min-width:240px">
+                @foreach (var code in _codes.Where(code => code.IsActive))
+                {
+                    <MudSelectItem T="Guid?" Value="code.Id">@(code.Code + " · " + code.Name + (code.IsProductive ? "" : " (indirect)"))</MudSelectItem>
+                }
+            </MudSelect>
+            <MudTextField @bind-Value="_orderNumber" Label="or production order" Style="max-width:200px" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ClockInAsync">Clock in</MudButton>
+            <MudButton Color="Color.Error" Disabled="_current is null" OnClick="ClockOutAsync">Clock out</MudButton>
+        </MudStack>
+    </MudPaper>
+}
+
+<MudText Typo="Typo.h6">@(CanApprove ? "Attendance of everybody" : "Your attendance")</MudText>
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Person</th><th>On</th><th>In</th><th>Out</th><th>Minutes</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var record in _records)
+        {
+            <tr>
+                <td>@record.UserName</td>
+                <td>@(record.ActivityName ?? record.ProductionOrderNumber) @(record.IsProductive ? "" : "(indirect)")</td>
+                <td>@record.ClockInUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                <td>@record.ClockOutUtc?.ToLocalTime().ToString("HH:mm")</td>
+                <td>@record.Minutes.ToString("0")</td>
+                <td>@record.Status @(record.CorrectionReason is null ? "" : "(corrected)")</td>
+                <td>
+                    @if (CanApprove && record.Status == AttendanceStatus.Closed)
+                    {
+                        <MudButton Size="Size.Small" OnClick="() => ApproveAsync(record)">Approve</MudButton>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+@if (_records.Count == 0)
+{
+    <MudText Color="Color.Secondary" Class="pa-2">No records.</MudText>
+}
+
+@if (CanApprove)
+{
+    <MudText Typo="Typo.h6" Class="mt-6">Timesheet of the last 7 days</MudText>
+    <MudSimpleTable Dense="true" Elevation="0">
+        <thead><tr><th>Person</th><th>Direct min</th><th>Indirect min</th><th>Total min</th><th>Records</th><th>Not approved</th></tr></thead>
+        <tbody>
+            @foreach (var row in _timesheet)
+            {
+                <tr><td>@row.UserName</td><td>@row.ProductiveMinutes.ToString("0")</td><td>@row.IndirectMinutes.ToString("0")</td><td>@row.TotalMinutes.ToString("0")</td><td>@row.RecordCount</td><td>@row.UnapprovedCount</td></tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+}
+@if (CanManage)
+{
+    <MudText Typo="Typo.h6" Class="mt-6">Activity codes</MudText>
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudTextField @bind-Value="_newCode" Label="Code" Style="max-width:140px" />
+        <MudTextField @bind-Value="_newName" Label="Name" Style="max-width:240px" />
+        <MudCheckBox T="bool" @bind-Value="_newProductive" Label="Productive (direct) time" />
+        <MudButton OnClick="AddCodeAsync">Add activity</MudButton>
+    </MudStack>
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<ActivityCodeDto> _codes = [];
+    private IReadOnlyList<AttendanceDto> _records = [];
+    private IReadOnlyList<TimesheetRowDto> _timesheet = [];
+    private AttendanceDto? _current;
+    private Guid? _activityId;
+    private string? _orderNumber, _newCode, _newName;
+    private bool _newProductive;
+
+    private bool CanClock => Permissions.Has(MES.Shared.Security.Permissions.TimeLabor.Clock);
+    private bool CanApprove => Permissions.Has(MES.Shared.Security.Permissions.TimeLabor.Approve);
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.TimeLabor.Manage);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var (codesLoaded, codes) = await Backend.TryAsync<ITimeLaborService, IReadOnlyList<ActivityCodeDto>>(service => service.ListActivityCodesAsync());
+        _codes = codesLoaded && codes is not null ? codes : [];
+        if (CanClock)
+        {
+            var (currentLoaded, current) = await Backend.TryAsync<ITimeLaborService, AttendanceDto?>(service => service.CurrentAsync());
+            _current = currentLoaded ? current : null;
+            var (recordsLoaded, page) = await Backend.TryAsync<ITimeLaborService, MES.Shared.Paging.PagedResult<AttendanceDto>>(
+                service => service.ListAsync(new MES.Shared.Paging.PageRequest(1, 100), new AttendanceFilter()));
+            _records = recordsLoaded && page is not null ? page.Items : [];
+        }
+        if (CanApprove)
+        {
+            var (sheetLoaded, sheet) = await Backend.TryAsync<ITimeLaborService, IReadOnlyList<TimesheetRowDto>>(service => service.TimesheetAsync(null, null));
+            _timesheet = sheetLoaded && sheet is not null ? sheet : [];
+        }
+    }
+
+    private async Task ClockInAsync()
+    {
+        var request = new ClockInRequest(_activityId, _orderNumber, null);
+        if ((await Backend.TryAsync<ITimeLaborService, AttendanceDto>(service => service.ClockInAsync(request), "Clocked in.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task ClockOutAsync()
+    {
+        if ((await Backend.TryAsync<ITimeLaborService, AttendanceDto>(service => service.ClockOutAsync(), "Clocked out.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task ApproveAsync(AttendanceDto record)
+    {
+        if ((await Backend.TryAsync<ITimeLaborService, AttendanceDto>(service => service.ApproveAsync(record.Id), "Approved.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task AddCodeAsync()
+    {
+        var request = new CreateActivityCodeRequest(_newCode ?? "", _newName ?? "", _newProductive);
+        if ((await Backend.TryAsync<ITimeLaborService, ActivityCodeDto>(service => service.CreateActivityCodeAsync(request), "Activity added.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+}

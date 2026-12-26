@@ -208,6 +208,12 @@ public static class ModuleCatalog
             ModuleStatus.Partial,
             "In development, not production-ready: supplier corrective action requests (SCAR) with due date, supplier response (root cause and action), review and close with effectiveness, link to a nonconformance; supplier scorecard from decided incoming inspection lots (accepted, accepted with deviation, rejected), nonconformances and overdue corrective actions, with score and rating A to D. Not yet: supplier audits and certificates, delivery punctuality, price and cost of poor quality, supplier portal for the response, screens."),
         new(
+            "MES.ShopSupport",
+            "Time and labor, label printing, issue management",
+            6,
+            ModuleStatus.Partial,
+            "In development, not production-ready: clock in and out on production orders or indirect activity codes (switching closes the open record), supervisor correction with reason, approval by someone else, timesheet with direct and indirect minutes; label printers (raw TCP, ZPL or text), templates with placeholders filled from lots, serial numbers, locations and handling units, preview and print log; shop floor issues with category, severity, due date by severity, owner, comments, resolution, close by a different person, reopen and escalation of overdue issues on request. Not yet: shift calendars and overtime rules, label designer, scheduled escalation and notifications, attendance from badge readers."),
+        new(
             "MES.Wms",
             "Warehouse management (receiving, putaway, picking, counting)",
             6,

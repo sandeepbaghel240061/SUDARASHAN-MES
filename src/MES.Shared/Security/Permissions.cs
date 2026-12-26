@@ -282,6 +282,40 @@ public static class Permissions
         public const string Manage = "energy.manage";
     }
 
+    public static class TimeLabor
+    {
+        /// <summary>See activity codes.</summary>
+        public const string Read = "timelabor.read";
+        /// <summary>Clock in and out and see the own records.</summary>
+        public const string Clock = "timelabor.clock";
+        /// <summary>Maintain activity codes.</summary>
+        public const string Manage = "timelabor.manage";
+        /// <summary>See everybody's records, correct times, approve times (not the own) and see timesheets.</summary>
+        public const string Approve = "timelabor.approve";
+    }
+
+    public static class Labels
+    {
+        /// <summary>See printers, templates, previews and the print log.</summary>
+        public const string Read = "labels.read";
+        /// <summary>Print labels.</summary>
+        public const string Print = "labels.print";
+        /// <summary>Maintain printers and templates.</summary>
+        public const string Manage = "labels.manage";
+    }
+
+    public static class Issues
+    {
+        /// <summary>See issues.</summary>
+        public const string Read = "issues.read";
+        /// <summary>Report issues and add comments.</summary>
+        public const string Report = "issues.report";
+        /// <summary>Mark an issue as resolved with a resolution.</summary>
+        public const string Resolve = "issues.resolve";
+        /// <summary>Assign, close, reopen and escalate issues.</summary>
+        public const string Manage = "issues.manage";
+    }
+
     public static class Wms
     {
         /// <summary>See deliveries, warehouse tasks, pick lists, rules and counts.</summary>
@@ -536,6 +570,17 @@ public static class Permissions
         new(Energy.Read, "Energy", "See energy meters, readings, emission factors and the consumption summary"),
         new(Energy.Record, "Energy", "Record energy meter readings"),
         new(Energy.Manage, "Energy", "Create and deactivate energy meters, maintain emission factors"),
+        new(TimeLabor.Read, "Time and labor", "See activity codes"),
+        new(TimeLabor.Clock, "Time and labor", "Clock in and out and see the own attendance records"),
+        new(TimeLabor.Manage, "Time and labor", "Maintain activity codes"),
+        new(TimeLabor.Approve, "Time and labor", "See all attendance records, correct and approve times, see timesheets"),
+        new(Labels.Read, "Label printing", "See printers, label templates, previews and the print log"),
+        new(Labels.Print, "Label printing", "Print labels"),
+        new(Labels.Manage, "Label printing", "Maintain label printers and templates"),
+        new(Issues.Read, "Issue management", "See shop floor issues"),
+        new(Issues.Report, "Issue management", "Report issues and add comments"),
+        new(Issues.Resolve, "Issue management", "Resolve issues with a resolution"),
+        new(Issues.Manage, "Issue management", "Assign, close, reopen and escalate issues"),
         new(Wms.Read, "Warehouse management", "See deliveries, putaway, pick and replenishment tasks, rules and cycle counts"),
         new(Wms.Operate, "Warehouse management", "Receive deliveries, complete warehouse tasks and enter count results"),
         new(Wms.Manage, "Warehouse management", "Announce deliveries, create pick lists and counts, run replenishment, maintain putaway and replenishment rules"),

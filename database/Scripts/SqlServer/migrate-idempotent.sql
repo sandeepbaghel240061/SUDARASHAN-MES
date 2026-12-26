@@ -10763,3 +10763,290 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    IF SCHEMA_ID(N'shop') IS NULL EXEC(N'CREATE SCHEMA [shop];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    CREATE TABLE [shop].[ActivityCodes] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [IsProductive] bit NOT NULL,
+        [IsActive] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_ActivityCodes] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    CREATE TABLE [shop].[AttendanceRecords] (
+        [Id] uniqueidentifier NOT NULL,
+        [UserName] nvarchar(256) NOT NULL,
+        [PlantId] uniqueidentifier NULL,
+        [ActivityCodeId] uniqueidentifier NULL,
+        [ProductionOrderNumber] nvarchar(50) NULL,
+        [ClockInUtc] datetimeoffset NOT NULL,
+        [ClockOutUtc] datetimeoffset NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [ApprovedBy] nvarchar(256) NULL,
+        [CorrectionReason] nvarchar(500) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_AttendanceRecords] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    CREATE TABLE [shop].[LabelPrinters] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Language] nvarchar(50) NOT NULL,
+        [Host] nvarchar(200) NULL,
+        [Port] int NULL,
+        [IsActive] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_LabelPrinters] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    CREATE TABLE [shop].[LabelPrintJobs] (
+        [Id] uniqueidentifier NOT NULL,
+        [TemplateId] uniqueidentifier NOT NULL,
+        [PrinterId] uniqueidentifier NOT NULL,
+        [SubjectKey] nvarchar(200) NOT NULL,
+        [Content] nvarchar(max) NOT NULL,
+        [Copies] int NOT NULL,
+        [RequestedBy] nvarchar(256) NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [Error] nvarchar(500) NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_LabelPrintJobs] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    CREATE TABLE [shop].[LabelTemplates] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(50) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Subject] nvarchar(50) NOT NULL,
+        [Language] nvarchar(50) NOT NULL,
+        [Body] nvarchar(max) NOT NULL,
+        [IsActive] bit NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_LabelTemplates] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    CREATE TABLE [shop].[ShopIssues] (
+        [Id] uniqueidentifier NOT NULL,
+        [Number] nvarchar(50) NOT NULL,
+        [Title] nvarchar(200) NOT NULL,
+        [Description] nvarchar(2000) NULL,
+        [Category] nvarchar(50) NOT NULL,
+        [Severity] nvarchar(50) NOT NULL,
+        [Status] nvarchar(50) NOT NULL,
+        [ReportedBy] nvarchar(256) NOT NULL,
+        [AssignedTo] nvarchar(256) NULL,
+        [PlantId] uniqueidentifier NULL,
+        [ProductionOrderNumber] nvarchar(50) NULL,
+        [EquipmentCode] nvarchar(50) NULL,
+        [ReportedAtUtc] datetimeoffset NOT NULL,
+        [DueUtc] datetimeoffset NOT NULL,
+        [ResolvedAtUtc] datetimeoffset NULL,
+        [Resolution] nvarchar(2000) NULL,
+        [EscalationLevel] int NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_ShopIssues] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    CREATE TABLE [shop].[IssueComments] (
+        [Id] uniqueidentifier NOT NULL,
+        [IssueId] uniqueidentifier NOT NULL,
+        [Author] nvarchar(256) NOT NULL,
+        [Text] nvarchar(2000) NOT NULL,
+        [AtUtc] datetimeoffset NOT NULL,
+        [CreatedAtUtc] datetimeoffset NOT NULL,
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAtUtc] datetimeoffset NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetimeoffset NULL,
+        [DeletedBy] nvarchar(256) NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [TenantId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_IssueComments] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_IssueComments_ShopIssues_IssueId] FOREIGN KEY ([IssueId]) REFERENCES [shop].[ShopIssues] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_ActivityCodes_TenantId_Code] ON [shop].[ActivityCodes] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    CREATE INDEX [IX_AttendanceRecords_ClockInUtc] ON [shop].[AttendanceRecords] ([ClockInUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    CREATE INDEX [IX_AttendanceRecords_UserName_Status] ON [shop].[AttendanceRecords] ([UserName], [Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    CREATE INDEX [IX_IssueComments_IssueId] ON [shop].[IssueComments] ([IssueId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_LabelPrinters_TenantId_Code] ON [shop].[LabelPrinters] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    CREATE INDEX [IX_LabelPrintJobs_CreatedAtUtc] ON [shop].[LabelPrintJobs] ([CreatedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_LabelTemplates_TenantId_Code] ON [shop].[LabelTemplates] ([TenantId], [Code]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    CREATE INDEX [IX_ShopIssues_Status_Severity] ON [shop].[ShopIssues] ([Status], [Severity]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_ShopIssues_TenantId_Number] ON [shop].[ShopIssues] ([TenantId], [Number]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [configuration].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226133032_ShopSupport'
+)
+BEGIN
+    INSERT INTO [configuration].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261226133032_ShopSupport', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

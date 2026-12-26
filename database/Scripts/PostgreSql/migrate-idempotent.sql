@@ -10055,3 +10055,273 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+        IF NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'shop') THEN
+            CREATE SCHEMA shop;
+        END IF;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+    CREATE TABLE shop."ActivityCodes" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "IsProductive" boolean NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_ActivityCodes" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+    CREATE TABLE shop."AttendanceRecords" (
+        "Id" uuid NOT NULL,
+        "UserName" character varying(256) NOT NULL,
+        "PlantId" uuid,
+        "ActivityCodeId" uuid,
+        "ProductionOrderNumber" character varying(50),
+        "ClockInUtc" timestamp with time zone NOT NULL,
+        "ClockOutUtc" timestamp with time zone,
+        "Status" character varying(50) NOT NULL,
+        "ApprovedBy" character varying(256),
+        "CorrectionReason" character varying(500),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_AttendanceRecords" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+    CREATE TABLE shop."LabelPrinters" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Language" character varying(50) NOT NULL,
+        "Host" character varying(200),
+        "Port" integer,
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_LabelPrinters" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+    CREATE TABLE shop."LabelPrintJobs" (
+        "Id" uuid NOT NULL,
+        "TemplateId" uuid NOT NULL,
+        "PrinterId" uuid NOT NULL,
+        "SubjectKey" character varying(200) NOT NULL,
+        "Content" character varying(8000) NOT NULL,
+        "Copies" integer NOT NULL,
+        "RequestedBy" character varying(256) NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "Error" character varying(500),
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_LabelPrintJobs" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+    CREATE TABLE shop."LabelTemplates" (
+        "Id" uuid NOT NULL,
+        "Code" character varying(50) NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Subject" character varying(50) NOT NULL,
+        "Language" character varying(50) NOT NULL,
+        "Body" character varying(8000) NOT NULL,
+        "IsActive" boolean NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_LabelTemplates" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+    CREATE TABLE shop."ShopIssues" (
+        "Id" uuid NOT NULL,
+        "Number" character varying(50) NOT NULL,
+        "Title" character varying(200) NOT NULL,
+        "Description" character varying(2000),
+        "Category" character varying(50) NOT NULL,
+        "Severity" character varying(50) NOT NULL,
+        "Status" character varying(50) NOT NULL,
+        "ReportedBy" character varying(256) NOT NULL,
+        "AssignedTo" character varying(256),
+        "PlantId" uuid,
+        "ProductionOrderNumber" character varying(50),
+        "EquipmentCode" character varying(50),
+        "ReportedAtUtc" timestamp with time zone NOT NULL,
+        "DueUtc" timestamp with time zone NOT NULL,
+        "ResolvedAtUtc" timestamp with time zone,
+        "Resolution" character varying(2000),
+        "EscalationLevel" integer NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_ShopIssues" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+    CREATE TABLE shop."IssueComments" (
+        "Id" uuid NOT NULL,
+        "IssueId" uuid NOT NULL,
+        "Author" character varying(256) NOT NULL,
+        "Text" character varying(2000) NOT NULL,
+        "AtUtc" timestamp with time zone NOT NULL,
+        "CreatedAtUtc" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "ModifiedAtUtc" timestamp with time zone,
+        "ModifiedBy" character varying(256),
+        "IsDeleted" boolean NOT NULL,
+        "DeletedAtUtc" timestamp with time zone,
+        "DeletedBy" character varying(256),
+        "Version" uuid NOT NULL,
+        "TenantId" uuid NOT NULL,
+        CONSTRAINT "PK_IssueComments" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_IssueComments_ShopIssues_IssueId" FOREIGN KEY ("IssueId") REFERENCES shop."ShopIssues" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+    CREATE UNIQUE INDEX "IX_ActivityCodes_TenantId_Code" ON shop."ActivityCodes" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+    CREATE INDEX "IX_AttendanceRecords_ClockInUtc" ON shop."AttendanceRecords" ("ClockInUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+    CREATE INDEX "IX_AttendanceRecords_UserName_Status" ON shop."AttendanceRecords" ("UserName", "Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+    CREATE INDEX "IX_IssueComments_IssueId" ON shop."IssueComments" ("IssueId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+    CREATE UNIQUE INDEX "IX_LabelPrinters_TenantId_Code" ON shop."LabelPrinters" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+    CREATE INDEX "IX_LabelPrintJobs_CreatedAtUtc" ON shop."LabelPrintJobs" ("CreatedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+    CREATE UNIQUE INDEX "IX_LabelTemplates_TenantId_Code" ON shop."LabelTemplates" ("TenantId", "Code") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+    CREATE INDEX "IX_ShopIssues_Status_Severity" ON shop."ShopIssues" ("Status", "Severity");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+    CREATE UNIQUE INDEX "IX_ShopIssues_TenantId_Number" ON shop."ShopIssues" ("TenantId", "Number") WHERE "IsDeleted" = false;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM configuration."__EFMigrationsHistory" WHERE "MigrationId" = '20261226133022_ShopSupport') THEN
+    INSERT INTO configuration."__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261226133022_ShopSupport', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

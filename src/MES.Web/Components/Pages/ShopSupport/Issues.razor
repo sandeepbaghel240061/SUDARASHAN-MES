@@ -1,0 +1,177 @@
+@page "/issues"
+@inject Backend Backend
+
+<PageTitle>Issues · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Issues" Subtitle="Problems reported on the shop floor, followed until they are solved.">
+    <Actions>
+        @if (CanManage)
+        {
+            <MudButton Variant="Variant.Outlined" OnClick="EscalateAsync">Escalate overdue</MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+@if (_overview is { } overview)
+{
+    <MudStack Row="true" Spacing="3" Class="mb-3" Wrap="Wrap.Wrap">
+        <MudPaper Class="pa-3"><MudText Typo="Typo.caption">Open</MudText><MudText Typo="Typo.h5">@overview.Open</MudText></MudPaper>
+        <MudPaper Class="pa-3"><MudText Typo="Typo.caption">In progress</MudText><MudText Typo="Typo.h5">@overview.InProgress</MudText></MudPaper>
+        <MudPaper Class="pa-3"><MudText Typo="Typo.caption">Overdue</MudText><MudText Typo="Typo.h5">@overview.Overdue</MudText></MudPaper>
+        <MudPaper Class="pa-3"><MudText Typo="Typo.caption">Critical</MudText><MudText Typo="Typo.h5">@overview.Critical</MudText></MudPaper>
+        <MudPaper Class="pa-3"><MudText Typo="Typo.caption">Escalated</MudText><MudText Typo="Typo.h5">@overview.Escalated</MudText></MudPaper>
+    </MudStack>
+}
+
+@if (CanReport)
+{
+    <MudPaper Class="pa-3 mb-3">
+        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudTextField @bind-Value="_title" Label="What is the problem?" Style="min-width:300px" />
+            <MudSelect T="IssueCategory" @bind-Value="_category" Label="Category" Style="max-width:150px">
+                @foreach (var category in Enum.GetValues<IssueCategory>())
+                {
+                    <MudSelectItem T="IssueCategory" Value="category">@category</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="IssueSeverity" @bind-Value="_severity" Label="Severity" Style="max-width:140px">
+                @foreach (var severity in Enum.GetValues<IssueSeverity>())
+                {
+                    <MudSelectItem T="IssueSeverity" Value="severity">@severity</MudSelectItem>
+                }
+            </MudSelect>
+            <MudTextField @bind-Value="_orderNumber" Label="Order (optional)" Style="max-width:160px" />
+            <MudTextField @bind-Value="_equipmentCode" Label="Equipment (optional)" Style="max-width:160px" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ReportAsync">Report issue</MudButton>
+        </MudStack>
+        <MudTextField @bind-Value="_description" Label="Details (optional)" Lines="2" Class="mt-2" />
+    </MudPaper>
+}
+
+<MudCheckBox T="bool" Value="_openOnly" ValueChanged="OpenOnlyChanged" Label="Open and in progress only" />
+<MudSimpleTable Dense="true" Hover="true" Elevation="0">
+    <thead><tr><th>Issue</th><th>Title</th><th>Severity</th><th>Status</th><th>Owner</th><th>Due</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var issue in _issues)
+        {
+            <tr style="@(issue.IsOverdue ? "background:#fdecea" : "")">
+                <td>@issue.Number</td>
+                <td>@issue.Title</td>
+                <td>@issue.Severity @(issue.EscalationLevel > 0 ? $"(escalated {issue.EscalationLevel})" : "")</td>
+                <td>@issue.Status</td>
+                <td>@issue.AssignedTo</td>
+                <td>@issue.DueUtc.ToLocalTime().ToString("MM-dd HH:mm")</td>
+                <td><MudButton Size="Size.Small" OnClick="() => _selected = issue">Open</MudButton></td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+
+@if (_selected is { } selected)
+{
+    <MudPaper Class="pa-3 mt-3">
+        <MudText Typo="Typo.h6">@selected.Number · @selected.Title</MudText>
+        <MudText Typo="Typo.body2">@selected.Description</MudText>
+        <MudText Typo="Typo.caption">Reported by @selected.ReportedBy @(selected.ProductionOrderNumber is null ? "" : $", order {selected.ProductionOrderNumber}") @(selected.EquipmentCode is null ? "" : $", equipment {selected.EquipmentCode}")</MudText>
+        @foreach (var comment in selected.Comments)
+        {
+            <MudText Typo="Typo.body2"><b>@comment.Author</b> @comment.AtUtc.ToLocalTime().ToString("MM-dd HH:mm"): @comment.Text</MudText>
+        }
+        <MudStack Row="true" Spacing="2" Class="mt-2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudTextField @bind-Value="_text" Label="Comment, owner or resolution" Style="min-width:320px" />
+            @if (CanReport)
+            {
+                <MudButton OnClick="CommentAsync">Comment</MudButton>
+            }
+            @if (CanManage && selected.Status is IssueStatus.Open or IssueStatus.InProgress)
+            {
+                <MudButton OnClick="AssignAsync">Assign to the name</MudButton>
+            }
+            @if (CanResolve && selected.Status is IssueStatus.Open or IssueStatus.InProgress)
+            {
+                <MudButton Color="Color.Success" OnClick="ResolveAsync">Resolve</MudButton>
+            }
+            @if (CanManage && selected.Status == IssueStatus.Resolved)
+            {
+                <MudButton Color="Color.Primary" OnClick="CloseAsync">Close</MudButton>
+            }
+            @if (CanManage && selected.Status is IssueStatus.Resolved or IssueStatus.Closed)
+            {
+                <MudButton OnClick="ReopenAsync">Reopen</MudButton>
+            }
+        </MudStack>
+    </MudPaper>
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<IssueDto> _issues = [];
+    private IssueOverviewDto? _overview;
+    private IssueDto? _selected;
+    private string? _title, _description, _orderNumber, _equipmentCode, _text;
+    private IssueCategory _category = IssueCategory.Process;
+    private IssueSeverity _severity = IssueSeverity.Medium;
+    private bool _openOnly = true;
+
+    private bool CanReport => Permissions.Has(MES.Shared.Security.Permissions.Issues.Report);
+    private bool CanResolve => Permissions.Has(MES.Shared.Security.Permissions.Issues.Resolve);
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Issues.Manage);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var (loaded, page) = await Backend.TryAsync<IIssueService, MES.Shared.Paging.PagedResult<IssueDto>>(
+            service => service.ListAsync(new MES.Shared.Paging.PageRequest(1, 100), new IssueFilter()));
+        var all = loaded && page is not null ? page.Items : [];
+        _issues = _openOnly ? all.Where(issue => issue.Status is IssueStatus.Open or IssueStatus.InProgress).ToList() : all;
+        var (overviewLoaded, overview) = await Backend.TryAsync<IIssueService, IssueOverviewDto>(service => service.OverviewAsync());
+        _overview = overviewLoaded ? overview : null;
+        if (_selected is not null)
+        {
+            _selected = all.FirstOrDefault(issue => issue.Id == _selected.Id);
+        }
+    }
+
+    private async Task OpenOnlyChanged(bool openOnly)
+    {
+        _openOnly = openOnly;
+        await LoadAsync();
+    }
+
+    private async Task ReportAsync()
+    {
+        var request = new ReportIssueRequest(_title ?? "", _description, _category, _severity, null, _orderNumber, _equipmentCode);
+        if ((await Backend.TryAsync<IIssueService, IssueDto>(service => service.ReportAsync(request), "Issue reported.")).Ok)
+        {
+            _title = null;
+            _description = null;
+            await LoadAsync();
+        }
+    }
+
+    private async Task Run(Func<IIssueService, Task<IssueDto>> call, string message)
+    {
+        if ((await Backend.TryAsync<IIssueService, IssueDto>(call, message)).Ok)
+        {
+            _text = null;
+            await LoadAsync();
+        }
+    }
+
+    private Task CommentAsync() { var id = _selected!.Id; var text = _text ?? ""; return Run(service => service.CommentAsync(id, new CommentIssueRequest(text)), "Comment added."); }
+    private Task AssignAsync() { var id = _selected!.Id; var text = _text ?? ""; return Run(service => service.AssignAsync(id, new AssignIssueRequest(text)), "Assigned."); }
+    private Task ResolveAsync() { var id = _selected!.Id; var text = _text ?? ""; return Run(service => service.ResolveAsync(id, new ResolveIssueRequest(text)), "Resolved."); }
+    private Task CloseAsync() { var id = _selected!.Id; return Run(service => service.CloseAsync(id), "Closed."); }
+    private Task ReopenAsync() { var id = _selected!.Id; return Run(service => service.ReopenAsync(id), "Reopened."); }
+
+    private async Task EscalateAsync()
+    {
+        var (ok, escalated) = await Backend.TryAsync<IIssueService, int>(service => service.EscalateOverdueAsync());
+        if (ok)
+        {
+            Backend.Inform(escalated == 0 ? "No overdue issues to escalate." : $"{escalated} issues escalated.");
+            await LoadAsync();
+        }
+    }
+}

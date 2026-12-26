@@ -79,6 +79,24 @@
         </MudNavGroup>
     }
 
+    @if (Permissions.Has(MES.Shared.Security.Permissions.TimeLabor.Clock) || Permissions.Has(MES.Shared.Security.Permissions.Issues.Read) || Permissions.Has(MES.Shared.Security.Permissions.Labels.Read))
+    {
+        <MudNavGroup Title="Shop floor support" Icon="@Icons.Material.Filled.SupportAgent" Expanded="false">
+            @if (Permissions.Has(MES.Shared.Security.Permissions.TimeLabor.Clock))
+            {
+                <MudNavLink Href="/time-labor">Time and labor</MudNavLink>
+            }
+            @if (Permissions.Has(MES.Shared.Security.Permissions.Issues.Read))
+            {
+                <MudNavLink Href="/issues">Issues</MudNavLink>
+            }
+            @if (Permissions.Has(MES.Shared.Security.Permissions.Labels.Read))
+            {
+                <MudNavLink Href="/labels">Label printing</MudNavLink>
+            }
+        </MudNavGroup>
+    }
+
     @if (Permissions.Has(MES.Shared.Security.Permissions.Wms.Read))
     {
         <MudNavGroup Title="Warehouse management" Icon="@Icons.Material.Filled.LocalShipping" Expanded="false">

@@ -25,6 +25,7 @@ using MES.Domain.Kitting;
 using MES.Domain.ReasonCodes;
 using MES.Domain.Energy;
 using MES.Domain.Wms;
+using MES.Domain.ShopSupport;
 using MES.Domain.Recipes;
 using MES.Domain.Rework;
 using MES.Domain.Serialization;
@@ -143,6 +144,13 @@ public interface IApplicationDbContext
     DbSet<DocumentRevision> DocumentRevisions { get; }
     DbSet<DocumentAcknowledgement> DocumentAcknowledgements { get; }
     DbSet<SupplierCorrectiveAction> SupplierCorrectiveActions { get; }
+    DbSet<ActivityCode> ActivityCodes { get; }
+    DbSet<AttendanceRecord> AttendanceRecords { get; }
+    DbSet<LabelPrinter> LabelPrinters { get; }
+    DbSet<LabelTemplate> LabelTemplates { get; }
+    DbSet<LabelPrintJob> LabelPrintJobs { get; }
+    DbSet<ShopIssue> ShopIssues { get; }
+    DbSet<IssueComment> IssueComments { get; }
     DbSet<InboundDelivery> InboundDeliveries { get; }
     DbSet<InboundDeliveryLine> InboundDeliveryLines { get; }
     DbSet<WarehouseTask> WarehouseTasks { get; }

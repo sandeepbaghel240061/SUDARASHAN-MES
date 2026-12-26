@@ -30,6 +30,29 @@ internal static class ManufacturingGapTopics
             .Example("Pack serials PUMP-0001 and PUMP-0002 into carton HU-1, close it, add it to a shipment for the customer and ship it.")
             .Build();
 
+        yield return HelpTopicBuilder.For("/time-labor", "Time and labor", "Working time per person: on production orders (direct time) or on indirect activities such as cleaning, training or waiting.")
+            .Operation("Clock in", "Choose an activity or enter a production order number and press Clock in. If you are already clocked in, that record is closed at this moment (you switch over).")
+            .Operation("Clock out", "Press Clock out when you stop.")
+            .Operation("Correct and approve", "A supervisor can correct the times of a closed record (for example a forgotten clock-out) with a reason, and approves records. Nobody approves their own time.", "Approved records cannot be changed.")
+            .Field("Timesheet", "Direct and indirect minutes per person for the last 7 days, with the number of records not yet approved.")
+            .Example("Anna clocks in on order PO-5 at 06:00, switches to Cleaning at 10:00 and clocks out at 10:30: 240 direct and 30 indirect minutes.")
+            .Build();
+
+        yield return HelpTopicBuilder.For("/issues", "Issues", "A list of problems from the shop floor with owner, due date and history, so that nothing is forgotten.")
+            .Operation("Report an issue", "Enter what is wrong, category and severity, optionally the order or equipment, and press Report issue.", "The due date follows the severity: critical 4 hours, high 1 day, medium 3 days, low 7 days.")
+            .Operation("Work on it", "A supervisor assigns it (type the name in the box and press Assign), the owner comments and resolves it with a resolution.")
+            .Operation("Close it", "A different person confirms and closes it. A closed or resolved issue can be reopened.")
+            .Operation("Escalate", "Escalate overdue raises the level of every overdue open issue by one (up to 3) and gives it new time.")
+            .Example("Critical issue: the filler leaks. It is due in 4 hours; if nobody solved it, Escalate overdue marks it level 1.")
+            .Build();
+
+        yield return HelpTopicBuilder.For("/labels", "Label printing", "Labels for lots, serial numbers, locations and handling units, made from templates and printed on network label printers.")
+            .Operation("Print a label", "Choose a template, enter the lot, serial, location or unit number, choose the printer and press Print. Use Preview to see the text first.")
+            .Operation("Add a printer", "Enter code, name, language (ZPL or plain text), host and port (raw printing is usually port 9100). Without a host the label is only kept in the print log.")
+            .Operation("Add a template", "Write the label text with fields in double curly braces, for example {{LotNumber}}. Only fields of the chosen subject, Date and User are allowed.", "Values are cleaned so that they cannot add printer commands.")
+            .Example("Template LOT-1 (ZPL): ^XA^FO20,20^FD{{MaterialCode}} {{LotNumber}}^FS^XZ prints the material and lot of the lot you enter.")
+            .Build();
+
         yield return HelpTopicBuilder.For("/wms", "Warehouse tasks", "The work list of the warehouse: putaway after receiving, picking for production orders and replenishment of line-side locations. Completing a task moves the stock.")
             .Operation("Do a task", "Press Take to claim it, bring the material, then press Done and confirm.", "For putaway you may choose another location than the suggested one.")
             .Operation("Fill line-side locations", "Press Run replenishment. For every rule whose stock is at or below the minimum, tasks are created to fill the location up to the maximum.", "Stock that is already on the way is counted, so running it twice does not double the tasks.")

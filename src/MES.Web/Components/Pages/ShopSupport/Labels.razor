@@ -1,0 +1,148 @@
+@page "/labels"
+@inject Backend Backend
+
+<PageTitle>Label printing · SUDARASHAN-MES</PageTitle>
+<PageHeader Title="Label printing" Subtitle="Print labels for lots, serial numbers, locations and handling units from templates." />
+
+<MudPaper Class="pa-3 mb-3">
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudSelect T="string" @bind-Value="_templateCode" Label="Template" Style="min-width:240px">
+            @foreach (var template in _templates.Where(template => template.IsActive))
+            {
+                <MudSelectItem T="string" Value="template.Code">@template.Code · @template.Name (@template.Subject)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_subjectKey" Label="Lot / serial / location / unit number" Style="min-width:260px" />
+        <MudSelect T="string" @bind-Value="_printerCode" Label="Printer" Style="min-width:200px">
+            @foreach (var printer in _printers.Where(printer => printer.IsActive))
+            {
+                <MudSelectItem T="string" Value="printer.Code">@printer.Code · @printer.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudNumericField T="int" @bind-Value="_copies" Label="Copies" Min="1" Style="max-width:100px" />
+        <MudButton OnClick="PreviewAsync">Preview</MudButton>
+        @if (CanPrint)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="PrintAsync">Print</MudButton>
+        }
+    </MudStack>
+    @if (_preview is { } preview)
+    {
+        <MudText Typo="Typo.caption" Class="mt-2">Preview of @preview.TemplateCode @(preview.MissingFields.Count > 0 ? "(missing: " + string.Join(", ", preview.MissingFields) + ")" : "")</MudText>
+        <pre style="background:#f5f5f5;padding:8px;overflow:auto">@preview.Content</pre>
+    }
+</MudPaper>
+
+<MudText Typo="Typo.h6">Print log</MudText>
+<MudSimpleTable Dense="true" Elevation="0">
+    <thead><tr><th>When</th><th>Template</th><th>For</th><th>Printer</th><th>Copies</th><th>Status</th><th>By</th></tr></thead>
+    <tbody>
+        @foreach (var job in _jobs)
+        {
+            <tr><td>@job.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td><td>@job.TemplateCode</td><td>@job.SubjectKey</td><td>@job.PrinterCode</td><td>@job.Copies</td><td>@job.Status @job.Error</td><td>@job.RequestedBy</td></tr>
+        }
+    </tbody>
+</MudSimpleTable>
+
+@if (CanManage)
+{
+    <MudText Typo="Typo.h6" Class="mt-6">Printers</MudText>
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudTextField @bind-Value="_printerNewCode" Label="Code" Style="max-width:130px" />
+        <MudTextField @bind-Value="_printerNewName" Label="Name" Style="max-width:200px" />
+        <MudSelect T="LabelLanguage" @bind-Value="_printerLanguage" Label="Language" Style="max-width:120px">
+            @foreach (var language in Enum.GetValues<LabelLanguage>())
+            {
+                <MudSelectItem T="LabelLanguage" Value="language">@language</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_printerHost" Label="Host (empty = spool only)" Style="max-width:220px" />
+        <MudNumericField T="int?" @bind-Value="_printerPort" Label="Port" Style="max-width:100px" />
+        <MudButton OnClick="AddPrinterAsync">Add printer</MudButton>
+    </MudStack>
+    <MudText Typo="Typo.h6" Class="mt-6">Templates</MudText>
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <MudTextField @bind-Value="_templateNewCode" Label="Code" Style="max-width:130px" />
+        <MudTextField @bind-Value="_templateNewName" Label="Name" Style="max-width:200px" />
+        <MudSelect T="LabelSubject" @bind-Value="_templateSubject" Label="For" Style="max-width:180px">
+            @foreach (var subject in Enum.GetValues<LabelSubject>())
+            {
+                <MudSelectItem T="LabelSubject" Value="subject">@subject</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="LabelLanguage" @bind-Value="_templateLanguage" Label="Language" Style="max-width:120px">
+            @foreach (var language in Enum.GetValues<LabelLanguage>())
+            {
+                <MudSelectItem T="LabelLanguage" Value="language">@language</MudSelectItem>
+            }
+        </MudSelect>
+    </MudStack>
+    <MudTextField @bind-Value="_templateBody" Label="Label text, fields in double curly braces, for example {{LotNumber}}" Lines="4" Class="mt-2" />
+    <MudButton Class="mt-2" OnClick="AddTemplateAsync">Add template</MudButton>
+}
+
+@code {
+    [CascadingParameter] public PermissionSet Permissions { get; set; } = PermissionSet.Empty;
+
+    private IReadOnlyList<PrinterDto> _printers = [];
+    private IReadOnlyList<TemplateDto> _templates = [];
+    private IReadOnlyList<PrintJobDto> _jobs = [];
+    private LabelPreviewDto? _preview;
+    private string? _templateCode, _subjectKey, _printerCode;
+    private string? _printerNewCode, _printerNewName, _printerHost, _templateNewCode, _templateNewName, _templateBody;
+    private int _copies = 1;
+    private int? _printerPort = 9100;
+    private LabelLanguage _printerLanguage = LabelLanguage.Zpl, _templateLanguage = LabelLanguage.Zpl;
+    private LabelSubject _templateSubject = LabelSubject.Lot;
+
+    private bool CanPrint => Permissions.Has(MES.Shared.Security.Permissions.Labels.Print);
+    private bool CanManage => Permissions.Has(MES.Shared.Security.Permissions.Labels.Manage);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var (printersLoaded, printers) = await Backend.TryAsync<ILabelService, IReadOnlyList<PrinterDto>>(service => service.ListPrintersAsync());
+        _printers = printersLoaded && printers is not null ? printers : [];
+        var (templatesLoaded, templates) = await Backend.TryAsync<ILabelService, IReadOnlyList<TemplateDto>>(service => service.ListTemplatesAsync());
+        _templates = templatesLoaded && templates is not null ? templates : [];
+        var (jobsLoaded, page) = await Backend.TryAsync<ILabelService, MES.Shared.Paging.PagedResult<PrintJobDto>>(service => service.ListJobsAsync(new MES.Shared.Paging.PageRequest(1, 50)));
+        _jobs = jobsLoaded && page is not null ? page.Items : [];
+    }
+
+    private PrintLabelRequest Request() => new(_templateCode ?? "", _printerCode, _subjectKey, null, _copies);
+
+    private async Task PreviewAsync()
+    {
+        var request = Request();
+        var (ok, preview) = await Backend.TryAsync<ILabelService, LabelPreviewDto>(service => service.PreviewAsync(request));
+        _preview = ok ? preview : null;
+    }
+
+    private async Task PrintAsync()
+    {
+        var request = Request();
+        if ((await Backend.TryAsync<ILabelService, PrintJobDto>(service => service.PrintAsync(request), "Label sent to the print log.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task AddPrinterAsync()
+    {
+        var request = new CreatePrinterRequest(_printerNewCode ?? "", _printerNewName ?? "", _printerLanguage, _printerHost, string.IsNullOrWhiteSpace(_printerHost) ? null : _printerPort);
+        if ((await Backend.TryAsync<ILabelService, PrinterDto>(service => service.CreatePrinterAsync(request), "Printer added.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task AddTemplateAsync()
+    {
+        var request = new CreateTemplateRequest(_templateNewCode ?? "", _templateNewName ?? "", _templateSubject, _templateLanguage, _templateBody ?? "");
+        if ((await Backend.TryAsync<ILabelService, TemplateDto>(service => service.CreateTemplateAsync(request), "Template added.")).Ok)
+        {
+            await LoadAsync();
+        }
+    }
+}
