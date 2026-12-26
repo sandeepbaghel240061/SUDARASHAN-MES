@@ -35,6 +35,8 @@ public enum SerialStatus
     Scrapped = 3,
     /// <summary>Held by quality. Can be moved, not issued.</summary>
     Blocked = 4,
+    /// <summary>Handed to a customer on a shipment. Final.</summary>
+    Shipped = 5,
 }
 
 /// <summary>Kind of stock movement in the inventory ledger.</summary>
@@ -64,6 +66,8 @@ public enum MovementType
     IssueToMaintenance = 11,
     /// <summary>Material weighed into a recipe batch (weighing and dispensing).</summary>
     IssueToBatch = 12,
+    /// <summary>Finished goods or other stock handed to a customer on a shipment (goods issue).</summary>
+    GoodsIssue = 13,
 }
 
 /// <summary>

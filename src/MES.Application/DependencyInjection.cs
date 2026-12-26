@@ -61,6 +61,7 @@ public static class DependencyInjection
         // Replaced by the inventory module (MES.Warehouse) when it is registered.
         services.TryAddScoped<ISparePartStock, NoSparePartStock>();
         services.TryAddScoped<IDispensedLotStock, NoDispensedLotStock>();
+        services.TryAddScoped<IFinishedGoodsStock, NoFinishedGoodsStock>();
         // Replaced by the rule engine (MES.RuleEngine), the workflow engine (MES.ProcessEngine) and the quality
         // module (MES.Quality) when they are registered.
         services.TryAddScoped<IBusinessRuleGate, NoBusinessRuleGate>();

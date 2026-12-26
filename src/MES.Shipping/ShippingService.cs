@@ -50,7 +50,8 @@ internal sealed class ShippingService(
     IAccessGuard guard,
     IAuditTrail audit,
     IClock clock,
-    IUnitBookingGate bookingGate) : IShippingService
+    IUnitBookingGate bookingGate,
+    IFinishedGoodsStock finishedGoodsStock) : IShippingService
 {
     // ---- handling units ---------------------------------------------------------------------------
 
@@ -347,6 +348,15 @@ internal sealed class ShippingService(
         {
             allSerials.Add(serial.SerialNumber);
             await bookingGate.EnsureCanBookAsync(new UnitBookingCheck(Guid.Empty, "-", 0, 0, 1, serial.SerialNumber), cancellationToken);
+        }
+        // Goods issue: every serial number and quantity on the shipment leaves the stock (when the inventory module is installed).
+        foreach (var packedSerial in everyUnit.SelectMany(unit => unit.Serials))
+        {
+            await finishedGoodsStock.ShipSerialAsync(packedSerial.SerialNumber, shipment.Number, cancellationToken);
+        }
+        foreach (var quantityUnit in everyUnit.Where(unit => unit.MaterialCode is not null && unit.Quantity > 0))
+        {
+            await finishedGoodsStock.ShipQuantityAsync(quantityUnit.MaterialCode!, quantityUnit.Quantity, shipment.Number, cancellationToken);
         }
         foreach (var unit in everyUnit)
         {

@@ -83,4 +83,31 @@ public class ReworkApiTests(MesApiFactory factory)
         var cancelled = await Ok(admin.PostJsonAsync($"{Rework}/{second.GetProperty("id").GetGuid()}/cancel", new { reason = "duplicate" }));
         cancelled.GetProperty("status").GetString().ShouldBe("Cancelled");
     }
+
+    [Fact]
+    public async Task Scrapping_a_serial_number_that_is_in_stock_takes_it_out_of_the_stock_ledger()
+    {
+        var admin = await factory.LoginAsync();
+        var eachUnit = await ProductionApiTests.Unit(admin, "EA");
+        var serialMaterial = await ProductionApiTests.Material(admin, "RWK-SCRAP-PUMP", "FinishedGood", eachUnit, isLotControlled: false, isSerialControlled: true);
+        await Ok(admin.PostJsonAsync($"/api/v1/master-data/materials/{serialMaterial}/status", new { status = "Active" }));
+        var warehouse = await Org.FindAsync(admin, "RM01");
+        var location = (await Ok(admin.PostJsonAsync(
+            "/api/v1/organization/storage-locations",
+            new { level = "StorageLocation", parentId = warehouse, code = "RWK-STORE", name = "RWK-STORE", storageLocationType = "Bin" })))
+            .GetProperty("id").GetGuid();
+        await Ok(admin.PostJsonAsync(
+            "/api/v1/inventory/receipts",
+            new { materialId = serialMaterial, storageLocationId = location, quantity = 1, serialNumbers = new[] { "RWK-S1" } }));
+
+        var reported = await Ok(admin.PostJsonAsync(Rework, new { problemDescription = "Cracked housing", quantity = 1, serialNumber = "RWK-S1" }));
+        var id = reported.GetProperty("id").GetGuid();
+        var decided = await Ok(admin.PostJsonAsync($"{Rework}/{id}/decision", new { disposition = "Scrap", notes = "Cannot be repaired" }));
+        decided.GetProperty("status").GetString().ShouldBe("Scrapped");
+
+        var serials = await Ok(admin.GetAsync($"/api/v1/inventory/serial-numbers?materialId={serialMaterial}"));
+        serials.GetProperty("items")[0].GetProperty("status").GetString().ShouldBe("Scrapped");
+        var movements = await Ok(admin.GetAsync($"/api/v1/inventory/movements?materialId={serialMaterial}"));
+        movements.EnumerateArray().Any(row => row.GetProperty("type").GetString() == "Scrap").ShouldBeTrue();
+    }
 }
