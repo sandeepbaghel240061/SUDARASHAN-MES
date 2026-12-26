@@ -196,6 +196,7 @@ builder.Services.AddRateLimiter(rateLimiterOptions =>
 
 var app = builder.Build();
 app.UseMesForwardedHeaders();
+app.UseMesSecurityHeaders();
 
 if (!app.Environment.IsDevelopment())
 {

@@ -26,7 +26,7 @@ public interface IDispensingService
 /// Weighing and dispensing: ingredients of a running batch are weighed on calibrated scales, one container at a
 /// time, against the tolerance of the recipe, with a lot check and a confirmation by a second person.
 /// </summary>
-internal sealed class DispensingService(IApplicationDbContext db, IAccessGuard guard, IAuditTrail audit, IClock clock) : IDispensingService
+internal sealed class DispensingService(IApplicationDbContext db, IAccessGuard guard, IAuditTrail audit, IClock clock, IDispensedLotStock lotStock) : IDispensingService
 {
     // ---- scales -----------------------------------------------------------------------------------
 
@@ -132,6 +132,8 @@ internal sealed class DispensingService(IApplicationDbContext db, IAccessGuard g
             lotNumber, request.TareWeight, request.GrossWeight, netQuantity, guard.ActorName, now);
         db.DispensingRecords.Add(record);
         earlierRecords.Add(record);
+        // The weighed material leaves the stock of its lot in the same transaction as the weighing.
+        await lotStock.ConsumeAsync(new DispensedLotUse(ingredient.MaterialCode, lotNumber, netQuantity, batch.Number), cancellationToken);
 
         if (request.Complete)
         {

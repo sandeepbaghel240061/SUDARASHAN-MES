@@ -99,7 +99,8 @@ public class InventoryMovement : Entity, ITenantScoped
             or MovementType.Backflush
             or MovementType.Scrap
             or MovementType.AdjustmentOut
-            or MovementType.IssueToMaintenance;
+            or MovementType.IssueToMaintenance
+            or MovementType.IssueToBatch;
     }
 
     /// <summary>Movement types that put stock into a location.</summary>

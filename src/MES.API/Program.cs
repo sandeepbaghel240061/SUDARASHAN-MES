@@ -255,6 +255,7 @@ builder.Services
 
 var app = builder.Build();
 app.UseMesForwardedHeaders();
+app.UseMesSecurityHeaders();
 
 // ---- pipeline ---------------------------------------------------------------------------------
 // Tell the Global Process Manager hub which version this service is (it reads the header when it checks health).
