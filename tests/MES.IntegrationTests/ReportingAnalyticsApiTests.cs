@@ -83,6 +83,23 @@ public class ReportingAnalyticsApiTests(MesApiFactory factory)
         csv.ShouldContain("Order,Product,Quantity,Status");
         csv.ShouldContain("30");
 
+        // Excel export: a real .xlsx workbook (a zip file) with the same headings.
+        var excelExport = await supervisor.PostJsonAsync($"{Reporting}/export-excel", plain);
+        excelExport.StatusCode.ShouldBe(HttpStatusCode.OK);
+        excelExport.Content.Headers.ContentType!.MediaType.ShouldBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        var workbookBytes = await excelExport.Content.ReadAsByteArrayAsync();
+        workbookBytes[0].ShouldBe((byte)'P');
+        workbookBytes[1].ShouldBe((byte)'K');
+
+        // PDF export.
+        var pdfExport = await supervisor.PostJsonAsync($"{Reporting}/export-pdf", plain);
+        pdfExport.StatusCode.ShouldBe(HttpStatusCode.OK);
+        pdfExport.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
+        var pdfText = System.Text.Encoding.Latin1.GetString(await pdfExport.Content.ReadAsByteArrayAsync());
+        pdfText.ShouldStartWith("%PDF-1.4");
+        pdfText.ShouldContain("(Order)");
+        pdfText.TrimEnd().ShouldEndWith("%%EOF");
+
         // Saving needs reporting.design (the supervisor can only run reports); the engineer's private report is private.
         (await supervisor.PostJsonAsync(
             $"{Reporting}/saved",

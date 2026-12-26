@@ -1,10 +1,12 @@
 @page "/cockpit"
 @inject Backend Backend
 @inject NavigationManager Navigation
+@implements IDisposable
 
 <PageTitle>Operations cockpit · SUDARASHAN-MES</PageTitle>
 <PageHeader Title="Operations cockpit" Subtitle="What needs attention in the plant right now.">
     <Actions>
+        <MudSwitch T="bool" @bind-Value="_autoRefresh" Color="Color.Primary" Label="Refresh every 30 seconds" />
         <MudButton Variant="Variant.Outlined" OnClick="LoadAsync">Refresh</MudButton>
     </Actions>
 </PageHeader>
@@ -34,7 +36,44 @@
 @code {
     private CockpitDto? _cockpit;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    private const int RefreshSeconds = 30;
+    private bool _autoRefresh = true;
+    private readonly CancellationTokenSource _stopRefreshing = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        _ = RefreshLoopAsync();
+    }
+
+    private async Task RefreshLoopAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(RefreshSeconds));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_stopRefreshing.Token))
+            {
+                if (_autoRefresh)
+                {
+                    await InvokeAsync(async () =>
+                    {
+                        await LoadAsync();
+                        StateHasChanged();
+                    });
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left; nothing more to refresh.
+        }
+    }
+
+    public void Dispose()
+    {
+        _stopRefreshing.Cancel();
+        _stopRefreshing.Dispose();
+    }
 
     private async Task LoadAsync()
     {

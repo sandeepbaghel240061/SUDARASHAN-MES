@@ -32,7 +32,7 @@ public sealed record EnergyReadingDto(
 public sealed record EmissionFactorDto(Guid Id, EnergyType EnergyType, string UomCode, decimal KilogramsCo2PerUnit, DateTimeOffset ValidFromUtc, string? Source);
 
 public sealed record EnergyTypeSummary(EnergyType EnergyType, string UomCode, decimal Consumption, decimal KilogramsCo2, bool EmissionFactorMissing);
-public sealed record EnergyOrderSummary(string ProductionOrderNumber, EnergyType EnergyType, string UomCode, decimal Consumption, decimal KilogramsCo2);
+public sealed record EnergyOrderSummary(string ProductionOrderNumber, EnergyType EnergyType, string UomCode, decimal Consumption, decimal KilogramsCo2, decimal GoodQuantity, decimal? ConsumptionPerGoodUnit, decimal? KilogramsCo2PerGoodUnit);
 
 public sealed record EnergySummaryDto(
     DateTimeOffset FromUtc,

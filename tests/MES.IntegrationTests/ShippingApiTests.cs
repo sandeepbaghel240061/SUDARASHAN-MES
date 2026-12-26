@@ -81,6 +81,17 @@ public class ShippingApiTests(MesApiFactory factory)
         (await storeKeeper.PostJsonAsync($"{Shipping}/shipments/{shipmentId}/units", new { packUnitId = cartonId })).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
         await Ok(storeKeeper.PostJsonAsync($"{Shipping}/shipments/{shipmentId}/units", new { packUnitId = palletId }));
         var shipped = await Ok(storeKeeper.PostJsonAsync($"{Shipping}/shipments/{shipmentId}/ship", new { trackingNumber = "TRK-1" }));
+
+        // Delivery note (HTML) and advance shipping notice (JSON) of the shipment.
+        var deliveryNote = await storeKeeper.GetAsync($"{Shipping}/shipments/{shipmentId}/delivery-note");
+        deliveryNote.StatusCode.ShouldBe(HttpStatusCode.OK);
+        deliveryNote.Content.Headers.ContentType!.MediaType.ShouldBe("text/html");
+        var deliveryNoteHtml = await deliveryNote.Content.ReadAsStringAsync();
+        deliveryNoteHtml.ShouldContain("TRK-1");
+        deliveryNoteHtml.ShouldContain("SHP-1");
+        var notice = await Ok(storeKeeper.GetAsync($"{Shipping}/shipments/{shipmentId}/asn"));
+        notice.GetProperty("trackingNumber").GetString().ShouldBe("TRK-1");
+        notice.GetProperty("lines").GetArrayLength().ShouldBeGreaterThan(1);
         shipped.GetProperty("status").GetString().ShouldBe("Shipped");
         shipped.GetProperty("totalUnits").GetInt32().ShouldBe(23);
         (await storeKeeper.PostJsonAsync($"{Shipping}/pack-units/{palletId}/cancel", new { })).StatusCode.ShouldBe(HttpStatusCode.Conflict);

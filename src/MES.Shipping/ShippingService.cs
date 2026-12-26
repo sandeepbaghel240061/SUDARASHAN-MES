@@ -32,6 +32,12 @@ public interface IShippingService
     Task<ShipmentDto> ShipAsync(Guid shipmentId, ShipRequest request, CancellationToken cancellationToken = default);
     Task<ShipmentDto> CancelShipmentAsync(Guid shipmentId, CancellationToken cancellationToken = default);
     Task<SerialTraceDto> TraceSerialAsync(string serialNumber, CancellationToken cancellationToken = default);
+
+    /// <summary>The printable delivery note of a shipment as an HTML page.</summary>
+    Task<string> GetDeliveryNoteHtmlAsync(Guid shipmentId, CancellationToken cancellationToken = default);
+
+    /// <summary>The advance shipping notice (ASN) of a shipment, ready for an ERP or customer system.</summary>
+    Task<AdvanceShippingNoticeDto> GetAdvanceShippingNoticeAsync(Guid shipmentId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -281,6 +287,12 @@ internal sealed class ShippingService(
         await guard.DemandAsync(Permissions.Shipping.Read, cancellationToken);
         return await ToDtoAsync(await LoadShipmentAsync(shipmentId, cancellationToken), cancellationToken);
     }
+
+    public async Task<string> GetDeliveryNoteHtmlAsync(Guid shipmentId, CancellationToken cancellationToken = default)
+        => ShipmentDocuments.BuildDeliveryNoteHtml(await GetShipmentAsync(shipmentId, cancellationToken));
+
+    public async Task<AdvanceShippingNoticeDto> GetAdvanceShippingNoticeAsync(Guid shipmentId, CancellationToken cancellationToken = default)
+        => ShipmentDocuments.BuildNotice(await GetShipmentAsync(shipmentId, cancellationToken));
 
     public async Task<ShipmentDto> AddUnitAsync(Guid shipmentId, AddShipmentUnitRequest request, CancellationToken cancellationToken = default)
     {
