@@ -91,6 +91,15 @@ public class ReportingAnalyticsApiTests(MesApiFactory factory)
         workbookBytes[0].ShouldBe((byte)'P');
         workbookBytes[1].ShouldBe((byte)'K');
 
+        // PDF export.
+        var pdfExport = await supervisor.PostJsonAsync($"{Reporting}/export-pdf", plain);
+        pdfExport.StatusCode.ShouldBe(HttpStatusCode.OK);
+        pdfExport.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
+        var pdfText = System.Text.Encoding.Latin1.GetString(await pdfExport.Content.ReadAsByteArrayAsync());
+        pdfText.ShouldStartWith("%PDF-1.4");
+        pdfText.ShouldContain("(Order)");
+        pdfText.TrimEnd().ShouldEndWith("%%EOF");
+
         // Saving needs reporting.design (the supervisor can only run reports); the engineer's private report is private.
         (await supervisor.PostJsonAsync(
             $"{Reporting}/saved",

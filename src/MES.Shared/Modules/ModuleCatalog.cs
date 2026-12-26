@@ -278,7 +278,7 @@ public static class ModuleCatalog
             "Reporting engine",
             10,
             ModuleStatus.Partial,
-            "In development, not production-ready: seven built-in datasets (production orders, material lots, nonconformances, maintenance work orders, Andon calls, machine states, reasons of all modules); reports choose columns, filters, grouping, aggregates, sorting and a period and never contain SQL; each dataset needs the read permission of its subject; CSV export; saved, shared or private report definitions. Excel export (.xlsx) next to CSV; scheduled e-mail delivery of saved reports; history datasets read the ODS. Not yet: PDF, charts in reports, joins across datasets, user-defined datasets."),
+            "In development, not production-ready: seven built-in datasets (production orders, material lots, nonconformances, maintenance work orders, Andon calls, machine states, reasons of all modules); reports choose columns, filters, grouping, aggregates, sorting and a period and never contain SQL; each dataset needs the read permission of its subject; CSV export; saved, shared or private report definitions. Excel (.xlsx) and PDF export next to CSV; scheduled e-mail delivery of saved reports; history datasets read the ODS. Not yet: charts in reports, joins across datasets, user-defined datasets."),
         new(
             "MES.Analytics",
             "Analytics, AI and digital twin",

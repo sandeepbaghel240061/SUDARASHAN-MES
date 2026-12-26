@@ -26,6 +26,9 @@ public interface IReportService
     /// <summary>Runs a report and returns it as an Excel workbook (.xlsx); values are written as text so formulas are never executed.</summary>
     Task<byte[]> ExportExcelAsync(ReportSpecification specification, CancellationToken cancellationToken = default);
 
+    /// <summary>Runs a report and returns it as a PDF file (A4 landscape table).</summary>
+    Task<byte[]> ExportPdfAsync(ReportSpecification specification, CancellationToken cancellationToken = default);
+
     /// <summary>The shared reports and the current user's own private reports.</summary>
     Task<IReadOnlyList<ReportDefinitionDto>> ListSavedAsync(CancellationToken cancellationToken = default);
 
@@ -89,6 +92,16 @@ internal sealed class ReportService(
             .Select(row => (IReadOnlyList<string>)row.Select(cellValue => FormatCell(cellValue) ?? string.Empty).ToList())
             .ToList();
         return workbookCodec.Write(specification.DatasetKey, columns, rows);
+    }
+
+    public async Task<byte[]> ExportPdfAsync(ReportSpecification specification, CancellationToken cancellationToken = default)
+    {
+        var result = await RunAsync(specification, cancellationToken);
+        var headers = result.Columns.Select(column => column.Label).ToList();
+        var rows = result.Rows
+            .Select(row => (IReadOnlyList<string>)row.Select(cellValue => FormatCell(cellValue) ?? string.Empty).ToList())
+            .ToList();
+        return MES.Application.Spreadsheets.PdfTableWriter.Write($"Report: {specification.DatasetKey}", headers, rows);
     }
 
     public async Task<IReadOnlyList<ReportDefinitionDto>> ListSavedAsync(CancellationToken cancellationToken = default)

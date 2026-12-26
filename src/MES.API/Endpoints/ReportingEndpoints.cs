@@ -35,6 +35,14 @@ internal static class ReportingEndpoints
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 $"report-{specification.DatasetKey}-{DateTime.UtcNow:yyyyMMdd-HHmm}.xlsx"))
             .WithSummary("Runs a report and returns it as an Excel workbook (.xlsx).");
+        group.MapPost(
+            "/export-pdf",
+            async (ReportSpecification specification, IReportService reportService, CancellationToken cancellationToken) =>
+            TypedResults.File(
+                await reportService.ExportPdfAsync(specification, cancellationToken),
+                "application/pdf",
+                $"report-{specification.DatasetKey}-{DateTime.UtcNow:yyyyMMdd-HHmm}.pdf"))
+            .WithSummary("Runs a report and returns it as a PDF file.");
 
         var saved = group.MapGroup("/saved");
         saved.MapGet("", (IReportService reportService, CancellationToken cancellationToken) => reportService.ListSavedAsync(cancellationToken));
